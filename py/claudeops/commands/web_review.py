@@ -120,6 +120,7 @@ class _Job:
         self.prompt = ""
         self.locked = False          # tek iş kipinde `_REVIEW_LOCK`u tutuyor
         self.manual = False          # sahibin elle başlattığı koşu: "havuzda yok" iptalinden muaf (elle iptal yine geçer)
+        self.jail_home = ""          # dolu = argv bwrap kafesinde (agy HOME'u): başlatmadan önce yasak yollar maskelenir
 
 
 def _evren_key() -> str:
@@ -377,6 +378,65 @@ def bwrap_jail(argv: List[str], home: str, bwrap: str) -> List[str]:
     yetki sınırı yazma, sızdırma değil. `argv[0]` agy ikilisidir; bayrak ondan hemen sonra eklenir."""
     return [bwrap, "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--bind", home, home,
             "--unshare-pid", "--new-session", "--die-with-parent", "--", argv[0], "--dangerously-skip-permissions"] + list(argv[1:])
+
+
+MASK_MAX = 2000      # bwrap her bağlamada mountinfo'yu yeniden okur (karesel): ölçüm 900 maske ~0,7 sn, 2000 maske ~17 sn
+
+
+def forbidden_mounts(cwd: str, protect: Sequence[str] = ()) -> Tuple[List[str], List[str]]:
+    """`cwd` altında `rv.FORBIDDEN_PATHS`e uyan (dosyalar, dizinler): gerçek yollar, iç içe olanlar elenmiş. Eşleşen dizin bütün
+    maskelenir, içine inilmez. Symlink'te bağ adı YA DA hedef adı uyuyorsa hedef maskelenir (hedef `cwd` dışında olsa da).
+    `protect` (agy HOME'u, ikilisi) ile `cwd`yi içeren yol maskelenmez, yoksa koşu başlamazdı. `.git` taranmaz: dal adı "token"
+    geçen ref'ler maskelenince git bozulurdu."""
+    root = os.path.realpath(cwd)
+    keep = [root] + [os.path.realpath(x) for x in protect]
+    skip = set(keep[1:])
+    files, dirs = set(), set()
+    stack = [root]
+    while stack:
+        try:
+            with os.scandir(stack.pop()) as it:
+                entries = list(it)
+        except OSError:      # okunamayan dizini aynı kullanıcıyla koşan agy de okuyamaz
+            continue
+        for e in entries:
+            if e.path in skip or e.name == ".git":
+                continue
+            link = e.is_symlink()
+            real = os.path.realpath(e.path) if link else e.path
+            isdir = os.path.isdir(real) if link else e.is_dir(follow_symlinks=False)
+            hit = rv.is_forbidden_name(e.name) or (link and rv.is_forbidden_name(os.path.basename(real)))
+            if hit and not any(k == real or k.startswith(real.rstrip("/") + "/") for k in keep):
+                if os.path.exists(real):      # kopuk bağ: maskelenecek hedef yok
+                    (dirs if isdir else files).add(real)
+            elif isdir and not link:
+                stack.append(e.path)
+
+    def covered(x: str) -> bool:
+        d = os.path.dirname(x)
+        while d != os.path.dirname(d):
+            if d in dirs:
+                return True
+            d = os.path.dirname(d)
+        return False
+    return sorted(x for x in files if not covered(x)), sorted(x for x in dirs if not covered(x))
+
+
+def mask_jail(argv: List[str], home: str, cwd: str) -> List[str]:
+    """`bwrap_jail` argv'sine yasak yol maskelerini ekle: dosya -> `/dev/null` (okuma "Permission denied"), dizin -> boş salt
+    okunur tmpfs. Başlatmadan hemen önce çağrılır. SINIRLAR: taramadan sonra oluşan dosya, `cwd` dışındaki yollar (yalnız symlink
+    hedefi kapsanır), sabit bağın (hardlink) uyumsuz adlı kopyası ve git geçmişi (`git show HEAD:.env`) maskelenmez.
+    `MASK_MAX` aşılırsa maskesiz koşmak yerine OSError (koşu "error" olur)."""
+    i = argv.index("--")
+    files, dirs = forbidden_mounts(cwd, (home, argv[i + 1]))
+    if len(files) + len(dirs) > MASK_MAX:
+        raise OSError(f"agy kafesi: {len(files) + len(dirs)} yasak yol var, sınır {MASK_MAX}; maskesiz başlatılmadı")
+    masks: List[str] = []
+    for f in files:
+        masks += ["--ro-bind", "/dev/null", f]
+    for d in dirs:
+        masks += ["--tmpfs", d, "--remount-ro", d]
+    return argv[:i] + masks + argv[i:]
 
 
 def agy_argv(binary: str, model: str, prompt: str, provider: Any) -> List[str]:
@@ -1120,6 +1180,10 @@ def _execute(job: _Job, paths: Any, cfg: Any, project: str, target: rv.ReviewTar
     outp, errp, rcp = stream_paths(path)
     offsets = {"out": 0, "err": 0}
     try:
+        if target.mode == "agy" and adopt is None and not job.jail_home:
+            live.system("UYARI: agy bwrap kafesi yok (bwrap kurulu değil ya da ayar kapalı): yasak yollar maskelenmedi, "
+                        "tek koruma istem metni + çıktı maskelemesi")
+            sw.log_event("review_agy_unmasked", paths=paths, project=project, model=target.model)
         if adopt is not None:
             proc = adopt
             offsets = {"out": os.path.getsize(outp) if os.path.exists(outp) else 0,
@@ -1130,6 +1194,8 @@ def _execute(job: _Job, paths: Any, cfg: Any, project: str, target: rv.ReviewTar
             live.system(f"sahiplenildi (servis yeniden başladı): {project} {target.mode}/{target.slug}, pid {proc.pid}")
         else:
             try:
+                if job.jail_home:      # burada (iş parçacığında): büyük depoda tarama saniyeler sürebilir, çağıranı bekletmesin
+                    argv = mask_jail(argv, job.jail_home, cwd)
                 if detached:
                     for fp in (outp, errp, rcp):
                         if os.path.lexists(fp):
@@ -1514,6 +1580,7 @@ def run_job(paths: Any, cfg: Any, project: str, cwd: str, target: rv.ReviewTarge
             cwd = rdrv.cwd()
         prompt = rv.build_review_prompt(project, cwd, lang, target.lens)
         env_extra: Dict[str, str] = {}
+        jail_home = ""
         if rdrv is not None:
             # UZAK koşu (TBD#117 ek 3 c): uzak host'ta normal ucli oturumu; yerel süreç, anahtar, taslak dosyası YOK
             eff = str(target.effort or getattr(cfg, "review_evren_effort", "medium") or "medium")
@@ -1633,6 +1700,7 @@ def run_job(paths: Any, cfg: Any, project: str, cwd: str, target: rv.ReviewTarge
                 bwrap = shutil.which("bwrap") if getattr(cfg, "review_agy_jail", True) else None
                 if bwrap:    # salt-okunur dosya sistemi kafesi: izin sorusu yok, yazma imkansız (yoksa izin listesi yolu)
                     argv = bwrap_jail(argv, home, bwrap)
+                    jail_home = home
                 if agy_log_dir == AGY_LOG_DIR:
                     agy_log_dir = os.path.join(home, ".gemini", "antigravity-cli", "log")
         else:
@@ -1644,6 +1712,7 @@ def run_job(paths: Any, cfg: Any, project: str, cwd: str, target: rv.ReviewTarge
         job.manual = manual
         job.prompt = prompt
         job.locked = locked
+        job.jail_home = jail_home
         with _JOBS_LOCK:
             _JOBS[key] = job
         path = rv.review_path(p.reviews, project, target, t0, rv.effort_for(cfg, target.mode, target))
@@ -2973,7 +3042,8 @@ def verify_argv(cfg: Any, cwd: str, prompt: str, *, api_key: Optional[str] = Non
             env.update(HOME=home, TMPDIR=os.path.join(home, "tmp"), **agy_shared_env())
             bwrap = shutil.which("bwrap") if getattr(cfg, "review_agy_jail", True) else None
             if bwrap:
-                argv = bwrap_jail(argv, home, bwrap)
+                return mask_jail(bwrap_jail(argv, home, bwrap), home, cwd), env
+        sw.log_event("review_agy_unmasked", paths=sw.paths_for(cfg.sid), project=cwd, model=model)    # kafes yok: yasak yollar açık
         return argv, env
     return claude_argv(resolved_binary("claude"), model, str(getattr(cfg, "review_claude_effort", "") or "low"), prompt), env
 

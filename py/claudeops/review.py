@@ -5,6 +5,7 @@
 Havuz `projects.json`'a YAZILMAZ (aynı adın iki kimlikte olması `ownership_index`te projeyi kimseye vermez): ayrı
 `review_pool.json`. Çift = (proje, mod, alt model); anahtar `"<proje>|<mode>/<slug>"`."""
 from __future__ import annotations
+import fnmatch
 import hashlib
 import json
 import math
@@ -134,6 +135,12 @@ FINDING_STATES = ("new", "verify_sent", "verified", "refuted", "unclear", "appro
 
 # Reviewer'a GÖSTERİLMEYECEK yollar (istemde yasak olarak sayılır; parola/anahtar içerebilir).
 FORBIDDEN_PATHS = ("CLAUDE.md", ".env*", "*token*", "*credential*", "*.pem", "settings*.json")
+_FORBIDDEN_RE = re.compile("|".join(f"(?:{fnmatch.translate(p)})" for p in FORBIDDEN_PATHS))
+
+
+def is_forbidden_name(name: str) -> bool:
+    """Tek yol parçası (dosya ya da dizin adı) `FORBIDDEN_PATHS` desenlerinden birine uyuyor mu (büyük/küçük harf duyarlı)."""
+    return _FORBIDDEN_RE.match(name) is not None
 
 
 # ── hedefler ──────────────────────────────────────────────────────────────────
@@ -711,8 +718,8 @@ def redact_secrets(text: str, learned: Sequence[str] = ()) -> str:
 # Yalnız salt-okunur komutlar. Deneyle (2026-10-24): `command(ls)` `ls -la`yı kabul eder; `a && rm x`, `a; rm x`, `$(rm x)`,
 # `> dosya` YÖNLENDİRMESİ reddedilir (komut bütün olarak ayrıştırılır). BİLEREK YOK: rg (--pre komut çalıştırır),
 # git log/diff/show (--output dosya yazar), find (-exec/-delete), sed/awk/xargs/sh/python (cat gereksiz: head/tail var).
-# Liste YAZMAYI engeller, okumayı değil: head/tail/grep `FORBIDDEN_PATHS` dosyalarını da okuyabilir. agy'de o yolların koruması
-# istem metni + rapor/günlük maskelemesidir (`redact_secrets`), araç düzeyinde ret yoktur.
+# Liste YAZMAYI engeller, okumayı değil: head/tail/grep `FORBIDDEN_PATHS` dosyalarını da okuyabilir. Kafes (bwrap) varken o yollar
+# maskelenir (`web_review.mask_jail`); bwrap yoksa ya da `review_agy_jail` kapalıysa tek koruma istem metni + `redact_secrets`tir.
 AGY_ALLOW_DEFAULT = ("ls", "grep", "head", "tail", "wc")
 
 
