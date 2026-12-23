@@ -12,8 +12,10 @@ use crate::todofs::TodoFs;
 use crate::views::{local_views, LocalFacts};
 use crate::worldx;
 use cops_steward_core::compose::{compose_tick, ComposeCallbacks, ComposeInput};
+use cops_steward_core::types::{SessionView, World};
 use indexmap::IndexMap;
 use serde_json::{json, Value};
+use std::collections::{BTreeSet, HashMap};
 
 /// Okuma kaynakları (G/Ç). Gerçek uygulama dilim 3'te (`/api/status` + `cops-procscan`); testler sahte verir.
 pub trait Sources {
@@ -39,6 +41,15 @@ pub trait Sources {
         _fresh: &std::collections::BTreeSet<String>,
         _now: f64,
     ) -> Option<Vec<cops_steward_core::types::SessionView>> {
+        None
+    }
+    /// `find_sessions(measure_cpu=False)`: çalışan YEREL oturumlar (ad -> pid). `Err` = taranamadı ya da kaynak bağlı değil
+    /// ("oturum yok" sayılmaz).
+    fn local_pids(&mut self) -> Result<HashMap<String, i64>, String> {
+        Err("yerel oturum taraması bağlı değil".into())
+    }
+    /// Arka plan kabuğu tespiti için süreç ağacı.
+    fn proc_tree(&mut self) -> Option<Box<dyn crate::tickside::ProcTree>> {
         None
     }
     /// py `_idle_confirmed_of(now)(name)`: elle açılmış oturumu benimsemeden önceki SIKI boşta doğrulaması. Bilinmeyen = `false`.
@@ -89,6 +100,36 @@ impl Gap {
 fn to_text<T: serde::Serialize>(v: &T) -> String {
     serde_json::to_string(v)
         .unwrap_or_else(|e| json!({"serialize_error": e.to_string()}).to_string())
+}
+
+/// py `_collect_views` sonucu ve tick'in aynı okumadan kullandığı ham girdiler.
+pub struct ViewSet {
+    pub rows: Vec<Doc>,
+    pub host_status: Option<Vec<Doc>>,
+    pub fresh: BTreeSet<String>,
+    pub views: Vec<SessionView>,
+}
+
+/// py `_collect_views(cfg)`: yerel satırlar + süreç olguları, sonra uzak projelerin taze host'lardaki satırları.
+pub fn collect_views(src: &mut dyn Sources, world: &World, now: f64) -> Result<ViewSet, String> {
+    let rows = src.status_rows()?;
+    let host_status = src.host_status();
+    let facts = src.local_facts(&rows);
+    let mut views = local_views(&rows, &facts, world);
+    let wanted: BTreeSet<String> = world.hosts.values().cloned().collect();
+    let fresh = remote::fresh_hosts(host_status.as_deref().unwrap_or(&[]), &wanted);
+    if host_status.is_some() {
+        match src.remote_enriched(&rows, world, &fresh, now) {
+            Some(v) => views.extend(v),
+            None => views.extend(remote::remote_views(&rows, world, &fresh, now)),
+        }
+    }
+    Ok(ViewSet {
+        rows,
+        host_status,
+        fresh,
+        views,
+    })
 }
 
 /// Bir gölge tick. Hata (okunamayan belge, zincir hatası) satırın `error` alanına yazılır; panik yok.
@@ -164,23 +205,17 @@ pub fn shadow_tick_prep(
         let mut state = reader.state(sid)?;
         let mut base_world = reader.world(sid, &cfg, &index, &state, starts_left);
         let world = &base_world;
-        let rows = src.status_rows()?;
-        let host_status = src.host_status();
+        let ViewSet {
+            rows,
+            host_status,
+            fresh,
+            views,
+        } = collect_views(src, world, now)?;
         if !world.hosts.is_empty() && host_status.is_none() {
             gaps.insert(0, Gap::RemoteViews);
         }
-        let facts = src.local_facts(&rows);
         if !src.facts_wired() {
             gaps.push(Gap::LocalFacts);
-        }
-        let mut views = local_views(&rows, &facts, world);
-        let wanted: std::collections::BTreeSet<String> = world.hosts.values().cloned().collect();
-        let fresh = remote::fresh_hosts(host_status.as_deref().unwrap_or(&[]), &wanted);
-        if host_status.is_some() {
-            match src.remote_enriched(&rows, world, &fresh, now) {
-                Some(v) => views.extend(v),
-                None => views.extend(remote::remote_views(&rows, world, &fresh, now)),
-            }
         }
         // py: `_cwd_resolver()`: uzak proje yerel klasör YOK; sonra filo (`roster.tsv`+`models.tsv`), sonra instance kaydı.
         // Filo anlık görüntüsü tick başına BİR kez (`callers::CwdResolver`, Python gerçek işleviyle parite). `/api/status`
@@ -369,6 +404,12 @@ impl<S: Sources> Sources for WithEnricher<S> {
         now: f64,
     ) -> Option<Vec<cops_steward_core::types::SessionView>> {
         Some(self.enricher.views(rows, world, fresh, now))
+    }
+    fn local_pids(&mut self) -> Result<HashMap<String, i64>, String> {
+        self.inner.local_pids()
+    }
+    fn proc_tree(&mut self) -> Option<Box<dyn crate::tickside::ProcTree>> {
+        self.inner.proc_tree()
     }
     fn idle_confirmed(&self, name: &str, now: f64) -> bool {
         self.inner.idle_confirmed(name, now)

@@ -109,6 +109,10 @@ pub trait Effects {
     fn remote_tick_end(&mut self, _now: f64) {}
     /// `_persist_retry_step(sid)`: sahip cevabının kuyrukta bekleyen uzak yazımından vadesi gelmiş bir maddeyi dener.
     fn persist_retry_step(&mut self) {}
+    /// Kontrollü kapatmanın yerel devir/durdurma kapıları bağlı mı (`shutdown_tick` yalnız o zaman koşar).
+    fn shutdown_bound(&self) -> bool {
+        false
+    }
     /// `_target(name, "engine", ...)` kapısı: `Some(sonuç)` = reddedildi.
     fn target_denied(&mut self, name: &str, kind: &str) -> Option<Value>;
 }

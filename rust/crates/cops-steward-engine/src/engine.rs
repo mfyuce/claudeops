@@ -177,8 +177,11 @@ pub fn lock_held_by_other(root: &Path) -> bool {
 /// Devirden sonra Python hiçbir şey yapmaz; açık günlüğü ve `persist_retry` kuyruğunu canlı tick kendisi boşaltır, tick kapısı
 /// [`tick_gate`]tir (R1-02: aynı denetim her tick'te uygulanınca motor kalıcı olarak duruyordu).
 pub fn precheck(reader: &Reader, sid: &str) -> Result<(), String> {
-    tick_gate(reader, sid)?;
     let state = reader.state(sid)?;
+    if crate::tickside::running_shutdown(&state).is_some() {
+        return Err("süren kontrollü kapatma var (state.shutdown)".into());
+    }
+    tick_gate(reader, sid, false)?;
     let nonempty = |k: &str| match state.get(k) {
         Some(Value::Object(m)) => !m.is_empty(),
         Some(Value::Array(a)) => !a.is_empty(),
@@ -203,8 +206,10 @@ fn writes_served() -> Result<(), String> {
     }
 }
 
-/// Motorun her tick'inde geçerli kapı: Rust'ta karşılığı olmayan durumda (süren kapatma, `ask_gate`) eylem uygulanmaz.
-pub fn tick_gate(reader: &Reader, sid: &str) -> Result<(), String> {
+/// Motorun her tick'inde geçerli kapı: Rust'ta karşılığı olmayan durumda (`ask_gate`, ilerletilemeyen kapatma) eylem uygulanmaz.
+/// `shutdown_bound`: bu süreç kapatmayı ilerletebiliyor (`Effects::shutdown_bound`). Yeniden açılmış kimlikte (`steward up`) kapatma
+/// yalnız iptal edileceği için kapı gerekmez.
+pub fn tick_gate(reader: &Reader, sid: &str, shutdown_bound: bool) -> Result<(), String> {
     let settings = reader.settings()?;
     if !reader.sids(&settings).iter().any(|s| s == sid) {
         return Err(format!(
@@ -212,16 +217,20 @@ pub fn tick_gate(reader: &Reader, sid: &str) -> Result<(), String> {
         ));
     }
     let state = reader.state(sid)?;
-    if let Some(sd) = state.get("shutdown").and_then(Value::as_object) {
-        if sd
-            .get("done")
-            .map(|d| d.as_f64().unwrap_or(0.0) == 0.0)
-            .unwrap_or(true)
-        {
-            return Err("süren kontrollü kapatma var (state.shutdown)".into());
+    let cfg = reader.config(&settings, sid)?;
+    if let Some(sd) =
+        crate::tickside::running_shutdown(&state).filter(|sd| !crate::tickside::reopened(&cfg, sd))
+    {
+        if !shutdown_bound {
+            return Err(
+                "süren kontrollü kapatma var (state.shutdown), oturum kapıları bağlı değil (--wire-sess)"
+                    .into(),
+            );
+        }
+        if let Some(why) = crate::tickside::shutdown_unsupported(sd, &reader.projects(sid)?) {
+            return Err(why);
         }
     }
-    let cfg = reader.config(&settings, sid)?;
     let cfg_v = serde_json::to_value(&cfg).unwrap_or(Value::Null);
     if cfg_v
         .get("ask_gate")

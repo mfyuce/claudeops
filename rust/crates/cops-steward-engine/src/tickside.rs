@@ -7,7 +7,7 @@
 //! [`ProcTree`] arkasında (gerçek: [`ProcFsTree`] = `cops-procscan::ProcFs`, yalnız bu kullanıcının süreçleri; testte sahte).
 //! Bilinçli farklar: kimlik başına bellek kilidi (`ctx.lock`) ve `python_gate` çağıranda; durum yazımı Python'un tek kilit
 //! bölgesi yerine `commit_plan` (karşılaştır-ve-yaz) ile yapılır, planlamadan sonra state başkasınca değişirse hiçbir şey yazılmaz
-//! ve `{"ok": false}` döner. Anahtar KAPALI: canlı bağ yok.
+//! ve `{"ok": false}` döner. Döngü bağı `sidebind.rs` (dilim 76; yalnız `--apply`).
 use crate::gate::{project_for_session, GateEnv};
 use crate::storewrite::StoreWriter;
 use crate::tickpost::{remember, transient_of, JOURNAL_KINDS};
@@ -434,6 +434,52 @@ pub fn quota_skip_waiting(store: &StoreWriter, v: &SessionView, now: f64) {
     store.log("quota_stop_skipped_waiting", f, now);
 }
 
+/// `state.shutdown` SÜREN bir kapatma ise kaydı (py `sd0 and not sd0.get("done")`). Sözlük olmayan değer burada "yok"tur;
+/// [`shutdown_tick`] onu hata sayar.
+pub fn running_shutdown(state: &Doc) -> Option<&Doc> {
+    state
+        .get("shutdown")
+        .and_then(Value::as_object)
+        .filter(|sd| !sd.is_empty() && !sd.get("done").is_some_and(pyc::truthy))
+}
+
+/// Tam kapatma başlayınca döngü kapatılmıştı; kimlik yeniden açıksa (`steward up`) kapatma İPTAL edilir (kısmi kapatmada döngü
+/// zaten açık kalır).
+pub fn reopened(cfg: &Config, sd: &Doc) -> bool {
+    cfg.enabled && !sd.get("only").is_some_and(pyc::truthy)
+}
+
+/// İptal yazımı (oturuma dokunmaz).
+pub fn cancel_shutdown(c: &SideCtx<'_>, sd: &Doc) -> Result<(), String> {
+    let mut cancelled = sd.clone();
+    cancelled.insert("done".into(), Value::from(c.now));
+    cancelled.insert("cancelled".into(), Value::Bool(true));
+    c.store.edit_state(|st| {
+        st.insert("shutdown".into(), Value::Object(cancelled));
+    })?;
+    c.store.log("shutdown_cancelled", vec![], c.now);
+    Ok(())
+}
+
+/// Kapatmanın kapsamında uzak host'lu proje varsa nedeni: uzak devir/durdurma Rust'ta bağlı değil (`apply`: `unbound: remote
+/// session action`), adım üç denemede `ho_failed` olur ve oturum açık kalırdı.
+pub fn shutdown_unsupported(sd: &Doc, projects: &IndexMap<String, Project>) -> Option<String> {
+    let only: HashSet<String> = sd
+        .get("only")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(pyc::str_of)
+        .collect();
+    projects
+        .values()
+        .any(|p| !p.host.is_empty() && (only.is_empty() || only.contains(&p.name)))
+        .then(|| {
+            "süren kapatma (state.shutdown) uzak host'lu proje içeriyor: uzak devir/durdurma Rust'ta bağlı değil"
+                .to_string()
+        })
+}
+
 /// `shutdown_tick` ek girdileri.
 pub struct ShutdownIn<'a> {
     pub views: &'a [SessionView],
@@ -469,15 +515,8 @@ pub fn shutdown_tick(
     if sd0.get("done").is_some_and(pyc::truthy) {
         return Ok(None);
     }
-    // kapatma başlayınca döngü kapatılmıştı; yeniden açılmışsa (`steward up`) kapatma İPTAL (kısmi kapatmada döngü zaten açık kalır)
-    if c.cfg.enabled && !sd0.get("only").is_some_and(pyc::truthy) {
-        let mut cancelled = sd0.clone();
-        cancelled.insert("done".into(), Value::from(now));
-        cancelled.insert("cancelled".into(), Value::Bool(true));
-        store.edit_state(|st| {
-            st.insert("shutdown".into(), Value::Object(cancelled));
-        })?;
-        store.log("shutdown_cancelled", vec![], now);
+    if reopened(c.cfg, &sd0) {
+        cancel_shutdown(c, &sd0)?;
         return Ok(None);
     }
     let projects = reader.projects(&sid)?;

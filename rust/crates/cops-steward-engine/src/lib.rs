@@ -61,6 +61,7 @@ pub mod remotesess;
 pub mod sendfx;
 pub mod shadow;
 pub mod shadowdb;
+pub mod sidebind;
 pub mod statusfile;
 pub mod storewrite;
 pub mod tickloop;

@@ -257,15 +257,16 @@ fn open_journal_and_persist_queue_are_drained_by_the_engine() {
     assert!(log.contains("action_replayed"));
 }
 
-/// Tick reddi (Rust'ta karşılığı olmayan süren kapatma) sessiz kalmaz: günlüğe bir kez, sahibe 3. ardışık tick'te bir kez.
+/// Tick reddi (oturum kapıları bağsızken süren kapatma) sessiz kalmaz: günlüğe bir kez, sahibe 3. ardışık tick'te bir kez.
 #[test]
 fn refused_tick_is_logged_once_and_notified_once() {
     let tmp = tempfile::tempdir().unwrap();
     let d = tmp.path();
     let (reader, db, owner) = owned_setup(d);
+    // kısmi kapatma: tam kapatma açık kimlikte iptal edilirdi
     write(
         &d.join("steward/state.json"),
-        &json!({"shutdown": {"started": 1.0}}),
+        &json!({"shutdown": {"started": 1.0, "only": ["alfa"]}}),
     );
     let sent = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
     for i in 0..5 {

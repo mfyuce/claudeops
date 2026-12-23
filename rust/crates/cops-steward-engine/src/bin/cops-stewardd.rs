@@ -11,6 +11,8 @@
 //!
 //! Karşılaştırma (C8b kabulü): `cops-stewardd compare --state-dir DIR [--db PATH] [--sid ID]... [--hours N] [--pay SN]`:
 //! kimlik başına bir JSON rapor satırı (`compare.rs`). Python günlüğü (`log.jsonl.1` + `log.jsonl`) yalnız OKUNUR.
+use cops_procscan::{find_sessions, CpuMode};
+use cops_steward_engine::apply::Effects;
 use cops_steward_engine::compare;
 use cops_steward_engine::engine::{self, Owner};
 use cops_steward_engine::httpface;
@@ -21,18 +23,23 @@ use cops_steward_engine::realports_get::{self, GetEnv, RuntimeBook};
 use cops_steward_engine::realports_post::{PostFace, RealPosts};
 use cops_steward_engine::shadow::Sources;
 use cops_steward_engine::shadowdb::ShadowDb;
+use cops_steward_engine::sidebind;
 use cops_steward_engine::statusfile;
 use cops_steward_engine::tickloop::live_tick;
+use cops_steward_engine::tickside::{ProcFsTree, ProcTree};
 use cops_steward_engine::views::LocalFacts;
 use indexmap::IndexMap;
 use serde_json::Value;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// En kısa tur aralığı (Python `tick_seconds` alt sınırı).
 const MIN_INTERVAL: u64 = 15;
+/// py `JOBS_FAST_TICK_SECONDS`: iki tur arasındaki hızlı adımın aralığı.
+const JOBS_FAST_TICK: Duration = Duration::from_secs(4);
 
 struct FileStatus {
     path: PathBuf,
@@ -58,6 +65,21 @@ impl Sources for FileStatus {
     }
     fn facts_wired(&self) -> bool {
         self.live.is_some()
+    }
+    fn local_pids(&mut self) -> Result<HashMap<String, i64>, String> {
+        let live = self.live.as_ref().ok_or("--live-facts yok")?;
+        let s = find_sessions(live.scan_config(), CpuMode::Skip);
+        if s.diag.proc_root_error.is_some() || s.diag.sessions_dir_error.is_some() {
+            return Err("yerel oturumlar taranamadı".into());
+        }
+        Ok(s.sessions
+            .into_iter()
+            .map(|x| (x.name, i64::from(x.pid)))
+            .collect())
+    }
+    fn proc_tree(&mut self) -> Option<Box<dyn ProcTree>> {
+        let live = self.live.as_ref()?;
+        Some(Box::new(ProcFsTree::from_procscan(live.scan_config())))
     }
     fn idle_confirmed(&self, name: &str, now: f64) -> bool {
         self.live
@@ -291,13 +313,7 @@ fn gate_for(
         cops_steward_engine::remote::fresh_hosts(&hosts, &known)
             .into_iter()
             .collect();
-    let blueprints = cops_state::instances::Instances::new(&cops_state::StateDocs::new(
-        cops_state::StateDir::at(reader.state_root()),
-    ))
-    .load()
-    .into_iter()
-    .filter_map(|(n, j)| Some((n, j.get("blueprint")?.as_str()?.to_string())))
-    .collect();
+    let blueprints = sidebind::blueprints(reader);
     Some(cops_steward_engine::gate::GateOwned {
         sid: sid.to_string(),
         cfg: cfg.clone(),
@@ -329,7 +345,81 @@ fn now() -> f64 {
         .unwrap_or(0.0)
 }
 
-/// Bir tur: kimlikler SIRAYLA (Python `tick_round` gibi). Her satırın özeti stdout'a bir JSON satırı.
+/// `--apply` ise kimliğin uygulayıcısı.
+fn fx_for(args: &Args, reader: &Reader, sid: &str) -> Option<RealEffects> {
+    if !args.apply {
+        return None;
+    }
+    effects_for(
+        reader,
+        &args.state_dir,
+        sid,
+        args.live_facts,
+        &args.status_file,
+        statusfile::max_age(args.interval),
+    )
+}
+
+fn round_sids(args: &Args, reader: &Reader) -> Result<Vec<String>, String> {
+    if args.sids.is_empty() {
+        reader.settings().map(|s| reader.sids(&s))
+    } else {
+        Ok(args.sids.clone())
+    }
+}
+
+/// py `_kick_delivery`in ara tick'i: iletilecek iş var, zamanlı tick beklenmez. Amaç yalnız teslim: makine geneli başlatma bütçesi zamanlı
+/// turundur (`starts_left=0`). Yinelemeli ara tick yok.
+fn kick_tick(
+    args: &Args,
+    reader: &Reader,
+    db: &ShadowDb,
+    src: &mut FileStatus,
+    owner: &Owner,
+    book: &RuntimeBook,
+    sid: &str,
+) {
+    let mut fx = fx_for(args, reader, sid);
+    let (row, rep) = cops_steward_engine::realports_brain::with_tick_lock(sid, || {
+        live_tick(
+            reader,
+            db,
+            src,
+            owner,
+            sid,
+            now(),
+            Some(0),
+            args.apply,
+            fx.as_mut().map(|f| f as &mut dyn Effects),
+        )
+    });
+    book.note("jobs", &row, &rep);
+    println!(
+        "{}",
+        serde_json::json!({"sid": rep.sid, "tick": rep.state, "trigger": "jobs", "results": rep.results})
+    );
+}
+
+/// İki tur arasındaki hızlı adım (`--apply`): kilidi tutulan kimliklerde uzak cevap yazımı, iş yoklaması, gerekirse ara tick.
+fn fast_round(
+    args: &Args,
+    reader: &Reader,
+    db: &ShadowDb,
+    src: &mut FileStatus,
+    owner: &Owner,
+    book: &RuntimeBook,
+) {
+    for sid in round_sids(args, reader).unwrap_or_default() {
+        let kick = sidebind::jobs_fast_step(reader, owner, &sid, now(), &mut |s| {
+            fx_for(args, reader, s).map(|f| Box::new(f) as Box<dyn Effects>)
+        });
+        if kick {
+            kick_tick(args, reader, db, src, owner, book, &sid);
+        }
+    }
+}
+
+/// Bir tur: kimlikler SIRAYLA (Python `tick_round` gibi), sonra süren kapatmalar ve pasif tarama (`sidebind`). Her satırın özeti stdout'a bir JSON satırı.
 fn round(
     args: &Args,
     reader: &Reader,
@@ -338,18 +428,16 @@ fn round(
     owner: &mut Option<Owner>,
     book: &RuntimeBook,
 ) -> bool {
-    let sids = if args.sids.is_empty() {
-        match reader.settings() {
-            Ok(s) => reader.sids(&s),
-            Err(e) => {
-                eprintln!("cops-stewardd: {e}");
-                return false;
-            }
+    let sids = match round_sids(args, reader) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("cops-stewardd: {e}");
+            return false;
         }
-    } else {
-        args.sids.clone()
     };
     let mut ok = true;
+    // tick kapısından geçen kimlikler (`sidebind` koşulu) ve kapalı kimlikler
+    let (mut ready, mut disabled): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
     if let Some(o) = owner.as_mut() {
         for e in o.sync(reader, db, &sids, now()) {
             println!("{e}");
@@ -364,18 +452,14 @@ fn round(
         .ok()
         .map(|c| c.max_starts_total.max(0));
     for sid in sids {
-        let mut fx = if args.apply {
-            effects_for(
-                reader,
-                &args.state_dir,
-                &sid,
-                args.live_facts,
-                &args.status_file,
-                statusfile::max_age(args.interval),
-            )
-        } else {
-            None
-        };
+        let enabled = reader
+            .settings()
+            .and_then(|s| reader.config(&s, &sid))
+            .map(|c| c.enabled);
+        if enabled == Ok(false) {
+            disabled.push(sid.clone());
+        }
+        let mut fx = fx_for(args, reader, &sid);
         let (row, rep) = match owner.as_ref() {
             Some(o) => cops_steward_engine::realports_brain::with_tick_lock(&sid, || {
                 live_tick(
@@ -387,8 +471,7 @@ fn round(
                     now(),
                     left,
                     args.apply,
-                    fx.as_mut()
-                        .map(|f| f as &mut dyn cops_steward_engine::apply::Effects),
+                    fx.as_mut().map(|f| f as &mut dyn Effects),
                 )
             }),
             None => {
@@ -417,40 +500,12 @@ fn round(
                 serde_json::json!({"sid": rep.sid, "tick": rep.state, "forced_observe": rep.forced_observe, "results": rep.results})
             );
         }
+        if matches!(rep.state.as_str(), "applied" | "shadow") {
+            ready.push(sid.clone());
+        }
         if rep.kick {
-            // py `_kick_delivery`: iletilecek iş var, zamanlı tick'i beklemeden TEK ara tick (yinelemeli kick yok)
             if let Some(o) = owner.as_ref() {
-                let mut fx2 = if args.apply {
-                    effects_for(
-                        reader,
-                        &args.state_dir,
-                        &sid,
-                        args.live_facts,
-                        &args.status_file,
-                        statusfile::max_age(args.interval),
-                    )
-                } else {
-                    None
-                };
-                let (r2, rep2) = cops_steward_engine::realports_brain::with_tick_lock(&sid, || {
-                    live_tick(
-                        reader,
-                        db,
-                        src,
-                        o,
-                        &sid,
-                        now(),
-                        Some(0), // py: amaç yalnız teslim; makine geneli başlatma bütçesi zamanlı turun
-                        args.apply,
-                        fx2.as_mut()
-                            .map(|f| f as &mut dyn cops_steward_engine::apply::Effects),
-                    )
-                });
-                book.note("jobs", &r2, &rep2);
-                println!(
-                    "{}",
-                    serde_json::json!({"sid": rep2.sid, "tick": rep2.state, "trigger": "jobs", "results": rep2.results})
-                );
+                kick_tick(args, reader, db, src, o, book, &sid);
             }
         }
         if let Some(l) = left.as_mut() {
@@ -488,6 +543,16 @@ fn round(
         if let Err(e) = db.insert(&row) {
             eprintln!("cops-stewardd: shadow db: {e}");
             ok = false;
+        }
+    }
+    if let Some(o) = owner.as_ref().filter(|_| args.apply) {
+        let mut fx_of = |s: &str| fx_for(args, reader, s).map(|f| Box::new(f) as Box<dyn Effects>);
+        for (sid, r) in sidebind::shutdown_round(reader, db, src, o, &ready, &now, &mut fx_of) {
+            println!("{}", serde_json::json!({"sid": sid, "shutdown": r}));
+        }
+        for (sid, r) in sidebind::passive_round(reader, src, o, &disabled, &ready, &now, &mut fx_of)
+        {
+            println!("{}", serde_json::json!({"sid": sid, "passive": r}));
         }
     }
     ok
@@ -731,7 +796,20 @@ fn main() -> ExitCode {
         }
         Some(secs) => loop {
             round(&args, &reader, &db, &mut src, &mut owner, &book);
-            std::thread::sleep(Duration::from_secs(secs));
+            let until = Instant::now() + Duration::from_secs(secs);
+            loop {
+                let left = until.saturating_duration_since(Instant::now());
+                if left.is_zero() {
+                    break;
+                }
+                std::thread::sleep(left.min(JOBS_FAST_TICK));
+                if let Some(o) = owner
+                    .as_ref()
+                    .filter(|_| args.apply && left > JOBS_FAST_TICK)
+                {
+                    fast_round(&args, &reader, &db, &mut src, o, &book);
+                }
+            }
         },
     }
 }
