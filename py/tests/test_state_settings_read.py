@@ -26,7 +26,7 @@ class SettingsReadFailures(_Tmp):
         super().setUp()
         self.path = os.path.join(self.d, "settings.json")
         self.patch(settings, "SETTINGS_JSON", self.path)
-        self.patch(settings, "_LOAD_CACHE", {"sig": None, "val": None})
+        self.patch(settings, "_LOAD_CACHE", {})
         self.patch(settings, "_LAST_BACKEND", {})
 
     def _write(self, raw: bytes):

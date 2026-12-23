@@ -22,6 +22,33 @@ class GuardDigitNames(unittest.TestCase):
             res = guard.guard_once(dry_run=True, spawn_delay=0)
         return res, sp
 
+    def test_failed_spawns_reach_error_and_exit_code(self):
+        """F8: açılamayan oturum `GuardResult.error`a yazılır; ret `refused:` olur; CLI listeyi yine basar, çıkış 1."""
+        import contextlib
+        import io
+        from claudeops.authz import SpawnRefused
+        from claudeops.commands import guard as cmd
+        roster = [RosterEntry(n, "/x", "m") for n in ("a", "b", "c")]
+
+        def spawn(name, **k):
+            if name == "a":
+                raise SpawnRefused("no_login", "x")
+            if name == "b":
+                raise RuntimeError("patladi")
+            return "new"
+        with mock.patch.object(guard, "find_sessions", return_value=[]), mock.patch.object(guard, "read_roster", return_value=roster), \
+                mock.patch.object(guard, "read_models", return_value={"a": "m", "b": "m", "c": "m"}), \
+                mock.patch.object(guard, "duplicates", return_value=[]), mock.patch.object(guard, "spawn_session", side_effect=spawn):
+            res = guard.guard_once(display=":0", spawn_delay=0)
+        self.assertEqual(res.spawned, [("a", "refused:no_login"), ("b", "error:patladi"), ("c", "new")])
+        self.assertEqual(res.error, "a: no_login: x")
+        out = io.StringIO()
+        with mock.patch.object(cmd, "guard_once", return_value=res), contextlib.redirect_stdout(out):
+            rc = cmd.run(SimpleNamespace(display=":0", dry_run=False, delay=0, no_lock=True))
+        self.assertEqual(rc, 1)
+        self.assertIn("c → new", out.getvalue())
+        self.assertIn("2 HATA: a, b", out.getvalue())
+
     def test_running_digit_named_entry_not_missing(self):
         res, _ = self._run(["ysf2", "hc"])
         self.assertEqual([e.name for e in res.missing], ["gone"])        # ysf2 çalışıyor: eksik DEĞİL

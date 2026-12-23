@@ -31,7 +31,7 @@ class _Settings(unittest.TestCase):
         self.addCleanup(self.reset)
 
     def reset(self):
-        settings._LOAD_CACHE.update(sig=None, val=None)
+        settings._LOAD_CACHE.clear()
         ucli_cost.invalidate()
         ucli_cost._HELD_IN.clear()
 

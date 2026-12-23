@@ -23,13 +23,13 @@ class DeepSettingsDocument(unittest.TestCase):
         patcher = mock.patch.object(st, "SETTINGS_JSON", self.p)
         patcher.start()
         self.addCleanup(patcher.stop)
-        st._LOAD_CACHE.update(sig=None, val=None)
-        self.addCleanup(st._LOAD_CACHE.update, sig=None, val=None)
+        st._LOAD_CACHE.clear()
+        self.addCleanup(st._LOAD_CACHE.clear)
 
     def _write(self, text: str):
         with open(self.p, "w", encoding="utf-8") as f:
             f.write(text)
-        st._LOAD_CACHE.update(sig=None, val=None)
+        st._LOAD_CACHE.clear()
 
     def _doc(self, deep: str) -> str:
         return '{"fleet_sort": "cwd", "stewards": {"x": ' + deep + '}}'

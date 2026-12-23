@@ -920,10 +920,17 @@ def _edit_project(name: str, new_name: str, new_cwd: str, new_model: str = "",
             warnings.append(_msg(lang, "edit_warn_orphans_history", cwd=old_cwd))
 
     with _roster_lock(ROSTER_TSV):      # iki TSV tek kritik bölgede (WEB-08)
+        # Yukarıdaki denetim kilitsizdi: arada başka kayıt/düzenleme `new_name`i almış ya da `name`i değiştirmiş olabilir (W5)
+        names = {r["name"] for r in _read_tsv_raw(ROSTER_TSV)}
+        if name not in names:
+            return _err(lang, "not_registered", name=name)
+        if new_name != name:
+            if new_name in names:
+                return _err(lang, "already_registered", name=new_name)
+            # roster'dan ÖNCE: burada hata (kilit meşgul, bozuk belge) olursa hiçbir şey değişmemiş olur
+            inst_mod.rename_blueprint(name, new_name)
         _replace_tsv_line(ROSTER_TSV, name, [new_name, new_cwd, chosen_model, chosen_cli])
         _replace_tsv_line(MODELS_TSV, name, [new_name, chosen_model])
-    if new_name != name:
-        inst_mod.rename_blueprint(name, new_name)
     return {"ok": True, "name": new_name, "warnings": warnings}
 
 
@@ -2707,6 +2714,15 @@ def _files_validate(name: str, paths: list, lang: str = "tr") -> dict:
     return {"ok": True, "valid": files_mod.validate_candidates(s, candidates)}
 
 
+# `files.py` hata kodu -> HTTP durumu: indirme, bilet, yükleme ve değiştirme uçlarının TEK eşlemesi. Listede olmayan 400.
+_FILES_ERR_STATUS = {"forbidden": 403, "is_root": 400, "not_found": 404, "bad_filename": 400, "exists": 409,
+                     "too_large": 413, "io_error": 500}
+
+
+def _files_err_status(code: str) -> int:
+    return _FILES_ERR_STATUS.get(code, 400)
+
+
 def _files_mutation_err(lang: str, name: str, target: str, result: dict) -> dict:
     """`delete_path`/`rename_path`/`make_folder`'ın dict-hata kodlarını
     (`files.py` katmanı) `files_<kod>` ERR şablonlarına çeviren TEK yer —
@@ -2714,8 +2730,7 @@ def _files_mutation_err(lang: str, name: str, target: str, result: dict) -> dict
     mesajındaki `{filename}` yer tutucusuna geçen isim (silinen/yeniden
     adlandırılan/oluşturulan şeyin adı)."""
     code = result["error"]
-    status = {"forbidden": 403, "is_root": 400, "not_found": 404,
-              "bad_filename": 400, "exists": 409, "io_error": 500}.get(code, 400)
+    status = _files_err_status(code)
     # "exists" için upload'ın files_exists'i DEĞİL — o "overwrite gönderin"
     # ipucu taşıyor, ama delete/rename/mkdir'de overwrite diye bir kavram
     # yok (mkdir'de anlamsız, rename'de ayrı bir isim seçmek gerekiyor).
@@ -4579,8 +4594,8 @@ def _instance_forget(name: str, lang: str = "tr") -> dict:
 # ince bir çeviri katmanı.
 #
 # v1 kapsamı BİLEREK dar: sadece `POST /v1/chat/completions` + `GET /v1/models`.
-# YOK (ve bugün gerekmiyor): `/v1/completions`, embeddings, streaming
-# (aşağıda açıkça REDDEDİLİYOR), uzak-host proxy'si (`web_hosts`), durmuş bir
+# YOK (ve bugün gerekmiyor): `/v1/completions`, embeddings, token-token
+# akış (`stream:true` kabul edilir: tam yanıt TEK SSE delta'sında döner), uzak-host proxy'si (`web_hosts`), durmuş bir
 # session'ı ilk istekte otomatik başlatma. Hepsi doğal birer devam adımı —
 # ilgili yerlerde tek tek not düşüldü.
 #
@@ -5058,8 +5073,15 @@ class _Handler(BaseHTTPRequestHandler):
     DRAIN_TIMEOUT = 5.0          # boşaltmanın TOPLAM süresi (kimliksiz istek thread tutamasın)
     _body_pending = 0            # bu isteğin soketten henüz okunmamış gövde baytı; -1 = uzunluk bilinmiyor
 
+    _response_started = False    # bu istekte yanıt satırı yazıldı mı (`send_response`)
+
+    def send_response(self, code, message=None):
+        self._response_started = True
+        super().send_response(code, message)
+
     def handle_one_request(self):
         self._body_pending = 0
+        self._response_started = False
         try:
             self._body_timeout = self.connection.gettimeout()
             self.connection.settimeout(self.HEADER_READ_TIMEOUT)
@@ -5495,16 +5517,13 @@ class _Handler(BaseHTTPRequestHandler):
             self._json(err, status=_files_resolve_status(err))
             return
         real, code = files_mod.resolve_download(s, fpath)
+        if not code:
+            body, code = files_mod.read_resolved(real, files_mod.MAX_DOWNLOAD_BYTES)
+            if code:
+                diag_log("files_download_read_failed", path=real, error=code)
         if code:
-            status = 403 if code == "forbidden" else 404
             limit_mb = files_mod.MAX_DOWNLOAD_BYTES / (1024 * 1024)
-            self._json(_err(lang, f"files_{code}", name=name, limit_mb=limit_mb), status=status)
-            return
-        try:
-            body = Path(real).read_bytes()
-        except OSError as e:
-            diag_log("files_download_read_failed", path=real, error=str(e))
-            self._json(_err(lang, "files_not_found", name=name), status=404)
+            self._json(_err(lang, f"files_{code}", name=name, limit_mb=limit_mb), status=_files_err_status(code))
             return
         ctype, _ = mimetypes.guess_type(real)
         ctype = ctype or "application/octet-stream"
@@ -5589,7 +5608,7 @@ class _Handler(BaseHTTPRequestHandler):
             real, code = files_mod.resolve_download(s, fpath)
             if code:
                 limit_mb = files_mod.MAX_DOWNLOAD_BYTES / (1024 * 1024)
-                self._json(_err(lang, f"files_{code}", name=name, limit_mb=limit_mb), status=403 if code == "forbidden" else 404)
+                self._json(_err(lang, f"files_{code}", name=name, limit_mb=limit_mb), status=_files_err_status(code))
                 return
         tk = read_ticket.issue(self.token, name, fpath, host)
         body = json.dumps({"ok": True, "url": f"/readfile/{tk}/{quote(os.path.basename(fpath), safe='')}",
@@ -5671,8 +5690,7 @@ class _Handler(BaseHTTPRequestHandler):
             return
         dest, code = files_mod.resolve_upload_target(s, dir_path, filename, overwrite=overwrite)
         if code:
-            status = 409 if code == "exists" else 400
-            self._json(_err(lang, f"files_{code}", name=name, filename=filename), status=status)
+            self._json(_err(lang, f"files_{code}", name=name, filename=filename), status=_files_err_status(code))
             return
         with self._body_timeout_ctx():
             werr = files_mod.write_upload(dest, self.rfile, length, _UPLOAD_CHUNK, overwrite=overwrite)
@@ -5696,6 +5714,22 @@ class _Handler(BaseHTTPRequestHandler):
         except Exception:
             pass
 
+    def _internal_error(self, event: str, e: Exception) -> None:
+        """Beklenmeyen sunucu hatası: 500 + günlükte hatanın yeri. Yanıt başlamışsa (akış/WS) ikinci yanıt yazılmaz,
+        yalnız bağlantı kapanır."""
+        tb = e.__traceback__
+        while tb is not None and tb.tb_next is not None:
+            tb = tb.tb_next
+        where = f"{os.path.basename(tb.tb_frame.f_code.co_filename)}:{tb.tb_lineno}" if tb is not None else ""
+        diag_log(event, path=urlparse(self.path).path, where=where, error=f"{type(e).__name__}: {e}"[:200])
+        self.close_connection = True
+        if self._response_started:
+            return
+        try:
+            self._json({"ok": False, "error": "internal error"}, status=500)
+        except Exception:
+            pass
+
     def do_GET(self):
         from .. import authz as _az
         try:
@@ -5704,6 +5738,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._spawn_refused(e)
         except LockError as e:
             self._lock_busy("get_lock_busy", e)
+        except (TypeError, ValueError, AttributeError, KeyError) as e:
+            self._internal_error("get_internal_error", e)
         finally:
             _az.bind_principal(None)        # keep-alive: kimlik sonraki isteğe/iş parçacığına sızmasın
 
@@ -5799,6 +5835,7 @@ class _Handler(BaseHTTPRequestHandler):
             # docstring'inde detay). _status_payload burada geçiliyor ki
             # web_ws.py web.py'nin business logic'ine geri-import ETMESİN
             # (plan: "diff additive kalsın").
+            self._response_started = True      # soket WS: HTTP hata yanıtı yazılmaz
             web_ws.handle_ws(self, _status_payload)
             return
         elif path == "/api/audio/state":
@@ -5818,6 +5855,7 @@ class _Handler(BaseHTTPRequestHandler):
             # burada Python WS framing'e hiç dokunmuyor, sadece raw byte
             # proxy'liyor (bkz. `_proxy_desktop_ws` docstring'i). Aynı sebep:
             # kendi response'unu (101/hata) doğrudan yazıyor.
+            self._response_started = True      # soket WS: HTTP hata yanıtı yazılmaz
             _proxy_desktop_ws(self)
             return
         elif path == "/ws/term":
@@ -5848,6 +5886,7 @@ class _Handler(BaseHTTPRequestHandler):
             interval = web_ws.parse_term_interval((qs.get("interval") or [""])[0])
             # `viewport=1`: mirror görüntüleyici yalnız görünür ekranı ister (tek tmux süreci, `urls`/`paths` boş).
             viewport = (qs.get("viewport") or [""])[0] == "1"
+            self._response_started = True      # soket WS: HTTP hata yanıtı yazılmaz
             web_ws.handle_ws_term(self, _term_fetch_fn(host, name, lang, lite, interval=interval, viewport=viewport),
                                   poll_seconds=_term_loop_seconds(host, interval), name=name)
             return
@@ -6226,7 +6265,9 @@ class _Handler(BaseHTTPRequestHandler):
             self._spawn_refused(e)
         except LockError as e:
             self._lock_busy("post_lock_busy", e)
-        except (TypeError, ValueError, AttributeError, KeyError) as e:
+        except KeyError as e:       # gövde alanları `.get` ile okunur: KeyError istemcinin değil sunucunun hatası (W7)
+            self._internal_error("post_internal_error", e)
+        except (TypeError, ValueError, AttributeError) as e:
             # review R-13: tip doğrulaması olmayan gövde alanı yakalanmamış istisnayla bağlantıyı düşürmesin
             diag_log("post_bad_body", path=urlparse(self.path).path, error=f"{type(e).__name__}: {e}"[:200])
             self.close_connection = True

@@ -15,7 +15,7 @@ class Cache(unittest.TestCase):
         patcher = mock.patch.object(st, "SETTINGS_JSON", self.p)
         patcher.start()
         self.addCleanup(patcher.stop)
-        st._LOAD_CACHE.update(sig=None, val=None)
+        st._LOAD_CACHE.clear()
 
     def _write(self, d):
         tmp = self.p + ".t"
@@ -35,6 +35,20 @@ class Cache(unittest.TestCase):
         self.assertEqual(st.load_settings()["fleet_sort"], "cwd")
         self._write({"fleet_sort": "name"})
         self.assertEqual(st.load_settings()["fleet_sort"], "name")
+
+    def test_signature_and_value_are_stored_as_one_object(self):
+        """F6: imza ile değer ayrı atanırsa eşzamanlı okuyucu yeni imzayla eski değeri alabilirdi."""
+        writes = []
+
+        class Spy(dict):
+            def __setitem__(self, k, v):
+                writes.append((k, v))
+                super().__setitem__(k, v)
+        self._write({"fleet_sort": "cwd"})
+        with mock.patch.object(st, "_LOAD_CACHE", Spy()):
+            st.load_settings()
+        self.assertEqual(len(writes), 1)
+        self.assertEqual(writes[0][1][1]["fleet_sort"], "cwd")
 
     def test_callers_get_copies(self):
         self._write({"default_model": {"claude": "x"}})

@@ -486,8 +486,9 @@ def stop() -> dict:
             return {"ok": True, "already_stopped": True}
         proc, adopted_pid = _proc, _adopted_pid
         _proc, _port, _adopted_pid = None, None, None
-    _clear_pid_file()
-    _clear_token()
+        # Kilit İÇİNDE: bırakıldıktan sonra silinseydi araya giren start()'ın yeni token/pid dosyası yok olurdu (NP-4).
+        _clear_pid_file()
+        _clear_token()
     if proc is not None:
         if proc.poll() is not None:        # süreç zaten ölmüştü: "durduruldu" değil, açıkça bildir
             return {"ok": True, "already_stopped": True}

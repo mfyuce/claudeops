@@ -24,7 +24,7 @@ def run(args) -> int:
     def _run():
         result = guard_once(display=display, dry_run=args.dry_run, spawn_delay=args.delay)
 
-        if result.error:
+        if result.error and not result.spawned:     # tek tek açılış hataları aşağıda, listeyle birlikte raporlanır
             print(f"✗ {result.error}")
             return 1
 
@@ -41,9 +41,9 @@ def run(args) -> int:
         for name, kind in result.spawned:
             print(f"  {name} → {kind}")
 
-        # Spawn hatası `error:...` olarak listelenir; eskiden yine "N session spawn edildi" + çıkış 0 dönüyordu
+        # Spawn hatası `error:...`/`refused:...` olarak listelenir; eskiden yine "N session spawn edildi" + çıkış 0 dönüyordu
         # (cron/izleyici başarısızlığı göremiyordu; review 2026-11-04 E7/4A R-01).
-        failed = [n for n, kind in result.spawned if str(kind).startswith("error:")]
+        failed = [n for n, kind in result.spawned if str(kind).startswith(("error:", "refused:"))]
         ok = len(result.spawned) - len(failed)
         verb = "gösterildi (dry-run)" if args.dry_run else "spawn edildi"
         print(f"\n  {ok} session {verb}" + (f", {len(failed)} HATA: {', '.join(failed)}" if failed else ""))

@@ -20,7 +20,7 @@ class ByokMaskEcho(unittest.TestCase):
         p = mock.patch.object(settings, "SETTINGS_JSON", self.path)
         p.start()
         self.addCleanup(p.stop)
-        settings._LOAD_CACHE.update(sig=None, val=None)
+        settings._LOAD_CACHE.clear()
         with open(self.path, "w") as f:
             json.dump({"byok": {"claude": {"ANTHROPIC_API_KEY": "sk-test-gercek", "OTHER_KEY": "x"}}}, f)
 

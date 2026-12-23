@@ -53,6 +53,17 @@ class AdoptRevalidateTest(unittest.TestCase):
             self.assertEqual(rd.status(), {"running": False, "port": None})
         self.assertIsNone(rd.current_port())
 
+    def test_stop_clears_files_while_holding_the_lock(self):
+        """NP-4: temizlik kilit dışında kalsaydı araya giren start()'ın yeni token/pid dosyası silinirdi."""
+        self.write()
+        held = []
+        with mock.patch.object(rd, "_pid_alive", return_value=True), mock.patch.object(rd, "_is_screenshare", return_value=True), \
+             mock.patch.object(rd, "_port_open", return_value=True), mock.patch.object(rd, "_kill_pid"), \
+             mock.patch.object(rd, "_clear_pid_file", lambda: held.append(rd._lock.locked())), \
+             mock.patch.object(rd, "_clear_token", lambda: held.append(rd._lock.locked())):
+            self.assertEqual(rd.stop(), {"ok": True})
+        self.assertEqual(held, [True, True])
+
     def test_stop_never_signals_a_reused_pid(self):
         self.write()
         with mock.patch.object(rd, "_pid_alive", return_value=True), mock.patch.object(rd, "_is_screenshare", return_value=True), \
