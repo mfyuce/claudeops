@@ -24,6 +24,7 @@ import time
 from typing import Callable, Optional
 
 from .diaglog import diag_log
+from .handover import open_dialog_reason
 from .tmux_backend import strip_ansi, tmux_capture
 
 # `timeout`/`poll`'un varsayılanları — bugün bunları OVERRIDE ETMEDEN
@@ -58,6 +59,11 @@ def is_busy_now(name: str, pattern: str) -> bool:
     return bool(re.search(pattern, strip_ansi(text)))
 
 
+def _dialog_open(s, sid: Optional[str]) -> bool:
+    """Oturum cevap bekleyen bir izin/soru kutusunda mı (tur bitmedi, yalnız durdu)."""
+    return bool(open_dialog_reason(getattr(s, "cli", ""), s.cwd, sid, getattr(s, "pid", None)))
+
+
 def _remember(provider, s, sid) -> None:
     """Tur sırasında keşfedilen (oturumun bilmediği) kimlik, yanıtı oradan okununca ada kaydedilir."""
     remember = getattr(provider, "remember_live_sid", None)
@@ -85,13 +91,16 @@ def wait_for_reply(
 
     İki strateji, ikisi de provider arayüzünden (dallanma YOK):
     1. `busy_status_pattern()` VARSA (claude): desen taze capture'da
-       KAYBOLMUŞ olmalı VE `last_exchange()` baseline'dan FARKLI olmalı.
+       KAYBOLMUŞ olmalı VE `last_exchange()` baseline'dan FARKLI olmalı. Desen metin okumasının İKİ yanında aranır:
+       yalnız sonra bakılırsa arada biten turun ARA mesajı, yalnız önce bakılırsa henüz başlamamış turunki yanıt sanılır.
     2. Yoksa (codex/agy): `last_exchange()` `stable_polls` ARDIŞIK poll
        boyunca AYNI kalmalı (debounce). `/v1/*` (varsayılan 2, ~1s'lik
        belirsizlik hızlı bir sohbet yanıtı için yeterli) İLE orkestrasyon
        worker'ları (çağıran genelde 3, ~3s — dakikalarca süren bir işin
        sonunda biraz daha kesinlik karşılığında birkaç saniye fazladan
        bekleyebilir) arasındaki fark BU parametre.
+
+    İkisinde de açık izin/soru diyaloğu varken tur bitmiş sayılmaz (desen o sırada da kaybolur).
 
     `baseline_marker` — gönderimden önceki `reply_marker()`: aynı soruya aynı cevap gelince metin değişmez, işaretin
     ilerlemesi "değişti" sayılır. None = yalnız metin karşılaştırılır.
@@ -148,6 +157,7 @@ def wait_for_reply(
             else:
                 continue    # kimlik bilinmeden okunan "cwd'nin en yenisi" kardeş oturumun cevabı olabilir
 
+        idle_before = bool(pattern) and not is_busy_now(s.name, pattern)
         # İşaret okumanın iki yanında alınır: arada ilerlediyse eldeki metin ona ait olmayabilir, bu yoklamada kullanılmaz.
         marker = None if baseline_marker is None else reply_marker(provider, s.cwd, sid)
         exchange = provider.last_exchange(s.cwd, sid)
@@ -167,7 +177,8 @@ def wait_for_reply(
         changed = changed and bool(assistant_text)
 
         if pattern:
-            if not is_busy_now(s.name, pattern) and changed and marker_ok:
+            # Diyalog son meşguliyet denetiminden ÖNCE: arada kapandıysa süren tur orada görünür.
+            if idle_before and changed and marker_ok and not _dialog_open(s, sid) and not is_busy_now(s.name, pattern):
                 _remember(provider, s, sid)
                 return assistant_text
         else:
@@ -176,7 +187,7 @@ def wait_for_reply(
             else:
                 stable_count = 1 if changed else 0
             previous = (exchange, marker)
-            if changed and marker_ok and stable_count >= stable_polls:
+            if changed and marker_ok and stable_count >= stable_polls and not _dialog_open(s, sid):
                 _remember(provider, s, sid)
                 return assistant_text
     if sid is None and live_snapshot is not None:

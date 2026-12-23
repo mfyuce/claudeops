@@ -334,6 +334,38 @@ class ApplyLayer(_App):
                 self.assertEqual(applied, [("stop", "q")])
         self.assertEqual({(e["name"], e["reason"]) for e in self.events("quota_stop_skipped_waiting")}, {("p", WAIT)})
 
+    def test_quota_hard_after_graceful_stops_running_sessions(self):
+        """F10-1: ilk kademe kimliği kapatır (`enabled=off`); son limitte meşgul oturumlar yine de durdurulur."""
+        views = [sw.SessionView(name="p", running=True, cli="claude", waiting_for=WAIT),
+                 sw.SessionView(name="q", running=True, cli="claude")]
+        sw.upsert_project("q", phase="planned", cadence_minutes=0)
+        off = {"steward": {"enabled": "off", "mode": "act"}}
+        for human, want in ((False, [("stop", "q")]), (True, [])):
+            with self.subTest(human=human):
+                settings.save_settings({"steward": {"enabled": "on", "mode": "act"}})
+                applied, downs = [], []
+                with mock.patch.object(ws, "steward_ids", lambda: ["default"]), \
+                        mock.patch.object(ws, "shutdown_start", lambda sid: downs.append(sid) or settings.save_settings(off)), \
+                        mock.patch.object(ws, "_collect_views", lambda cfg: views), \
+                        mock.patch.dict(ws._QUOTA, {"closed": [], "closed_at": 0.0}), \
+                        mock.patch.object(ws, "_apply", lambda a, *r: applied.append((a.kind, a.name)) or {"ok": True}):
+                    ws._quota_stop("kademe", hard=False)
+                    self.assertEqual((applied, ws._QUOTA["closed"]), ([], ["default"]))
+                    if human:
+                        ws._mark_human_off("default")
+                    ws._quota_stop("sınır", hard=True)
+                self.assertEqual((applied, downs), (want, ["default"]))
+
+    def test_quota_hard_leaves_identity_it_did_not_close(self):
+        settings.save_settings({"steward": {"enabled": "off", "mode": "act"}})
+        applied = []
+        with mock.patch.object(ws, "steward_ids", lambda: ["default"]), \
+                mock.patch.object(ws, "_collect_views", lambda cfg: [sw.SessionView(name="p", running=True, cli="claude")]), \
+                mock.patch.dict(ws._QUOTA, {"closed": [], "closed_at": 0.0}), \
+                mock.patch.object(ws, "_apply", lambda a, *r: applied.append(a) or {"ok": True}):
+            ws._quota_stop("sınır", hard=True)
+        self.assertEqual(applied, [])
+
     def test_stuck_recovery_skips_waiting_sessions(self):
         provider = mock.Mock(wants_stuck_recovery=lambda: True, last_message_role=lambda *a: "user",
                              live_busy=lambda *a: False)

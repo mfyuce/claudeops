@@ -23,7 +23,7 @@ SEND_MAX = 3                   # bir bulgu en çok bu kadar iletilir
 SEND_MAX_REMOTE = 1            # uzak TODO okunamazsa (yeniden gönderme kararı verilemez): tek iletim; okunup satır yoksa SEND_MAX
 BODY_MAX = 700                 # uzak mesajda bulgu başına gövde sınırı
 SENT_KEEP = 1000
-TODO_MAX_BYTES = 2_000_000
+TODO_MAX_BYTES = 8_000_000     # claudeops TODO.md 22 Ara 2026'da 1,75 MB: 2 MB'ta iş sayımı/dürtme/bulgu iletimi susacaktı (P5-03)
 _SEV = {"P1": 0, "P2": 1, "P3": 2}
 # Parola/gizli değer içeren düzeltmeler (rotasyon, kodda sabit parola ...) sahibin kararıdır: ilerletme bunları ASLA
 # iletmez (sahip 2026-10-24: "parola içeren düzeltmeleri ilk iş yapma"); TODO/TBD'de kalır, sahip elle yönlendirir.
@@ -42,14 +42,26 @@ def body_sensitive(rec: Dict[str, Any]) -> bool:
     return bool(_SENSITIVE_RE.search(str(rec.get("body") or "")))
 
 
+def _in_main_checkout(real: str, root: str) -> bool:
+    """`root` bir git worktree'si ve `real` onun ANA checkout'unun kökündeki dosya mı (`web_review._export_write_path` ile aynı kural:
+    dışa aktarım worktree'nin belge bağını izleyip ana kopyaya yazar)."""
+    try:
+        with open(os.path.join(root, ".git"), encoding="utf-8") as f:
+            gitdir = f.read(4096).strip()
+    except (OSError, UnicodeDecodeError):
+        return False
+    return gitdir.startswith("gitdir: ") and os.path.realpath(gitdir[8:]).startswith(
+        os.path.join(os.path.dirname(real), ".git", "worktrees") + os.sep)
+
+
 def todo_status(path: str, cwd: str, fid: str) -> str:
     """Bulgunun `(review <fid>)` satırı: "open" (`- [ ]`), "done" (`- [x]`), "missing" (dosya/satır yok ya da dosya proje
-    klasörü DIŞINDA). Yol güvenliği: gerçek yol `cwd` altında olmalı, 2 MB sınırı, okunamazsa "missing"."""
+    klasörü DIŞINDA). Yol güvenliği: gerçek yol `cwd` altında ya da worktree'nin ana checkout'unun kökünde olmalı, `TODO_MAX_BYTES` sınırı, okunamazsa "missing"."""
     if not path or not cwd:
         return "missing"
     try:
         real, root = os.path.realpath(path), os.path.realpath(cwd)
-        if not real.startswith(root + os.sep) or os.path.getsize(real) > TODO_MAX_BYTES:
+        if not (real.startswith(root + os.sep) or _in_main_checkout(real, root)) or os.path.getsize(real) > TODO_MAX_BYTES:
             return "missing"
         with open(real, encoding="utf-8", errors="replace") as f:
             text = f.read()

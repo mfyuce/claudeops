@@ -134,6 +134,30 @@ class ProtectedTest(Base):
         self.assertTrue(os.path.exists(f))
 
 
+class BadThresholdTest(Base):
+    BAD = (-1, "-3", 0, "0", float("nan"), "nan", float("inf"), "-inf", "uc", True, [3])
+
+    def test_non_positive_or_non_finite_threshold_deletes_nothing_of_that_kind(self):
+        a = _put(os.path.join(self.scratch(), "scratchpad", "taze.txt"), 0.01)
+        c = os.path.join(self.scratch(), "scratchpad", "tgt")
+        _put(os.path.join(c, "CACHEDIR.TAG"), 0.01)
+        old = _put(os.path.join(self.scratch("eski"), "scratchpad", "x"))
+        b = self.target(age=0.01)
+        sweep = self.sweepable()
+        for bad in self.BAD:
+            r = self.run_dc(cargo_sweep="on", cargo_idle_days=bad, scratch_idle_days=bad, scratch_cargo_idle_days=bad)
+            self.assertEqual([os.path.exists(p) for p in (a, c, old, b, *sweep)], [True] * 6, bad)
+            self.assertEqual((r["removed"], r["candidates"]), (0, 0), bad)
+            for key in ("cargo_idle_days", "scratch_idle_days", "scratch_cargo_idle_days"):
+                self.assertTrue(any(key in n for n in r["notes"]), (bad, key))
+
+    def test_other_kinds_still_run_and_empty_means_default(self):
+        old = _put(os.path.join(self.scratch(), "scratchpad", "eski.txt"))
+        b = self.target()
+        r = self.run_dc(cargo_idle_days=-1, scratch_idle_days="")
+        self.assertEqual((os.path.exists(old), os.path.exists(b), r["removed"]), (False, True, 1))
+
+
 class RunningBinaryTest(Base):
     def test_target_holding_running_binary_is_kept(self):
         """Canlı servis ikilisi `~/.cargo-target/release` altından çalışır; 14 gün derleme yapılmazsa dizin siliniyordu."""

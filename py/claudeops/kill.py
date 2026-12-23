@@ -6,8 +6,9 @@ Kural ([[claude-2183-conversation-truncation]]):
   0.3s'de SIGKILL = haftalarca veri kaybı (2026-06-21 kanıtlandı, adad34f).
 """
 from __future__ import annotations
+import os
 import signal
-from typing import Literal, Optional
+from typing import Callable, Literal, Optional, Tuple
 
 import psutil
 
@@ -76,21 +77,60 @@ def kill_session(pid: int, grace: float = KILL_GRACE_SECONDS, name: Optional[str
     return "forced"
 
 
-def kill_session_and_parent(pid: int, grace: float = KILL_GRACE_SECONDS,
-                             name: Optional[str] = None) -> KillResult:
-    """Ön yüz oturumunu kapatır (`_kill_front_and_parent`); ona KATLANMIŞ Claude Code arka plan süreci (`Session.bg_pid`,
-    bkz. `discovery.fold_background`) varsa onu da kapatır: Durdur asıl konuşmayı yetim bırakmasın."""
-    bg: Optional[int] = None
+def _folded_background(pid: int, name: Optional[str]) -> Tuple[Optional[int], Optional[float]]:
+    """`pid` ön yüzüne katlanmış bg sürecinin (pid, create_time)'ı; kimliği doğrulanamıyorsa (None, None).
+    Kimlik okunduktan SONRA tarama yinelenir: tarama bg'nin `procStart`ını denetler, ikinci taramada da aynı bg görünüyorsa okunan
+    kimlik onundur. `pid` bu arada başka adlı bir oturuma geçmişse onun bg'sine dokunulmaz."""
+    from .discovery import find_sessions
+
+    def scan() -> Optional[int]:
+        return next((s.bg_pid for s in find_sessions(measure_cpu=False)
+                     if s.pid == pid and s.bg_pid and (not name or s.name == name)), None)
     try:
-        from .discovery import find_sessions
-        bg = next((s.bg_pid for s in find_sessions(measure_cpu=False) if s.pid == pid and s.bg_pid), None)
+        bg = scan()
+        if not bg:
+            return None, None
+        ct = psutil.Process(bg).create_time()
+        return (bg, ct) if scan() == bg else (None, None)
     except Exception:
-        bg = None
-    try:
-        bg_ct: Optional[float] = psutil.Process(bg).create_time() if bg else None
-    except psutil.Error:
-        bg, bg_ct = None, None
-    result = _kill_front_and_parent(pid, grace=grace, name=name)
+        return None, None
+
+
+def scanned_at(session) -> Optional[float]:
+    """Taramadaki kimlik (`Session.create_time`), `create_time=` olarak öldürmeye taşınır; bilinmiyorsa None (denetimsiz)."""
+    return getattr(session, "create_time", None)
+
+
+def kill_session_and_parent(pid: int, grace: float = KILL_GRACE_SECONDS,
+                             name: Optional[str] = None, create_time: Optional[float] = None) -> KillResult:
+    """Ön yüz oturumunu kapatır (`_kill_front_and_parent`); ona KATLANMIŞ Claude Code arka plan süreci (`Session.bg_pid`,
+    bkz. `discovery.fold_background`) varsa onu da kapatır: Durdur asıl konuşmayı yetim bırakmasın.
+    `create_time` (`scanned_at`): PID taramadan sonra başka bir sürece geçtiyse ona, üstüne, tmux'una DOKUNULMAZ."""
+    return _with_background(pid, grace, name, create_time,
+                            lambda: _kill_front_and_parent(pid, grace=grace, name=name, create_time=create_time))
+
+
+def kill_session_and_background(pid: int, grace: float = KILL_GRACE_SECONDS, name: Optional[str] = None,
+                                create_time: Optional[float] = None) -> KillResult:
+    """`kill_session` + katlanmış arka plan süreci; terminal/üst süreç kalır (`cops close --keep-terminal`)."""
+    return _with_background(pid, grace, name, create_time,
+                            lambda: kill_session(pid, grace=grace, create_time=create_time))
+
+
+def _with_background(pid: int, grace: float, name: Optional[str], create_time: Optional[float],
+                     kill_front: Callable[[], KillResult]) -> KillResult:
+    """`pid`e katlanmış bg sürecini öldürmeden ÖNCE bulur (kimliği doğrulanamayan bg atlanır), ön yüzden sonra onu da kapatır.
+    `create_time` verilmişse ve `pid` artık o süreç değilse (PID yeniden kullanılmış) ne ona ne bg'ye dokunulur."""
+    if create_time is not None:
+        try:
+            if psutil.Process(pid).create_time() != create_time:
+                return "already_dead"
+        except psutil.NoSuchProcess:
+            pass                              # ön yüz kendi kapanmış: aşağısı zararsız
+        except psutil.Error:
+            return "already_dead"
+    bg, bg_ct = _folded_background(pid, name)
+    result = kill_front()
     if bg:
         try:
             kill_session(bg, grace=grace, name=name, create_time=bg_ct)
@@ -99,8 +139,20 @@ def kill_session_and_parent(pid: int, grace: float = KILL_GRACE_SECONDS,
     return result
 
 
+def is_window_wrapper(argv) -> bool:
+    """`argv`, tmux'suz açılışta `spawn_session`ın pencereye verdiği kabuk mu: tam `bash -c <betik>`, betik `cd ... && ` ile
+    başlar ve pencere kuyruğuyla (`spawn.WINDOW_TAIL`, eski pencerelerde `; exec bash`) biter. Yalnız `-c` yetmez: sahibin
+    kendi `bash -c '...'` betiği ya da başka bir aracın kabuğu da öyle görünür. Emin değilse False (öldürülmez).
+    Rust eşi `cops_ep_session::kill::is_window_wrapper`."""
+    from .spawn import WINDOW_TAIL
+    if len(argv) != 3 or os.path.basename(argv[0]) != "bash" or argv[1] != "-c":
+        return False
+    script = argv[2]
+    return script.startswith("cd ") and " && " in script and script.endswith((WINDOW_TAIL, "; exec bash"))
+
+
 def _kill_front_and_parent(pid: int, grace: float = KILL_GRACE_SECONDS,
-                           name: Optional[str] = None) -> KillResult:
+                           name: Optional[str] = None, create_time: Optional[float] = None) -> KillResult:
     """kill_session + parent bash'i de öldür (terminal penceresi kapansın).
 
     TODO-b kök sebep fix: spawn.py terminali `bash -c "...; exec bash"` ile açıyor,
@@ -130,6 +182,8 @@ def _kill_front_and_parent(pid: int, grace: float = KILL_GRACE_SECONDS,
         pid_ct: Optional[float] = psutil.Process(pid).create_time()    # PID yeniden kullanımına karşı kimlik
     except psutil.Error:
         pid_ct = None
+    if create_time is not None and pid_ct != create_time:      # taranan süreç gitmiş, PID başkasının olabilir
+        return "already_dead"
 
     tmux_backed = False
     try:
@@ -175,8 +229,8 @@ def _kill_front_and_parent(pid: int, grace: float = KILL_GRACE_SECONDS,
     try:
         proc = psutil.Process(pid)
         parent = proc.parent()
-        # Yalnız spawn.py'nin `bash -c "...; exec bash"` sarmalayıcısı: elle açılmış etkileşimli bash'e (adopt) dokunulmaz.
-        if parent and parent.name() == "bash" and "-c" in parent.cmdline()[1:3]:
+        # Yalnız spawn.py'nin pencere sarmalayıcısı: elle açılmış bash'e (adopt) ya da başka bir betiğe dokunulmaz.
+        if parent and parent.name() == "bash" and is_window_wrapper(parent.cmdline()):
             parent_pid = parent.pid
             parent_create_time = parent.create_time()
     except (psutil.NoSuchProcess, psutil.AccessDenied):

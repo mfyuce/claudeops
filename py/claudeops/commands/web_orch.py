@@ -368,6 +368,16 @@ def _remote_busy_now(host: str, name: str, pattern: str) -> bool:
     return bool(re.search(pattern, strip_ansi(text)))
 
 
+def _remote_dialog_open(host: str, name: str) -> bool:
+    """Uzak oturum izin/soru kutusunda mı (`turns._dialog_open`ın uzak eşdeğeri). Host'a ulaşılamazsa `True` (sonraki
+    yoklamayı bekle, `_remote_busy_now` gibi); ucu tanımayan eski host'ta bilinmez, `False`."""
+    result, _status = web_hosts.proxy_get("/api/session/facts", host, {"names": name}, dedup=False)
+    if not result.get("ok"):
+        return result.get("code") == "host_unreachable"
+    facts = (result.get("sessions") or {}).get(name) or {}
+    return bool(facts.get("question_open") or facts.get("waiting_for"))
+
+
 def _wait_for_reply_remote(host: str, name: str, provider, baseline: dict, *, timeout: float, poll: float,
                             stable_polls: int, require_marker: Optional[str], cancel: threading.Event,
                             push_check) -> Optional[str]:
@@ -405,6 +415,8 @@ def _wait_for_reply_remote(host: str, name: str, provider, baseline: dict, *, ti
             if pushed is not None:
                 return pushed
 
+        # Meşguliyet okumanın iki yanında, diyalog arada: gerekçe `turns.wait_for_reply`.
+        idle_before = bool(pattern) and not _remote_busy_now(host, name, pattern)
         exchange, fatal = _remote_exchange(host, name)
         if exchange is None:
             fetch_fail_streak += 1
@@ -419,7 +431,8 @@ def _wait_for_reply_remote(host: str, name: str, provider, baseline: dict, *, ti
         changed = changed and bool(assistant_text)     # boş yanıt "bitti" sayılmaz (bkz. turns.wait_for_reply)
 
         if pattern:
-            if not _remote_busy_now(host, name, pattern) and changed and marker_ok:
+            if idle_before and changed and marker_ok and not _remote_dialog_open(host, name) \
+                    and not _remote_busy_now(host, name, pattern):
                 return assistant_text
         else:
             if changed and exchange == previous:
@@ -427,7 +440,7 @@ def _wait_for_reply_remote(host: str, name: str, provider, baseline: dict, *, ti
             else:
                 stable_count = 1 if changed else 0
             previous = exchange
-            if changed and marker_ok and stable_count >= stable_polls:
+            if changed and marker_ok and stable_count >= stable_polls and not _remote_dialog_open(host, name):
                 return assistant_text
     return None
 

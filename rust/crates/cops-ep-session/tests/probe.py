@@ -36,7 +36,7 @@ def _spawn(**kw):
         raise ValueError(K.get("spawn_err_msg", "kota yok"))
     return "new"
 w.spawn_session = _spawn
-w.kill_session_and_parent = lambda pid, grace=None, name=None: (log.append(f"kill|pid={pid}|name={name}"), K.get("kill", "clean") if TRACE else "killed")[1]
+w.kill_session_and_parent = lambda pid, grace=None, name=None, create_time=None: (log.append(f"kill|pid={pid}|name={name}"), K.get("kill", "clean") if TRACE else "killed")[1]
 w._wait_stable = (lambda name, timeout=0, stable_for=0: (log.append(f"wait_stable|{name}"), K.get("wait", True))[1]) if TRACE else (lambda name, timeout=0, stable_for=0: True)
 w._died_within = (lambda name, secs: (log.append(f"died_within|{name}"), K.get("died", False))[1]) if TRACE else (lambda name, secs: False)
 w.trust_dialog.handle = (lambda name, registered=False, **k: (log.append(f"trust|{name}|{registered}"), K.get("trust", "none"))[1]) if TRACE else (lambda *a, **k: "none")
