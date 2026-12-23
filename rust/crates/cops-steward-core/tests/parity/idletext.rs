@@ -81,4 +81,6 @@ fn on_behalf_hold_is_negative_and_not_an_action() {
 fn on_behalf_open_and_instruction_unchanged() {
     assert!(is_open_answer(&format!("{ON_BEHALF}Aç")));
     assert!(answer_has_action(&format!("{ON_BEHALF}yuhem adımını atla, açılınca yap")));
+    let brain = cops_steward_core::consts_gen::BRAIN_ASK_PREFIX;
+    assert!(!answer_has_action(&format!("{brain}evet")));
 }

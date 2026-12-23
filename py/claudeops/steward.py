@@ -2068,7 +2068,7 @@ def tbd_insert_answer(text: str, qid: str, q_text: str, answer: str, date: str) 
 def answer_has_action(answer: str) -> bool:
     """Cevap bir EYLEM taşıyor mu (TODO satırı gerekir)? Kısa seçim/onay ('evet', 'ikisi de', 'sıradan git', 'A') taşımaz:
     4+ sözcük ya da 40+ karakter eylem sayılır (sahip cevapları kısa ve kalıcı kuraldır, uzun olan yönerge içerir)."""
-    a = " ".join(str(answer).strip().removeprefix(ON_BEHALF_PREFIX).split())
+    a = " ".join(_bare_answer(answer).split())
     return len(a.split()) >= 4 or len(a) >= 40
 
 
