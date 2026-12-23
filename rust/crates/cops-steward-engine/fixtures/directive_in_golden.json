@@ -8174,7 +8174,7 @@
     "ok": false,
     "code": "upper_model_needs_approval",
     "question": "q20231114_222320_0001",
-    "error": "upper_model_needs_approval: claude-opus-5-5/high for 'pb': owner approval required; an approval question is open. Continue on claude-sonnet-5-5 + medium (send without model/effort)."
+    "error": "upper_model_needs_approval: claude-opus-5-5/high for 'pb': owner approval required; an approval question is open. Continue on sonnet + medium (send without model/effort)."
    },
    "bg": [],
    "ask": [
@@ -8337,7 +8337,7 @@
     "ok": false,
     "code": "upper_model_needs_approval",
     "question": "q20231114_222320_0001",
-    "error": "upper_model_needs_approval: claude-opus-5-5/high for 'pb': owner approval required; an approval question is open. Continue on claude-sonnet-5-5 + medium (send without model/effort)."
+    "error": "upper_model_needs_approval: claude-opus-5-5/high for 'pb': owner approval required; an approval question is open. Continue on sonnet + medium (send without model/effort)."
    },
    "bg": [],
    "ask": [
@@ -8498,7 +8498,7 @@
     "ok": false,
     "code": "upper_model_needs_approval",
     "question": "q20231114_222340_0003",
-    "error": "upper_model_needs_approval: -/xhigh for 'pb': owner approval required; an approval question is open. Continue on claude-sonnet-5-5 + medium (send without model/effort)."
+    "error": "upper_model_needs_approval: -/xhigh for 'pb': owner approval required; an approval question is open. Continue on sonnet + medium (send without model/effort)."
    },
    "bg": [],
    "ask": [
@@ -9146,7 +9146,7 @@
     "ok": false,
     "code": "upper_model_needs_approval",
     "question": "q20231114_222420_0005",
-    "error": "upper_model_needs_approval: claude-fable-5/- for 'ax': owner approval required; an approval question is open. Continue on claude-sonnet-5-5 + medium (send without model/effort)."
+    "error": "upper_model_needs_approval: claude-fable-5/- for 'ax': owner approval required; an approval question is open. Continue on sonnet + medium (send without model/effort)."
    },
    "bg": [],
    "ask": [
@@ -9476,7 +9476,7 @@
     "ok": false,
     "code": "upper_model_needs_approval",
     "question": "up2",
-    "error": "upper_model_needs_approval: claude-opus-5-5/low for 'pm': the owner rejected this model/effort for the main session. Continue on claude-sonnet-5-5 + medium (send without model/effort)."
+    "error": "upper_model_needs_approval: claude-opus-5-5/low for 'pm': the owner rejected this model/effort for the main session. Continue on sonnet + medium (send without model/effort)."
    },
    "bg": [],
    "ask": [
@@ -29847,7 +29847,7 @@
     "ok": false,
     "code": "upper_model_needs_approval",
     "question": "q20231114_224010_0007",
-    "error": "upper_model_needs_approval: claude-opus-5-5/- for 'pb': owner approval required; an approval question is open. Continue on claude-sonnet-5-5 + medium (send without model/effort)."
+    "error": "upper_model_needs_approval: claude-opus-5-5/- for 'pb': owner approval required; an approval question is open. Continue on sonnet + medium (send without model/effort)."
    },
    "bg": [],
    "ask": [
