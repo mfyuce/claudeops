@@ -267,3 +267,42 @@ fn submit_gates_and_failures() {
     // başarısız iş kaydedilmez
     assert!(c.submit(&req("kzm", vec![]))["ok"] == false);
 }
+
+/// Dilim 75: `POST /api/steward/job/submit` yolu (`send_job`): öncelik, onay dayanağı ve host istekte; kayıtsız servis ağa çıkmaz.
+#[test]
+fn send_job_carries_priority_approval_and_host() {
+    use cops_steward_engine::varaka_http::Outgoing;
+    let seen = Arc::new(Mutex::new(vec![]));
+    let url = fake_full(vec![OK201], seen.clone());
+    let (d, c) = setup(&url);
+    let store = StoreWriter::new(d.path(), "default");
+    let params = json!({"a": 1});
+    let approval = "o".repeat(500);
+    let out = |service| Outgoing {
+        sid: "default",
+        project: "kzm",
+        kind: "embed",
+        params: &params,
+        spec_text: "",
+        files: &[],
+        service,
+        priority: Some(3),
+        approval_ref: &approval,
+        host: "yuhem",
+    };
+    let r = c.send_job(&store, 1000.0, &out("yok"));
+    assert_eq!(
+        r["error"],
+        "service 'yok' is not registered (human: py/cops steward service add)"
+    );
+    assert_eq!(seen.lock().unwrap().len(), 0);
+    let r = c.send_job(&store, 1000.0, &out("varaka"));
+    assert_eq!(r["ok"], true, "{r}");
+    let sent = String::from_utf8_lossy(&seen.lock().unwrap()[0]).into_owned();
+    let meta: serde_json::Value =
+        serde_json::from_str(sent.split("\r\n\r\n").nth(1).unwrap()).unwrap();
+    assert_eq!(meta["priority"], 3);
+    assert_eq!(meta["approval_ref"], "o".repeat(400));
+    assert_eq!(meta["meta"]["host"], "yuhem");
+    assert!(meta.get("spec_text").is_none());
+}
