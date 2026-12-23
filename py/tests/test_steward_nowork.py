@@ -340,7 +340,7 @@ class LessonContext(_Tmp):
         paths = sw.paths_for(c.sid)
         sw.save_state(dict(sw.load_state(paths), **state), paths)
         lesson = (ws.sl.line_hash(self.LINE), self.LINE)
-        with mock.patch.object(ws, "_lessons", lambda _c: [lesson]):
+        with mock.patch.object(ws, "_lessons", lambda _c, **_k: [lesson]):
             out = ws._close_ctx(c, paths)
         self.assertEqual(out["errors"], [])
         return out

@@ -164,15 +164,15 @@ def save_rec(state, paths=None):
     return ORIG["save_state"](state, paths)
 
 
-def lessons_rec(cfg):
-    v = SCENE["lessons"] if "lessons" in SCENE else ORIG_WS["_lessons"](cfg)
+def lessons_rec(cfg, **kw):
+    v = SCENE["lessons"] if "lessons" in SCENE else ORIG_WS["_lessons"](cfg, **kw)
     if R.window:
         R.lessons = snap(v)
     return copy.deepcopy(v)
 
 
-def advance_rec(cfg):
-    v = SCENE["advance"] if "advance" in SCENE else ORIG_WS["_advance_candidates"](cfg)
+def advance_rec(cfg, **kw):
+    v = SCENE["advance"] if "advance" in SCENE else ORIG_WS["_advance_candidates"](cfg, **kw)
     if R.window:
         R.advance = snap(v)
     return copy.deepcopy(v)

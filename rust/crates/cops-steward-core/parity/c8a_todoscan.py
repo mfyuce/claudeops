@@ -59,7 +59,7 @@ def add(name, args, fn):
 # ── G/Ç taklitleri ──
 def fake_run(cmd, **kw):
     cwd = cmd[2] if len(cmd) > 2 else ""
-    return types.SimpleNamespace(stdout=(GIT["common"] + "\n") if cwd == DIR_A and GIT["common"] else "")
+    return types.SimpleNamespace(stdout=(GIT["common"] + "\n") if cwd == DIR_A and GIT["common"] else "", stderr="", returncode=0)
 
 
 ws.subprocess = types.SimpleNamespace(run=fake_run, SubprocessError=Exception)
