@@ -20,7 +20,7 @@ import sys, json, os
 sys.path.insert(0, sys.argv[1])
 from claudeops import host_probe
 from claudeops.commands import web_hosts as wh
-wh._candidate_allowed = lambda base, u: not (base.lower().startswith("https://") and not u.lower().startswith("https://"))
+wh._candidate_allowed = lambda base, u, *_: not (base.lower().startswith("https://") and not u.lower().startswith("https://"))
 case = json.load(sys.stdin)
 path = os.path.join(os.environ["CLAUDEOPS_DIR"], "host_probe.json")
 script = case["script"]
