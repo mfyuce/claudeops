@@ -313,7 +313,9 @@ fn unreadable_findings_are_an_error() {
     use cops_steward_engine::extras::advance_candidates;
     use cops_steward_engine::reader::Reader;
     let d = tempfile::tempdir().unwrap();
-    std::fs::create_dir_all(d.path().join("steward/stewards/rev/findings.json")).unwrap();
+    // UTF-8 olmayan içerik: Python `_load_json` de yükseltir (klasör ya da okuma hatası orada "yok" sayılır).
+    std::fs::create_dir_all(d.path().join("steward/stewards/rev")).unwrap();
+    std::fs::write(d.path().join("steward/stewards/rev/findings.json"), b"\xff\xfe").unwrap();
     let r = Reader::new(d.path());
     let rv = vec!["rev".to_string()];
     let world = cops_steward_core::types::World::default();

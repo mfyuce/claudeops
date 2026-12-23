@@ -800,6 +800,7 @@ mod par_tests {
     fn enricher_reads_facts_in_parallel_and_applies_them() {
         let mut world = World::default();
         world.hosts.insert("proj".into(), "h1".into());
+        world.owners.insert("proj".into(), "default".into()); // satır ancak kayıtlı projeye eşlenirse seçilir
         let row = |name: &str| {
             let mut d = Doc::new();
             d.insert("name".into(), json!(name));
@@ -815,6 +816,7 @@ mod par_tests {
         let v = e.views(&rows, &world, &fresh, 1000.0);
         assert!(e.last_failed.is_empty());
         assert_eq!(e.last_ok, fresh);
+        assert_eq!(v.len(), 1);
         for x in &v {
             assert_eq!(x.host, "h1");
         }
