@@ -26,11 +26,60 @@ const MAX_NOTE_CHARS: usize = 4000;
 /// `MAX_RESOURCE_BYTES`.
 const MAX_RESOURCE_BYTES: u64 = 50 * 1024 * 1024;
 
-/// `shutil._samefile`: iki yol aynı dosya mı (sembolik ve sabit bağ dahil). `fs::copy` hedefi önce KESER: aynı dosyada içerik silinir.
-fn same_file(a: &Path, b: &Path) -> bool {
-    use std::os::unix::fs::MetadataExt;
-    matches!((std::fs::metadata(a), std::fs::metadata(b)),
-        (Ok(x), Ok(y)) if (x.dev(), x.ino()) == (y.dev(), y.ino()))
+/// `os.path.splitext` (dosya adı için): baştaki noktalar uzantı sayılmaz.
+fn split_ext(base: &str) -> (&str, &str) {
+    let lead = base.len() - base.trim_start_matches('.').len();
+    match base.rfind('.') {
+        Some(i) if i > lead => base.split_at(i),
+        _ => (base, ""),
+    }
+}
+
+/// `filecmp.cmp(a, b, shallow=False)`: boyut ve içerik aynı mı.
+fn same_content(a: &Path, b: &Path) -> std::io::Result<bool> {
+    if std::fs::metadata(a)?.len() != std::fs::metadata(b)?.len() {
+        return Ok(false);
+    }
+    Ok(std::fs::read(a)? == std::fs::read(b)?)
+}
+
+/// py `_copy_resource`: `src`yi `dst_dir`e kopyalar, saklanan adı döndürür. Aynı adlı FARKLI dosyanın üstüne yazılmaz
+/// (`ad-2.uzantı`); içerik aynıysa (kaynak hedefin kendisi ya da ona bağ dahil) kopya yinelenmez. Hedef sembolik bağsa `None`: bağ
+/// izlenmez, çağıran yolu listeler.
+fn copy_resource(src: &Path, dst_dir: &Path) -> std::io::Result<Option<String>> {
+    let base = src
+        .file_name()
+        .map(|b| b.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let (stem, ext) = split_ext(&base);
+    let (mut n, mut name) = (1u32, base.clone());
+    loop {
+        let dst = dst_dir.join(&name);
+        match std::fs::symlink_metadata(&dst) {
+            Ok(m) if m.file_type().is_symlink() => {
+                if n == 1 {
+                    return Ok(None);
+                }
+            }
+            Ok(m) => {
+                if m.is_file() && same_content(src, &dst)? {
+                    return Ok(Some(name));
+                }
+            }
+            Err(_) => {
+                std::fs::copy(src, &dst)?;
+                if let Ok(m) = std::fs::metadata(src).and_then(|m| m.modified()) {
+                    let _ = std::fs::File::options()
+                        .write(true)
+                        .open(&dst)
+                        .and_then(|f| f.set_modified(m));
+                }
+                return Ok(Some(name));
+            }
+        }
+        n += 1;
+        name = format!("{stem}-{n}{ext}");
+    }
 }
 
 /// py `_SYSTEM_DIRS`: `/proc/self/environ` düzenli dosya görünür (servis ortamı).
@@ -933,27 +982,14 @@ impl Cx<'_> {
                     if std::fs::metadata(sp)?.len() <= MAX_RESOURCE_BYTES {
                         let dst_dir = Path::new(&cwd).join("kaynaklar");
                         std::fs::create_dir_all(&dst_dir)?;
-                        let base = sp
-                            .file_name()
-                            .map(|b| b.to_string_lossy().into_owned())
-                            .unwrap_or_default();
-                        let dst = dst_dir.join(&base);
-                        if same_file(sp, &dst) {
-                            return Ok(None); // Python `SameFileError`: `listed`e düşer
-                        }
-                        std::fs::copy(sp, &dst)?;
-                        if let Ok(m) = std::fs::metadata(sp).and_then(|m| m.modified()) {
-                            let _ = std::fs::File::options()
-                                .write(true)
-                                .open(&dst)
-                                .and_then(|f| f.set_modified(m));
-                        }
-                        return Ok(Some(base));
+                        return copy_resource(sp, &dst_dir);
                     }
                     Ok(None)
                 })();
-                if let Ok(Some(base)) = ok {
-                    copied.push(base);
+                if let Ok(Some(stored)) = ok {
+                    if !copied.contains(&stored) {
+                        copied.push(stored);
+                    }
                     continue;
                 }
             }

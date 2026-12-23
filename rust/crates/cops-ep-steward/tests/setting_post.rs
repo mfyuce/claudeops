@@ -30,6 +30,7 @@ struct Sc {
     query: &'static str,
     body: String,
     files: Vec<(String, String)>,
+    /// İçeriği `@LINK@<hedef>` olan girdi sembolik bağ kurulur.
     root_files: Vec<(String, String)>,
     ports: String,
     defer: bool,
@@ -88,7 +89,10 @@ fn fresh(b: Backend, sc: &Sc) -> Env {
     for (rel, data) in &sc.root_files {
         let p = e.root.join(rel);
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-        std::fs::write(p, sub(data)).unwrap();
+        match sub(data).strip_prefix("@LINK@") {
+            Some(target) => std::os::unix::fs::symlink(target, p).unwrap(),
+            None => std::fs::write(p, sub(data)).unwrap(),
+        }
     }
     e
 }
@@ -1201,10 +1205,39 @@ fn register_parity() {
             .root(&[("work/yenip/GOAL.md", "eski içerik\n")]),
         reg("kaynaklar", "", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "goal": "g", "resources": ["@ROOT@/res/a.txt", "@ROOT@/res/b.md", "@ROOT@/res/yok.txt", " ", "@ROOT@/res/dizin"]}"#)
             .root(res),
-        // R2-01: kaynak zaten hedefin kendisi (Python `SameFileError` -> `listed`), içeriği silinmez
+        // R2-01: kaynak zaten hedefin kendisi: içerik aynı, `_copy_resource` adı yeniden kullanır (`copied`), içeriği silinmez
         reg("kaynak zaten kaynaklar altında", "", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "resources": ["@ROOT@/work/yenip/kaynaklar/a.txt", "@ROOT@/res/b.md"]}"#)
             .root(res)
             .root(&[("work/yenip/kaynaklar/a.txt", "korunacak içerik")]),
+        // `_copy_resource`: aynı adlı FARKLI dosyanın üstüne yazılmaz, aynı içerik yinelenmez, hedef bağ izlenmez
+        reg("kaynak aynı ad farklı içerik", "", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "resources": ["@ROOT@/res/a.txt", "@ROOT@/r2/a.txt", "@ROOT@/r3/a.txt", "@ROOT@/r3/uzantisiz", "@ROOT@/r3/.gizli"]}"#)
+            .root(res)
+            .root(&[
+                ("work/yenip/kaynaklar/a.txt", "korunacak, farklı"),
+                ("work/yenip/kaynaklar/uzantisiz", "korunacak"),
+                ("work/yenip/kaynaklar/.gizli", "korunacak"),
+                ("r2/a.txt", "ikinci dizinden"),
+                ("r3/a.txt", "ikinci dizinden"),
+                ("r3/uzantisiz", "yeni"),
+                ("r3/.gizli", "yeni"),
+            ]),
+        reg("kaynak aynı ad dizin", "", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "resources": ["@ROOT@/res/a.txt"]}"#)
+            .root(res)
+            .root(&[("work/yenip/kaynaklar/a.txt/ic.txt", "dizin içi")]),
+        reg("kaynak hedefi sembolik bağ", "", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "resources": ["@ROOT@/res/a.txt", "@ROOT@/res/b.md"]}"#)
+            .root(res)
+            .root(&[
+                ("disari.txt", "dışarıda, ezilmez"),
+                ("work/yenip/kaynaklar/a.txt", "@LINK@@ROOT@/disari.txt"),
+                ("work/yenip/kaynaklar/b.md", "@LINK@@ROOT@/olmayan.md"),
+            ]),
+        reg("kaynak ikinci ad sembolik bağ", "", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "resources": ["@ROOT@/res/a.txt"]}"#)
+            .root(res)
+            .root(&[
+                ("disari.txt", "dışarıda, ezilmez"),
+                ("work/yenip/kaynaklar/a.txt", "farklı"),
+                ("work/yenip/kaynaklar/a-2.txt", "@LINK@@ROOT@/disari.txt"),
+            ]),
         reg("kaynaklar yazı", "", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "resources": "@ROOT@/res/a.txt, @ROOT@/res/b.md\n@ROOT@/res/yok"}"#)
             .root(res),
         reg("kaynaklar engelli", "", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "resources": ["@ROOT@/res/.env", "@ROOT@/res/my_token.txt", "@ROOT@/res/id_rsa", "@ROOT@/res/cert.PEM", "@ROOT@/res/api-key.txt", "@ROOT@/res/a.txt"]}"#)
@@ -1315,7 +1348,7 @@ fn register_parity() {
     run_all(v);
 }
 
-/// R2-01: hedefi gösteren sembolik ve sabit bağ da aynı dosyadır; içerik kesilmez, ad `copied`e girmez.
+/// R2-01: hedefi gösteren sembolik ve sabit bağ da aynı dosyadır; içerik kesilmez, var olan ad `copied`e girer (Python gibi).
 #[test]
 fn register_does_not_truncate_linked_resource() {
     shared_home();
@@ -1344,7 +1377,14 @@ fn register_does_not_truncate_linked_resource() {
     );
     let r = r.expect("Rust cevaplamalı");
     assert_eq!(r.get("ok"), Some(&Json::Bool(true)), "{r:?}");
-    assert_eq!(r.get("copied"), Some(&Json::Array(vec![])), "{r:?}");
+    assert_eq!(
+        r.get("copied"),
+        Some(&Json::Array(vec![
+            Json::from("sym.txt"),
+            Json::from("hard.txt")
+        ])),
+        "{r:?}"
+    );
     for n in ["sym.txt", "hard.txt"] {
         assert_eq!(
             std::fs::read_to_string(dst.join(n)).unwrap(),
