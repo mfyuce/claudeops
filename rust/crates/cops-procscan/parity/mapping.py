@@ -401,6 +401,8 @@ DEFS["providers/codex_provider.py"] = [
                    "permission_modes effort_levels model_effort_levels".split()),
         "açılış argv/env, model/effort/izin kuralları", SAG),
     oos(X + "resolve_resume_id _session_meta _rollout_sid_matches", "devam kimliği ve rollout dosyası tam kimlik eşleşmesi", T4),
+    oos("_resumable", "`codex exec`/alt ajan rollout'u devam adayı sayılmaz; Rust eşi cops-providers "
+        "`codex_resume.rs` `resumable`", RESUME),
     oos(X + "wants_stuck_recovery", "takılma kurtarması kapalı (TBD#441); Rust eşi cops-providers `Cli::wants_stuck_recovery`", T4),
     oos("SESSIONS_DIR _ROLLOUT_UUID_RE _MAX_ROLLOUT_SCAN _safe_mtime _codex_text _is_real_codex_user_text _codex_item "
         + " ".join(X + n for n in "_rollout_path _exact_rollout _transcript_lines last_exchange full_history "
@@ -462,14 +464,22 @@ DEFS["providers/agy_provider.py"] = [
     oos("_conversation_db_exists", "agy konuşma veritabanı duruyor mu (devam ve durmuş oturum)", RESUME),
     ok("AgyProvider", "providers.rs::Cli", DISC, "yalnız tanıma/ayrıştırma"),
     ok(A + "name", "providers.rs::Cli::as_str", G_INFO),
-    gap("_NON_SESSION_SUBCOMMANDS _PRINT_FLAGS _VALUE_FLAGS " + A + "matches_proc",
-        "Rust adı `agy` olan her süreci oturum sayar: `agy --print` ve alt komutlar (`agy models`) elenmez",
-        "providers.rs::Cli::detect"),
+    ok("_NON_SESSION_SUBCOMMANDS", "providers.rs::AGY_NON_SESSION",
+       "U:providers.rs::agy_one_shot_and_subcommands_are_not_sessions", "f2f68f6d; DERLENMEDİ"),
+    ok("_PRINT_FLAGS", "providers.rs::AGY_PRINT_FLAGS",
+       "U:providers.rs::agy_one_shot_and_subcommands_are_not_sessions", "f2f68f6d; DERLENMEDİ"),
+    ok("_VALUE_FLAGS", "providers.rs::AGY_VALUE_FLAGS",
+       "U:providers.rs::agy_one_shot_and_subcommands_are_not_sessions", "f2f68f6d; DERLENMEDİ"),
+    ok(A + "matches_proc", "providers.rs::agy_is_session providers.rs::Cli::detect",
+       "U:providers.rs::agy_one_shot_and_subcommands_are_not_sessions", "f2f68f6d; DERLENMEDİ"),
     ok(A + "extract_name", "providers.rs::Cli::extract_name", "I:fake_proc.rs::discovers_each_cli_and_names"),
-    gap("_written_since " + A + "needs_process_start " + A + "extract_info",
-        "Rust süreç açılışından önce yazılmış önbellek kimliğini de alır, adın kendi kaydına bakmaz, argv'de `--resume`/`-r` tanımaz",
-        "providers.rs::Cli::extract_info providers.rs::AgyState::resolve", "U:providers.rs::agy_sid_rules"),
-    oos(A + "remember_live_sid", "tur sırasında bulunan kimliği ada yazma", T4),
+    ok("_written_since", "providers.rs::AgyState::written_since", "U:providers.rs::agy_sid_rules", "f2f68f6d; DERLENMEDİ"),
+    ok(A + "needs_process_start", "providers.rs::AgyState.started_at", "U:providers.rs::agy_sid_rules",
+       "süreç açılış anını `discovery.rs` her süreç için doldurur; f2f68f6d; DERLENMEDİ"),
+    ok(A + "extract_info", "providers.rs::Cli::extract_info providers.rs::AgyState::resolve",
+       "U:providers.rs::agy_sid_rules U:providers.rs::agy_resume_aliases_in_argv", "f2f68f6d; DERLENMEDİ"),
+    oos(A + "remember_live_sid", "tur sırasında bulunan kimliği ada yazma; Rust eşi cops-providers "
+        "`agy_resume::remember_live_sid`", T4),
     oos(A + "reply_marker", "son asistan mesajının kimliği", CHAT),
     oos("PERMISSION_MODES EFFORT_LEVELS _PERMISSION_FLAGS _MODELS_TTL _MODELS_FETCH_TIMEOUT "
         + " ".join(A + n for n in "__init__ build_inner_command env_overrides mcp_setup_command _fetch_models "
@@ -1017,14 +1027,24 @@ _HIST = "sohbet geçmişi"
 _STEW = "değnekçi mantığı (crate işlevleri yalnız sahte/fikstür)"
 _PATHS = "durum dosyası/DB deposu ve durum dizini"
 CASES["test_agy_live_sid.py"] = [
-    t_gap(cls("ExtractInfoTest", "test_conversation_older_than_process_is_not_adopted test_own_fresh_sid_wins_over_cache "
-              "test_own_stale_sid_is_not_given_to_fresh_process test_resume_aliases_in_argv"),
-          "Rust `AgyState::resolve` süreç açılış anına, adın kendi kaydına ve `--resume`/`-r` bayrağına bakmaz"),
-    t_ok("ExtractInfoTest.test_conversation_written_after_start_is_adopted", "U:providers.rs::agy_sid_rules"),
-    t_gap("MatchesProcTest.test_one_shot_and_subcommands_are_not_sessions", "Rust `Cli::detect` bunları oturum sayar"),
-    t_ok("MatchesProcTest.test_interactive_session_still_matches", "I:fake_proc.rs::discovers_each_cli_and_names"),
+    t_ok(cls("ExtractInfoTest", "test_conversation_older_than_process_is_not_adopted "
+             "test_conversation_written_after_start_is_adopted test_own_fresh_sid_wins_over_cache "
+             "test_own_stale_sid_is_not_given_to_fresh_process"), "U:providers.rs::agy_sid_rules", "f2f68f6d; DERLENMEDİ"),
+    t_ok("ExtractInfoTest.test_resume_aliases_in_argv", "U:providers.rs::agy_resume_aliases_in_argv", "f2f68f6d; DERLENMEDİ"),
+    t_ok("MatchesProcTest.test_one_shot_and_subcommands_are_not_sessions",
+         "U:providers.rs::agy_one_shot_and_subcommands_are_not_sessions", "f2f68f6d; DERLENMEDİ"),
+    t_ok("MatchesProcTest.test_interactive_session_still_matches",
+         "U:providers.rs::agy_one_shot_and_subcommands_are_not_sessions "
+         "I:fake_proc.rs::discovers_each_cli_and_names", "f2f68f6d; DERLENMEDİ"),
     t_oos(cls("TurnRemembersSidTest", "test_sid_discovered_during_turn_is_saved_for_name "
-              "test_sid_of_another_name_is_not_taken"), "tur sırasında bulunan kimliği ada yazma", T4),
+              "test_sid_of_another_name_is_not_taken"), "tur sırasında bulunan kimliği ada yazma; Rust eşi "
+          "`cops_turns::wait_for_reply` + `agy_resume::remember_live_sid`", T4),
+]
+CASES["test_codex_resume_source.py"] = [
+    t_oos(cls("CodexResumeSourceTest", "test_newer_non_interactive_rollout_is_skipped "
+              "test_only_non_interactive_rollouts_resume_nothing test_interactive_sources_are_accepted "
+              "test_exact_sid_is_read_whatever_its_source"),
+          "cwd'den konuşma seçimi; Rust eşi cops-providers `codex_resume.rs`", RESUME),
 ]
 CASES["test_review2212_fixes.py"] = [
     t_oos(cls("KillParentTests", "test_spawn_wrapper_bash_c_is_killed test_interactive_bash_is_not_killed "
