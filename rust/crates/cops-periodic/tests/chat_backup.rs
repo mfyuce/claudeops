@@ -145,7 +145,25 @@ fn pem_corpus() -> Vec<String> {
         .iter()
         .map(|x| format!("{}\\/ab\\u003d{}", &x[..20], &x[20..]))
         .collect();
-    v.push(format!("{PEM_BEGIN}\\n{}\", \"k\": 1}}", slashed.join("\\n")));
+    v.push(format!(
+        "{PEM_BEGIN}\\n{}\", \"k\": 1}}",
+        slashed.join("\\n")
+    ));
+    // her satırı ayrı JSONL kaydında olan anahtar (uzun önek, Türkçe metin, kısa artık satır): `_pem_scan`
+    for pre in ["2026-12-22 sunucu-çıktısı şöyle | ", "x: ", ""] {
+        let rec = |x: &str| format!("{{\"ş\": {}}}\n", js(&format!("{pre}{x}")));
+        let mut t = rec(PEM_BEGIN);
+        for x in &b {
+            t.push_str(&rec(x));
+        }
+        t.push_str(&rec("MIIkisa9="));
+        t.push_str(&rec(
+            "/home/kullanıcı/proje/dosya_adı.rs 0123456789abcdef0123456789abcdef01234567",
+        ));
+        v.push(t.clone());
+        t.push_str(&rec(PEM_END));
+        v.push(t);
+    }
     v
 }
 
@@ -237,7 +255,8 @@ fn redact_is_idempotent_and_hides_values() {
 /// B1: END'i olmayan başlık dosyanın geri kalanını silmez; uzun gövde motor sınırına takılmaz.
 #[test]
 fn redact_unterminated_key_keeps_the_rest() {
-    let rest = "\nkural: anahtar yazma\n".to_string() + &"{\"n\": 1, \"text\": \"normal satir\"}\n".repeat(500);
+    let rest = "\nkural: anahtar yazma\n".to_string()
+        + &"{\"n\": 1, \"text\": \"normal satir\"}\n".repeat(500);
     let (t, n) = redact(&format!("grep '{PEM_BEGIN}' bulursa dur{rest}")).unwrap();
     assert_eq!(n, 1);
     assert!(t.ends_with(&rest) && !t.contains(PEM_BEGIN));

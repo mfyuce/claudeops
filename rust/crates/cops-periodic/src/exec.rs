@@ -8,7 +8,7 @@ use crate::orphan::{self, Deps};
 use crate::schedule::Env;
 use crate::state::State;
 use cops_procscan::leftovers::tmux_probe;
-use cops_state::fsutil::{atomic_write_json, FileLock};
+use cops_state::fsutil::{atomic_write_json, atomic_write_text, FileLock};
 use cops_state::json::{Json, Map};
 use cops_state::StateDir;
 use std::collections::HashSet;
@@ -465,7 +465,9 @@ pub fn exec_chat_backup(
         if let Some(Json::Object(mut e)) = m.shift_remove(CHAT_BACKUP) {
             if apply {
                 if let Some(man) = e.get("manifest").cloned() {
-                    match atomic_write_json(&mpath, &man, Some(0o600)) {
+                    // ASCII kaçışlı (Python `json.dumps` varsayılanı).
+                    let text = ascii_escaped(&man.to_indented());
+                    match atomic_write_text(&mpath, &text, Some(0o600)) {
                         Ok(()) => {
                             e.shift_remove("manifest");
                         }
@@ -482,6 +484,21 @@ pub fn exec_chat_backup(
         }
     }
     Ok(res)
+}
+
+/// `ensure_ascii=False` JSON metnini `ensure_ascii=True` biçimine çevirir (ASCII dışı ve DEL yalnız dize içinde olabilir).
+fn ascii_escaped(json: &str) -> String {
+    let mut out = String::with_capacity(json.len());
+    for c in json.chars() {
+        if c < '\u{7f}' {
+            out.push(c);
+        } else {
+            for u in c.encode_utf16(&mut [0u16; 2]).iter() {
+                out.push_str(&format!("\\u{u:04x}"));
+            }
+        }
+    }
+    out
 }
 
 /// `chat_backup` KURU koşu (Dilim 17 madde 3): `apply` SABİT `false`, bu yoldan uygulama erişilemez. Devir/READY gerekmez (iş Rust'a devredilmemiştir),

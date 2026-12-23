@@ -683,6 +683,7 @@ pub struct Stats {
     pub skipped_group: IndexMap<String, usize>,
     pub db: Vec<Entry>,
     pub write_err: Vec<String>,
+    pub read_err: Vec<String>,
 }
 
 /// Python `_write_changed`. `repos` = grup -> doğrulanmış repo yolu (olmayan/boş = o grup atlanır).
@@ -706,8 +707,14 @@ pub fn write_changed(
             *stats.skipped_group.entry(group).or_insert(0) += 1;
             continue;
         }
-        let Ok(raw) = std::fs::read(&ent.src) else {
-            continue;
+        let raw = match std::fs::read(&ent.src) {
+            Ok(raw) => raw,
+            // taramadan sonra silinmiş
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => {
+                stats.read_err.push(format!("{}: {}", ent.src, io_name(&e)));
+                continue;
+            }
         };
         let blobs = match prepare(ent, &raw, cfg)? {
             Prepared::Db => {
@@ -1091,6 +1098,13 @@ pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -
     res.insert("redacted".into(), Json::Int(stats.redacted as i64));
     res.insert("skipped_big".into(), Json::Array(vec![]));
     res.insert("missing".into(), missing_j);
+    if let Some(first) = stats.read_err.first() {
+        warns.push(format!(
+            "{} kaynak dosya okunamadı, YEDEKLENMEDİ: {}",
+            stats.read_err.len(),
+            tail(first, 100)
+        ));
+    }
     if let Some(first) = stats.write_err.first() {
         warns.push(trunc(
             &format!("{} dosya yazılamadı: {first}", stats.write_err.len()),
@@ -1455,9 +1469,15 @@ mod tests {
         put("c.part000", CHUNK_MB * 1024 * 1024);
         put("c.part001", 5);
         assert!(own_removal(repo, "c.part002"), "daha az parça");
-        assert!(!own_removal(repo, "c.part001"), "dizi içindeki parça kaybolmuş");
+        assert!(
+            !own_removal(repo, "c.part001"),
+            "dizi içindeki parça kaybolmuş"
+        );
         put("d.part000", CHUNK_MB * 1024 * 1024);
-        assert!(!own_removal(repo, "d.part001"), "son parça tam dolu: devamı kaybolmuş olabilir");
+        assert!(
+            !own_removal(repo, "d.part001"),
+            "son parça tam dolu: devamı kaybolmuş olabilir"
+        );
         assert!(!own_removal(repo, "x.part01"));
     }
 
