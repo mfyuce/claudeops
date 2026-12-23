@@ -48,6 +48,8 @@ fn run_capture(argv: &[&str], env: Option<&[(&str, String)]>, limit: Duration) -
             Ok(Some(_)) => break,
             Ok(None) => {
                 if start.elapsed() >= limit {
+                    // yalnız kendi başlattığımız wmctrl/xdotool çocuğu
+                    #[allow(clippy::disallowed_methods)]
                     let _ = child.kill();
                     let _ = child.wait();
                     // Torunlar borunun yazma ucunu tutuyorsa okuyucu bitmeyebilir: beklemeden bırak.
