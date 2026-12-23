@@ -1,7 +1,7 @@
 //! `periodic.orphan_summary` / `disk_summary`: `periodic.json` ve `periodic_state.json` (düz dosyalar). Tarama yapılmaz.
 use crate::docs::py_len;
 use crate::topkeys;
-use crate::{object, StatusError};
+use crate::{load_json, object, StatusError};
 use cops_state::statedocs::{read_file, Read};
 use cops_state::{pycompat, Json, StateDocs};
 use std::os::unix::fs::MetadataExt;
