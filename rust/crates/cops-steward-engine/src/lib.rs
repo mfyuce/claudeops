@@ -47,6 +47,7 @@ pub mod realports_dir;
 pub mod realports_get;
 pub mod realports_handover;
 pub mod realports_misc;
+pub mod realports_post;
 pub mod realports_qhost;
 pub mod realports_quota;
 pub mod realports_sess;

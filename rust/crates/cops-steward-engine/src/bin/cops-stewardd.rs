@@ -18,6 +18,7 @@ use cops_steward_engine::live::LiveFacts;
 use cops_steward_engine::reader::{Doc, Reader};
 use cops_steward_engine::realfx::RealEffects;
 use cops_steward_engine::realports_get::{self, GetEnv, RuntimeBook};
+use cops_steward_engine::realports_post::{PostFace, RealPosts};
 use cops_steward_engine::shadow::Sources;
 use cops_steward_engine::shadowdb::ShadowDb;
 use cops_steward_engine::statusfile;
@@ -82,7 +83,7 @@ struct Args {
     own_engine: bool,
     /// C8d: kilidi tutulan, kip `act` kimlikte eylemleri GERÇEKTEN uygula (`--own-engine` + `--live-facts` ister; varsayılan KAPALI = gölge)
     apply: bool,
-    /// C8d: salt okuma HTTP yüzü (yalnız loopback, `--secret-file` ister)
+    /// C8d: HTTP yüzü (yalnız loopback, `--secret-file` ister); POST uçları yalnız `--apply` ile
     listen: Option<String>,
     secret_file: Option<PathBuf>,
     /// B1 (dilim 70): yerel oturum kapılarını (`with_sess`/`with_directive`) `live_wire` ile bağla; `--apply` + `--repo-dir` ister.
@@ -353,6 +354,7 @@ fn round(
         for e in o.sync(reader, db, &sids, now()) {
             println!("{e}");
         }
+        book.set_held(sids.iter().filter(|s| o.holds(s)).cloned().collect());
     }
     // py: `starts_left = max(0, base.max_starts_total)`; her kimlikten sonra o kimliğin BAŞLATTIĞI kadar düşer (gölgede: uygulanacak
     // `start` eylemi sayısı).
@@ -681,6 +683,21 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             }
         };
+        // yazımlar yalnız uygulayan motorda (`--apply` = `--own-engine` + `--live-facts`); gölge hiçbir belgeye dokunmaz
+        let post = cops_state::paths::home_env()
+            .filter(|h| args.apply && !h.is_empty())
+            .map(|home| {
+                Arc::new(RealPosts {
+                    state_dir: args.state_dir.clone(),
+                    scan: cops_procscan::Config::for_dirs(
+                        std::path::Path::new(&home),
+                        &args.state_dir,
+                    ),
+                    book: book.clone(),
+                    remote: WIRE.get().map(|w| w.remote_reads()),
+                    brain: WIRE.get().map(|w| w.brain()),
+                }) as Arc<dyn PostFace>
+            });
         let ctx = httpface::Ctx {
             state_dir: args.state_dir.clone(),
             db_path: db_path.clone(),
@@ -697,6 +714,7 @@ fn main() -> ExitCode {
                         WIRE.get().map(|w| w.remote_reads()),
                     ))
                 }),
+            post,
         };
         std::thread::spawn(move || httpface::serve(l, ctx));
     }

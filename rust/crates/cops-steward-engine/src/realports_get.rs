@@ -20,14 +20,14 @@ use crate::storewrite::StoreWriter;
 use crate::tickloop::TickReport;
 use crate::todofs::TodoFs;
 use cops_ep_steward::getports::{GetPorts, LiveSession, Runtime};
-use cops_hosts::health::{health_view, Breaker};
+use cops_hosts::health::{health_view, host_fresh, Breaker};
 use cops_procscan::{find_sessions, CpuMode, Session};
 use cops_providers::Cli;
 use cops_state::{Json, Map};
 use cops_steward_core::report;
 use cops_steward_core::types::World;
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -56,9 +56,10 @@ struct TickNote {
     idle_why: Json,
 }
 
-/// py `StewardContext.last_tick` + `idle_why`, kimlik başına. Yalnız motorun kilidini tuttuğu kimlikler yazılır.
+/// py `StewardContext.last_tick` + `idle_why`, kimlik başına (yalnız motorun kilidini tuttuğu kimlikler) ve şu an kilidi bu süreçte
+/// olan kimlikler (POST yüzünün kapısı, [`crate::realports_post`]).
 #[derive(Default)]
-pub struct RuntimeBook(Mutex<HashMap<String, TickNote>>);
+pub struct RuntimeBook(Mutex<HashMap<String, TickNote>>, Mutex<HashSet<String>>);
 
 impl RuntimeBook {
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, TickNote>> {
@@ -109,6 +110,19 @@ impl RuntimeBook {
         );
     }
 
+    /// Kilidi bu süreçte olan kimlikler (tur başında, `Owner::sync` sonrası).
+    pub fn set_held(&self, sids: HashSet<String>) {
+        *self.1.lock().unwrap_or_else(|e| e.into_inner()) = sids;
+    }
+
+    /// Kimliğin motor kilidi bu süreçte mi.
+    pub fn holds(&self, sid: &str) -> bool {
+        self.1
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(sid)
+    }
+
     /// Kimlik artık bu süreçte değil (bayrak Python'a döndü ya da kilit yok).
     pub fn forget(&self, sid: &str) {
         self.lock().remove(sid);
@@ -121,12 +135,29 @@ impl RuntimeBook {
 
 // ── uzak host önbelleği ──────────────────────────────────────────────────────────────────────────────────────────────
 
+/// Bir host'un önbellekteki hâli.
+#[derive(Debug, Clone, Default)]
+pub struct HostSeen {
+    /// `hosts.get_host(host) is not None`.
+    pub known: bool,
+    /// `_host_fresh(_remote.status(host))`.
+    pub fresh: bool,
+    /// `_backing_off(host, now)`.
+    pub backing_off: bool,
+    /// `sessions` + `closed` satırları.
+    pub rows: Vec<Value>,
+}
+
 /// Uzak host poller önbelleği (ağa GİTMEZ).
 pub trait RemoteReads: Send + Sync {
     /// py `_remote_running_listing(world)`.
     fn running(&self, world: &World) -> Vec<Doc>;
     /// py `remote_health(hosts)`.
     fn health(&self, hosts: &[String]) -> Value;
+    /// Host'un kaydı ve önbellek satırları; `None` = bilinmiyor (istek Python'a).
+    fn seen(&self, _host: &str) -> Option<HostSeen> {
+        None
+    }
 }
 
 /// `LiveWire`in federasyonu üzerinden okuma ([`crate::live_wire::LiveWire::remote_reads`]).
@@ -160,6 +191,19 @@ impl RemoteReads for FedReads {
             })
             .collect();
         Value::Object(rows)
+    }
+
+    fn seen(&self, host: &str) -> Option<HostSeen> {
+        let now = wall_now();
+        let st = self.fed.book.cached(host);
+        Some(HostSeen {
+            known: self.fed.source.load().iter().any(|h| h.name == host),
+            fresh: host_fresh(st.as_ref(), self.fed.book.last_ok_at(host), now),
+            backing_off: self.breaker.backing_off(host, now),
+            rows: st.map_or_else(Vec::new, |s| {
+                s.sessions.iter().chain(&s.closed).cloned().collect()
+            }),
+        })
     }
 }
 

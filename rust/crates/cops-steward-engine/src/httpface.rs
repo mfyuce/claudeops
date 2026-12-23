@@ -1,29 +1,36 @@
-//! C8d dilim 10: `cops-stewardd` HTTP yüzü (salt okuma, yalnız loopback, gizli başlıklı). Ön kapı (`copsd`) `front_steward_engine` anahtarı
-//! AÇILINCA bu uçlara yönlendirir; bu dilimde forwarder'a BAĞLANMADI. Yazma ucu YOK (bayrak değişimi `cops steward engine` CLI'si).
+//! C8d dilim 10: `cops-stewardd` HTTP yüzü (yalnız loopback, gizli başlıklı). Ön kapı (`copsd`) `front_steward_engine` anahtarı
+//! AÇILINCA `engine=rust` kimliğin isteklerini buraya yönlendirir. Bayrak değişimi yalnız `cops steward engine` CLI'si.
 //!
 //! - `GET /healthz` (gizli istemez): `{"ok":true}`
 //! - `GET /api/steward/engine/status[?steward=SID]`: kimlik başına `{sid, engine, last_tick, events, recent}` (son 5 olay; `recent` = bellekteki son 5 eylem kaydı)
 //! - `GET /api/steward/shadow[?steward=SID&n=N]`: son N (1..200, varsayılan 20) gölge tick özeti
 //! - `cops-ep-steward` GET uçları ([`read_endpoint`]): `Endpoint::ALL` (yalnız dosya/DB) ve `PlusEndpoint::ALL` (canlı kapılar, [`Ctx::plus`])
+//! - `POST /api/steward/*` ([`write_endpoint`], [`Ctx::post`]): `cops-ep-steward` D/D+/SET/CTL işleyicileri; bağlı değilse ya da
+//!   işleyici yazmadan "bilmiyorum" derse 404 + [`PASS_HEADER`], yazdıktan sonra vazgeçerse 500 (işaretsiz: YİNELENMEZ).
 //! - Yerler doluyken (16 bağlantı) istek işlenmeden 503 + [`PASS_HEADER`]; başlıklar toplam 5 sn'de gelmezse bağlantı kapanır.
 //!   Gizli: `x-cops-front-secret` başlığı = `front.secret` içeriği (sabit zamanlı karşılaştırma); boş gizli = TÜM uçlar 401 (healthz hariç).
 use crate::engine::flag_of;
 use crate::reader::Reader;
 use crate::realports_get::PortsFactory;
+use crate::realports_post::PostFace;
 use crate::shadowdb::ShadowDb;
 use cops_ep_steward::getplus::PlusEndpoint;
+use cops_ep_steward::post::EngineOut;
 use cops_ep_steward::Endpoint;
-use cops_state::{StateDir, StateDocs};
+use cops_state::{Json, StateDir, StateDocs};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub const SECRET_HEADER: &str = "x-cops-front-secret";
 /// Bu yanıtı taşıyan isteği copsd vekili Python'a yollar (`copsd::engine_proxy::PASS_HEADER`).
 pub const PASS_HEADER: &str = "x-cops-stewardd";
-/// `/api/steward/*` POST'ları burada sunuluyor mu. `false` iken `cops steward engine <sid> rust` reddedilir ([`crate::engine::cli`]).
+/// Panelin ve beynin BÜTÜN `/api/steward/*` yazımları burada sunuluyor mu. `false` iken `cops steward engine <sid> rust` reddedilir
+/// ([`crate::engine::cli`]). D/D+/SET/CTL uçları sunuluyor ama `answer`, `ask`, `directive`, `restart`, `stop`, `handover`,
+/// `idea/export`, `cards/refresh`, `tick`, `tour` ve kapatma başlatma HÂLÂ yok: devir sahibin cevabını kilitlerdi.
 pub const SERVES_WRITES: bool = false;
 const MAX_HEAD: usize = 16 * 1024;
 
@@ -34,6 +41,8 @@ pub struct Ctx {
     pub secret: String,
     /// `PlusEndpoint` uçlarının kapıları (istek başına kurulur). `None` = o uçlar Python'a.
     pub plus: Option<PortsFactory>,
+    /// POST uçlarının kapısı ([`crate::realports_post::RealPosts`]). `None` (gölge, `--apply` yok) = bütün yazımlar Python'a.
+    pub post: Option<Arc<dyn PostFace>>,
 }
 
 pub(crate) fn ct_eq(a: &str, b: &str) -> bool {
@@ -181,6 +190,67 @@ pub fn read_endpoint(
     Some((r.status, r.headers, r.body))
 }
 
+/// `/api/steward/*` POST'u. `None` = bizim değil, yetkisiz ya da hiçbir şey yazılmadan "Python'a" (404 + işaret). Kapı kimliğin
+/// motor kilidini ve bayrağını denetler; burada yalnız taşıma: `body` = `None` tam okunamayan gövde (istek İŞLENMEZ).
+pub fn write_endpoint(
+    ctx: &Ctx,
+    method: &str,
+    target: &str,
+    secret_hdr: Option<&str>,
+    body: Option<&[u8]>,
+) -> Option<Raw> {
+    if method != "POST"
+        || ctx.secret.is_empty()
+        || !secret_hdr.is_some_and(|h| ct_eq(h, &ctx.secret))
+    {
+        return None;
+    }
+    let face = ctx.post.as_ref()?;
+    let (path, q) = target.split_once('?').unwrap_or((target, ""));
+    if !path.starts_with(STEWARD_PREFIX) || !cops_ep_state::local_host(q) {
+        return None;
+    }
+    // copsd kancalarıyla aynı: boş gövde `{}`, geçersiz JSON / nesne olmayan gövde Python'a
+    let body = match body? {
+        [] => Json::Object(Default::default()),
+        raw => match Json::parse(std::str::from_utf8(raw).ok()?) {
+            Ok(v @ Json::Object(_)) => v,
+            _ => return None,
+        },
+    };
+    // uzak `host` yazımı Python'un (copsd vekili de göndermez); bu iki uçta `host` projenin makinesidir, yönlendirme değil
+    if !PROJECT_HOST_PATHS.contains(&path) {
+        match body.get("host").and_then(Json::as_str).map(str::trim) {
+            None | Some("" | "local") => {}
+            Some(_) => return None,
+        }
+    }
+    let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| face.post(path, q, &body)))
+        .unwrap_or_else(|_| {
+            eprintln!("cops-stewardd: POST {path}: işleyici düştü");
+            EngineOut::Partial // yazıp yazmadığı bilinmiyor
+        });
+    match out {
+        EngineOut::Pass => None,
+        EngineOut::Reply(v) => {
+            let r = cops_ep_state::json_response(&v);
+            Some((r.status, r.headers, r.body))
+        }
+        EngineOut::Partial => {
+            eprintln!("cops-stewardd: POST {path}: yarıda kaldı, Python'a yinelenmedi");
+            let v = json!({"ok": false, "error": "steward engine could not finish the request; it was not retried, check the steward log"});
+            Some((
+                500,
+                vec![
+                    ("Content-Type".into(), "application/json".into()),
+                    ("Cache-Control".into(), "no-store".into()),
+                ],
+                v.to_string().into_bytes(),
+            ))
+        }
+    }
+}
+
 fn reason(code: u16) -> &'static str {
     match code {
         200 => "OK",
@@ -188,13 +258,16 @@ fn reason(code: u16) -> &'static str {
         401 => "Unauthorized",
         404 => "Not Found",
         405 => "Method Not Allowed",
+        500 => "Internal Server Error",
         _ => "Error",
     }
 }
 
-/// Gövde boşaltma sınırı (copsd vekilinin gönderdiği en büyük POST gövdesi).
-const MAX_BODY: u64 = 1 << 20;
+/// Gövde sınırı (copsd vekilinin gönderdiği en büyük POST gövdesi; web.py `MAX_JSON_BODY_BYTES`). Aşan gövde işlenmez, boşaltılır.
+const MAX_BODY: u64 = 2 << 20;
 const STEWARD_PREFIX: &str = "/api/steward/";
+/// Gövdesindeki `host` alanı projenin makinesi olan uçlar (`copsd::engine_proxy` ile aynı liste).
+const PROJECT_HOST_PATHS: [&str; 2] = ["/api/steward/project", "/api/steward/register"];
 
 /// İstek başlıkları (ve ayrıca gövde) için TOPLAM süre. Okuma başına sınır yetmezdi: 5 sn'den sık birer bayt yollayan bağlantı
 /// saatlerce yer tutardı (R1-12).
@@ -226,8 +299,8 @@ impl Read for Deadline {
     }
 }
 
-/// Tek bağlantı: istek satırı + başlıklar okunur (16 KiB, toplam 5 sn); gövde işlenmez, yalnız boşaltılır (okunmadan kapatmak
-/// istemcide bağlantı sıfırlaması olur). Yanıt `Connection: close`. Sunulmayan `/api/steward/*` 404'ü [`PASS_HEADER`] taşır.
+/// Tek bağlantı: istek satırı + başlıklar okunur (16 KiB, toplam 5 sn), sonra gövde (ayrı 5 sn; işlenmeyecekse de okunur:
+/// okunmadan kapatmak istemcide bağlantı sıfırlaması olur). Uzunluğu belirsiz ya da eksik gelen gövdeli POST işlenmez. Yanıt `Connection: close`. Sunulmayan `/api/steward/*` 404'ü [`PASS_HEADER`] taşır.
 pub fn handle(ctx: &Ctx, mut s: TcpStream) {
     let _ = s.set_write_timeout(Some(Duration::from_secs(5)));
     let Ok(clone) = s.try_clone() else { return };
@@ -242,7 +315,8 @@ pub fn handle(ctx: &Ctx, mut s: TcpStream) {
         parts.next().unwrap_or("").to_string(),
     );
     let mut secret: Option<String> = None;
-    let mut length = 0u64;
+    // `None` = uzunluk bilinmiyor (çözülemeyen `Content-Length`, `Transfer-Encoding`)
+    let mut length = Some(0u64);
     loop {
         let mut h = String::new();
         match r.read_line(&mut h) {
@@ -253,21 +327,37 @@ pub fn handle(ctx: &Ctx, mut s: TcpStream) {
                     if k.trim().eq_ignore_ascii_case(SECRET_HEADER) {
                         secret = Some(v.trim().to_string());
                     } else if k.trim().eq_ignore_ascii_case("content-length") {
-                        length = v.trim().parse().unwrap_or(0);
+                        length = length.and(v.trim().parse().ok());
+                    } else if k.trim().eq_ignore_ascii_case("transfer-encoding") {
+                        length = None;
                     }
                 }
             }
         }
     }
-    if length > 0 {
-        r.get_mut().set_limit(length.min(MAX_BODY));
-        r.get_mut().get_mut().until = Instant::now() + READ_DEADLINE;
-        let _ = std::io::copy(
-            &mut r.by_ref().take(length.min(MAX_BODY)),
-            &mut std::io::sink(),
-        );
+    let mut raw = Vec::new();
+    let mut whole = length == Some(0);
+    if !whole {
+        // uzunluğu bilinmeyen gövde yalnız kısa süre boşaltılır
+        let (want, wait) = match length {
+            Some(n) => (n.min(MAX_BODY), READ_DEADLINE),
+            None => (MAX_BODY, Duration::from_secs(1)),
+        };
+        r.get_mut().set_limit(want);
+        r.get_mut().get_mut().until = Instant::now() + wait;
+        let read = r.by_ref().take(want).read_to_end(&mut raw);
+        whole = read.is_ok() && length == Some(raw.len() as u64);
     }
     let (code, headers, body) = read_endpoint(ctx, &method, &target, secret.as_deref())
+        .or_else(|| {
+            write_endpoint(
+                ctx,
+                &method,
+                &target,
+                secret.as_deref(),
+                whole.then_some(raw.as_slice()),
+            )
+        })
         .unwrap_or_else(|| {
             let (code, v) = if method.is_empty() || target.is_empty() {
                 (400, json!({"ok": false, "error": "bad request"}))
@@ -359,7 +449,6 @@ fn serve_from(
     accept_retry: Duration,
 ) {
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::sync::Arc;
     let (live, rejects) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
     let spawn = |slot: &Arc<AtomicUsize>, work: Box<dyn FnOnce() + Send>| {
         slot.fetch_add(1, Ordering::SeqCst);
@@ -411,6 +500,7 @@ mod tests {
             db_path: tmp.path().join("x.db"),
             secret: "k".into(),
             plus: None,
+            post: None,
         };
         let errs = (0..3).map(|_| Err(std::io::Error::from_raw_os_error(libc::EMFILE)));
         let t = std::time::Instant::now();
