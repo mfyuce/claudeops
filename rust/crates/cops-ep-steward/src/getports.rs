@@ -45,8 +45,8 @@ pub trait GetPorts: Send + Sync {
     fn brain_running(&self, brain: &str) -> Option<bool>;
     /// `_ctx(sid)` süreç içi durumu. `None` = Python'a.
     fn runtime(&self, sid: &str) -> Option<Runtime>;
-    /// `_CARD_LOCK.locked()`.
-    fn cards_busy(&self) -> bool;
+    /// `_CARD_LOCK.locked()`. `None` = kart işi BAŞKA süreçte koşuyor olabilir, bilinmiyor (Python'a).
+    fn cards_busy(&self) -> Option<bool>;
     /// `_git_short(cwd)` (yalnız `cwd` dolu ve `.git` dizini varken çağrılır).
     fn git_short(&self, cwd: &str) -> Option<String>;
     /// `get_provider(cli).last_exchange(cwd, sid) or {}`; `None` = Python'a. İstisna Python'da `{}` olur: o durumda `Some({})` verin.

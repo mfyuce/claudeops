@@ -98,8 +98,11 @@ impl GetPorts for Fake {
             conflicts: arr("conflicts"),
         })
     }
-    fn cards_busy(&self) -> bool {
-        self.get("busy").is_some_and(Json::truthy)
+    fn cards_busy(&self) -> Option<bool> {
+        if self.get("busy_unknown").is_some_and(Json::truthy) {
+            return None;
+        }
+        Some(self.get("busy").is_some_and(Json::truthy))
     }
     fn git_short(&self, cwd: &str) -> Option<String> {
         Some(
