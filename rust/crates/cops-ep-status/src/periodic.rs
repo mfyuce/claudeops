@@ -116,13 +116,13 @@ pub fn orphan_summary(docs: &StateDocs) -> Result<Json, StatusError> {
 
 /// `disk_summary()`; `disk` = [`root_disk_usage`].
 pub fn disk_summary(docs: &StateDocs, disk: Option<DiskUsage>) -> Result<Json, StatusError> {
-    // int(round(used * 100 / total)): yarım değer çifte
-    let (pct, free) = match disk.filter(|d| d.total > 0) {
-        Some(d) => (
-            Json::Int((d.used as f64 * 100.0 / d.total as f64).round_ties_even() as i64),
+    // `_used_pct`: `df` yüzdesi used/(used+free); int(round()): yarım değer çifte
+    let (pct, free) = match disk.map(|d| (d, d.used.saturating_add(d.free))) {
+        Some((d, room)) if room > 0 => (
+            Json::Int((d.used as f64 * 100.0 / room as f64).round_ties_even() as i64),
             Json::Int(i64::try_from(d.free).unwrap_or(i64::MAX)),
         ),
-        None => (Json::Null, Json::Null),
+        _ => (Json::Null, Json::Null),
     };
     let stored = load_json(&docs.dir().join("periodic.json"))
         .and_then(|raw| raw.get("jobs")?.get("disk_clean").cloned());
