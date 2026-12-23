@@ -404,7 +404,16 @@ class ChatBackupTest(_Tmp):
     def test_notify_failure_cooldown(self):
         sent = []
         T0 = 10_000_000.0
-        with mock.patch("claudeops.commands.web_steward.notify_phone", side_effect=lambda t, **k: sent.append(t) or True):
+        # yalnız bu işin bildirimi sayılır: yama süreç genelidir, başka testten kalan iş parçacığı da (disk-notify vb.) buraya düşer
+        def notify(t, **k):
+            if t.startswith("periodic j:"):
+                sent.append(t)
+            return True
+
+        # metin yoluyla yama, başka test sys.modules'ü geri yükleyince düşer (üst pakette öznitelik kalmaz): modülü içe aktarıp nesneyi yamala
+        from claudeops.commands import web_steward
+        with mock.patch.object(web_steward, "notify_phone", side_effect=notify):
+            web_steward.notify_phone("yabancı bildirim", title="claudeops disk")
             st = {}
             self.assertTrue(P._notify_failure("j", {"ok": False, "msg": "x"}, st, now=T0))
             self.assertFalse(P._notify_failure("j", {"ok": False, "msg": "x"}, st, now=T0 + 60))        # soğuma
@@ -755,6 +764,32 @@ class RedactPrivateKeyTest(unittest.TestCase):
         body = [base64.b64encode(bytes(rnd.randrange(256) for _ in range(48))).decode() for _ in range(80)]
         recs = [json.dumps({"m": "olagan " * 150, "line": x}) for x in [self.BEGIN] + body + [self.END]]
         self.check("\n".join(recs), body=body)
+
+    def test_pgp_private_key_block(self):
+        b, e = "-----BEGIN PGP PRIVATE KEY BLOCK-----", "-----END PGP PRIVATE KEY BLOCK-----"
+        head = "\nVersion: GnuPG v2\nComment: https://ornek.invalid/anahtar (test)\n\n"
+        for body in (b + head + "\n".join(self.B) + "\n=aB3d\n" + e, b + head + "\n".join(self.B) + "\n"):
+            for text in (body, json.dumps({"c": body})):
+                out, n = P.redact(text + "\nnormal metin")
+                self.assertGreaterEqual(n, 1)
+                self.assertNotIn("PRIVATE KEY BLOCK-----\n", out)
+                for line in self.B:
+                    self.assertNotIn(line[:20], out)
+                    self.assertNotIn(line[-20:], out)
+                self.assertIn("normal metin", out)
+
+    def test_short_body_pieces(self):
+        """40 karakterden kısa parçalar: ayrı JSONL kayıtlarında ya da dar sarılmış (arada çok kısa satır), END yok."""
+        import base64
+        import random
+        rnd = random.Random(11)
+        whole = [base64.b64encode(bytes(rnd.randrange(256) for _ in range(48))).decode() for _ in range(4)]
+        pieces = [x[i:i + 32] for x in whole for i in (0, 32)]
+        recs = "\n".join(json.dumps({"line": x}) for x in [self.BEGIN] + pieces)
+        self.check(recs + '\n{"text": "sonraki kayit"}\n', keep=['{"text": "sonraki kayit"}'], body=pieces)
+        wrapped = [y for x in whole for y in (x[:30], x[30:60], x[60:])]
+        self.check(self.BEGIN + "\n" + "\n".join(wrapped) + "\nson not", keep=["son not"],
+                   body=[y for y in wrapped if len(y) >= 16])
 
     def test_long_signatures_do_not_chain_the_window(self):
         sig = "Ab3/" * 100

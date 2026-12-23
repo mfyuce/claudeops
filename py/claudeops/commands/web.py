@@ -94,6 +94,7 @@ from ..snapshot import save_snapshot, load_latest_snapshot, get_snapshot, list_s
 from ..spawn import spawn_session, detect_display, open_window, open_mirror_window
 from ..providers.claude_provider import jsonl_path_for, last_assistant_model, last_assistant_effort
 from ..providers import PROVIDERS, DEFAULT_CLI, get_provider
+from ..providers.base import conversation_ambiguous
 from .. import turns
 from ..discovery import terminal_lost as _terminal_lost, idle_spin as _idle_spin
 from ..tmux_backend import (
@@ -2428,19 +2429,22 @@ def _stop_with_handover(name: str, lang: str = "tr", timeout: float = HO_STOP_TI
     if not res.get("ok"):
         return _ho_stop_fail(lang, str(res.get("error") or ""), "handover_failed")
     first = timeout * HO_STOP_REASK_FRACTION
+    # `sent` bilerek verilmez: devir metni kardeş oturuma da gitmiş olabilir ve yanlış eşleme oturumu kapatır.
+    report: Dict[str, bool] = {}
     reply = turns.wait_for_reply(s, provider, baseline, live_snapshot, timeout=first, poll=HO_STOP_POLL_SECONDS,
                                  stable_polls=2, require_marker="READY FOR HANDOVER", cancel=None,
-                                 baseline_marker=baseline_marker)
+                                 baseline_marker=baseline_marker, report=report)
     if reply is None:
         diag_log("ho_stop_reask", name=s.name)
         res2 = _handover(s.name, lang=lang, exact=True)
         if res2.get("ok"):
             reply = turns.wait_for_reply(s, provider, baseline, live_snapshot, timeout=max(timeout - first, 1.0), poll=HO_STOP_POLL_SECONDS,
                                          stable_polls=2, require_marker="READY FOR HANDOVER", cancel=None,
-                                         baseline_marker=baseline_marker)
+                                         baseline_marker=baseline_marker, report=report)
     if reply is None:
         diag_log("ho_stop_timeout", name=s.name)
-        return _ho_stop_fail(lang, "", "handover_timeout")
+        why = turns.SID_SHARED["en" if lang == "en" else "tr"] if report.get("sid_shared") else ""
+        return _ho_stop_fail(lang, why, "handover_timeout")
     diag_log("ho_stop_ready", name=s.name)
     out = _stop(s.name, lang=lang, exact=True)
     return dict(out, handover=True) if isinstance(out, dict) else out
@@ -3183,6 +3187,7 @@ def _session_facts(names: List[str]) -> dict:
             continue
         started = _process_started_at(s.pid)
         tokens, sub, text, warn = None, False, "", 0
+        unknown = conversation_ambiguous(s, live.values())      # kardeş oturumun metni/bağlamı bu oturumunki diye verilmez
         if s.cli == "claude":
             try:
                 tokens = web_steward.context_tokens_for(s.cwd, s.sid)
@@ -3198,7 +3203,7 @@ def _session_facts(names: List[str]) -> dict:
             # claude dışı tmux-pane CLI'lar (codex/copilot): sağlayıcının kendi `live_context` kancası; satır rozeti
             # (`_context_info_cached`) bunu zaten kullanıyordu, terminal başlığı + `cops watch` çubuğu kullanmıyordu.
             try:
-                tokens = get_provider(s.cli).live_context(s.cwd, s.sid)
+                tokens = None if unknown else get_provider(s.cli).live_context(s.cwd, s.sid)
             except Exception:
                 tokens = None
             try:
@@ -3213,7 +3218,7 @@ def _session_facts(names: List[str]) -> dict:
             except Exception:
                 sub = False
         try:
-            text = str((get_provider(s.cli).last_exchange(s.cwd, s.sid) or {}).get("assistant") or "")
+            text = "" if unknown else str((get_provider(s.cli).last_exchange(s.cwd, s.sid) or {}).get("assistant") or "")
         except Exception:
             text = ""
         question_open, owner_at, waiting_for, waiting_since = web_steward.owner_dialog_for(s.cwd, s.sid, s.cli, s.pid)
@@ -4837,13 +4842,19 @@ def _v1_chat_completion(data) -> tuple:
 
         baseline_marker = turns.reply_marker(provider, s.cwd, s.sid)    # gönderimden ÖNCE
         diag_log("v1_chat_start", name=s.name, chars=len(user_text))
-        if not tmux_send_keys(s.name, provider.prepare_input(user_text), settle_delay=provider.input_settle_delay()):
+        sent = provider.prepare_input(user_text)
+        if not tmux_send_keys(s.name, sent, settle_delay=provider.input_settle_delay()):
             diag_log("v1_chat_send_failed", name=s.name)
             return _v1_error(f"failed to deliver the message to session '{s.name}'", "server_error"), 500
 
-        reply = turns.wait_for_reply(s, provider, baseline, live_snapshot, baseline_marker=baseline_marker)
+        report: Dict[str, bool] = {}
+        reply = turns.wait_for_reply(s, provider, baseline, live_snapshot, baseline_marker=baseline_marker, sent=sent, report=report)
         if reply is None:
             diag_log("v1_chat_timeout", name=s.name)
+            if report.get("sid_shared"):
+                return _v1_error(f"'{model}' was sent the message, but {turns.SID_SHARED['en']} (waited "
+                                  f"{turns.TIMEOUT_SECONDS:.0f}s). Read the reply in the session, or run the sessions in "
+                                  "separate folders.", "timeout_error"), 504
             return _v1_error(
                 f"'{model}' did not finish a reply within {turns.TIMEOUT_SECONDS:.0f}s. The message WAS "
                 "delivered and may still be processing — check the session, or read the result later.",

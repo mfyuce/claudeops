@@ -506,12 +506,14 @@ def _run_turn(p: orch.Participant, seq: int, kind: str, index: Dict[Tuple[str, s
             with _PUSH_LOCK:
                 return _PUSHED.pop(push_key, None)
 
+        report: Dict[str, bool] = {}
         if p.host == "local":
             reply = turns.wait_for_reply(
                 s, provider, baseline, live_snapshot,
                 timeout=timeout, poll=1.0, stable_polls=3,
                 require_marker=require_marker, cancel=cancel_event,
                 push_check=_push_check, baseline_marker=baseline_marker,
+                sent=text, report=report,
             )
         else:
             reply = _wait_for_reply_remote(
@@ -534,7 +536,8 @@ def _run_turn(p: orch.Participant, seq: int, kind: str, index: Dict[Tuple[str, s
         # aksiyonu daha bilgilendirici).
         status = "cancelled" if cancel_event.is_set() else "timeout"
         return orch.RunResult(seq=seq, kind=kind, role=p.role, host=p.host, name=p.name,
-                               cli=p.cli, created_at=created_at, status=status, elapsed=elapsed)
+                               cli=p.cli, created_at=created_at, status=status, elapsed=elapsed,
+                               text=turns.SID_SHARED["en"] if status == "timeout" and report.get("sid_shared") else "")
     return orch.RunResult(seq=seq, kind=kind, role=p.role, host=p.host, name=p.name,
                            cli=p.cli, created_at=created_at, status="ok", text=reply, elapsed=elapsed)
 
