@@ -42,6 +42,10 @@ fn with_block_cases() -> Vec<Case> {
         format!("\u{1f}\n{b}\nx\n{en}\n"),
         "satır sonu yok".into(),
         " \u{1f} ".into(),
+        format!("önce\n{en}\nkullanıcı\n{b}\neski\n{en}\nsonra\n"),
+        format!("önce\r\n\r\n{b}\r\neski\r\n{en}\r\n\r\nsonra"),
+        "crlf\r\nsatır".into(),
+        "yalnız cr\rsatır\r".into(),
     ];
     let bodies = [
         None,
@@ -51,6 +55,7 @@ fn with_block_cases() -> Vec<Case> {
         Some(""),
         Some("  \n"),
         Some("\u{2028}x\u{2028}"),
+        Some("\r\n<!-- claudeops-routing:begin -->\r\nyapıştırılmış\nmetin\n<!-- claudeops-routing:end -->\n"),
     ];
     let mut v = Vec::new();
     for (i, ex) in existings.iter().enumerate() {
@@ -141,6 +146,26 @@ fn sync_cases(e: &Env) -> Vec<Case> {
             "../gercek.md".into(),
         )),
     );
+    // yalnız bloğumuz kalan BAĞLI dosya: bağ durur, hedefi boşalır
+    for create in [false, true] {
+        v.push(
+            Case::new(
+                format!("sync-symlink-kapali-{create}"),
+                "sync_one",
+                json!({"path": path, "create": create}),
+            )
+            .settings_json(json!({"routing_guidance": "off"}))
+            .file(file(
+                "home/gercek.md",
+                &format!("{b}\neski\n{en}\n"),
+                0o640,
+            ))
+            .file(Fx::Link(
+                "home/.codex/AGENTS.md".into(),
+                "../gercek.md".into(),
+            )),
+        );
+    }
     v.push(Case::new(
         "sync-dizin-yok-create",
         "sync_one",

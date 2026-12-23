@@ -1,7 +1,7 @@
 //! C7 dilim 7 (U4): API anahtarlı sağlayıcıların bakiye/limit okuması (Python `api_balance`). Ağ dışarıdan ([`Net`]); gerçek ağ [`CurlNet`]
 //! (`curl -K -`: anahtar argv'ye, günlüğe ve hata metnine GİRMEZ). Sağlayıcıya özgü ağ uçları: OpenRouter `GET /api/v1/key`, Evren `GET <uç>/quota` (`X-API-Key`).
 //! Groq ve Anthropic ağa çıkmaz (`no_endpoint` / yerel `ucli_cost` tahmini). Çağıran copsd bağı (`usage_refresh`).
-//! Python'un yakalanmayan istisnası (beklenmeyen JSON biçimi) `Err`: çağıran hiç satır üretmez (Python `_api_read` de boş bırakır).
+//! Beklenmeyen JSON biçimi yalnız o sağlayıcının satırını `request_failed` yapar; [`collect`] `Err`i yalnız sözlük/liste anahtar içindir.
 use cops_state::json::{Json, Map};
 
 pub const OPENROUTER_KEY_URL: &str = "https://openrouter.ai/api/v1/key";
@@ -364,12 +364,14 @@ pub fn collect(byok: &Map, cost_state: Option<&Json>, net: &dyn Net) -> R<Map> {
         if key.is_empty() {
             continue;
         }
+        // Bir sağlayıcının beklenmedik yanıtı öteki satırları düşürmesin (Python `except Exception`).
         let res = match env {
-            "OPENROUTER_API_KEY" => openrouter(&key, net)?,
-            "GROQ_API_KEY" => fail_row("no_endpoint"),
-            "ANTHROPIC_API_KEY" => local_cost(cost_state, ANTHROPIC_NOTE, ANTHROPIC_NOTE_EN)?,
-            _ => evren(net.evren(&key).as_ref())?,
-        };
+            "OPENROUTER_API_KEY" => openrouter(&key, net),
+            "GROQ_API_KEY" => Ok(fail_row("no_endpoint")),
+            "ANTHROPIC_API_KEY" => local_cost(cost_state, ANTHROPIC_NOTE, ANTHROPIC_NOTE_EN),
+            _ => evren(net.evren(&key).as_ref()),
+        }
+        .unwrap_or_else(|_| fail_row("request_failed"));
         out.insert(format!("api:{label}"), res);
     }
     Ok(out)
