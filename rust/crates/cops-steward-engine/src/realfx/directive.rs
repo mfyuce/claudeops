@@ -16,8 +16,10 @@ pub trait DirectivePorts {
     fn running(&mut self, name: &str) -> Option<LocalSess>;
     /// `_session_waiting(s)`: oturum bir kutuda bekliyor mu.
     fn session_waiting(&mut self, s: &LocalSess) -> bool;
-    /// `_live_ho_done(s)`: konuşma READY FOR HANDOVER ile bitmiş mi.
+    /// `_live_ho_done(s)`: boştaki oturumun kendi konuşması READY FOR HANDOVER ile bitmiş ve arka plan işi yok mu.
     fn live_ho_done(&mut self, s: &LocalSess) -> bool;
+    /// `_start_refusal(target, sid)`: `Some` = durdurulursa yeniden açılamaz.
+    fn start_refusal(&mut self, target: &str) -> Option<Value>;
     /// `_stop_exact_and_wait(s.name, target, lang, sid)`: `Some` = durdurulamadı (red).
     fn stop_exact_and_wait(&mut self, name: &str, target: &str) -> Option<Value>;
     /// `_main_model_effort(project, cfg, target, "", model, effort)`.
@@ -155,6 +157,7 @@ impl RealEffects {
                 && !non_entry
                 && !ports.session_waiting(&cur)
                 && ports.live_ho_done(&cur)
+                && ports.start_refusal(&target).is_none()
             {
                 if let Some(stopped) = ports.stop_exact_and_wait(&cur.name, &target) {
                     return stopped;

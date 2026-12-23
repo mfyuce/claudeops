@@ -77,7 +77,7 @@ os.makedirs(QA + "/p1-prv")
 open(QA + "/p1-prv/SORU-CEVAP.md", "w").write("# QA\n")
 
 S = lambda name, pid=100, cli="claude": _t.SimpleNamespace(name=name, cli=cli, pid=pid, sid=None, cwd="/w")
-ST = {"live": [], "live_after": None, "waiting": False, "ho_done": False, "stop": None, "ensure": {"ok": True, "started": True},
+ST = {"live": [], "live_after": None, "waiting": False, "ho_done": False, "refusal": None, "stop": None, "ensure": {"ok": True, "started": True},
       "backed": True, "born": 1700.0, "reason": "", "send_ok": True}
 SENT = []
 CALLS = []
@@ -93,6 +93,7 @@ ws._live_sessions = live_sessions
 ws._running = lambda name: (live_sessions(name) or [None])[0]
 ws._session_waiting = lambda s: ST["waiting"]
 ws._live_ho_done = lambda s: ST["ho_done"]
+ws._start_refusal = lambda name, sid="default", exact=False: ST["refusal"]
 ws._stop_exact_and_wait = lambda name, target, lang, sid: (CALLS.append(("stop", name)), ST["stop"])[1]
 ws._main_model_effort = lambda *a, **k: ("m1", "e1")
 ws._ensure_running = lambda target, **kw: (CALLS.append(("ensure", target, kw.get("model"), kw.get("effort"), bool(kw.get("fresh")))), phase.update(after=True), dict(ST["ensure"]))[2]
@@ -127,7 +128,7 @@ def case(name, now, text="yap", reason="", answer=False, more=False, start=True,
     NOW[0] = now
     del SENT[:]; del CALLS[:]
     phase["after"] = False
-    ST.update({"live": [], "live_after": None, "waiting": False, "ho_done": False, "stop": None, "ensure": {"ok": True, "started": True},
+    ST.update({"live": [], "live_after": None, "waiting": False, "ho_done": False, "refusal": None, "stop": None, "ensure": {"ok": True, "started": True},
                "backed": True, "born": 1700.0, "reason": dlg, "send_ok": True, "pane": "blank"})
     ST.update(st)
     qs = sw.load_questions(None)
@@ -157,6 +158,8 @@ case("start_ok_but_no_process", T + 90, live=[], live_after=[], ensure={"ok": Tr
 case("ambiguous", T + 100, live=[("p1x", 101), ("p1y", 102)])
 case("ho_done_stops_and_fresh_starts", T + 110, live=[("p1x", 101)], ho_done=True, live_after=[("p1z", 103)], born=2000.0)
 case("ho_done_stop_refused", T + 120, live=[("p1x", 101)], ho_done=True, stop={"ok": False, "error": "waiting_for", "code": "waiting_for"})
+case("ho_done_but_start_refused_writes_to_open_session", T + 125, live=[("p1x", 101)], ho_done=True, born=1800.0,
+     refusal={"ok": False, "code": "start_backoff", "error": "start backoff: retry in 60s", "retry_in": 60})
 case("ho_done_but_waiting_box_untouched", T + 130, live=[("p1x", 101)], ho_done=True, waiting=True, born=1800.0)
 case("not_tmux", T + 140, live=[("p1x", 101)], backed=False)
 case("dialog_refusal", T + 150, live=[("p1x", 101)], dlg="session:permission")

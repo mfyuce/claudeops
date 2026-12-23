@@ -16,6 +16,7 @@ struct Script {
     live_after: Option<Vec<(String, u32)>>,
     waiting: bool,
     ho_done: bool,
+    refusal: Option<Value>,
     stop: Option<Value>,
     ensure: Value,
     born: f64,
@@ -52,6 +53,9 @@ impl DirectivePorts for Ports {
     }
     fn live_ho_done(&mut self, _s: &LocalSess) -> bool {
         self.0.borrow().ho_done
+    }
+    fn start_refusal(&mut self, _t: &str) -> Option<Value> {
+        self.0.borrow().refusal.clone()
     }
     fn stop_exact_and_wait(&mut self, name: &str, _t: &str) -> Option<Value> {
         let mut s = self.0.borrow_mut();
@@ -163,6 +167,7 @@ fn give_directive_matches_python() {
             live_after: st.get("live_after").filter(|v| !v.is_null()).map(lv),
             waiting: st.get("waiting").and_then(Value::as_bool).unwrap_or(false),
             ho_done: st.get("ho_done").and_then(Value::as_bool).unwrap_or(false),
+            refusal: st.get("refusal").filter(|v| !v.is_null()).cloned(),
             stop: st.get("stop").filter(|v| !v.is_null()).cloned(),
             ensure: st
                 .get("ensure")

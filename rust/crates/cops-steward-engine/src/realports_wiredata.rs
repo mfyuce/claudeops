@@ -6,6 +6,7 @@
 use crate::callers::CwdResolver;
 use crate::gate::{project_for_session, GateOwned};
 use crate::live::LiveFacts;
+use crate::localsess::LocalSess;
 use crate::reader::Reader;
 use crate::realports_wire::WireData;
 use crate::storewrite::StoreWriter;
@@ -165,6 +166,37 @@ impl WireData for RealWireData {
 
     fn jsonl_path(&self, cwd: &str, sid: Option<&str>) -> Option<PathBuf> {
         cops_procscan::transcript::jsonl_path_for(&self.scan, cwd, sid)
+    }
+
+    fn idle_own_sid(&self, pid: u32) -> Option<String> {
+        self.live.idle_own_sid(pid, wall())
+    }
+
+    fn background_active(&self, s: &LocalSess, cwd: &str, sid: &str) -> bool {
+        self.live.background_active(&s.name, &s.cli, cwd, Some(sid), wall())
+    }
+
+    fn manual_sessions(&self, name: &str) -> Result<Vec<String>, String> {
+        let (mut g, projects) = self.gate_snapshot().ok_or("steward state unreadable")?;
+        // py `_owned_project`: sahiplik kaydına BAKMADAN proje adı
+        let owned = std::mem::take(&mut g.world.owned);
+        let key = g.with_env(&projects, wall(), |env| project_for_session(env, name).map(|p| p.name.clone()));
+        g.world.owned = owned;
+        let Some(key) = key.filter(|k| g.world.owned.contains_key(k)) else {
+            return Ok(Vec::new());
+        };
+        let manual = |n: &str| {
+            let bp = g.blueprints.get(n).map(String::as_str);
+            g.world.owned_key(n, bp) == key && g.world.session_class(n, bp) == "manual"
+        };
+        let sessions = cops_procscan::find_sessions(&self.scan, cops_procscan::CpuMode::Skip).sessions;
+        Ok(sessions.into_iter().map(|s| s.name).filter(|n| manual(n)).collect())
+    }
+
+    fn api_block_until(&self) -> Value {
+        let s = Reader::new(&self.dir).settings().ok();
+        s.and_then(|s| s.get("anthropic_api_block_until").and_then(|v| serde_json::from_str(&v.to_compact()).ok()))
+            .unwrap_or(Value::Null)
     }
 
     fn project(&self, name: &str) -> Option<Project> {
