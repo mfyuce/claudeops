@@ -220,6 +220,7 @@ fn list_and_state() {
         assert!(out[3].contains("\"remote_hosts\"") && out[3].contains("\"shutdown\""));
         assert_defers(e, b, State, "steward=yok", &rich);
         assert_defers(e, b, State, "", &scn(e, r#"{"live_fails": true}"#));
+        assert_defers(e, b, Cards, "", &scn(e, r#"{"busy_unknown": true}"#));
     });
 }
 

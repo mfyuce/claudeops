@@ -17,6 +17,7 @@ use cops_steward_engine::httpface;
 use cops_steward_engine::live::LiveFacts;
 use cops_steward_engine::reader::{Doc, Reader};
 use cops_steward_engine::realfx::RealEffects;
+use cops_steward_engine::realports_get::{self, GetEnv, RuntimeBook};
 use cops_steward_engine::shadow::Sources;
 use cops_steward_engine::shadowdb::ShadowDb;
 use cops_steward_engine::statusfile;
@@ -26,6 +27,7 @@ use indexmap::IndexMap;
 use serde_json::Value;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// En kısa tur aralığı (Python `tick_seconds` alt sınırı).
@@ -333,6 +335,7 @@ fn round(
     db: &ShadowDb,
     src: &mut FileStatus,
     owner: &mut Option<Owner>,
+    book: &RuntimeBook,
 ) -> bool {
     let sids = if args.sids.is_empty() {
         match reader.settings() {
@@ -394,11 +397,18 @@ fn round(
                     state: "shadow".into(),
                     forced_observe: false,
                     results: vec![],
+                    error: String::new(),
                     kick: false,
                 };
                 (row, rep)
             }
         };
+        // HTTP yüzünün `last_tick`/`idle_why`si: yalnız kilidi bizde olan kimlik
+        if owner.as_ref().is_some_and(|o| o.holds(&sid)) {
+            book.note("engine", &row, &rep);
+        } else {
+            book.forget(&sid);
+        }
         if rep.state != "shadow" {
             println!(
                 "{}",
@@ -420,21 +430,21 @@ fn round(
                 } else {
                     None
                 };
-                let (_r2, rep2) =
-                    cops_steward_engine::realports_brain::with_tick_lock(&sid, || {
-                        live_tick(
-                            reader,
-                            db,
-                            src,
-                            o,
-                            &sid,
-                            now(),
-                            Some(0), // py: amaç yalnız teslim; makine geneli başlatma bütçesi zamanlı turun
-                            args.apply,
-                            fx2.as_mut()
-                                .map(|f| f as &mut dyn cops_steward_engine::apply::Effects),
-                        )
-                    });
+                let (r2, rep2) = cops_steward_engine::realports_brain::with_tick_lock(&sid, || {
+                    live_tick(
+                        reader,
+                        db,
+                        src,
+                        o,
+                        &sid,
+                        now(),
+                        Some(0), // py: amaç yalnız teslim; makine geneli başlatma bütçesi zamanlı turun
+                        args.apply,
+                        fx2.as_mut()
+                            .map(|f| f as &mut dyn cops_steward_engine::apply::Effects),
+                    )
+                });
+                book.note("jobs", &r2, &rep2);
                 println!(
                     "{}",
                     serde_json::json!({"sid": rep2.sid, "tick": rep2.state, "trigger": "jobs", "results": rep2.results})
@@ -662,6 +672,7 @@ fn main() -> ExitCode {
         max_age: statusfile::max_age(args.interval),
         live,
     };
+    let book = Arc::new(RuntimeBook::default());
     if let (Some(addr), Some(secret)) = (args.listen.as_deref(), secret) {
         let l = match httpface::bind(addr) {
             Ok(l) => l,
@@ -674,6 +685,18 @@ fn main() -> ExitCode {
             state_dir: args.state_dir.clone(),
             db_path: db_path.clone(),
             secret,
+            // HOME yoksa oturum taraması yapılamaz: bu uçlar Python'a
+            plus: cops_state::paths::home_env()
+                .filter(|h| !h.is_empty())
+                .map(|home| {
+                    realports_get::factory(GetEnv::new(
+                        &home.to_string_lossy(),
+                        &args.state_dir,
+                        cops_tmux::Tmux::cops(),
+                        book.clone(),
+                        WIRE.get().map(|w| w.remote_reads()),
+                    ))
+                }),
         };
         std::thread::spawn(move || httpface::serve(l, ctx));
     }
@@ -682,14 +705,14 @@ fn main() -> ExitCode {
         .then(|| Owner::new(engine::HANDOVER_TIMEOUT_SECS));
     match args.interval {
         None => {
-            if round(&args, &reader, &db, &mut src, &mut owner) {
+            if round(&args, &reader, &db, &mut src, &mut owner, &book) {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE
             }
         }
         Some(secs) => loop {
-            round(&args, &reader, &db, &mut src, &mut owner);
+            round(&args, &reader, &db, &mut src, &mut owner, &book);
             std::thread::sleep(Duration::from_secs(secs));
         },
     }

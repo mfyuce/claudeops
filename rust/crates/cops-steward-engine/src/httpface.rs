@@ -4,11 +4,14 @@
 //! - `GET /healthz` (gizli istemez): `{"ok":true}`
 //! - `GET /api/steward/engine/status[?steward=SID]`: kimlik başına `{sid, engine, last_tick, events, recent}` (son 5 olay; `recent` = bellekteki son 5 eylem kaydı)
 //! - `GET /api/steward/shadow[?steward=SID&n=N]`: son N (1..200, varsayılan 20) gölge tick özeti
+//! - `cops-ep-steward` GET uçları ([`read_endpoint`]): `Endpoint::ALL` (yalnız dosya/DB) ve `PlusEndpoint::ALL` (canlı kapılar, [`Ctx::plus`])
 //! - Yerler doluyken (16 bağlantı) istek işlenmeden 503 + [`PASS_HEADER`]; başlıklar toplam 5 sn'de gelmezse bağlantı kapanır.
 //!   Gizli: `x-cops-front-secret` başlığı = `front.secret` içeriği (sabit zamanlı karşılaştırma); boş gizli = TÜM uçlar 401 (healthz hariç).
 use crate::engine::flag_of;
 use crate::reader::Reader;
+use crate::realports_get::PortsFactory;
 use crate::shadowdb::ShadowDb;
+use cops_ep_steward::getplus::PlusEndpoint;
 use cops_ep_steward::Endpoint;
 use cops_state::{StateDir, StateDocs};
 use serde_json::{json, Value};
@@ -29,6 +32,8 @@ pub struct Ctx {
     pub state_dir: PathBuf,
     pub db_path: PathBuf,
     pub secret: String,
+    /// `PlusEndpoint` uçlarının kapıları (istek başına kurulur). `None` = o uçlar Python'a.
+    pub plus: Option<PortsFactory>,
 }
 
 pub(crate) fn ct_eq(a: &str, b: &str) -> bool {
@@ -147,9 +152,32 @@ pub fn read_endpoint(
         return None;
     }
     let (path, q) = target.split_once('?').unwrap_or((target, ""));
-    let endpoint = Endpoint::ALL.into_iter().find(|e| e.path() == path)?;
-    let docs = StateDocs::new(StateDir::at(&ctx.state_dir)).into_read_only();
-    let r = cops_ep_state::json_response(&endpoint.answer(&docs, q)?);
+    if !cops_ep_state::local_host(q) {
+        return None; // uzak host'a yönlenen istek (copsd kancaları da üstlenmez)
+    }
+    let file = Endpoint::ALL.into_iter().find(|e| e.path() == path);
+    let plus = PlusEndpoint::ALL.into_iter().find(|e| e.path() == path);
+    if file.is_none() && plus.is_none() {
+        return None;
+    }
+    let answer = || {
+        let docs = StateDocs::new(StateDir::at(&ctx.state_dir)).into_read_only();
+        match (file, plus, &ctx.plus) {
+            (Some(e), _, _) => e.answer(&docs, q),
+            (None, Some(e), Some(make)) => {
+                let ports = make();
+                e.answer(&docs, ports.as_ref(), q)
+            }
+            _ => None,
+        }
+    };
+    // copsd `spawn_blocking` düşen görevi Python'a bırakır; burada da bağlantı yeri sızdırılmadan aynı
+    let body =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(answer)).unwrap_or_else(|_| {
+            eprintln!("cops-stewardd: {path}: okuyucu düştü");
+            None
+        })?;
+    let r = cops_ep_state::json_response(&body);
     Some((r.status, r.headers, r.body))
 }
 
@@ -382,6 +410,7 @@ mod tests {
             state_dir: tmp.path().to_path_buf(),
             db_path: tmp.path().join("x.db"),
             secret: "k".into(),
+            plus: None,
         };
         let errs = (0..3).map(|_| Err(std::io::Error::from_raw_os_error(libc::EMFILE)));
         let t = std::time::Instant::now();

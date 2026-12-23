@@ -210,7 +210,7 @@ pub fn cards(docs: &StateDocs, ports: &dyn GetPorts, raw_query: &str) -> Option<
             "missing",
             Json::Array(missing.into_iter().map(|n| s(n)).collect()),
         ),
-        ("busy", Json::Bool(ports.cards_busy())),
+        ("busy", Json::Bool(ports.cards_busy()?)),
     ]))
 }
 

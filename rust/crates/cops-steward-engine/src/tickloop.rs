@@ -28,6 +28,8 @@ pub struct TickReport {
     pub state: String,
     pub forced_observe: bool,
     pub results: Vec<Value>,
+    /// Uygulama yarısının hatası (state yazılamadı, plan yok); planlama hatası satırda (`ShadowRow::error`), önkoşul `state`te.
+    pub error: String,
     /// `_kick_delivery`: iletilecek iş var, zamanlı tick beklenmeden bir ara tick koşturulmalı (çağıran yapar).
     pub kick: bool,
 }
@@ -185,6 +187,7 @@ fn tick_inner(
         state: state.to_string(),
         forced_observe: forced,
         results,
+        error: String::new(),
         kick: false,
     };
     if !owner.holds(sid) {
@@ -217,11 +220,15 @@ fn tick_inner(
         return (row, mk("shadow", false, vec![]));
     };
     let actions: Vec<Action> = serde_json::from_str(&row.actions).unwrap_or_default();
+    let failed = |e: &str| TickReport {
+        error: e.to_string(),
+        ..mk("error", false, vec![])
+    };
     let Some(cfg) = acfg else {
-        return (row, mk("error", false, vec![]));
+        return (row, failed("steward config unreadable"));
     };
     let Some(plan) = row.post.take() else {
-        return (row, mk("error", false, vec![]));
+        return (row, failed("tick plan missing"));
     };
     let store = StoreWriter::new(reader.state_root(), sid);
     let fin = finish(
@@ -234,7 +241,7 @@ fn tick_inner(
         &mut |a| apply(a, &cfg, fx),
     );
     if !fin.error.is_empty() {
-        return (row, mk("error", false, vec![]));
+        return (row, failed(&fin.error));
     }
     // py `if cfg.enabled:` kuyruğu: günlük özet, bekleyen soru özeti (hata tick'i düşürmez)
     if let Some(tail) = reader
