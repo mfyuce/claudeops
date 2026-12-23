@@ -22,13 +22,13 @@ import stat
 import shutil
 import threading
 import uuid
-from typing import List, Optional, Tuple
+from typing import BinaryIO, List, Optional, Tuple
 
 from .paths import CLAUDEOPS_DIR
 from .providers import get_provider
 from .session import Session
 
-MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024  # kişisel/tek-kullanıcı araç ama kazara dev bir dosyayı tam belleğe yüklemeden önce reddet — `_serve_static` gibi read_bytes() kullanıyoruz, streaming yok
+MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024  # kişisel/tek-kullanıcı araç ama kazara dev bir dosyayı tam belleğe yüklemeden önce reddet — indirme parça parça akar (`web._handle_files_download`)
 MAX_VIEW_BYTES = 5 * 1024 * 1024  # inline "görüntüle" indirmeden çok daha küçük bir sınır olmalı — md/txt/html kaynak dosyaları, büyük veri dökümü değil
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024  # MAX_DOWNLOAD_BYTES ile simetrik — yükleme TARAFI (web.py'nin _handle_files_upload'ı) chunk'lar halinde diske yazıyor, streaming var; sınır yine de kazara dev bir dosyayı reddetmek için
 
@@ -67,7 +67,7 @@ def _resolve_within_roots(path: str, roots: List[Tuple[str, str]]) -> Optional[s
     403/404 kararını kendi verir. Göreli yol ilk köke (proje) göredir."""
     try:
         real = os.path.realpath(_absolute(path, roots))
-    except (OSError, ValueError):       # ValueError: yolda NUL
+    except (OSError, ValueError):       # ValueError: yolda NUL (Python 3.10) -> yanıtsız bağlantı kopması yerine reddet
         return None
     if os.path.basename(real) in _SECRET_BASENAMES and _under(real, os.path.realpath(CLAUDEOPS_DIR)):
         return None          # panel token'ı / hosts / settings (byok anahtarları): dosya gezgininden asla okunmaz/yazılmaz
@@ -164,31 +164,50 @@ def _fd_path(fd: int) -> Optional[str]:
         return None
 
 
-def read_resolved(real: str, max_bytes: int) -> Tuple[Optional[bytes], Optional[str]]:
-    """`_resolve_file`in döndürdüğü GERÇEK yolun içeriği: (baytlar, None) ya da (None, not_found/forbidden/too_large).
-    Doğrulama ile açma arasında bir ara dizin symlink'e çevrilmişse açılan dosya başka yerdedir: açıldıktan SONRA
-    tanıtıcının yolu `real` ile karşılaştırılır (F4). `real` symlink'siz olduğundan fark = değişmiş yol."""
+def open_resolved(real: str) -> Tuple[Optional[BinaryIO], Optional[str]]:
+    """`_resolve_file`in döndürdüğü GERÇEK yolu okumak için açar: (dosya, None) ya da (None, not_found/forbidden); dosyayı
+    çağıran kapatır. Doğrulama ile açma arasında bir ara dizin symlink'e çevrilmişse açılan dosya başka yerdedir: açıldıktan
+    SONRA tanıtıcının yolu `real` ile karşılaştırılır (F4). `real` symlink'siz olduğundan fark = değişmiş yol."""
     for attempt in range(3):
         try:
             fd = os.open(real, os.O_RDONLY | os.O_CLOEXEC | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
         except OSError:
             return None, "not_found"
-        with os.fdopen(fd, "rb") as f:
+        err: Optional[str] = "not_found"
+        try:
             opened = _fd_path(fd)
             if opened is None:
                 opened = os.path.realpath(real)
             if opened != real:
                 if opened == real + " (deleted)" and attempt < 2:      # arada atomik yazımla (`os.replace`) yenilendi
-                    continue
-                return None, "forbidden"
-            try:
-                if not stat.S_ISREG(os.fstat(fd).st_mode):
-                    return None, "not_found"
-                data = f.read(max_bytes + 1)
-            except OSError:
-                return None, "not_found"
-        return (None, "too_large") if len(data) > max_bytes else (data, None)
+                    err = None
+                else:
+                    err = "forbidden"
+            elif stat.S_ISREG(os.fstat(fd).st_mode):
+                f = os.fdopen(fd, "rb")
+                fd = -1
+                return f, None
+        except OSError:
+            pass
+        finally:
+            if fd >= 0:
+                os.close(fd)
+        if err:
+            return None, err
     return None, "not_found"
+
+
+def read_resolved(real: str, max_bytes: int) -> Tuple[Optional[bytes], Optional[str]]:
+    """`open_resolved` + tüm içerik: (baytlar, None) ya da (None, not_found/forbidden/too_large)."""
+    f, err = open_resolved(real)
+    if f is None:
+        return None, err
+    with f:
+        try:
+            data = f.read(max_bytes + 1)
+        except OSError:
+            return None, "not_found"
+    return (None, "too_large") if len(data) > max_bytes else (data, None)
 
 
 def resolve_upload_target(s: Session, dir_path: Optional[str], filename: str,
@@ -211,7 +230,7 @@ def resolve_upload_target(s: Session, dir_path: Optional[str], filename: str,
     if not os.path.isdir(real_dir):
         return None, "not_found"
     safe_name = os.path.basename((filename or "").strip())
-    if not safe_name or safe_name in (".", ".."):
+    if not safe_name or safe_name in (".", "..") or "\x00" in safe_name:    # NUL: os.stat ValueError verip geçici dosyayı diskte bırakırdı
         return None, "bad_filename"
     dest = os.path.join(real_dir, safe_name)
     if os.path.islink(dest):
@@ -322,6 +341,12 @@ def write_upload(dest: str, rfile, length: int, chunk_size: int, overwrite: bool
                     return "exists"
                 os.replace(tmp, dest)
     except OSError as e:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        return f"io_error: {e}"
+    except ValueError as e:         # beklenmeyen biçim hatası (NUL vb.): 200 MiB'a kadar geçici dosya diskte kalmasın
         try:
             os.unlink(tmp)
         except OSError:
@@ -466,8 +491,9 @@ CREATABLE_DOCS = ("TODO.md", "TOBEDECIDED.md", "DONE.md")     # `create` yalnız
 
 def write_text(s: Session, path: str, content: str, create: bool = False) -> dict:
     """İnline "düzenle"nin KAYDETME tarafı — `read_text`'in yazma karşılığı,
-    sadece VAR OLAN bir dosyanın içeriğini değiştirir (yeni dosya oluşturmaz,
-    o upload'un işi). `MAX_VIEW_BYTES` ile aynı sınır (görüntüleyemediğin
+    VAR OLAN bir dosyanın içeriğini değiştirir. Yeni dosya oluşturmak upload'un
+    işi; tek istisna `create=True` ile `CREATABLE_DOCS` (TODO/TOBEDECIDED/DONE.md),
+    o da atomik (tam dosya ya da hiç) ve var olanın üzerine yazmaz. `MAX_VIEW_BYTES` ile aynı sınır (görüntüleyemediğin
     kadar büyük bir şeyi düzenleyemezsin de).
 
     `atomic_json.py`'nin dersini burada da uyguluyor (bkz. o dosyanın
@@ -496,11 +522,20 @@ def write_text(s: Session, path: str, content: str, create: bool = False) -> dic
             return {"ok": False, "error": "bad_encoding", "detail": str(e)}
         if n_new > MAX_VIEW_BYTES:
             return {"ok": False, "error": "too_large"}
+        tmp = _tmp_name(real, "create")
         try:
-            fd = os.open(real, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)      # EXCL: yarışta var olan dosyayı ezmez
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 f.write(content)
+                f.flush()
+                os.fsync(f.fileno())
+            _rename_noreplace(tmp, real)      # yarışta var olan dosyayı ezmez; yarım hedef hiç görünmez
+            _fsync_dir(os.path.dirname(real))
         except OSError as e:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
             return {"ok": False, "error": "io_error", "detail": str(e)}
         return {"ok": True, "created": True}
     try:
@@ -523,7 +558,7 @@ def write_text(s: Session, path: str, content: str, create: bool = False) -> dic
         return {"ok": False, "error": "too_large"}
     tmp = _tmp_name(real, "save")
     try:
-        mode = stat.S_IMODE(os.stat(real).st_mode)      # os.replace izinleri KAYNAKTAN alır: 0600/+x korunsun
+        mode = stat.S_IMODE(os.stat(real).st_mode) & 0o777      # os.replace izinleri KAYNAKTAN alır: 0600/+x korunsun; setuid/setgid/sticky TAŞINMAZ (yükleme ile aynı)
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(content)

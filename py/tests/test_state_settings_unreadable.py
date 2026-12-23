@@ -26,7 +26,7 @@ class SaveWhenUnreadable(unittest.TestCase):
                     raise OSError(24, "Too many open files")
                 return real_open(file, mode, *a, **k)
 
-            with mock.patch.object(settings, "SETTINGS_JSON", path), mock.patch.dict(settings._LOAD_CACHE, clear=True):
+            with mock.patch.object(settings, "SETTINGS_JSON", path), mock.patch.dict(settings._LOAD_CACHE, {"sig": None}):
                 with mock.patch("builtins.open", failing):
                     with self.assertRaises(aj.LockError):
                         settings.save_settings({"theme": "dark"})
@@ -36,7 +36,7 @@ class SaveWhenUnreadable(unittest.TestCase):
     def test_missing_file_still_saves(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "settings.json")
-            with mock.patch.object(settings, "SETTINGS_JSON", path), mock.patch.dict(settings._LOAD_CACHE, clear=True):
+            with mock.patch.object(settings, "SETTINGS_JSON", path), mock.patch.dict(settings._LOAD_CACHE, {"sig": None}):
                 self.assertEqual(settings.save_settings({"theme": "dark"})["theme"], "dark")
             self.assertTrue(os.path.exists(path))
 

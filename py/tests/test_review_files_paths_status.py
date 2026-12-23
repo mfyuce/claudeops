@@ -142,6 +142,17 @@ class Statuses(_Base):
                     status, body = call(self.f)
                 self.assertEqual((status, body["code"]), (413, "files_too_large"))
 
+    def test_download_after_directory_swap_is_forbidden(self):
+        orig = files.resolve_download
+
+        def swap(*a):
+            r = orig(*a)
+            os.rename(os.path.join(self.root, "src"), os.path.join(self.root, "eski"))
+            os.symlink(self.out, os.path.join(self.root, "src"))
+            return r
+        with mock.patch.object(files, "resolve_download", swap), mock.patch.object(web, "diag_log"):
+            self.assertEqual(self.download(self.f)[0], 403)
+
     def test_upload(self):
         self.assertEqual(self.upload("filename=y&path=" + self.out)[0], 403)
         self.assertEqual(self.upload("filename=y&path=yok")[0], 404)

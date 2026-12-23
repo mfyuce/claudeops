@@ -29,6 +29,17 @@ class WriteTextFsyncTest(unittest.TestCase):
                 self.assertEqual(f.read(), "yeni")
             self.assertEqual([n for n in os.listdir(real_d) if n != "a.txt"], [])
 
+    def test_setuid_sticky_bits_not_carried_over_but_exec_kept(self):
+        with tempfile.TemporaryDirectory() as d:
+            real_d = os.path.realpath(d)
+            target = os.path.join(real_d, "a.sh")
+            with open(target, "w", encoding="utf-8") as f:
+                f.write("eski")
+            os.chmod(target, 0o4755)
+            with mock.patch.object(files, "_writable_roots", lambda s: [("project", real_d)]):
+                self.assertEqual(files.write_text(object(), target, "yeni"), {"ok": True})
+            self.assertEqual(os.stat(target).st_mode & 0o7777, 0o755)
+
     def test_outside_root_is_forbidden_and_missing_file_not_found(self):
         with tempfile.TemporaryDirectory() as d:
             real_d = os.path.realpath(d)

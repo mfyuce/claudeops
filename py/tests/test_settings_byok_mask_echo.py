@@ -20,7 +20,7 @@ class ByokMaskEcho(unittest.TestCase):
         p = mock.patch.object(settings, "SETTINGS_JSON", self.path)
         p.start()
         self.addCleanup(p.stop)
-        settings._LOAD_CACHE.clear()
+        settings._LOAD_CACHE.update(sig=None, val=None)
         with open(self.path, "w") as f:
             json.dump({"byok": {"claude": {"ANTHROPIC_API_KEY": "sk-test-gercek", "OTHER_KEY": "x"}}}, f)
 
@@ -35,6 +35,12 @@ class ByokMaskEcho(unittest.TestCase):
     def test_empty_string_still_removes_and_string_sets(self):
         out = settings.save_settings({"byok": {"claude": {"OTHER_KEY": "", "NEW_KEY": "v"}}})
         self.assertEqual(out["byok"]["claude"], {"ANTHROPIC_API_KEY": "sk-test-gercek", "NEW_KEY": "v"})
+
+    def test_non_dict_provider_entry_does_not_break_patch(self):
+        with open(self.path, "w") as f:
+            json.dump({"byok": {"claude": "bozuk", "codex": {"OPENAI_API_KEY": "k"}}}, f)
+        out = settings.save_settings({"byok": {"codex": {"NEW": "v"}}})
+        self.assertEqual(out["byok"]["codex"], {"OPENAI_API_KEY": "k", "NEW": "v"})
 
 
 if __name__ == "__main__":
