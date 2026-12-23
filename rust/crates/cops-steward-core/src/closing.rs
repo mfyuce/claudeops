@@ -220,8 +220,15 @@ impl Shutdown<'_> {
                     it.insert("ho_at".into(), at);
                     move_to(it, "closed", now);
                 }
-            } else if now - required_float(it, "at")? >= SHUTDOWN_HO_MAX_SECONDS as f64 {
-                move_to(it, "ho_timeout", now);
+            } else {
+                // hâlâ çalışan (meşgul, alt ajanlı ya da az önce yazmış) oturum notu bitirebilsin; kutuda bekleyen çalışıyor sayılmaz
+                let working = !v.question_open
+                    && v.waiting_for.is_empty()
+                    && (v.busy == Some(true) || v.subagent_active || now - v.last_activity < SHUTDOWN_QUIET_SECONDS);
+                let limit = if working { SHUTDOWN_WAIT_MAX_SECONDS } else { SHUTDOWN_HO_MAX_SECONDS };
+                if now - required_float(it, "at")? >= limit as f64 {
+                    move_to(it, "ho_timeout", now);
+                }
             }
         }
         Ok(())

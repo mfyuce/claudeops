@@ -2039,6 +2039,11 @@ for auto, drain, ms, running, held in itertools.product((True, False), (True, Fa
            lambda live, views=views, projects=projects, state=state, cfg=cfg, world=world: sw.plan_tick(views, projects, state, cfg, NOW, [], [], world=world, **live),
            {"open_work": {n: 1 for n in projects}, "open_tbd": {n: 0 for n in projects}, "todo_sha": {n: "s2" for n in projects}})
 
+# devir notunu hâlâ yazan oturum `SHUTDOWN_WAIT_MAX_SECONDS`e kadar beklenir; susan ya da kutuda bekleyen 10 dk (30 Eki vrk/anomaly)
+for busy, sub, act, asking, waiting, age in itertools.product((None, True, False), (False, True), (0.0, NOW - 60, NOW - 59.5, NOW + 5), (False, True), ("", "permission prompt"),
+                                                              (599, 600, 2699, 2700)):
+    add("plan_shutdown", {"views": [V("a", True, busy=busy, subagent_active=sub, last_activity=act, question_open=asking, waiting_for=waiting)], "projects": {"a": P("a")},
+                          "sd": {"started": NOW - 3000, "init": True, "items": {"a": {"stage": "ho", "at": NOW - age}}}, "cfg": C(), "now": NOW, "world": None, "blockers": None})
 # adı projeden türemeyen ama `owned`da kayıtlı oturum projesinindir (26 Kas asp_fd@yuhem)
 for own, owner, conf, name, bp in itertools.product(({}, {"p1": "eski-ad20261118"}, {"p2": "eski-ad20261118", "p1": "eski-ad20261118"}, {"p1": "p220261118"}, {"yok": "eski-ad20261118"}, {"p1": ""}),
                                                     ("default", "ab"), ((), ("p1",)), ("eski-ad20261118", "p220261118", "p1", "", "degnekci"), (None, "", "p1", "p2", "baska", "eski-ad")):
