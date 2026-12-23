@@ -698,6 +698,10 @@ def _chat_out(v):
     return v
 
 
+def _marker(m):
+    return list(m) if isinstance(m, tuple) else m
+
+
 def op_chat(a):
     p = _prov(a)
     cwd, sid = a["cwd"], a.get("sid")
@@ -706,6 +710,7 @@ def op_chat(a):
         "full_history": _safe(lambda: p.full_history(cwd, sid)),
         "last_message_role": _safe(lambda: p.last_message_role(cwd, sid)),
         "extra_file_roots": p.extra_file_roots(cwd),
+        "reply_marker": _safe(lambda: _marker(p.reply_marker(cwd, sid))),
     }
     if a["cli"] == "ucli":
         out["read_chat_history"] = _safe(lambda: ucli_client.read_chat_history(cwd, sid or ""))
@@ -846,6 +851,38 @@ def op_sources(a):
     return out
 
 
+def _live_procs(q):
+    """`discovery.find_sessions` sahtesi: `live` = [[pid, cli, cwd], ..]; `"hata"` = tarama patlar; yoksa boş."""
+    rows = q.get("live") or []
+
+    def _find(**_kw):
+        if rows == "hata":
+            raise OSError("tarama patladı")
+        return [types.SimpleNamespace(pid=p, cli=c, cwd=w) for p, c, w in rows]
+    return _find
+
+
+def _live_sid_one(q):
+    """`snapshot_for_live_sid`/`discover_live_sid`; codex/copilot durumu = [süreçler, konuşmalar]."""
+    from claudeops import discovery
+    p, cwd, pair = providers.get_provider(q["cli"]), q.get("cwd"), q["cli"] in ("codex", "copilot")
+    saved, discovery.find_sessions = discovery.find_sessions, _live_procs(q)
+    try:
+        if q["f"] == "snapshot":
+            snap = p.snapshot_for_live_sid(cwd)
+            if pair:
+                return [None if snap[0] is None else sorted(snap[0]), snap[1]]
+            return None if snap is None else sorted(snap)
+        before = q.get("before")
+        if pair:
+            before = (None if before[0] is None else frozenset(before[0]), before[1])
+        elif before is not None:
+            before = frozenset(before)
+        return p.discover_live_sid(cwd, before)
+    finally:
+        discovery.find_sessions = saved
+
+
 def _resume_one(q):
     """Oturum kimliği ve devam (G1): tek sorgu."""
     f, cwd, name = q["f"], q.get("cwd"), q.get("name") or ""
@@ -869,12 +906,8 @@ def _resume_one(q):
         return [m["title"], m["cwd"]]
     if f == "chat_rows":
         return claude_p._has_chat_rows(claude_p.Path(q["path"]))
-    if f == "snapshot":
-        snap = providers.get_provider(q["cli"]).snapshot_for_live_sid(cwd)
-        return None if snap is None else sorted(snap)
-    if f == "discover":
-        before = q.get("before")
-        return providers.get_provider(q["cli"]).discover_live_sid(cwd, None if before is None else frozenset(before))
+    if f in ("snapshot", "discover"):
+        return _live_sid_one(q)
     if f == "held":
         live = q.get("live")
 

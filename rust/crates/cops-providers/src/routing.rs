@@ -63,36 +63,56 @@ pub fn claude_guidance_path(p: &Providers<'_>, out: &mut BuildOutput) -> Option<
     Some(path)
 }
 
-/// İşaretli bloğu değiştir (`None` = kaldır); blok yoksa sona ekle.
-pub fn with_block(existing: &str, body: Option<&str>) -> String {
-    let mut text = existing.to_string();
-    if let Some(end) = existing.find(BLOCK_END) {
-        // BEGIN'i END'e en yakın olandan seç: yetim bir BEGIN kullanıcı metnini götürmesin.
-        if let Some(begin) = existing[..end].rfind(BLOCK_BEGIN) {
-            let head = existing[..begin].trim_end_matches('\n');
-            let tail = existing[end + BLOCK_END.len()..].trim_start_matches('\n');
-            let sep = if !head.is_empty() && !tail.is_empty() {
-                "\n\n"
-            } else {
-                ""
-            };
-            text = format!("{head}{sep}{tail}");
+/// `text` içindeki bloğumuzun `(BEGIN, END)` başlangıçları: BEGIN'i olan ilk END. BEGIN'siz (yetim) END atlanır, BEGIN END'e en
+/// yakın olandan seçilir (yetim bir BEGIN kullanıcı metnini götürmesin).
+fn find_block(text: &str) -> Option<(usize, usize)> {
+    let mut pos = 0;
+    while let Some(end) = text[pos..].find(BLOCK_END).map(|i| pos + i) {
+        if let Some(begin) = text[pos..end].rfind(BLOCK_BEGIN) {
+            return Some((pos + begin, end));
         }
+        pos = end + BLOCK_END.len();
+    }
+    None
+}
+
+/// İşaretli bloğu değiştir (`None` = kaldır); blok yoksa sona ekle. Dosyanın satır sonu (CRLF) korunur.
+pub fn with_block(existing: &str, body: Option<&str>) -> String {
+    const EOL: [char; 2] = ['\r', '\n'];
+    let eol = if existing.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let mut text = existing.to_string();
+    if let Some((begin, end)) = find_block(existing) {
+        let head = existing[..begin].trim_end_matches(EOL);
+        let tail = existing[end + BLOCK_END.len()..].trim_start_matches(EOL);
+        let sep = if !head.is_empty() && !tail.is_empty() {
+            eol.repeat(2)
+        } else {
+            String::new()
+        };
+        text = format!("{head}{sep}{tail}");
     }
     let Some(body) = body else {
         if !text.is_empty() && !text.ends_with('\n') {
-            text.push('\n');
+            text.push_str(eol);
         }
         return text;
     };
-    let block = format!(
-        "{BLOCK_BEGIN}\n{}\n{BLOCK_END}\n",
-        body.trim_end_matches(crate::pyfmt::py_isspace)
-    );
+    // gövdedeki işaretler atılır (dosyadan Ayarlar'a yapıştırılmış metin): yoksa sonraki eşitleme bloğu yanlış yerden keser
+    let body = body.replace(BLOCK_BEGIN, "").replace(BLOCK_END, "");
+    let body = body
+        .trim_matches(EOL)
+        .trim_end_matches(crate::pyfmt::py_isspace);
+    let block = format!("{BLOCK_BEGIN}\n{body}\n{BLOCK_END}\n")
+        .replace("\r\n", "\n")
+        .replace('\n', eol);
     if strip(&text).is_empty() {
         block
     } else {
-        format!("{}\n\n{block}", text.trim_end_matches('\n'))
+        format!("{}{eol}{eol}{block}", text.trim_end_matches(EOL))
     }
 }
 
@@ -104,7 +124,7 @@ pub enum SyncAction {
     /// Dosya UTF-8 değil: dokunulmaz (çağıran `routing_guidance_unreadable` günlüğü yazar).
     SkippedBadUtf8,
     Unchanged,
-    /// Dosyayı sil (biz oluşturduk, içinde başka şey kalmadı).
+    /// Dosyayı sil (biz oluşturduk, içinde başka şey kalmadı); bağlantıysa bağ kalır, hedefi boşaltılır.
     Remove,
     /// Yaz. `backup` = ilk yazımdan önce `<yol>.bak-routing` yoksa kopyala; `removed` = blok kaldırıldı.
     Write {
@@ -114,8 +134,8 @@ pub enum SyncAction {
     },
 }
 
-/// `_sync_one`: `current` = dosyanın HAM içeriği (yoksa None), `create` = yoksa oluştur (agy). Satır sonları Python
-/// metin okuması gibi (`\r\n`, `\r` -> `\n`) burada çevrilir.
+/// `_sync_one`: `current` = dosyanın HAM içeriği (yoksa None), `create` = yoksa oluştur (agy). Satır sonları
+/// çevrilmez (Python `newline=""`).
 pub fn sync_plan(
     settings: &Settings,
     bundled: Option<&str>,
@@ -129,14 +149,13 @@ pub fn sync_plan(
     let Ok(current) = std::str::from_utf8(current.unwrap_or_default()) else {
         return SyncAction::SkippedBadUtf8;
     };
-    let current = current.replace("\r\n", "\n").replace('\r', "\n");
     let body = if settings.routing_guidance_enabled() {
         routing_text(settings, bundled)
     } else {
         String::new()
     };
     let has_body = !strip(&body).is_empty();
-    let new = with_block(&current, has_body.then_some(body.as_str()));
+    let new = with_block(current, has_body.then_some(body.as_str()));
     if new == current {
         SyncAction::Unchanged
     } else if exists && strip(&new).is_empty() && create {
@@ -179,6 +198,19 @@ mod tests {
         assert_eq!(
             with_block(&format!("a\n\n{b}\nx\n{e}\n\n\nb\n"), Some("y")),
             format!("a\n\nb\n\n{}", block("y"))
+        );
+        // CRLF korunur; bloğumuzdan önceki yetim END atlanır; gövdedeki işaretler atılır.
+        assert_eq!(
+            with_block("a\r\nb\r\n", Some("g\nh")),
+            format!("a\r\nb\r\n\r\n{b}\r\ng\r\nh\r\n{e}\r\n")
+        );
+        assert_eq!(
+            with_block(&format!("a\n{e}\nk\n{b}\nx\n{e}\n"), Some("y")),
+            format!("a\n{e}\nk\n\n{}", block("y"))
+        );
+        assert_eq!(
+            with_block("", Some(&format!("{b}\ng\n{e}\n"))),
+            block("g")
         );
     }
 }

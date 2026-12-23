@@ -2816,8 +2816,9 @@
      "has_conversation|claude",
      "tmux_backed|4242",
      "last_exchange|/w/s1|SID1",
+     "reply_marker|/w/s1|SID1",
      "handover|s1|tr|exact=True",
-     "wait|s1|timeout=600|poll=2|stable=2|marker=READY FOR HANDOVER|live=False|cancel=None",
+     "wait|s1|timeout=600|poll=2|stable=2|marker=READY FOR HANDOVER|live=False|cancel=None|base=None",
      "busy_pattern|claude",
      "wait_done|s1|'ok READY FOR HANDOVER'|t=6.000",
      "diag|ho_stop_ready|name=s1",
@@ -2843,6 +2844,784 @@
     },
     "queued": 0,
     "t": 6.0
+   }
+  },
+  {
+   "label": "kimliği bilinmeyen oturum: anlık görüntü + işaret devirden ÖNCE, keşif bulunca okunur; aynı cevap işaretle tanınır",
+   "spec": {
+    "find": {
+     "kind": "exact",
+     "procs": [
+      {
+       "name": "s1",
+       "pid": 4242,
+       "cli": "codex",
+       "cwd": "/w/s1",
+       "sid": null
+      }
+     ]
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "READY FOR HANDOVER"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": true,
+    "discover": "SID9",
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": null,
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    },
+    "marker": "m1",
+    "markers": [
+     [
+      6,
+      "m2"
+     ]
+    ]
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "s1",
+      "ho": true
+     }
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "get",
+     "query": "name=s1"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "s1",
+       "host": "local"
+      }
+     },
+     null,
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "ok",
+       "started": 1700000000.0,
+       "result": {
+        "ok": true,
+        "result": [
+         "killed"
+        ],
+        "handover": true
+       }
+      }
+     }
+    ],
+    "log": [
+     "thread|ho-stop-s1|local:s1|local|s1|tr|exact=False|principal=<legacy>|daemon=True",
+     "bind|<legacy>",
+     "human_stop|s1",
+     "find|s1",
+     "has_conversation|codex",
+     "tmux_backed|4242",
+     "last_exchange|/w/s1|None",
+     "reply_marker|/w/s1|None",
+     "snapshot_for_live_sid|/w/s1",
+     "handover|s1|tr|exact=True",
+     "wait|s1|timeout=600|poll=2|stable=2|marker=READY FOR HANDOVER|live=True|cancel=None|base=m1",
+     "busy_pattern|codex",
+     "discover|/w/s1",
+     "diag|live_sid_discovered|name=s1|sid=SID9",
+     "wait_done|s1|'READY FOR HANDOVER'|t=8.000",
+     "diag|ho_stop_ready|name=s1",
+     "stop|s1|tr|exact=True",
+     "diag|ho_stop_done|code=|handover=True|host=local|name=s1|ok=True",
+     "emit|/api/stop|local|s1|<legacy>",
+     "bind|None",
+     "notify"
+    ],
+    "jobs": {
+     "local:s1": {
+      "state": "ok",
+      "started": 1700000000.0,
+      "result": {
+       "ok": true,
+       "result": [
+        "killed"
+       ],
+       "handover": true
+      },
+      "finished": 1700000008.0
+     }
+    },
+    "queued": 0,
+    "t": 8.0
+   }
+  },
+  {
+   "label": "kimlik hiç bulunamaz: transkript okunmaz, oturum KAPATILMAZ",
+   "spec": {
+    "find": {
+     "kind": "exact",
+     "procs": [
+      {
+       "name": "s1",
+       "pid": 4242,
+       "cli": "codex",
+       "cwd": "/w/s1",
+       "sid": null
+      }
+     ]
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [
+     [
+      2,
+      {
+       "user": "u",
+       "assistant": "kardeşin READY FOR HANDOVER"
+      }
+     ]
+    ],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": true,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": null,
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "s1",
+      "ho": true
+     }
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "get",
+     "query": "name=s1"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "s1",
+       "host": "local"
+      }
+     },
+     null,
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "error",
+       "started": 1700000000.0,
+       "result": {
+        "ok": false,
+        "error": "Devir zamanında tamamlanmadı (READY FOR HANDOVER görünmedi); oturum KAPATILMADI. Devirsiz kapatmak için \"kapat\" düğmesini kullanın.",
+        "code": "handover_timeout",
+        "suggest": "force"
+       }
+      }
+     }
+    ],
+    "log": [
+     "thread|ho-stop-s1|local:s1|local|s1|tr|exact=False|principal=<legacy>|daemon=True",
+     "bind|<legacy>",
+     "human_stop|s1",
+     "find|s1",
+     "has_conversation|codex",
+     "tmux_backed|4242",
+     "last_exchange|/w/s1|None",
+     "reply_marker|/w/s1|None",
+     "snapshot_for_live_sid|/w/s1",
+     "handover|s1|tr|exact=True",
+     "wait|s1|timeout=600|poll=2|stable=2|marker=READY FOR HANDOVER|live=True|cancel=None|base=None",
+     "busy_pattern|codex",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "diag|live_sid_unknown|cli=codex|name=s1",
+     "wait_done|s1|None|t=600.000",
+     "diag|ho_stop_reask|name=s1",
+     "handover|s1|tr|exact=True",
+     "wait|s1|timeout=300|poll=2|stable=2|marker=READY FOR HANDOVER|live=True|cancel=None|base=None",
+     "busy_pattern|codex",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "discover|/w/s1",
+     "diag|live_sid_unknown|cli=codex|name=s1",
+     "wait_done|s1|None|t=900.000",
+     "diag|ho_stop_timeout|name=s1",
+     "diag|ho_stop_done|code=handover_timeout|handover=False|host=local|name=s1|ok=False",
+     "bind|None",
+     "notify"
+    ],
+    "jobs": {
+     "local:s1": {
+      "state": "error",
+      "started": 1700000000.0,
+      "result": {
+       "ok": false,
+       "error": "Devir zamanında tamamlanmadı (READY FOR HANDOVER görünmedi); oturum KAPATILMADI. Devirsiz kapatmak için \"kapat\" düğmesini kullanın.",
+       "code": "handover_timeout",
+       "suggest": "force"
+      },
+      "finished": 1700000900.0
+     }
+    },
+    "queued": 0,
+    "t": 900.0
    }
   },
   {
@@ -2968,6 +3747,7 @@
      "has_conversation|claude",
      "tmux_backed|4242",
      "last_exchange|/w/s1|SID1",
+     "reply_marker|/w/s1|SID1",
      "handover|s1|tr|exact=True",
      "diag|ho_stop_done|code=handover_failed|handover=False|host=local|name=s1|ok=False",
      "bind|None",

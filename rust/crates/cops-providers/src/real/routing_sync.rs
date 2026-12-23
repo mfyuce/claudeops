@@ -93,10 +93,18 @@ pub fn sync_one(
             "skipped:UnicodeDecodeError".into()
         }
         SyncAction::Unchanged => "unchanged".into(),
-        SyncAction::Remove => match fs::remove_file(path) {
-            Ok(()) => "removed".into(),
-            Err(e) => skipped(&e),
-        },
+        SyncAction::Remove => {
+            // kullanıcının bağı (dotfiles) durur, hedefi boşalır
+            let done = if Path::new(path).is_symlink() {
+                atomic_write_text(&probe.realpath(path), "", None)
+            } else {
+                fs::remove_file(path)
+            };
+            match done {
+                Ok(()) => "removed".into(),
+                Err(e) => skipped(&e),
+            }
+        }
         SyncAction::Write {
             content,
             backup,

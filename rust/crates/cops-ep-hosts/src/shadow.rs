@@ -184,6 +184,11 @@ impl Shadow {
         &self.fed
     }
 
+    /// Aynı önbelleği paylaşan tutamaç (`/api/orch` uzak katılımcıları).
+    pub fn shared_federation(&self) -> Arc<Federation> {
+        self.fed.clone()
+    }
+
     /// Tokio çalışma zamanı içinde çağrılmalı (görevler yaratır).
     pub fn start(hosts: Arc<dyn HostsSource>) -> Shadow {
         Self::start_with(Arc::new(ReadOnlySource(hosts)), false)

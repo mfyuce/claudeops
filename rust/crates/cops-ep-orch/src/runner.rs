@@ -2,13 +2,17 @@
 //! handoff`. Dış dünya (tmux/proxy/bekleme/saat/WS bildirimi) [`OrchHost`]ta; bağ yok. Aynı anda `max_parallel()` (varsayılan 4)
 //! işçi turu; sonuçlar TAMAMLANMA sırasıyla toplanır (Python `as_completed`), kayıt `seq`e göre sıralı yazılır.
 
-use crate::dispatch::{build_brief_dispatch, build_decider_dispatch, build_dispatch_prompt};
+use crate::dispatch::{
+    build_brief_dispatch, build_decider_dispatch, build_dispatch_prompt, deliverable,
+    inline_or_file, Dispatch, TOO_LONG_REMOTE,
+};
 use crate::start::Participant;
 use crate::{Key, OrchState};
 use cops_orch_core::{self as orch, Outcome, RunResult};
 use cops_orch_store::OrchStore;
 use cops_state::{Json, Map};
 use std::collections::HashMap;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 
@@ -31,6 +35,8 @@ pub struct WaitCall {
     pub poll: f64,
     pub stable_polls: u32,
     pub require_marker: String,
+    /// Yerel: gönderimden önceki [`OrchHost::reply_marker`]; uzakta hep yok.
+    pub baseline_marker: Option<String>,
 }
 
 pub trait OrchHost: Sync {
@@ -44,6 +50,8 @@ pub trait OrchHost: Sync {
     fn fetch_exchange(&self, host: &str, name: &str, t: &Target) -> Result<Option<Json>, String>;
     /// `provider.snapshot_for_live_sid(cwd)` (yalnız yerel ve `sid` yokken çağrılır).
     fn live_snapshot(&self, t: &Target) -> Option<Self::Snap>;
+    /// `turns.reply_marker(provider, cwd, sid)` (yalnız yerel; gönderimden ÖNCE).
+    fn reply_marker(&self, t: &Target) -> Option<String>;
     /// `_send_prompt`.
     fn send_prompt(&self, host: &str, name: &str, cli: &str, prompt: &str) -> Result<bool, String>;
     /// Yerel: `turns.wait_for_reply`; uzak: `_wait_for_reply_remote`. `push` her yoklamada çağrılır.
@@ -94,7 +102,7 @@ pub fn run_turn<H: OrchHost>(
     seq: i64,
     kind: &str,
     index: &Index,
-    prompt: &str,
+    prompt: &Dispatch,
     timeout: f64,
     cancel: &AtomicBool,
     require_marker: &str,
@@ -112,6 +120,11 @@ pub fn run_turn<H: OrchHost>(
     } else {
         None
     };
+    let baseline_marker = if p.host == "local" {
+        host.reply_marker(t)
+    } else {
+        None
+    };
     let key: Key = (run_id.to_string(), p.host.clone(), p.name.clone());
     state.begin_wait(key.clone());
     let t0 = host.monotonic();
@@ -119,6 +132,20 @@ pub fn run_turn<H: OrchHost>(
         if cancel.load(Ordering::SeqCst) {
             return Ok(Err(blank(p, seq, kind, created_at, "cancelled")));
         }
+        let Some(text) = deliverable(&p.host, &t.cli, prompt) else {
+            host.diag(
+                "orch_turn_too_long_remote",
+                vec![
+                    ("name", Json::from(p.name.as_str())),
+                    ("host", Json::from(p.host.as_str())),
+                    ("seq", Json::from(seq)),
+                    ("kind", Json::from(kind)),
+                ],
+            );
+            let mut r = blank(p, seq, kind, created_at, "send_failed");
+            r.text = TOO_LONG_REMOTE.into();
+            return Ok(Err(r));
+        };
         host.diag(
             "orch_turn_dispatch",
             vec![
@@ -126,10 +153,10 @@ pub fn run_turn<H: OrchHost>(
                 ("host", Json::from(p.host.as_str())),
                 ("seq", Json::from(seq)),
                 ("kind", Json::from(kind)),
-                ("chars", Json::from(prompt.chars().count() as i64)),
+                ("chars", Json::from(text.chars().count() as i64)),
             ],
         );
-        if !host.send_prompt(&p.host, &p.name, &t.cli, prompt)? {
+        if !host.send_prompt(&p.host, &p.name, &t.cli, text)? {
             return Ok(Err(blank(p, seq, kind, created_at, "send_failed")));
         }
         let call = WaitCall {
@@ -137,6 +164,7 @@ pub fn run_turn<H: OrchHost>(
             poll: 1.0,
             stable_polls: 3,
             require_marker: require_marker.to_string(),
+            baseline_marker,
         };
         let push = || state.pop_pushed(&key);
         Ok(Ok(host.wait_reply(
@@ -197,7 +225,7 @@ fn sorted_results_json(results: &[RunResult]) -> Json {
     Json::Array(v.iter().map(|r| r.to_json()).collect())
 }
 
-fn set_fields(run: &mut Json, fields: Vec<(&str, Json)>) {
+pub(crate) fn set_fields(run: &mut Json, fields: Vec<(&str, Json)>) {
     if let Json::Object(m) = run {
         for (k, v) in fields {
             m.insert(k.to_string(), v);
@@ -268,7 +296,7 @@ pub struct RunSpec<'a> {
     pub cancel: &'a AtomicBool,
 }
 
-fn outcome_none(note: &str) -> Outcome {
+pub(crate) fn outcome_none(note: &str) -> Outcome {
     Outcome {
         method: "none".into(),
         note: note.into(),
@@ -276,7 +304,17 @@ fn outcome_none(note: &str) -> Outcome {
     }
 }
 
-/// `_run_thread` (iş parçacığı açmak çağıranın işi). Her durumda `OrchState::finish` çağrılır.
+/// Panik yükünün metni (`panic!` iletisi).
+fn panic_text(payload: &(dyn std::any::Any + Send)) -> String {
+    let text = payload
+        .downcast_ref::<&str>()
+        .map(|s| (*s).to_string())
+        .or_else(|| payload.downcast_ref::<String>().cloned());
+    format!("panic: {}", text.unwrap_or_else(|| "?".into()))
+}
+
+/// `_run_thread` (iş parçacığı açmak çağıranın işi). Her durumda `OrchState::finish` çağrılır. Panik (işçi iş parçacığındaki
+/// dahil; `thread::scope` onu yeniden fırlatır) Python `except Exception` gibi koşuyu `failed` yazar.
 pub fn run_thread<H: OrchHost>(
     host: &H,
     state: &OrchState,
@@ -289,7 +327,12 @@ pub fn run_thread<H: OrchHost>(
         store,
         run_id: spec.run_id,
     };
-    if let Err(e) = run_inner(host, state, store, spec, &sv, &mut results) {
+    // Panikten sonra yalnız `results` (tamamlanmış itmeler) okunur; durum kilitleri zehirlenmeyi yok sayar.
+    let ran = catch_unwind(AssertUnwindSafe(|| {
+        run_inner(host, state, store, spec, &sv, &mut results)
+    }))
+    .unwrap_or_else(|p| Err(panic_text(&*p)));
+    if let Err(e) = ran {
         host.diag(
             "orch_run_crashed",
             vec![
@@ -483,7 +526,11 @@ fn run_inner<H: OrchHost>(
     if let Some(c) = spec.controller {
         if !cancel.load(Ordering::SeqCst) {
             let msg = orch::build_handoff_message(spec.task, &outcome);
-            let sent = host.send_prompt(&c.host, &c.name, &c.cli, &msg)?;
+            let wire = inline_or_file(store, spec.run_id, &msg, &msg, "", "handoff.md")?;
+            let sent = match deliverable(&c.host, &c.cli, &wire) {
+                Some(text) => host.send_prompt(&c.host, &c.name, &c.cli, text)?,
+                None => false,
+            };
             let mut r = blank(
                 c,
                 next(),

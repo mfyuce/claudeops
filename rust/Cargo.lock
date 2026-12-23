@@ -630,7 +630,6 @@ name = "cops-orch-core"
 version = "0.1.0"
 dependencies = [
  "cops-state",
- "cops-steward-core",
  "serde_json",
 ]
 
@@ -888,9 +887,11 @@ name = "copsd"
 version = "0.1.0"
 dependencies = [
  "cops-auth",
+ "cops-ep-agents",
  "cops-ep-desktop",
  "cops-ep-files",
  "cops-ep-hosts",
+ "cops-ep-orch",
  "cops-ep-periodic",
  "cops-ep-registry",
  "cops-ep-session",
@@ -899,9 +900,12 @@ dependencies = [
  "cops-ep-status",
  "cops-ep-steward",
  "cops-ep-term",
+ "cops-ep-ucli",
+ "cops-ep-v1",
  "cops-hosts",
  "cops-loopback",
  "cops-metrics",
+ "cops-orch-store",
  "cops-parity",
  "cops-periodic",
  "cops-procscan",

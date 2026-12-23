@@ -170,6 +170,45 @@ pub fn send_failed(session: &str) -> Reply {
     )
 }
 
+/// Oturum açık bir onay/soru diyaloğunda (ya da denetlenemedi): mesaj GÖNDERİLMEDİ.
+pub fn dialog_open(session: &str, reason: &str) -> Reply {
+    err_reply(
+        &format!(
+            "session '{session}' is waiting on an open dialog (or it could not be checked: {reason}); the message was NOT sent"
+        ),
+        "conflict_error",
+        409,
+    )
+}
+
+/// Oturumdaki önceki turlar süresinde bitmedi: mesaj GÖNDERİLMEDİ (Rust'a özgü; Python sınırsız bekler).
+pub fn session_busy(session: &str) -> Reply {
+    err_reply(
+        &format!("session '{session}' is still busy with earlier requests; the message was NOT sent, retry later"),
+        "rate_limit_error",
+        429,
+    )
+}
+
+/// Kanca paniği: mesaj gönderilmiş olabilir, istek Python'a yeniden oynatılmaz.
+pub fn internal_error() -> Reply {
+    err_reply("internal error", "server_error", 500)
+}
+
+/// Python `do_POST`: aşırı büyük gövde.
+pub fn oversized_body() -> Reply {
+    invalid("missing/invalid/oversized Content-Length", 400)
+}
+
+/// Aynı anda sürülen `/v1` isteği tavanda: mesaj GÖNDERİLMEDİ (Rust'a özgü).
+pub fn overloaded() -> Reply {
+    err_reply(
+        "too many concurrent requests; the message was NOT sent, retry later",
+        "rate_limit_error",
+        429,
+    )
+}
+
 pub fn reply_timeout(model: &str) -> Reply {
     err_reply(
         &format!(

@@ -56,6 +56,7 @@ fn seed_agy(sb: &Sandbox) {
             .home()
             .join(".gemini/antigravity-cli/cache/last_conversations.json"),
         agy_sids: sb.state().join("agy_sids.json"),
+        agy_conversations: sb.state().join("agy_conversations"),
         // SAFETY: argümansız libc çağrısı.
         uid: unsafe { libc::getuid() },
         clk_tck: 100,

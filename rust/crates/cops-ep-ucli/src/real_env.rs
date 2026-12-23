@@ -558,15 +558,21 @@ impl UcliEnv for RealUcliEnv {
         drop(spawned);
     }
 
-    fn live_session_exists(&self, cli: &str, name: &str) -> bool {
+    fn live_session_exists(&self, cli: &str, name: &str) -> Result<bool, Raised> {
         if let Some(live) = &self.live_override {
-            return live.iter().any(|(c, n)| c == cli && n == name);
+            return Ok(live.iter().any(|(c, n)| c == cli && n == name));
         }
-        let Some(cfg) = &self.scan else { return false };
-        cops_procscan::find_sessions(cfg, cops_procscan::CpuMode::Skip)
+        let Some(cfg) = &self.scan else {
+            return Ok(false);
+        };
+        let scan = cops_procscan::find_sessions(cfg, cops_procscan::CpuMode::Skip);
+        if let Some(e) = scan.diag.proc_root_error {
+            return Err(Raised(e));
+        }
+        Ok(scan
             .sessions
             .iter()
-            .any(|s| s.cli == cli && s.name == name)
+            .any(|s| s.cli == cli && s.name == name))
     }
 
     fn io_chat_once(&self, req: &IoAsk) -> Result<Py, String> {

@@ -7,7 +7,7 @@ use crate::pyfmt::{basename, float_repr, quote};
 use crate::settings::is_safe_env_name;
 use regex::Regex;
 use serde_json::json;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
 pub const MODEL_CHOICES: [&str; 17] = [
@@ -208,7 +208,57 @@ pub const RESUME_SCAN_LIMIT: i64 = 500;
 /// Oturumlar yeniden eskiye (tek parametre: sınır).
 pub const RESUME_SQL: &str = "SELECT id, cwd FROM sessions ORDER BY updated_at DESC LIMIT ?";
 
+/// Konuşma başına yanıtı dolu son tur (parametresiz).
+pub const ANSWERED_SQL: &str = "SELECT s.id, s.cwd, MAX(t.turn_index) FROM sessions s JOIN turns t ON t.session_id = s.id WHERE t.assistant_response IS NOT NULL AND t.assistant_response != '' GROUP BY s.id";
+
+/// `str(cwd)`; `bool(cwd)` yanlışsa (ya da BLOB: hiçbir yola eşit olamaz) None.
+fn cwd_text(cell: &SqlCell) -> Option<String> {
+    match cell {
+        SqlCell::Text(s) if !s.is_empty() => Some(s.clone()),
+        SqlCell::Int(i) if *i != 0 => Some(i.to_string()),
+        SqlCell::Real(f) if *f != 0.0 => Some(float_repr(*f)),
+        _ => None,
+    }
+}
+
 impl Live<'_> {
+    /// `_answered_turns`: cwd'deki konuşma -> yanıtı dolu son `turn_index`; depo okunamıyorsa None, henüz yoksa boş. Sayı olmayan
+    /// sıra (şema dışı) en küçük sayılır.
+    pub(crate) fn copilot_answered_turns(&self, cwd: &str) -> Option<BTreeMap<String, i64>> {
+        let db = self.paths.copilot_session_db();
+        let mut out = BTreeMap::new();
+        if !self.probe.exists(&db) {
+            return Some(out);
+        }
+        let complete = self.probe.sqlite_rows(&db, ANSWERED_SQL, &[], &mut |row| {
+            if let [SqlCell::Text(id), raw, last] = row.as_slice() {
+                if !id.is_empty() && cwd_text(raw).is_some_and(|raw| self.same_path(&raw, cwd)) {
+                    let last = match last {
+                        SqlCell::Int(i) => *i,
+                        SqlCell::Real(f) => *f as i64,
+                        _ => i64::MIN,
+                    };
+                    out.insert(id.clone(), last);
+                }
+            }
+            true
+        });
+        complete.then_some(out)
+    }
+
+    /// `before`dan sonra cevap yazılmış TEK konuşma; aday tek değilse ya da depo okunamıyorsa None.
+    pub(crate) fn copilot_discover(&self, cwd: &str, before: &BTreeMap<String, i64>) -> Option<String> {
+        let mut found = self
+            .copilot_answered_turns(cwd)?
+            .into_iter()
+            .filter(|(sid, last)| before.get(sid).is_none_or(|b| last > b))
+            .map(|(sid, _)| sid);
+        match (found.next(), found.next()) {
+            (Some(sid), None) => Some(sid),
+            _ => None,
+        }
+    }
+
     /// cwd'nin en son güncellenen, `in_use`da olmayan oturumu (`CopilotProvider.resolve_resume_id`). O satırın kimliği
     /// dolu metin değilse sonuç yok (taze konuşma), eskiye bakılmaz. Taramanın herhangi bir yerindeki SQLite hatası
     /// sonucu geçersiz kılar (Python `fetchall`).
@@ -222,18 +272,15 @@ impl Live<'_> {
                 let [id, raw] = row.as_slice() else {
                     return true;
                 };
-                let raw = match raw {
-                    SqlCell::Text(s) => s.clone(),
-                    SqlCell::Int(i) if *i != 0 => i.to_string(),
-                    SqlCell::Real(f) if *f != 0.0 => float_repr(*f),
-                    _ => return true,
+                let Some(raw) = cwd_text(raw) else {
+                    return true;
                 };
                 let id = match id {
                     SqlCell::Text(s) if !s.is_empty() => Some(s.clone()),
                     _ => None,
                 };
                 let held = id.as_ref().is_some_and(|i| in_use.contains(i));
-                if found.is_none() && !raw.is_empty() && self.same_path(&raw, cwd) && !held {
+                if found.is_none() && self.same_path(&raw, cwd) && !held {
                     found = Some(id);
                 }
                 true

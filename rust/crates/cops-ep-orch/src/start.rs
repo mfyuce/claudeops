@@ -174,7 +174,7 @@ pub fn begin_run(
         Err(Some(e)) => return Err(e),
         Err(None) => return Err("internal error".into()),
     }
-    let run_id = state.reserve(store, new_id)?;
+    let run_id = state.reserve(store, new_id, now)?;
     let build = |role: &str| -> Vec<Participant> {
         req.participants
             .iter()

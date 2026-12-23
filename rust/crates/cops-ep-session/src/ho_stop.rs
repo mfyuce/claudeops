@@ -16,6 +16,7 @@
 //! döngü bir sonraki `cancelled()` denetiminde biter ve hata yukarı çıkar (Python istisnası anında çıkardı; arada yan etki YOK, sanal saat aynı).
 //! (2) `_ho_stop_run` `authz.bind_principal`/`emit_event` ve `notify_status_changed` birer port çağrısıdır (kimlik tam bir dizge ya da yok).
 use crate::{flag, obj, pyb};
+use cops_providers::LiveSnapshot;
 use cops_state::roster::DEFAULT_CLI;
 use cops_state::{pycompat, Json, Map};
 use cops_turns::{wait_for_reply, TurnIo, WaitOpts};
@@ -124,28 +125,31 @@ pub trait HoStopIo {
     fn is_tmux_backed(&self, pid: u32) -> R<bool>;
     /// `provider.last_exchange(cwd, sid)`; `None` = okunamadı.
     fn last_exchange(&self, p: &HoProc, sid: Option<&str>) -> R<Option<Json>>;
+    /// `turns.reply_marker(provider, cwd, sid)`: son asistan mesajının işareti; `None` = desteklenmiyor/yok.
+    fn reply_marker(&self, p: &HoProc, sid: Option<&str>) -> R<Option<String>>;
     /// `_handover(name, lang=, exact=)` (sonuç sözlüğü).
     fn handover(&self, name: &str, lang: &str, exact: bool) -> R<Json>;
-    /// `provider.snapshot_for_live_sid(cwd) is not None`.
-    fn snapshot_for_live_sid(&self, cwd: &str, cli: &str) -> R<bool>;
+    /// `provider.snapshot_for_live_sid(cwd)` (mesaj gönderilmeden ÖNCE).
+    fn snapshot_for_live_sid(&self, cwd: &str, cli: &str) -> R<Option<LiveSnapshot>>;
     /// `provider.busy_status_pattern()`.
     fn busy_pattern(&self, cli: &str) -> R<Option<String>>;
     /// `provider.discover_live_sid(cwd, live_snapshot)`.
-    fn discover_live_sid(&self, p: &HoProc) -> R<Option<String>>;
+    fn discover_live_sid(&self, p: &HoProc, snapshot: &LiveSnapshot) -> R<Option<String>>;
     /// `turns.is_busy_now(name, pattern)`.
     fn busy_now(&self, name: &str, pattern: &str) -> R<bool>;
-    /// `turns.wait_for_reply(s, provider, baseline, live_snapshot, timeout=, poll=, stable_polls=, require_marker=, cancel=None)`:
+    /// `turns.wait_for_reply(s, provider, baseline, live_snapshot, timeout=, poll=, stable_polls=, require_marker=, cancel=None, baseline_marker=)`:
     /// uygulayıcı [`wait_local_via_turns`]i çağırır (bağ ve test sahtesi aynı döngüyü kullanır).
     #[allow(clippy::too_many_arguments)]
     fn wait_local(
         &self,
         p: &HoProc,
         baseline: &Json,
-        live: bool,
+        live: Option<&LiveSnapshot>,
         timeout: f64,
         poll: f64,
         stable_polls: u32,
         marker: &str,
+        baseline_marker: Option<&str>,
     ) -> R<Option<String>>;
     /// `_stop(name, lang=, exact=)` (bağda `plan_stop` + `apply_stop`).
     fn stop(&self, name: &str, lang: &str, exact: bool) -> R<Json>;
@@ -274,6 +278,7 @@ pub fn remote_stop_row(
 struct LocalTurns<'a> {
     io: &'a dyn HoStopIo,
     p: &'a HoProc,
+    live: Option<&'a LiveSnapshot>,
     err: RefCell<Option<PyExc>>,
 }
 
@@ -307,10 +312,13 @@ impl TurnIo for LocalTurns<'_> {
         None
     }
     fn discover_live_sid(&self) -> Option<String> {
-        self.keep(self.io.discover_live_sid(self.p)).flatten()
+        self.keep(self.io.discover_live_sid(self.p, self.live?)).flatten()
     }
     fn last_exchange(&self, sid: Option<&str>) -> Option<Json> {
         self.keep(self.io.last_exchange(self.p, sid)).flatten()
+    }
+    fn reply_marker(&self, sid: Option<&str>) -> Option<String> {
+        self.keep(self.io.reply_marker(self.p, sid)).flatten()
     }
     fn busy_now(&self, pattern: &str) -> bool {
         self.keep(self.io.busy_now(&self.p.name, pattern))
@@ -328,6 +336,12 @@ impl TurnIo for LocalTurns<'_> {
             vec![("name", self.p.name.clone()), ("sid", sid.to_string())],
         );
     }
+    fn live_sid_unknown(&self) {
+        self.io.diag(
+            "live_sid_unknown",
+            vec![("name", self.p.name.clone()), ("cli", self.p.cli.clone())],
+        );
+    }
 }
 
 /// Python `turns.wait_for_reply(s, provider, baseline, live_snapshot, timeout=, poll=, stable_polls=, require_marker=, cancel=None)`.
@@ -336,26 +350,29 @@ pub fn wait_local_via_turns(
     io: &dyn HoStopIo,
     p: &HoProc,
     baseline: &Json,
-    live: bool,
+    live: Option<&LiveSnapshot>,
     timeout: f64,
     poll: f64,
     stable_polls: u32,
     marker: &str,
+    baseline_marker: Option<&str>,
 ) -> R<Option<String>> {
     let pattern = io.busy_pattern(&p.cli)?;
     let turns = LocalTurns {
         io,
         p,
+        live,
         err: RefCell::new(None),
     };
     let opts = WaitOpts {
         pattern,
         sid: p.sid.clone(),
-        has_live_snapshot: live,
+        has_live_snapshot: live.is_some(),
         timeout,
         poll,
         stable_polls,
         require_marker: Some(marker.to_string()),
+        baseline_marker: baseline_marker.map(String::from),
     };
     let out = wait_for_reply(&turns, baseline, &opts);
     if let Some(e) = turns.err.borrow_mut().take() {
@@ -405,6 +422,12 @@ pub fn stop_with_handover(
     let Some(baseline) = io.last_exchange(s, s.sid.as_deref())? else {
         return Ok(Some(ho_stop_fail(lang, "", Code::HandoverUnreadable)));
     };
+    let baseline_marker = io.reply_marker(s, s.sid.as_deref())?;
+    let live = if s.sid.is_none() {
+        io.snapshot_for_live_sid(&s.cwd, &s.cli)?
+    } else {
+        None
+    };
     let res = io.handover(&s.name, lang, true)?;
     if !flag(&res, "ok") {
         return Ok(Some(ho_stop_fail(
@@ -413,20 +436,16 @@ pub fn stop_with_handover(
             Code::HandoverFailed,
         )));
     }
-    let live = if s.sid.is_none() {
-        io.snapshot_for_live_sid(&s.cwd, &s.cli)?
-    } else {
-        false
-    };
     let first = timeout * HO_STOP_REASK_FRACTION;
     let mut reply = io.wait_local(
         s,
         &baseline,
-        live,
+        live.as_ref(),
         first,
         HO_STOP_POLL_SECONDS,
         2,
         READY_MARKER,
+        baseline_marker.as_deref(),
     )?;
     if reply.is_none() {
         io.diag("ho_stop_reask", vec![("name", s.name.clone())]);
@@ -435,11 +454,12 @@ pub fn stop_with_handover(
             reply = io.wait_local(
                 s,
                 &baseline,
-                live,
+                live.as_ref(),
                 (timeout - first).max(1.0),
                 HO_STOP_POLL_SECONDS,
                 2,
                 READY_MARKER,
+                baseline_marker.as_deref(),
             )?;
         }
     }

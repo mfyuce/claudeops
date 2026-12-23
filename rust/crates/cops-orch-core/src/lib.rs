@@ -3,7 +3,9 @@
 
 use cops_state::pycompat::{is_space, prefix_chars, strip};
 use cops_state::{Json, Map};
-use cops_steward_core::pyc::{casefold, splitlines};
+use pyfold::{casefold, splitlines};
+
+mod pyfold;
 
 pub const VERDICT_MARKER: &str = "COPS-VERDICT:";
 pub const END_MARKER: &str = "COPS-END";
@@ -260,7 +262,12 @@ pub fn resolve_outcome(results: &[RunResult], has_decider: bool) -> Outcome {
     let abstained_of = |responders: &[&RunResult]| -> Vec<(String, String)> {
         results
             .iter()
-            .filter(|r| !responders.iter().any(|x| x.name == r.name))
+            // aynı ad başka host'ta ayrı katılımcı
+            .filter(|r| {
+                !responders
+                    .iter()
+                    .any(|x| x.host == r.host && x.name == r.name)
+            })
             .map(|r| (r.name.clone(), r.status.clone()))
             .collect()
     };

@@ -171,6 +171,7 @@ impl World {
             claude_dir: self.e.home.join(".claude"),
             agy_cache: self.e.home.join("agy"),
             agy_sids: self.e.state.join("agy_sids.json"),
+            agy_conversations: self.e.state.join("agy_conversations"),
             uid: uid(),
             clk_tck: 100,
         };

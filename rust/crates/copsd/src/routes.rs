@@ -70,6 +70,8 @@ pub struct RouteCtx {
     pub steward_up: Option<crate::up_route::UpFactory>,
     /// Süreç başına TEK oturum çekirdeği (`session_hook` + `ho_stop` paylaşır): [`RouteCtx::shared_session_svc`].
     pub session_svc: Arc<SessionSvcCell>,
+    /// `/api/orch` koşu durumu: rotalar (`orch_hook`) ve status `orch.active` katmanı paylaşır.
+    pub orch_state: Arc<cops_ep_orch::OrchState>,
 }
 
 /// Oturum çekirdeğinin tembel, tek seferlik kurulumu (`ShadowCell` kalıbı).
@@ -128,7 +130,7 @@ pub fn owner_shadow(ctx: &RouteCtx) -> Option<Arc<cops_ep_hosts::shadow::Shadow>
 }
 
 /// Gölge yoklayıcı: `front_poller_shadow` varken, tek kullanıcıda ve imzalı iletim dosyaları YOKken (imzacı B3a-2).
-fn shadow_of(ctx: &RouteCtx) -> Option<Arc<cops_ep_hosts::shadow::Shadow>> {
+pub(crate) fn shadow_of(ctx: &RouteCtx) -> Option<Arc<cops_ep_hosts::shadow::Shadow>> {
     ctx.shadow
         .0
         .get_or_init(|| {
@@ -264,6 +266,7 @@ impl RouteCtx {
             steward_brain: None,
             steward_up: None,
             session_svc: Arc::default(),
+            orch_state: Arc::default(),
             ws: WsWiring {
                 tickets: Arc::new(cops_proxy::ws_ticket::TicketStore::new()),
                 token_file: state_dir.join("web.token"),
@@ -383,6 +386,22 @@ impl cops_ep_status::SliceSource for PySlice {
                 SLICE_TIMEOUT,
             )
             .await
+        })
+    }
+}
+
+/// C6c dilim 6: orch Rust'tayken Python dilimindeki `orch_active` Rust durumundan yazılır.
+struct OrchSlice(PySlice, Arc<crate::orch_hook::ActiveSource>);
+
+impl cops_ep_status::SliceSource for OrchSlice {
+    fn fetch(&self, path_and_query: String) -> BoxFut<'_, Option<Vec<u8>>> {
+        Box::pin(async move {
+            let body = self.0.fetch(path_and_query).await?;
+            // belge okuması (db kipinde SQLite, 5 sn'ye dek bekler) tokio iş parçacığını tutmasın; panik = dilim yok
+            let orch = self.1.clone();
+            tokio::task::spawn_blocking(move || orch.apply(body))
+                .await
+                .ok()
         })
     }
 }
@@ -655,7 +674,10 @@ fn register_status(table: &mut RouteTable, ctx: &RouteCtx) {
             &ctx.state_dir,
             std::env::var_os("CLAUDEOPS_DIAG_LOG"),
         ),
-        slice: Arc::new(PySlice(w.clone())),
+        slice: match crate::orch_hook::active_source(ctx) {
+            Some(orch) => Arc::new(OrchSlice(PySlice(w.clone()), Arc::new(orch))),
+            None => Arc::new(PySlice(w.clone())),
+        },
         remote,
     });
     match hook {
@@ -1353,6 +1375,9 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_cli_install(table, ctx);
     register_instances_forget(table, ctx);
     register_snapshot_list(table, ctx);
+    crate::ucli_hook::register(table, ctx);
+    crate::v1_hook::register(table, ctx);
+    crate::orch_hook::register(table, ctx);
     register_registry(table, ctx);
     let ho_front = crate::ho_stop::active(ctx);
     let stop_session = register_session(table, ctx, ho_front.is_some());

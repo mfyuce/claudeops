@@ -16,6 +16,11 @@ pub trait RemoteIo {
     fn exchange(&self) -> (Option<Json>, bool);
     /// `_remote_busy_now(host, name, pattern)` (hatada `true` = meşgul).
     fn busy_now(&self, pattern: &str) -> bool;
+    /// `_remote_dialog_open(host, name)` (host'a ulaşılamazsa `true`). Varsayılan `false` = DENETLENMEZ; gerçek uygulama
+    /// [`crate::host::remote_dialog_open`]a bağlamalı.
+    fn dialog_open(&self) -> bool {
+        false
+    }
     /// `push_check()`; yoksa hep `None`.
     fn push_check(&self) -> Option<String> {
         None
@@ -57,6 +62,8 @@ pub fn wait_for_reply_remote<I: RemoteIo>(
         if let Some(pushed) = io.push_check() {
             return Some(pushed);
         }
+        // Meşguliyet okumanın iki yanında, diyalog arada: gerekçe `cops_turns::wait_for_reply`.
+        let idle_before = pattern.is_some_and(|p| !io.busy_now(p));
         let (exchange, fatal) = io.exchange();
         let Some(exchange) = exchange else {
             fail_streak += 1;
@@ -66,11 +73,11 @@ pub fn wait_for_reply_remote<I: RemoteIo>(
             continue;
         };
         fail_streak = 0;
-        let changed = exchange != *baseline;
         let text = assistant_of(&exchange);
+        let changed = exchange != *baseline && !text.is_empty(); // boş yanıt "bitti" sayılmaz
         let marker_ok = require_marker.is_none_or(|m| text.contains(m));
         if let Some(p) = pattern {
-            if !io.busy_now(p) && changed && marker_ok {
+            if idle_before && changed && marker_ok && !io.dialog_open() && !io.busy_now(p) {
                 return Some(text);
             }
         } else {
@@ -80,7 +87,7 @@ pub fn wait_for_reply_remote<I: RemoteIo>(
                 stable_count = u32::from(changed);
             }
             previous = Some(exchange);
-            if changed && marker_ok && stable_count >= stable_polls {
+            if changed && marker_ok && stable_count >= stable_polls && !io.dialog_open() {
                 return Some(text);
             }
         }
