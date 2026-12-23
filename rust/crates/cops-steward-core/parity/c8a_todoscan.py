@@ -163,10 +163,13 @@ def scan(text, proj, kind="plain", skip_cila=False):
     return r
 
 
-def oldest(text):
-    projects, main = layout("plain", "p", "diger")
+def oldest(text, proj="p", kind="plain"):
+    projects, main = layout(kind, proj, other_name(proj, kind))
     put(main, text)
-    r = add("_oldest_open_of", {"text": text}, lambda: ws._oldest_open_of(projects)("p"))
+    shared, _ = owned(projects, proj)
+    r = add("_oldest_open_of", {"text": text, "proj": proj, "shared": shared}, lambda: ws._oldest_open_of(projects)(proj))
+    STATS["oldest:shared_some"] += shared and r != ""
+    STATS["oldest:shared_none"] += shared and r == ""
     STATS["oldest:empty"] += r == ""
     STATS["oldest:some"] += r != ""
     box = [ln for ln in lines_of(text) if re.match(r"\s*(?:[-*+]|\d+[.)])\s*\[[ ~]\]", ln) and not sw.OWNER_WAIT_LINE_RE.search(ln)]
@@ -418,6 +421,7 @@ for i in range(3000):
     scan(text, proj, kind, r.random() < 0.4)
     if i % 3 == 0:
         oldest(text)
+        oldest(text, proj, kind)
     if i % 5 == 0:
         lines(text)
 for i in range(2000):
@@ -446,7 +450,7 @@ for i in range(1500):
 
 need = ["todoscan_consts", "tag:True", "tag:False", "lines:multi", "lines:cr", "lines:odd", "scan:shared_none", "scan:shared_some",
         "scan:fallback", "scan:plain_owner", "scan:plain_zero", "scan:cila_skipped", "oldest:empty", "oldest:some",
-        "oldest:cila_only", "own:True", "own:False", "gate:real_none", "gate:real_pos", "gate:cila0", "gate:cila_tbd0",
+        "oldest:cila_only", "oldest:shared_some", "oldest:shared_none", "own:True", "own:False", "gate:real_none", "gate:real_pos", "gate:cila0", "gate:cila_tbd0",
         "gate:cila_ready", "claim:empty_notes", "claim:stale", "claim:pid_dead", "claim:gate0", "claim:pid_alive_no_msg",
         "claim:gate_called", "claim:none"]
 missing = [k for k in need if not STATS[k]]

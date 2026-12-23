@@ -282,9 +282,10 @@ impl<'a> TodoFs<'a> {
 
     /// py: web_steward._oldest_open_of ("" = yok)
     pub fn oldest_open(&self, proj: &str) -> String {
-        self.read(proj, "TODO.md")
-            .map(|(t, ..)| oldest_open_text(&t))
-            .unwrap_or_default()
+        let Some((text, cwd, path)) = self.read(proj, "TODO.md") else {
+            return String::new();
+        };
+        oldest_open_text(&text, proj, self.shared(proj, &cwd, &path))
     }
 
     /// py: web_steward._todo_sha_of (başkasının dosyası/uzak/okunamayan = "")
