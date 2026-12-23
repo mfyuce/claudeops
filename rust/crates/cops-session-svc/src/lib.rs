@@ -305,7 +305,12 @@ impl SessionSvc {
         }
         if !matches!(
             kind,
-            Kind::Stop | Kind::Retire | Kind::Close | Kind::Reactivate | Kind::LiveModel | Kind::LiveEffort
+            Kind::Stop
+                | Kind::Retire
+                | Kind::Close
+                | Kind::Reactivate
+                | Kind::LiveModel
+                | Kind::LiveEffort
         ) && has_cli_opts(body)
         {
             return None; // `validate_cli_opts` Rust'ta yok
@@ -574,11 +579,18 @@ impl SessionSvc {
                     return Some(unavailable("no_jsonl"));
                 };
                 // Python `_process_started_at`: okunamazsa `since=None` (süzme yok)
-                let since = cops_procscan::status::Probe::new(&scan_config(paths)).started_at(s.pid);
+                let since =
+                    cops_procscan::status::Probe::new(&scan_config(paths)).started_at(s.pid);
                 let (key, value) = if kind == Kind::LiveModel {
-                    ("model", refs.with_live(now, |l| l.last_assistant_model(path, since)))
+                    (
+                        "model",
+                        refs.with_live(now, |l| l.last_assistant_model(path, since)),
+                    )
                 } else {
-                    ("effort", refs.with_live(now, |l| l.last_assistant_effort(path, since)))
+                    (
+                        "effort",
+                        refs.with_live(now, |l| l.last_assistant_effort(path, since)),
+                    )
                 };
                 match value.filter(|v| !v.is_empty()) {
                     None => unavailable("no_assistant_turn"),

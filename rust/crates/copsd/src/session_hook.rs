@@ -33,8 +33,8 @@ use cops_proxy::gate::{BodyError, RouteEvent, RouteHook, RouteRequest, RouteResp
 use cops_session_svc::{agent_related, has_cli_opts, local_today, stripped};
 use cops_session_svc::{is_true, Kind, SessionSvc};
 pub use cops_session_svc::{
-    ADOPT_PATH, CLOSE_PATH, COMPACT_PATH, HANDOVER_PATH, LIVE_EFFORT_PATH, LIVE_MODEL_PATH, NEW_CHAT_PATH, REACTIVATE_PATH,
-    RETIRE_PATH, START_PATH, STOP_PATH,
+    ADOPT_PATH, CLOSE_PATH, COMPACT_PATH, HANDOVER_PATH, LIVE_EFFORT_PATH, LIVE_MODEL_PATH,
+    NEW_CHAT_PATH, REACTIVATE_PATH, RETIRE_PATH, START_PATH, STOP_PATH,
 };
 use cops_state::{pycompat, Json, StateDir, StateDocs};
 use std::path::Path;
@@ -214,7 +214,17 @@ impl SessionHook {
         let resume = resume_enabled(&ctx.state_dir, ctx.session_open_block.as_deref());
         let save = ctx.state_dir.join(SAVE_ACTIVATION_FILE).is_file();
         let diag_ask = diag_ask_enabled(&ctx.state_dir, ctx.session_open_block.as_deref());
-        if !open && !close && !lifecycle && !handover && !live && !graphical && !layout && !resume && !save && !diag_ask {
+        if !open
+            && !close
+            && !lifecycle
+            && !handover
+            && !live
+            && !graphical
+            && !layout
+            && !resume
+            && !save
+            && !diag_ask
+        {
             return None;
         }
         let refuse = |why: &str| {
@@ -291,7 +301,11 @@ impl SessionHook {
             v.extend([LIVE_MODEL_PATH, LIVE_EFFORT_PATH]);
         }
         if self.graphical {
-            v.extend([SESSION_LOCK_PATH, SESSION_UNLOCK_PATH, SESSION_ACTIVATE_PATH]);
+            v.extend([
+                SESSION_LOCK_PATH,
+                SESSION_UNLOCK_PATH,
+                SESSION_ACTIVATE_PATH,
+            ]);
         }
         if self.layout {
             v.push(LAYOUT_PATH);
@@ -370,7 +384,7 @@ impl RouteHook for SessionHook {
             && (Kind::of(&view.path).is_some_and(|k| self.serves(k))
                 || (self.graphical && is_graphical_path(&view.path))
                 || (self.layout && view.path == LAYOUT_PATH)))
-        .then_some(MAX_JSON_BODY_BYTES)
+            .then_some(MAX_JSON_BODY_BYTES)
     }
 
     fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
@@ -512,11 +526,7 @@ fn log_val(j: Option<&Json>) -> serde_json::Value {
 }
 
 /// `web._session_lock` + `/api/session/activate` gövdesi. `None` = Python'a bırak (uzak host: yalnız `activate` host-routed).
-fn graphical_run(
-    inner: &Inner,
-    view: &RequestView,
-    body: &Json,
-) -> Option<Option<RouteResponse>> {
+fn graphical_run(inner: &Inner, view: &RequestView, body: &Json) -> Option<Option<RouteResponse>> {
     let env = cops_ep_session::graphical::RealEnv::default();
     let user = cops_ep_session::graphical::current_user();
     let settings = std::fs::read_to_string(inner.rt.paths().settings_json())
@@ -561,7 +571,11 @@ fn graphical_run(
         },
         _ => String::new(),
     };
-    let actor = if actor.is_empty() { "human".to_string() } else { actor };
+    let actor = if actor.is_empty() {
+        "human".to_string()
+    } else {
+        actor
+    };
     let ip = view.client_ip.to_string();
     if !local {
         return Some(Some(fail(400, "local_only")));
@@ -588,7 +602,12 @@ fn graphical_run(
     }
     let confirm = body.get("confirm").is_some_and(Json::truthy);
     let res = cops_ep_session::graphical::set_lock(&env, &cfg, action, confirm, 2.0);
-    let origin: String = view.header("origin").unwrap_or("").chars().take(80).collect();
+    let origin: String = view
+        .header("origin")
+        .unwrap_or("")
+        .chars()
+        .take(80)
+        .collect();
     diag.log(
         "session_lock",
         &[

@@ -105,7 +105,8 @@ impl LayoutEnv for RealLayoutEnv {
     fn screen_locked(&self) -> bool {
         let user = cops_ep_session::graphical::current_user();
         let limit = Duration::from_secs(5);
-        let Some(ls) = run_capture(&["loginctl", "--no-legend", "list-sessions"], None, limit) else {
+        let Some(ls) = run_capture(&["loginctl", "--no-legend", "list-sessions"], None, limit)
+        else {
             return false;
         };
         let Some(sid) = ls.lines().find_map(|l| {
@@ -114,8 +115,12 @@ impl LayoutEnv for RealLayoutEnv {
         }) else {
             return false;
         };
-        run_capture(&["loginctl", "show-session", &sid, "-p", "LockedHint"], None, limit)
-            .is_some_and(|o| o.contains("LockedHint=yes"))
+        run_capture(
+            &["loginctl", "show-session", &sid, "-p", "LockedHint"],
+            None,
+            limit,
+        )
+        .is_some_and(|o| o.contains("LockedHint=yes"))
     }
 
     /// `spawn.detect_display`: ortam DISPLAY, yoksa :1 / :0 soketi, yoksa ":1".
@@ -127,7 +132,9 @@ impl LayoutEnv for RealLayoutEnv {
         }
         for d in [":1", ":0"] {
             let n = &d[1..];
-            if Path::new(&format!("/tmp/.X{n}-lock")).exists() || Path::new(&format!("/tmp/.X11-unix/X{n}")).exists() {
+            if Path::new(&format!("/tmp/.X{n}-lock")).exists()
+                || Path::new(&format!("/tmp/.X11-unix/X{n}")).exists()
+            {
                 return d.to_string();
             }
         }
@@ -152,7 +159,10 @@ mod tests {
 
     #[test]
     fn run_passes_only_display_home_path() {
-        let out = RealLayoutEnv.run(&["sh", "-c", "echo $DISPLAY; echo ${COPSD_LAYOUT_PROBE:-yok}"], ":7");
+        let out = RealLayoutEnv.run(
+            &["sh", "-c", "echo $DISPLAY; echo ${COPSD_LAYOUT_PROBE:-yok}"],
+            ":7",
+        );
         assert_eq!(out, ":7\nyok");
     }
 

@@ -132,7 +132,10 @@ fn partition(s: &str, sep: char) -> (&str, bool, &str) {
 
 fn prop<'a>(p: &'a [(String, String)], k: &str) -> Option<&'a str> {
     // Python sözlüğü: aynı anahtar tekrarlanırsa SONUNCU kazanır.
-    p.iter().rev().find(|(a, _)| a == k).map(|(_, v)| v.as_str())
+    p.iter()
+        .rev()
+        .find(|(a, _)| a == k)
+        .map(|(_, v)| v.as_str())
 }
 
 /// `status()` sonucunun yapılandırılmış hâli (JSON'a [`Status::to_json`] ile çevrilir).
@@ -525,7 +528,9 @@ mod tests {
                 props: RefCell::new(
                     props
                         .iter()
-                        .map(|(a, b, c, d)| (a.to_string(), b.to_string(), c.to_string(), d.to_string()))
+                        .map(|(a, b, c, d)| {
+                            (a.to_string(), b.to_string(), c.to_string(), d.to_string())
+                        })
                         .collect(),
                 ),
                 calls: RefCell::new(vec![]),
@@ -541,17 +546,30 @@ mod tests {
             self.calls
                 .borrow_mut()
                 .push(argv.iter().map(|s| s.to_string()).collect());
-            let ok = |s: String| Ok(Out { code: 0, stdout: s, stderr: String::new() });
+            let ok = |s: String| {
+                Ok(Out {
+                    code: 0,
+                    stdout: s,
+                    stderr: String::new(),
+                })
+            };
             match argv {
                 ["loginctl", "--no-legend", "list-sessions"] => ok(self.list.clone()),
                 ["loginctl", "show-session", id, ..] => {
                     let p = self.props.borrow();
                     let r = p.iter().find(|r| r.0 == *id).cloned().unwrap_or_default();
-                    ok(format!("Active={}\nLockedHint={}\nType={}\nState=active\n", r.1, r.2, r.3))
+                    ok(format!(
+                        "Active={}\nLockedHint={}\nType={}\nState=active\n",
+                        r.1, r.2, r.3
+                    ))
                 }
                 ["loginctl", sub, id] => {
                     if let Some(c) = self.fail {
-                        return Ok(Out { code: c, stdout: String::new(), stderr: "boom".into() });
+                        return Ok(Out {
+                            code: c,
+                            stdout: String::new(),
+                            stderr: "boom".into(),
+                        });
                     }
                     let mut p = self.props.borrow_mut();
                     if let Some(r) = p.iter_mut().find(|r| r.0 == *id) {
@@ -578,12 +596,23 @@ mod tests {
     const LIST: &str = "1 1000 me seat0 -\n2 1001 other seat0 -\n3 1000 me - -\n";
 
     fn cfg(unlock: bool) -> Cfg<'static> {
-        Cfg { user: "me", auto: false, unlock_enabled: unlock }
+        Cfg {
+            user: "me",
+            auto: false,
+            unlock_enabled: unlock,
+        }
     }
 
     #[test]
     fn status_picks_seated_graphical_session() {
-        let f = Fake::new(LIST, &[("1", "no", "no", "x11"), ("2", "yes", "no", "x11"), ("3", "yes", "no", "tty")]);
+        let f = Fake::new(
+            LIST,
+            &[
+                ("1", "no", "no", "x11"),
+                ("2", "yes", "no", "x11"),
+                ("3", "yes", "no", "tty"),
+            ],
+        );
         let s = status(&f, &cfg(true));
         assert!(s.ok);
         let o = s.own.as_ref().unwrap();
@@ -614,27 +643,43 @@ mod tests {
                 0.0
             }
         }
-        assert_eq!(status(&Broken, &cfg(true)).error.as_deref(), Some("FileNotFoundError"));
+        assert_eq!(
+            status(&Broken, &cfg(true)).error.as_deref(),
+            Some("FileNotFoundError")
+        );
     }
 
     #[test]
     fn activate_needs_confirm_when_other_active() {
         let f = Fake::new(LIST, &[("1", "no", "no", "x11"), ("2", "yes", "no", "x11")]);
         let r = activate(&f, &cfg(true), false);
-        assert_eq!(r.to_compact(), r#"{"ok": false, "need_confirm": true, "active_user": "other"}"#);
+        assert_eq!(
+            r.to_compact(),
+            r#"{"ok": false, "need_confirm": true, "active_user": "other"}"#
+        );
         assert!(!f.calls.borrow().iter().any(|c| c[1] == "activate"));
         let r = activate(&f, &cfg(true), true);
         assert_eq!(r.to_compact(), r#"{"ok": true, "locked": false}"#);
-        assert!(f.calls.borrow().iter().any(|c| c == &["loginctl", "activate", "1"]));
+        assert!(f
+            .calls
+            .borrow()
+            .iter()
+            .any(|c| c == &["loginctl", "activate", "1"]));
     }
 
     #[test]
     fn activate_already_and_failure() {
         let f = Fake::new(LIST, &[("1", "yes", "yes", "x11")]);
-        assert_eq!(activate(&f, &cfg(true), false).to_compact(), r#"{"ok": true, "already": true, "locked": true}"#);
+        assert_eq!(
+            activate(&f, &cfg(true), false).to_compact(),
+            r#"{"ok": true, "already": true, "locked": true}"#
+        );
         let mut g = Fake::new(LIST, &[("1", "no", "no", "x11")]);
         g.fail = Some(1);
-        assert_eq!(activate(&g, &cfg(true), true).to_compact(), r#"{"ok": false, "error": "boom"}"#);
+        assert_eq!(
+            activate(&g, &cfg(true), true).to_compact(),
+            r#"{"ok": false, "error": "boom"}"#
+        );
     }
 
     #[test]
@@ -663,7 +708,10 @@ mod tests {
             r#"{"ok": false, "error": "unlock_disabled"}"#
         );
         assert_eq!(f.calls.borrow().len(), n);
-        assert_eq!(set_lock(&f, &cfg(true), "reboot", true, 2.0).to_compact(), r#"{"ok": false, "error": "bad_action"}"#);
+        assert_eq!(
+            set_lock(&f, &cfg(true), "reboot", true, 2.0).to_compact(),
+            r#"{"ok": false, "error": "bad_action"}"#
+        );
         assert_eq!(
             set_lock(&f, &cfg(true), "unlock", true, 2.0).to_compact(),
             r#"{"ok": true, "action": "unlock", "locked": false}"#
@@ -675,7 +723,10 @@ mod tests {
         let mut f = Fake::new(LIST, &[("1", "yes", "no", "x11")]);
         f.apply = false;
         let r = set_lock(&f, &cfg(true), "lock", true, 2.0);
-        assert_eq!(r.to_compact(), r#"{"ok": false, "action": "lock", "locked": false}"#);
+        assert_eq!(
+            r.to_compact(),
+            r#"{"ok": false, "action": "lock", "locked": false}"#
+        );
         // 2 sn / 0,25 sn aralık: sonsuz döngü yok.
         assert!(*f.t.borrow() >= 2.0 && *f.t.borrow() < 2.5);
     }
@@ -684,12 +735,22 @@ mod tests {
     fn settings_words_follow_python() {
         let j = |s: &str| Json::parse(s).unwrap();
         assert!(!auto_activate_enabled(&j("{}")));
-        assert!(auto_activate_enabled(&j(r#"{"session_auto_activate": " On "}"#)));
-        assert!(!auto_activate_enabled(&j(r#"{"session_auto_activate": "maybe"}"#)));
+        assert!(auto_activate_enabled(&j(
+            r#"{"session_auto_activate": " On "}"#
+        )));
+        assert!(!auto_activate_enabled(&j(
+            r#"{"session_auto_activate": "maybe"}"#
+        )));
         assert!(unlock_enabled(&j("{}")));
-        assert!(unlock_enabled(&j(r#"{"remote_desktop": {"unlock": "weird"}}"#)));
-        assert!(!unlock_enabled(&j(r#"{"remote_desktop": {"unlock": "OFF"}}"#)));
-        assert!(!unlock_enabled(&j(r#"{"remote_desktop": {"unlock": false}}"#)));
+        assert!(unlock_enabled(&j(
+            r#"{"remote_desktop": {"unlock": "weird"}}"#
+        )));
+        assert!(!unlock_enabled(&j(
+            r#"{"remote_desktop": {"unlock": "OFF"}}"#
+        )));
+        assert!(!unlock_enabled(&j(
+            r#"{"remote_desktop": {"unlock": false}}"#
+        )));
         assert!(unlock_enabled(&j(r#"{"remote_desktop": "x"}"#)));
     }
 
@@ -701,22 +762,142 @@ mod tests {
             return;
         }
         // senaryo: (list, props, action, confirm, unlock_enabled, apply, fail)
-        type Sc = (&'static str, Vec<(&'static str, &'static str, &'static str, &'static str)>, &'static str, bool, bool, bool, Option<i32>);
+        type Sc = (
+            &'static str,
+            Vec<(&'static str, &'static str, &'static str, &'static str)>,
+            &'static str,
+            bool,
+            bool,
+            bool,
+            Option<i32>,
+        );
         let scs: Vec<Sc> = vec![
-            (LIST, vec![("1", "no", "no", "x11"), ("2", "yes", "no", "x11")], "status", false, true, true, None),
-            (LIST, vec![("1", "no", "no", "x11"), ("2", "yes", "no", "x11")], "activate", false, true, true, None),
-            (LIST, vec![("1", "no", "no", "x11"), ("2", "yes", "no", "x11")], "activate", true, true, true, None),
-            (LIST, vec![("1", "yes", "yes", "wayland")], "activate", false, true, true, None),
-            (LIST, vec![("1", "no", "no", "x11")], "activate", true, true, true, Some(1)),
-            (LIST, vec![("1", "yes", "no", "x11")], "lock", false, true, true, None),
-            (LIST, vec![("1", "yes", "no", "x11")], "lock", true, true, true, None),
-            (LIST, vec![("1", "yes", "no", "x11")], "lock", true, true, false, None),
-            (LIST, vec![("1", "yes", "yes", "x11")], "lock", true, true, true, None),
-            (LIST, vec![("1", "yes", "yes", "x11")], "unlock", true, false, true, None),
-            (LIST, vec![("1", "yes", "yes", "x11")], "unlock", true, true, true, None),
-            (LIST, vec![("1", "yes", "no", "x11")], "lock", true, true, true, Some(2)),
-            ("3 1000 me - -\n", vec![("3", "yes", "no", "tty")], "status", false, true, true, None),
-            (LIST, vec![("1", "yes", "no", "x11")], "reboot", true, true, true, None),
+            (
+                LIST,
+                vec![("1", "no", "no", "x11"), ("2", "yes", "no", "x11")],
+                "status",
+                false,
+                true,
+                true,
+                None,
+            ),
+            (
+                LIST,
+                vec![("1", "no", "no", "x11"), ("2", "yes", "no", "x11")],
+                "activate",
+                false,
+                true,
+                true,
+                None,
+            ),
+            (
+                LIST,
+                vec![("1", "no", "no", "x11"), ("2", "yes", "no", "x11")],
+                "activate",
+                true,
+                true,
+                true,
+                None,
+            ),
+            (
+                LIST,
+                vec![("1", "yes", "yes", "wayland")],
+                "activate",
+                false,
+                true,
+                true,
+                None,
+            ),
+            (
+                LIST,
+                vec![("1", "no", "no", "x11")],
+                "activate",
+                true,
+                true,
+                true,
+                Some(1),
+            ),
+            (
+                LIST,
+                vec![("1", "yes", "no", "x11")],
+                "lock",
+                false,
+                true,
+                true,
+                None,
+            ),
+            (
+                LIST,
+                vec![("1", "yes", "no", "x11")],
+                "lock",
+                true,
+                true,
+                true,
+                None,
+            ),
+            (
+                LIST,
+                vec![("1", "yes", "no", "x11")],
+                "lock",
+                true,
+                true,
+                false,
+                None,
+            ),
+            (
+                LIST,
+                vec![("1", "yes", "yes", "x11")],
+                "lock",
+                true,
+                true,
+                true,
+                None,
+            ),
+            (
+                LIST,
+                vec![("1", "yes", "yes", "x11")],
+                "unlock",
+                true,
+                false,
+                true,
+                None,
+            ),
+            (
+                LIST,
+                vec![("1", "yes", "yes", "x11")],
+                "unlock",
+                true,
+                true,
+                true,
+                None,
+            ),
+            (
+                LIST,
+                vec![("1", "yes", "no", "x11")],
+                "lock",
+                true,
+                true,
+                true,
+                Some(2),
+            ),
+            (
+                "3 1000 me - -\n",
+                vec![("3", "yes", "no", "tty")],
+                "status",
+                false,
+                true,
+                true,
+                None,
+            ),
+            (
+                LIST,
+                vec![("1", "yes", "no", "x11")],
+                "reboot",
+                true,
+                true,
+                true,
+                None,
+            ),
         ];
         let script = r#"
 import json, sys
@@ -771,7 +952,12 @@ print(json.dumps(out))
             .spawn()
             .unwrap();
         use std::io::Write;
-        child.stdin.take().unwrap().write_all(serde_json::to_string(&input).unwrap().as_bytes()).unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(serde_json::to_string(&input).unwrap().as_bytes())
+            .unwrap();
         let o = child.wait_with_output().unwrap();
         assert!(o.status.success(), "python kehaneti çalışmadı");
         let want: Vec<String> = serde_json::from_slice(&o.stdout).unwrap();
@@ -779,7 +965,11 @@ print(json.dumps(out))
             let mut fk = Fake::new(l, p);
             fk.apply = *a;
             fk.fail = *f;
-            let cfg = Cfg { user: "me", auto: false, unlock_enabled: *u };
+            let cfg = Cfg {
+                user: "me",
+                auto: false,
+                unlock_enabled: *u,
+            };
             let got = match *op {
                 "status" => status(&fk, &cfg).to_json(),
                 "activate" => activate(&fk, &cfg, *c),

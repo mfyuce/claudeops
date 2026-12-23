@@ -90,7 +90,15 @@ fn py_splitlines(s: &str) -> Vec<&str> {
     while let Some((i, c)) = it.next() {
         let is_break = matches!(
             c,
-            '\n' | '\r' | '\u{b}' | '\u{c}' | '\u{1c}' | '\u{1d}' | '\u{1e}' | '\u{85}' | '\u{2028}' | '\u{2029}'
+            '\n' | '\r'
+                | '\u{b}'
+                | '\u{c}'
+                | '\u{1c}'
+                | '\u{1d}'
+                | '\u{1e}'
+                | '\u{85}'
+                | '\u{2028}'
+                | '\u{2029}'
         );
         if is_break {
             out.push(&s[start..i]);
@@ -157,7 +165,14 @@ impl ScreenGeometry {
         }
     }
     pub fn with_grid(x: i64, y: i64, w: i64, h: i64, cols: i64, rows: i64) -> ScreenGeometry {
-        ScreenGeometry { x, y, w, h, cols, rows }
+        ScreenGeometry {
+            x,
+            y,
+            w,
+            h,
+            cols,
+            rows,
+        }
     }
     /// `w // cols` (cols 0 olamaz: [`grid_dims`] hep ≥1; yine de panik yok, 0 döner).
     pub fn quad_w(&self) -> i64 {
@@ -251,7 +266,10 @@ fn parse_monitor_line(line: &str) -> Option<Monitor> {
 
 /// `xrandr --query` çıktısındaki her connected monitör (Python `_list_monitors` ayrıştırması).
 pub fn parse_monitors(out: &str) -> Vec<Monitor> {
-    py_splitlines(out).into_iter().filter_map(parse_monitor_line).collect()
+    py_splitlines(out)
+        .into_iter()
+        .filter_map(parse_monitor_line)
+        .collect()
 }
 
 /// `_list_monitors`.
@@ -286,7 +304,12 @@ pub fn parse_display_geometry(out: &str) -> (i64, i64) {
 }
 
 /// `_get_screen`: hedef monitörün gerçek dikdörtgeni; `xrandr` okunamazsa `xdotool getdisplaygeometry` yedeği.
-pub fn get_screen<E: Env + ?Sized>(env: &E, display: &str, screen_y: Option<i64>, grid: i64) -> ScreenGeometry {
+pub fn get_screen<E: Env + ?Sized>(
+    env: &E,
+    display: &str,
+    screen_y: Option<i64>,
+    grid: i64,
+) -> ScreenGeometry {
     let (cols, rows) = grid_dims(grid);
     let monitors = list_monitors(env, display);
     if let Some(t) = pick_monitor(&monitors, screen_y) {
@@ -404,7 +427,11 @@ fn tail_name(title: &str) -> Option<&str> {
         return None;
     }
     let head = &t[..t.len() - digits];
-    let letters = head.bytes().rev().take_while(u8::is_ascii_lowercase).count();
+    let letters = head
+        .bytes()
+        .rev()
+        .take_while(u8::is_ascii_lowercase)
+        .count();
     if letters == 0 {
         None
     } else {
@@ -421,7 +448,10 @@ pub fn is_claude_window(title: &str, known_names: Option<&HashSet<String>>) -> b
 }
 
 /// `_session_name_from_title`.
-pub fn session_name_from_title(title: &str, known_names: Option<&HashSet<String>>) -> Option<String> {
+pub fn session_name_from_title(
+    title: &str,
+    known_names: Option<&HashSet<String>>,
+) -> Option<String> {
     match known_names {
         Some(k) => k.contains(title).then(|| title.to_string()),
         None => tail_name(title).map(str::to_string),
@@ -472,7 +502,10 @@ pub fn build_layout_plan(
     };
 
     // 2. Pinned → ws0 (yinelenen pin adı korunur; `[:usable]` kırpar)
-    let ws0_names: Vec<&String> = pinned_names.iter().filter(|n| name_to_wid.contains_key(n)).collect();
+    let ws0_names: Vec<&String> = pinned_names
+        .iter()
+        .filter(|n| name_to_wid.contains_key(n))
+        .collect();
     for (idx, name) in ws0_names.iter().take(usable as usize).enumerate() {
         if let Some(wid) = name_to_wid.get(name) {
             let (x, y) = screen.quad_pos(idx as i64);
@@ -508,7 +541,9 @@ pub fn build_layout_plan(
         if placed.contains(name) {
             continue;
         }
-        let Some(wid) = name_to_wid.get(name) else { continue };
+        let Some(wid) = name_to_wid.get(name) else {
+            continue;
+        };
         let (x, y) = screen.quad_pos(slot);
         plan.assignments.push((wid.to_string(), ws, x, y));
         slot += 1;
@@ -536,31 +571,62 @@ fn find_pair(s: &str, prefix: &str, sep: char, signed: bool) -> Option<(i64, i64
     }
     for (i, _) in s.match_indices(prefix) {
         let after = &s[i + prefix.len()..];
-        let Some((a, r)) = num(after, signed) else { continue };
-        let Some(r) = r.strip_prefix(sep) else { continue };
-        let Some((b, _)) = num(r, signed) else { continue };
+        let Some((a, r)) = num(after, signed) else {
+            continue;
+        };
+        let Some(r) = r.strip_prefix(sep) else {
+            continue;
+        };
+        let Some((b, _)) = num(r, signed) else {
+            continue;
+        };
         return Some((a, b));
     }
     None
 }
 
 /// `_place_window`: un-maximize + move + resize, okuyarak doğrula (konum VE boyut ±80 px), en çok 3 deneme.
-pub fn place_window<E: Env + ?Sized>(env: &E, wid: &str, x: i64, y: i64, w: i64, h: i64, display: &str) -> bool {
+pub fn place_window<E: Env + ?Sized>(
+    env: &E,
+    wid: &str,
+    x: i64,
+    y: i64,
+    w: i64,
+    h: i64,
+    display: &str,
+) -> bool {
     for _attempt in 0..3 {
         let pos = env.run(&["xdotool", "getwindowgeometry", wid], display);
         let m_pos = find_pair(&pos, "Position: ", ',', true);
         let m_size = find_pair(&pos, "Geometry: ", 'x', false);
         if let (Some((px, py)), Some((pw, ph))) = (m_pos, m_size) {
-            if (px - x).abs() <= 80 && (py - y).abs() <= 80 && (pw - w).abs() <= 80 && (ph - h).abs() <= 80 {
+            if (px - x).abs() <= 80
+                && (py - y).abs() <= 80
+                && (pw - w).abs() <= 80
+                && (ph - h).abs() <= 80
+            {
                 return true;
             }
         }
         env.run(
-            &["wmctrl", "-i", "-r", wid, "-b", "remove,maximized_vert,maximized_horz"],
+            &[
+                "wmctrl",
+                "-i",
+                "-r",
+                wid,
+                "-b",
+                "remove,maximized_vert,maximized_horz",
+            ],
             display,
         );
-        env.run(&["xdotool", "windowmove", wid, &x.to_string(), &y.to_string()], display);
-        env.run(&["xdotool", "windowsize", wid, &w.to_string(), &h.to_string()], display);
+        env.run(
+            &["xdotool", "windowmove", wid, &x.to_string(), &y.to_string()],
+            display,
+        );
+        env.run(
+            &["xdotool", "windowsize", wid, &w.to_string(), &h.to_string()],
+            display,
+        );
         env.sleep(0.3);
     }
     false
@@ -577,8 +643,19 @@ pub fn apply_layout<E: Env + ?Sized>(env: &E, plan: &LayoutPlan, display: &str) 
         env.run(&["wmctrl", "-s", &ws.to_string()], display);
         env.sleep(0.35);
         for &(wid, x, y) in items {
-            env.run(&["xdotool", "set_desktop_for_window", wid, &ws.to_string()], display);
-            if !place_window(env, wid, x, y, plan.screen.quad_w(), plan.screen.quad_h(), display) {
+            env.run(
+                &["xdotool", "set_desktop_for_window", wid, &ws.to_string()],
+                display,
+            );
+            if !place_window(
+                env,
+                wid,
+                x,
+                y,
+                plan.screen.quad_w(),
+                plan.screen.quad_h(),
+                display,
+            ) {
                 failed.push(wid.to_string());
             }
         }
@@ -650,7 +727,8 @@ pub fn run_layout<E: LayoutEnv + ?Sized>(
 
     let windows = list_windows(env, &display);
     let screen = get_screen(env, &display, screen_y, grid);
-    let known: Option<HashSet<String>> = claude_only.then(|| cfg.known_names.iter().cloned().collect());
+    let known: Option<HashSet<String>> =
+        claude_only.then(|| cfg.known_names.iter().cloned().collect());
     let (plan, name_to_wid) = build_layout_plan(
         &windows,
         &screen,
@@ -755,18 +833,20 @@ mod tests {
                 ["xdotool", "windowmove", wid, x, y] => {
                     let g = self.geom(wid);
                     if !self.stuck.contains(*wid) {
-                        self.wins
-                            .borrow_mut()
-                            .insert(wid.to_string(), (x.parse().unwrap(), y.parse().unwrap(), g.2, g.3));
+                        self.wins.borrow_mut().insert(
+                            wid.to_string(),
+                            (x.parse().unwrap(), y.parse().unwrap(), g.2, g.3),
+                        );
                     }
                     String::new()
                 }
                 ["xdotool", "windowsize", wid, w, h] => {
                     let g = self.geom(wid);
                     if !self.stuck.contains(*wid) {
-                        self.wins
-                            .borrow_mut()
-                            .insert(wid.to_string(), (g.0, g.1, w.parse().unwrap(), h.parse().unwrap()));
+                        self.wins.borrow_mut().insert(
+                            wid.to_string(),
+                            (g.0, g.1, w.parse().unwrap(), h.parse().unwrap()),
+                        );
                     }
                     String::new()
                 }
@@ -777,7 +857,11 @@ mod tests {
             self.log(vec![Json::from("sleep"), Json::from(secs)]);
         }
         fn ps_pid_comm(&self) -> String {
-            self.log(vec![Json::from("ps"), Json::from("-eo"), Json::from("pid,comm")]);
+            self.log(vec![
+                Json::from("ps"),
+                Json::from("-eo"),
+                Json::from("pid,comm"),
+            ]);
             self.ps.clone()
         }
     }
@@ -852,7 +936,10 @@ mod tests {
         assert!(!is_claude_window("vim", None));
         assert!(is_claude_window("hc54", None));
         assert!(is_claude_window("a b hc54\n", None));
-        assert_eq!(session_name_from_title("yuhem:hc54", None).as_deref(), Some("hc54"));
+        assert_eq!(
+            session_name_from_title("yuhem:hc54", None).as_deref(),
+            Some("hc54")
+        );
         let k = names(&["trino"]);
         assert!(is_claude_window("trino", Some(&k)));
         assert!(!is_claude_window("hc54", Some(&k)));
@@ -863,15 +950,27 @@ mod tests {
     fn windows_parse() {
         let out = "0x01 0 200 host ✳ hc54\n0x02 0 999 host other\n0x03 0 200 host   ~/x  \n0x04 0 200 host\n";
         let w = parse_windows(out, "200");
-        assert_eq!(w.0, vec![("0x01".to_string(), "hc54".to_string()), ("0x03".to_string(), "~/x  ".to_string())]);
-        assert_eq!(gnome_terminal_pid_from_ps(" PID COMMAND\n 7 gnome-terminal-\n"), "7");
+        assert_eq!(
+            w.0,
+            vec![
+                ("0x01".to_string(), "hc54".to_string()),
+                ("0x03".to_string(), "~/x  ".to_string())
+            ]
+        );
+        assert_eq!(
+            gnome_terminal_pid_from_ps(" PID COMMAND\n 7 gnome-terminal-\n"),
+            "7"
+        );
         assert_eq!(gnome_terminal_pid_from_ps(" PID COMMAND\n 7 bash\n"), "");
     }
 
     #[test]
     fn plan_pins_groups_and_singles() {
         let mut w = OrdMap::new();
-        for (i, t) in ["zz1", "hc54", "hcr54", "yuhem:aa2", "aa2", "p9"].iter().enumerate() {
+        for (i, t) in ["zz1", "hc54", "hcr54", "yuhem:aa2", "aa2", "p9"]
+            .iter()
+            .enumerate()
+        {
             w.set(&format!("0x{i}"), t);
         }
         let k = names(&["zz1", "hc54", "hcr54", "yuhem:aa2", "aa2", "p9"]);
@@ -910,30 +1009,52 @@ mod tests {
         assert_eq!(failed, vec!["0x2".to_string()]);
         let calls = f.calls.borrow();
         // 0x1 ilk okumada zaten yerinde: windowmove yok
-        assert!(!calls.iter().any(|c| c.to_compact().contains("windowmove\", \"0x1\"")));
-        assert_eq!(calls.last().unwrap().to_compact(), r#"["wmctrl", "-s", "0"]"#);
-        assert_eq!(calls.iter().filter(|c| c.to_compact().contains("windowmove\", \"0x2\"")).count(), 3);
+        assert!(!calls
+            .iter()
+            .any(|c| c.to_compact().contains("windowmove\", \"0x1\"")));
+        assert_eq!(
+            calls.last().unwrap().to_compact(),
+            r#"["wmctrl", "-s", "0"]"#
+        );
+        assert_eq!(
+            calls
+                .iter()
+                .filter(|c| c.to_compact().contains("windowmove\", \"0x2\""))
+                .count(),
+            3
+        );
     }
 
     #[test]
     fn run_layout_guards_and_dry_run() {
         let settings = Json::parse("{}").unwrap();
-        let cfg = LayoutCfg { settings: &settings, known_names: &["hc54".to_string()] };
+        let cfg = LayoutCfg {
+            settings: &settings,
+            known_names: &["hc54".to_string()],
+        };
         let mut f = Fake::new();
         f.missing = vec!["wmctrl".into(), "xdotool".into()];
         let r = run_layout(&f, &cfg, "", &[], true, None, true, "en");
         assert_eq!(r.get("code").and_then(Json::as_str), Some("missing_deps"));
-        assert!(r.get("error").and_then(Json::as_str).unwrap().contains("wmctrl, xdotool"));
+        assert!(r
+            .get("error")
+            .and_then(Json::as_str)
+            .unwrap()
+            .contains("wmctrl, xdotool"));
         f.missing.clear();
         f.locked = true;
         assert_eq!(
-            run_layout(&f, &cfg, "", &[], true, None, true, "tr").get("code").and_then(Json::as_str),
+            run_layout(&f, &cfg, "", &[], true, None, true, "tr")
+                .get("code")
+                .and_then(Json::as_str),
             Some("screen_locked_layout")
         );
         f.locked = false;
         f.display.clear();
         assert_eq!(
-            run_layout(&f, &cfg, "", &[], true, None, true, "tr").get("code").and_then(Json::as_str),
+            run_layout(&f, &cfg, "", &[], true, None, true, "tr")
+                .get("code")
+                .and_then(Json::as_str),
             Some("no_x11")
         );
         f.display = ":1".into();
@@ -945,7 +1066,11 @@ mod tests {
             r#"{"ok": true, "total": 1, "skipped": 1, "assignments": [{"name": "hc54", "ws": 1, "x": 0, "y": 0}], "applied": false, "failed": 0}"#
         );
         // dry-run: yerleştirme komutu yok
-        assert!(!f.calls.borrow().iter().any(|c| c.to_compact().contains("windowmove")));
+        assert!(!f
+            .calls
+            .borrow()
+            .iter()
+            .any(|c| c.to_compact().contains("windowmove")));
         let r = run_layout(&f, &cfg, "", &[], true, None, false, "tr");
         assert_eq!(r.get("applied"), Some(&Json::Bool(true)));
     }
@@ -1016,7 +1141,12 @@ print(json.dumps(out))
             .spawn()
             .unwrap();
         use std::io::Write;
-        child.stdin.take().unwrap().write_all(scs.to_string().as_bytes()).unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(scs.to_string().as_bytes())
+            .unwrap();
         let o = child.wait_with_output().unwrap();
         assert!(o.status.success(), "python kehaneti çalışmadı");
         let want: Vec<String> = serde_json::from_slice(&o.stdout).unwrap();
@@ -1027,9 +1157,19 @@ print(json.dumps(out))
             f.monitors = sv("monitors");
             f.disp = sv("disp");
             f.wmctrl = sv("wm");
-            f.stuck = s["stuck"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
+            f.stuck = s["stuck"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap().to_string())
+                .collect();
             for (k, v) in s["init"].as_object().unwrap() {
-                let a: Vec<i64> = v.as_array().unwrap().iter().map(|n| n.as_i64().unwrap()).collect();
+                let a: Vec<i64> = v
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|n| n.as_i64().unwrap())
+                    .collect();
                 f.init.insert(k.clone(), (a[0], a[1], a[2], a[3]));
             }
             let windows = list_windows(&f, ":1");
@@ -1039,13 +1179,23 @@ print(json.dumps(out))
                 .as_array()
                 .map(|a| a.iter().map(|v| v.as_str().unwrap().to_string()).collect());
             let strs = |k: &str| -> Vec<String> {
-                s[k].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect()
+                s[k].as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.as_str().unwrap().to_string())
+                    .collect()
             };
             let groups: Vec<Vec<String>> = s["groups"]
                 .as_array()
                 .unwrap()
                 .iter()
-                .map(|g| g.as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect())
+                .map(|g| {
+                    g.as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|v| v.as_str().unwrap().to_string())
+                        .collect()
+                })
                 .collect();
             let reserve = reserve_from_json(Some(&Json::parse(&s["reserve"].to_string()).unwrap()));
             let (plan, n2w) = build_layout_plan(
@@ -1069,21 +1219,43 @@ print(json.dumps(out))
             o.insert("windows".into(), omap(&windows));
             o.insert(
                 "screen".into(),
-                Json::Array([screen.x, screen.y, screen.w, screen.h, screen.cols, screen.rows].iter().map(|n| Json::Int(*n)).collect()),
+                Json::Array(
+                    [
+                        screen.x,
+                        screen.y,
+                        screen.w,
+                        screen.h,
+                        screen.cols,
+                        screen.rows,
+                    ]
+                    .iter()
+                    .map(|n| Json::Int(*n))
+                    .collect(),
+                ),
             );
             o.insert(
                 "assign".into(),
                 Json::Array(
                     plan.assignments
                         .iter()
-                        .map(|(w, ws, x, y)| Json::Array(vec![Json::from(w.clone()), Json::Int(*ws), Json::Int(*x), Json::Int(*y)]))
+                        .map(|(w, ws, x, y)| {
+                            Json::Array(vec![
+                                Json::from(w.clone()),
+                                Json::Int(*ws),
+                                Json::Int(*x),
+                                Json::Int(*y),
+                            ])
+                        })
                         .collect(),
                 ),
             );
             o.insert("total".into(), Json::Int(plan.total as i64));
             o.insert("skipped".into(), Json::Int(plan.skipped as i64));
             o.insert("n2w".into(), omap(&n2w));
-            o.insert("failed".into(), Json::Array(failed.into_iter().map(Json::from).collect()));
+            o.insert(
+                "failed".into(),
+                Json::Array(failed.into_iter().map(Json::from).collect()),
+            );
             o.insert("calls".into(), Json::Array(f.calls.borrow().clone()));
             assert_eq!(Json::Object(o).to_compact(), want[i], "senaryo {i}");
         }

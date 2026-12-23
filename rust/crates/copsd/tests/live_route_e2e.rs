@@ -179,7 +179,6 @@ fn launch(fx: &Fx) -> (Proc, u16) {
     })
 }
 
-
 #[test]
 fn real_binary_live_model_effort_gates_headless_shell() {
     let id = std::process::id();
@@ -191,7 +190,11 @@ fn real_binary_live_model_effort_gates_headless_shell() {
     };
     std::fs::create_dir_all(root.join("home")).unwrap();
     std::fs::create_dir_all(root.join("repo/py/webui/dist")).unwrap();
-    std::fs::write(root.join("repo/py/webui/dist/index.html"), "<html>e2e</html>").unwrap();
+    std::fs::write(
+        root.join("repo/py/webui/dist/index.html"),
+        "<html>e2e</html>",
+    )
+    .unwrap();
     std::fs::create_dir_all(root.join("repo/py/claudeops/data")).unwrap();
     std::fs::write(root.join("repo/py/claudeops/data/tmux.conf"), "").unwrap();
     let proj_dir = root.join("proj");
@@ -265,5 +268,9 @@ fn real_binary_live_model_effort_gates_headless_shell() {
     );
     assert!(st == 200 && json(&b)["ok"] == true, "{st} {b}");
     until("oturum kapanmalı", 20, || !fx.sb.has_session(&proj));
-    assert!(fx.sb.sessions().is_empty(), "kalıntı: {:?}", fx.sb.sessions());
+    assert!(
+        fx.sb.sessions().is_empty(),
+        "kalıntı: {:?}",
+        fx.sb.sessions()
+    );
 }
