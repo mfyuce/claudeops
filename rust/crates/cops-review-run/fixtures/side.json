@@ -13928,24 +13928,8 @@ true,
 "py": {
 "steps": [
 {
-"ret": [
-"f_pv003"
-],
-"events": [
-[
-"review_verdicts",
-{
-"project": "p1",
-"session": "o",
-"findings": [
-"f_pv003"
-],
-"verdicts": {
-"f_pv003": "refuted"
-}
-}
-]
-],
+"ret": [],
+"events": [],
 "notify": [],
 "export": [],
 "reader": [
@@ -13989,16 +13973,12 @@ true,
 "where": "a.py:3",
 "title": "Başlık",
 "body": "gövde",
-"state": "refuted",
+"state": "verify_sent",
 "review_file": "@ROOT@/state/steward/reviews/p1/claude/m/20261201120000/20261201120000.md",
 "verify_session": "owner1",
 "verify_sent_at": 1796999900.5,
 "verify_baseline": "",
-"verify_tries": 0,
-"verdict": "son",
-"verdict_at": 1797000000.5,
-"verdict_session": "o",
-"verdict_src": "720baa3006aa8c5bff6ee42b22d5e2837facecb5"
+"verify_tries": 0
 },
 "f_pv004": {
 "project": "p2",
@@ -14108,24 +14088,8 @@ true,
 "py": {
 "steps": [
 {
-"ret": [
-"f_pv001"
-],
-"events": [
-[
-"review_verdicts",
-{
-"project": "p1",
-"session": "o",
-"findings": [
-"f_pv001"
-],
-"verdicts": {
-"f_pv001": "verified"
-}
-}
-]
-],
+"ret": [],
+"events": [],
 "notify": [],
 "export": [],
 "reader": [
@@ -14142,16 +14106,12 @@ true,
 "where": "a.py:3",
 "title": "Başlık",
 "body": "gövde",
-"state": "verified",
+"state": "verify_sent",
 "review_file": "@ROOT@/state/steward/reviews/p1/claude/m/20261201120000/20261201120000.md",
 "verify_session": "owner1",
 "verify_sent_at": 1796999900.5,
 "verify_baseline": "",
-"verify_tries": 0,
-"verdict": "kodda var",
-"verdict_at": 1797000000.5,
-"verdict_session": "o",
-"verdict_src": "787d0ac39bfb8acfa921868572845d382e03ce72"
+"verify_tries": 0
 },
 "f_n": null
 },
