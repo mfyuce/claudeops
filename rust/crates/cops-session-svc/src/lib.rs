@@ -386,7 +386,7 @@ impl SessionSvc {
         let has_conversation = |cli: &str| Cli::parse(cli).has_conversation();
         let compact_command = |cli: &str| Cli::parse(cli).compact_command().map(str::to_string);
         let open_dialog = |p: &cops_ep_session::Proc| {
-            cops_procscan::owner_dialog::open_dialog_reason(
+            cops_procscan::owner_dialog::open_dialog_reason_strict(
                 &scan_for_dialog,
                 &p.cli,
                 &p.cwd,

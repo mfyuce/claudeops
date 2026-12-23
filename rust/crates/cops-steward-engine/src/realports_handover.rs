@@ -75,7 +75,7 @@ impl HandoverEnv {
         let tmux_backed = move |pid: u32| tmux.is_tmux_backed(pid);
         let has_conversation = |cli: &str| Cli::parse(cli).has_conversation();
         let open_dialog = |p: &Proc| {
-            owner_dialog::open_dialog_reason(
+            owner_dialog::open_dialog_reason_strict(
                 cfg,
                 &p.cli,
                 &p.cwd,

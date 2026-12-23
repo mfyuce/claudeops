@@ -148,6 +148,16 @@ fn tail_lines(path: &Path) -> Vec<String> {
 
 /// `handover.open_dialog_reason`: `session:<waitingFor>`, `transcript` ya da "" (diyalog yok / claude değil).
 pub fn open_dialog_reason(cfg: &Config, cli: &str, cwd: &str, sid: Option<&str>, pid: u32) -> String {
+    reason(cfg, cli, cwd, sid, pid, false)
+}
+
+/// `open_dialog_reason(..., strict=True)`: transkript var ama açılamıyorsa `""` yerine `unreadable`. Tuş basacak çağıran
+/// bunu kullanır (kapalı tarafa düşer).
+pub fn open_dialog_reason_strict(cfg: &Config, cli: &str, cwd: &str, sid: Option<&str>, pid: u32) -> String {
+    reason(cfg, cli, cwd, sid, pid, true)
+}
+
+fn reason(cfg: &Config, cli: &str, cwd: &str, sid: Option<&str>, pid: u32, strict: bool) -> String {
     if cli != "claude" {
         return String::new();
     }
@@ -157,6 +167,10 @@ pub fn open_dialog_reason(cfg: &Config, cli: &str, cwd: &str, sid: Option<&str>,
     }
     match crate::transcript::jsonl_path_for(cfg, cwd, sid) {
         Some(p) => {
+            // `tail_lines` okuma hatasını yutar: açılamayan dosya burada görünsün
+            if strict && p.is_file() && std::fs::File::open(&p).is_err() {
+                return "unreadable".into();
+            }
             let lines = tail_lines(&p);
             if dialog_pending(lines.iter().map(String::as_str)) {
                 "transcript".into()
@@ -220,6 +234,16 @@ mod tests {
         )
         .unwrap();
         assert_eq!(open_dialog_reason(&c, "claude", "/w", Some("s"), 7), "transcript");
+        assert_eq!(open_dialog_reason_strict(&c, "claude", "/w", Some("s"), 7), "transcript");
+        use std::os::unix::fs::PermissionsExt;
+        let f = proj.join("s.jsonl");
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o000)).unwrap();
+        // root her dosyayı açar: o durumda bu iki denetim anlamsız
+        if std::fs::File::open(&f).is_err() {
+            assert_eq!(open_dialog_reason(&c, "claude", "/w", Some("s"), 7), "");
+            assert_eq!(open_dialog_reason_strict(&c, "claude", "/w", Some("s"), 7), "unreadable");
+        }
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o600)).unwrap();
         assert_eq!(
             open_dialog_reason(&c, "claude", "/w", None, 7),
             "",

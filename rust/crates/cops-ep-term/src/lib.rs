@@ -82,7 +82,7 @@ impl Probe for SysProbe {
             .iter()
             .find(|s| s.name == name)
             .map(|s| {
-                cops_procscan::owner_dialog::open_dialog_reason(
+                cops_procscan::owner_dialog::open_dialog_reason_strict(
                     &self.scan,
                     &s.cli,
                     &s.cwd,
