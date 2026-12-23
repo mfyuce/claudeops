@@ -101,6 +101,16 @@ fn rec_str<'a>(rec: &'a Py, key: &str) -> Option<&'a str> {
     rec.get(key).and_then(Py::as_str)
 }
 
+fn diag_stop_failed(env: &dyn LifecycleEnv, name: &str, why: &str) {
+    env.diag(
+        "ucli_agent_stop_failed",
+        &[
+            ("name", name.to_string()),
+            ("error", why.chars().take(80).collect()),
+        ],
+    );
+}
+
 /// `_stop_children`: `Err` = Python'da yayılan istisna (defter yazımı), üst çağıran yakalar. `stopped` = işaretlenenler.
 fn stop_children(
     env: &dyn LifecycleEnv,
@@ -115,14 +125,13 @@ fn stop_children(
         if rec_str(&rec, "status") == Some("stopped") {
             continue;
         }
-        if running.contains(&name)
-            && stop_failure(ops.stop(&name), || {
+        if running.contains(&name) {
+            if let Some(why) = stop_failure(ops.stop(&name), || {
                 env.sessions().map(|s| s.contains(&name))
-            })
-            .is_some()
-        {
-            env.diag("ucli_agent_stop_failed", &[("name", name.clone())]);
-            continue;
+            }) {
+                diag_stop_failed(env, &name, &why);
+                continue;
+            }
         }
         env.registry().mark_stopped(&name, reason)?;
         stopped.push(name);
@@ -252,10 +261,10 @@ fn reap_inner(
             let cap = py_float(r.get("max_cost_usd"))?;
             if cap > 0.0 && env.cost_usd(&n) >= cap {
                 if apply {
-                    if stop_failure(ops.stop(&n), || env.sessions().map(|s| s.contains(&n)))
-                        .is_some()
+                    if let Some(why) =
+                        stop_failure(ops.stop(&n), || env.sessions().map(|s| s.contains(&n)))
                     {
-                        env.diag("ucli_agent_stop_failed", &[("name", n.clone())]);
+                        diag_stop_failed(env, &n, &why);
                         continue;
                     }
                     env.registry().mark_stopped(&n, "cost_cap")?;

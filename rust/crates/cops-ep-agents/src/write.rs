@@ -31,7 +31,7 @@ pub(crate) fn stop_failure(
     match res {
         Ok(()) | Err(StopErr::NotRunning) => None,
         Err(StopErr::Failed(e)) if e == "no_exact_match" && listed() == Ok(false) => None,
-        Err(StopErr::Failed(e)) => Some(e),
+        Err(StopErr::Failed(e)) => Some(text_or(&e, "stop failed")),
     }
 }
 
@@ -148,7 +148,7 @@ fn stop_inner(
     };
     if env.running().contains(&name) {
         if let Some(e) = stop_failure(ops.stop(&name), || Ok(env.running().contains(&name))) {
-            return Ok(err(&text_or(&e, "stop failed"), 502));
+            return Ok(err(&e, 502));
         }
     }
     env.registry()
