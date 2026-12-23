@@ -342,6 +342,23 @@ fn shutdown_parity() {
         sd("kapatma sürüyor", "", "{}").files(&[("steward/state.json", running)]),
         sd("kapatma sürüyor kısmi", "", r#"{"only": ["alpha"]}"#)
             .files(&[("steward/state.json", running)]),
+        // süren KISMİ kapatma: tam istek yükseltir, yeni liste eklenir, kapsanan liste `already` (P2-05)
+        sd("kısmi sürerken tam", "", r#"{"modes": {"beta": "keep"}}"#).files(&[(
+            "steward/state.json",
+            r#"{"shutdown": {"started": 5.0, "items": {"alpha": {"stage": "ho"}, "x": {"stage": "busy_left"}, "y": {"stage": "ho_timeout"}}, "modes": {"alpha": "keep"}, "only": ["alpha"], "prev_phase": {"alpha": "planned"}, "init": true}, "keep": 1}"#,
+        )]),
+        sd("kısmi sürerken başka only", "", r#"{"only": ["beta"]}"#).files(&[(
+            "steward/state.json",
+            r#"{"shutdown": {"started": 5.0, "items": {"alpha": {"stage": "ho"}}, "only": ["alpha"], "prev_phase": {"alpha": "idea"}, "init": true}}"#,
+        )]),
+        sd("kısmi sürerken aynı only", "", r#"{"only": ["alpha"]}"#).files(&[(
+            "steward/state.json",
+            r#"{"shutdown": {"started": 5.0, "items": {}, "only": ["alpha", "beta"], "init": true}}"#,
+        )]),
+        sd("tam sürerken yeniden açılmış kimlik", "steward=iso", "{}").files(&[(
+            "steward/stewards/iso/state.json",
+            r#"{"shutdown": {"started": 5.0, "items": {}, "init": true}}"#,
+        )]),
         sd("kapatma bitmiş yeniden", "", "{}").files(&[(
             "steward/state.json",
             r#"{"shutdown": {"started": 5.0, "items": {}, "done": true}, "keep": 1}"#,
@@ -954,6 +971,9 @@ fn job_submit_parity() {
             .files(&[("settings.json", r#"{"stewards": {"iso": {"mode": "observe"}}}"#)]),
         js("beyin bilinmeyen kip", r#"{"project": "alpha", "kind": "embed", "actor": "brain"}"#)
             .files(&[("settings.json", r#"{"steward": {"mode": "yok"}}"#)]),
+        js("beyin panik kuru", r#"{"project": "isop", "kind": "embed", "actor": "brain", "steward": "iso"}"#)
+            .files(&[("steward/PANIC", "x")]),
+        js("insan panik gönderir", r#"{"project": "alpha", "kind": "embed"}"#).files(&[("steward/PANIC", "x")]),
         js("insan observe gönderir", r#"{"project": "alpha", "kind": "embed", "actor": "human"}"#),
         js("beyin değil aktör", r#"{"project": "alpha", "kind": "embed", "actor": "Brain"}"#),
         js("kuru gün tekrar", r#"{"project": "alpha", "kind": "embed", "actor": "brain"}"#)
@@ -1009,7 +1029,12 @@ fn hook_routes_only_local_post_ctl_paths() {
     assert_eq!(hook.paths().len(), CTL_PATHS.len());
     assert_eq!(CTL_PATHS.len(), 6);
     for p in CTL_PATHS {
-        assert!(hook.route(&view("POST", p, &[])).is_some(), "{p}");
+        // R2-03: sınır Python'un `MAX_JSON_BODY_BYTES`ı (`spec_text` 200.000 karaktere dek geçerli)
+        assert_eq!(
+            hook.route(&view("POST", p, &[])),
+            Some(2 * 1024 * 1024),
+            "{p}"
+        );
         assert!(hook.route(&view("GET", p, &[])).is_none(), "{p}");
         assert!(
             hook.route(&view("POST", p, &[("X-Cops-Fwd-User", "u")]))
@@ -1036,6 +1061,8 @@ fn hook_routes_only_local_post_ctl_paths() {
     let multi = StewardCtlHook::new(docs, Arc::new(NoWake), ports, true);
     assert!(multi.route(&view("POST", "/api/steward/up", &[])).is_none());
     assert!(hook.may_pass_body());
+    // R2-04: `up`/`tick` varsayılan 60 sn rota sınırını aşabilir
+    assert!(hook.timeout() >= std::time::Duration::from_secs(600));
     // mevcut POST kancalarının yollarıyla çakışma yok
     for p in cops_ep_steward::post::D_PATHS
         .iter()
@@ -1044,6 +1071,104 @@ fn hook_routes_only_local_post_ctl_paths() {
     {
         assert!(!CTL_PATHS.contains(p), "{p}");
     }
+}
+
+/// R2-04: istek görevi iptal edilse de (süre sınırı) bloklayan iş biter ve `/ws` yayını yine uyandırılır.
+#[test]
+fn aborted_request_still_wakes_when_the_work_finishes() {
+    use cops_auth::authz::RequestView;
+    use cops_ep_steward::ctlhook::StewardCtlHook;
+    use cops_ep_steward::ctlports::{CtlPorts, JobSubmit};
+    use cops_proxy::gate::{RouteHook, RouteRequest, WakeSink};
+    use std::sync::mpsc::{channel, Receiver, Sender};
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
+    struct Wake(Mutex<Sender<()>>);
+    impl WakeSink for Wake {
+        fn wake(&self) {
+            self.0.lock().unwrap().send(()).unwrap();
+        }
+    }
+    /// `tick`: başladığını bildirir, bırakılana kadar bekler.
+    struct Slow {
+        started: Mutex<Sender<()>>,
+        release: Mutex<Receiver<()>>,
+    }
+    impl CtlPorts for Slow {
+        fn tick_manual(&self, _: &str) -> Option<Json> {
+            self.started.lock().unwrap().send(()).unwrap();
+            self.release
+                .lock()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(60))
+                .unwrap();
+            Some(Json::parse(r#"{"ok": true}"#).unwrap())
+        }
+        fn tour_forced(&self, _: &str) -> Option<Json> {
+            None
+        }
+        fn brain_start(&self, _: &str) -> Option<Json> {
+            None
+        }
+        fn reopen_models(&self, _: &str) -> Option<bool> {
+            None
+        }
+        fn project_cwd(&self, _: &str) -> Option<String> {
+            None
+        }
+        fn note_dry(&self, _: &str, _: &Json) {}
+        fn submit_job(&self, _: &JobSubmit) -> Option<Json> {
+            None
+        }
+        fn notify_approvals(&self, _: &str) {}
+    }
+    shared_home();
+    let e = env(Backend::Files);
+    e.write("settings.json", SETTINGS);
+    let docs = Arc::new(cops_state::StateDocs::isolated(
+        e.dir(),
+        Some(Backend::Files),
+        "",
+    ));
+    let (wake_tx, wake_rx) = channel();
+    let (started_tx, started_rx) = channel();
+    let (release_tx, release_rx) = channel();
+    let ports = Arc::new(Slow {
+        started: Mutex::new(started_tx),
+        release: Mutex::new(release_rx),
+    });
+    let hook = Arc::new(StewardCtlHook::new(
+        docs,
+        Arc::new(Wake(Mutex::new(wake_tx))),
+        ports,
+        false,
+    ));
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .build()
+        .unwrap();
+    let task = rt.spawn(async move {
+        hook.handle_or_pass_body(RouteRequest {
+            view: RequestView {
+                method: "POST".into(),
+                path: "/api/steward/tick".into(),
+                raw_query: String::new(),
+                headers: vec![],
+                client_ip: "127.0.0.1".parse().unwrap(),
+                peer_loopback: true,
+            },
+            body: Ok(Default::default()),
+            https: false,
+        })
+        .await
+    });
+    started_rx.recv_timeout(Duration::from_secs(60)).unwrap();
+    task.abort();
+    assert!(rt.block_on(task).unwrap_err().is_cancelled());
+    release_tx.send(()).unwrap();
+    wake_rx
+        .recv_timeout(Duration::from_secs(60))
+        .expect("iş bitince uyandırılmalı");
 }
 
 #[test]

@@ -3,8 +3,8 @@
 
 use std::process::Command;
 
-use cops_steward_core::pyc;
-use serde_json::Value;
+use cops_steward_core::{pyc, world};
+use serde_json::{json, Map, Value};
 
 const ZONE_VAR: &str = "COPS_TZ_PARITY_ZONE";
 
@@ -41,6 +41,15 @@ fn local_time_matches_python_in_dst_zones() {
         let got = pyc::mktime_iso_seconds(wall);
         if got != Some(want) {
             diffs.push(format!("mktime({wall}) = {got:?}, Python {want}"));
+        }
+        // `owned_evidence` aynı damgayı `mktime` ile karşılaştırır: açılış tam o anda kanıt, bir saniye sonra değil
+        let event: Map<String, Value> = [("event", json!("directive")), ("name", json!("p")), ("ts", json!(wall))]
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v))
+            .collect();
+        let seen = |started: f64| world::owned_evidence(std::slice::from_ref(&event), "p1", "p", started);
+        if !seen(want) || seen(want + 1.0) {
+            diffs.push(format!("owned_evidence({wall}) Python anından ({want}) farklı bir an kullanıyor"));
         }
     }
     assert!(diffs.is_empty(), "{zone}: {} fark\n{}", diffs.len(), diffs[..diffs.len().min(15)].join("\n"));

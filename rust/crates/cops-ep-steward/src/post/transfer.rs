@@ -1,11 +1,11 @@
 //! D+ `/api/steward/identity/transfer` (C4, `docs/rs-ep-steward.md` §30): `web_steward.http_identity_transfer` ->
 //! `steward.transfer_project`. Projeyi bir kimliğin `projects.json`undan ötekine taşır (+ açık/teslim edilmemiş soruları +
-//! `jobs.json`daki `project` alanlı işleri).
+//! `jobs.json`daki `project` alanlı işleri + `state.json`daki bekleyen izleri, [`split_project_state`]).
 //!
 //! Çok dosyalı ve GERİ ALINAMAZ sahiplik yazımı olduğu için tasarım: önce HER ŞEY bellekte hesaplanır (sahip taraması, iki
 //! kimliğin projeleri, soruları ve işleri, yeni belge gövdeleri, eski gövdeler); hesapta tek bir belirsizlik `None` (= Python'a)
 //! döndürür ve hiçbir belge yazılmaz. Yazım sırası Python'la AYNIDIR (hedef projects -> hedef jobs -> hedef questions -> kaynak
-//! projects -> kaynak jobs -> kaynak questions; yarıda kalan Python yazımında ad İKİ yerde olur = çakışma, güvenli başarısızlık),
+//! projects -> kaynak jobs -> kaynak questions; durum her iki yanda sorulardan sonra; yarıda kalan Python yazımında ad İKİ yerde olur = çakışma, güvenli başarısızlık),
 //! kilit sırası da (`.ownership.lock`, sonra iki kimlik kilidi kimlik adına göre sıralı). Yazım ARA ADIMDA başarısız olursa
 //! (disk/izin) yapılan yazımlar eski gövdeleriyle geri konur ve `None` döner (Python aynı istisnayı kendisi üretir).
 use super::{brain, discover_ids, normalize_project, reviewer_ids, s, text, Cx, LOCK_WAIT};
@@ -17,6 +17,46 @@ use cops_state::fsutil::FileLock;
 use cops_state::instances::Instances;
 use cops_state::{pycompat, Backend, Json, Map};
 use std::path::PathBuf;
+
+/// py `_TRANSFER_SESSION_KEYS`: `{oturum: ...}`.
+const SESSION_KEYS: [&str; 5] = [
+    "ho_pending",
+    "ho_close",
+    "ho_pause",
+    "ho_unsure",
+    "ho_reasked",
+];
+/// py `_TRANSFER_PROJECT_KEYS`: `{proje: ...}`.
+const PROJECT_KEYS: [&str; 2] = ["held_directives", "owned"];
+
+/// py `_split_project_state` (`state`i değiştirir): devredilen projenin bekleyen işlerini ayırır: saklanan direktif, izlenen oturum,
+/// taşınan soruların (`qids`) yeniden denenecek cevap yazımı, devir izleri. Python sırası.
+fn split_project_state(
+    state: &mut Map,
+    name: &str,
+    projects: &Map,
+    qids: &std::collections::BTreeSet<String>,
+) -> Vec<(&'static str, Map)> {
+    let mut out = Vec::new();
+    let mut take = |key: &'static str, mine: &dyn Fn(&str) -> bool| {
+        let Some(Json::Object(cur)) = state.get(key) else {
+            return;
+        };
+        let (got, rest): (Map, Map) = cur.clone().into_iter().partition(|(k, _)| mine(k));
+        if !got.is_empty() {
+            state.insert(key.into(), Json::Object(rest));
+            out.push((key, got));
+        }
+    };
+    for k in PROJECT_KEYS {
+        take(k, &|x| x == name);
+    }
+    take("persist_retry", &|x| qids.contains(x));
+    for k in SESSION_KEYS {
+        take(k, &|x| project_key(x, projects).is_some_and(|p| p == name));
+    }
+    out
+}
 
 /// Yazım adımı: gövde + yazımdan ÖNCE okunmuş eski gövde (geri alma için; `None` = dosya yoktu).
 struct Step {
@@ -105,6 +145,9 @@ impl Cx<'_> {
         } else {
             self.transfer_projects(&src)?
         };
+        if remote(&projects, name) {
+            return None; // uzak oturumun durumu bu uçta bilinmez (`_project_running_anywhere`): Python'a
+        }
         let live = live_scan(cfg)()?;
         if live.iter().any(|l| l.name.contains('\n')) {
             return None;
@@ -134,6 +177,12 @@ impl Cx<'_> {
             }
         }
         Some(None)
+    }
+
+    /// CLI: proje uzak host'lu mu (sahibinin kaydından). `None` = okunamadı.
+    pub(super) fn transfer_is_remote(&self, name: &str) -> Option<bool> {
+        let src = self.transfer_owner(name)?;
+        Some(!src.is_empty() && remote(&self.transfer_projects(&src)?, name))
     }
 
     /// `instances.get_instance` okuyucu görünümü (nesne olmayan kayıt atılır). Bozuk belge `None` (Python `{}` yutardı).
@@ -210,6 +259,7 @@ impl Cx<'_> {
                 pycompat::repr_str(&src)
             ));
         };
+        let all_projects = src_projects.clone();
         let mut dst_out = dst_projects;
         dst_out.insert(name.to_string(), moved);
         let src_out: Map = src_projects
@@ -240,6 +290,30 @@ impl Cx<'_> {
             } else {
                 keep.push(q);
             }
+        }
+
+        // durumdaki bekleyen izler (saklanan direktif, cevap yazımı, devir)
+        let (ss_path, ds_path) = (src_root.join("state.json"), to_root.join("state.json"));
+        let (src_old_s, dst_old_s) = (self.load(&ss_path)?, self.load(&ds_path)?);
+        let as_map = |v: &Option<Json>| match v {
+            Some(Json::Object(m)) => m.clone(),
+            _ => Map::new(),
+        };
+        let (mut src_state, mut dst_state) = (as_map(&src_old_s), as_map(&dst_old_s));
+        let qids = dst_q
+            .iter()
+            .filter_map(|q| q.get("id").and_then(Json::as_str).map(str::to_string))
+            .collect();
+        let traces = split_project_state(&mut src_state, name, &all_projects, &qids);
+        let moved_state = !traces.is_empty();
+        for (key, got) in traces {
+            let mut cur = match dst_state.get(key) {
+                Some(Json::Object(m)) => m.clone(),
+                Some(v) if v.truthy() => return None, // Python `{**5}` fırlatır
+                _ => Map::new(),
+            };
+            cur.extend(got);
+            dst_state.insert(key.into(), Json::Object(cur));
         }
 
         // işler: yalnız İKİ belge de liste ise taşınır
@@ -290,6 +364,13 @@ impl Cx<'_> {
             new: rows(dst_q),
             old: dst_old_q,
         });
+        if moved_state {
+            steps.push(Step {
+                path: ds_path,
+                new: Json::Object(dst_state),
+                old: dst_old_s,
+            });
+        }
         steps.push(Step {
             old: self.load(&sp_path)?,
             path: sp_path,
@@ -307,10 +388,17 @@ impl Cx<'_> {
             new: rows(keep),
             old: src_old_q,
         });
+        if moved_state {
+            steps.push(Step {
+                path: ss_path,
+                new: Json::Object(src_state),
+                old: src_old_s,
+            });
+        }
 
         for i in 0..steps.len() {
             if self.save(&steps[i].path, &steps[i].new).is_none() {
-                self.transfer_rollback(&steps[..i]);
+                self.transfer_rollback(&steps[..i], &steps[i]);
                 return None;
             }
         }
@@ -342,19 +430,61 @@ impl Cx<'_> {
         ]))
     }
 
-    /// Yazılmış adımları ters sırayla eski gövdelerine döndürür (en iyi çaba). Yoktan yaratılan dosya yalnız `files` kipinde silinir.
-    fn transfer_rollback(&self, done: &[Step]) {
-        for st in done.iter().rev() {
-            match &st.old {
-                Some(old) => {
-                    let _ = self.save(&st.path, old);
-                }
-                None if self.docs.backend() == Backend::Files => {
-                    let _ = std::fs::remove_file(&st.path);
-                }
-                None => {}
-            }
+    /// Yazılmış adımları (`done`) ters sırayla eski hallerine döndürür: eski gövde geri yazılır, yoktan yaratılan belge silinir (DB
+    /// satırı + dosya). `failed` = yazımı düşen adım: `dual` kipte satırı dosyadan önce yazıldığı için o da eski haline alınır.
+    /// Geri alınamayan adım `diag.log`a yazılır.
+    fn transfer_rollback(&self, done: &[Step], failed: &Step) {
+        if self
+            .docs
+            .effective_backend(&self.docs.name_for(&failed.path))
+            == Backend::Dual
+        {
+            self.rollback_result(failed, self.restore_row(failed));
         }
+        for st in done.iter().rev() {
+            self.rollback_result(st, self.restore(st));
+        }
+    }
+
+    fn rollback_result(&self, st: &Step, r: Result<(), String>) {
+        if let Err(e) = r {
+            let mut m = Map::new();
+            m.insert("path".into(), s(&st.path.to_string_lossy()));
+            m.insert("error".into(), s(&e));
+            self.docs
+                .diag_log_with("steward_transfer_rollback_failed", m);
+        }
+    }
+
+    fn restore(&self, st: &Step) -> Result<(), String> {
+        let name = self.docs.name_for(&st.path);
+        if let Some(old) = &st.old {
+            return self
+                .docs
+                .write(&name, &st.path, old, Some(0o600))
+                .map(|_| ())
+                .map_err(|e| e.to_string());
+        }
+        // önce dosya: satır silinip dosya kalırsa `db` kipinde sonraki okuma onu yeniden içe alır
+        let file = match std::fs::remove_file(&st.path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+            _ => Ok(()),
+        };
+        if self.docs.effective_backend(&name) != Backend::Files {
+            self.restore_row(st)?;
+        }
+        file
+    }
+
+    /// Yalnız DB satırı: eski gövde ya da (yoktuysa) silme.
+    fn restore_row(&self, st: &Step) -> Result<(), String> {
+        let name = self.docs.name_for(&st.path);
+        let store = self.docs.store().map_err(|e| e.to_string())?;
+        match &st.old {
+            Some(old) => store.set_doc(&name, old).map(|_| ()),
+            None => store.delete_doc(&name).map(|_| ()),
+        }
+        .map_err(|e| e.to_string())
     }
 }
 

@@ -1,18 +1,23 @@
 //! C8c yönlendirme kararı (TBD#488, tasarım 3.4): motor sınıfı değnekçi uçlarında kimliği çözer ve bayrağı `engine=rust`
-//! olan kimliği `cops-stewardd`ye, öbürünü Python'a yollar. SAF karar; HTTP bağlantısı yok: `cops-stewardd` henüz bir HTTP
-//! yüzü sunmadığından (C8d/C8e) canlı yönlendirme anahtarı [`ACTIVATION_FILE`] kodda KAPALIDIR ve bu işlev yalnız
-//! testlerde çağrılır. Kimlik kuralı Python `http_post` ile aynı: gövde `steward`, yoksa sorgu, yoksa `default`.
+//! olan kimliği `cops-stewardd`ye, öbürünü Python'a yollar. SAF karar; HTTP bağlantısı `copsd::engine_proxy`de (yalnız
+//! durum dizininde [`ACTIVATION_FILE`] varsa kaydedilir, varsayılan KAPALI). Kimlik kuralı Python `http_post` ile aynı:
+//! gövde `steward`, yoksa sorgu, yoksa `default`.
 use serde_json::Value;
 
-/// Yönlendirme anahtarı (durum dizininde bu adlı dosya = açık). Şimdilik hiçbir yer okumaz.
+/// Yönlendirme anahtarı (durum dizininde bu adlı dosya = açık; içerik: adres ve gizli dosya yolu).
 pub const ACTIVATION_FILE: &str = "front_steward_engine";
 
 /// Kimliğe bağlı OLMAYAN (makine geneli ya da reviewer) `/api/steward/*` uçları: her zaman Python.
-const MACHINE_WIDE: [&str; 3] = [
+const MACHINE_WIDE: [&str; 4] = [
     "/api/steward/list",
     "/api/steward/services",
     "/api/steward/quota",
+    "/api/steward/panic",
 ];
+
+/// Motorun kendi durum ucu: kimliksiz biçimi TÜM kimlikleri gösterir ve yalnız `cops-stewardd`de vardır; en az bir Rust kimliği
+/// varken kimliğe bakılmadan oraya gider (karar `copsd::engine_proxy`de).
+pub const ENGINE_STATUS: &str = "/api/steward/engine/status";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Route {
@@ -137,10 +142,12 @@ mod tests {
             "/api/steward/list",
             "/api/steward/services",
             "/api/steward/quota",
+            "/api/steward/panic",
             "/api/steward/review/run",
             "/api/status",
         ] {
             assert_eq!(r(p, "steward=iso", None), Ok(Route::Python), "{p}");
+            assert_eq!(r(p, "", Some("{}")), Ok(Route::Python), "{p}");
         }
     }
 

@@ -4,12 +4,13 @@ use super::Tick;
 use crate::cards::BadValue;
 use crate::closing::{confirm_action, done_conflict_answer};
 use crate::consts_gen::{P_CONFIRM_HASH_RE, P_CONFIRM_ZERO_RE};
-use crate::markers::{done_blocked, lang_fix_action, marker_texts, scan_markers};
+use crate::markers::{done_blocked, lang_fix_action, marker_texts, rfh_marker_in, scan_markers};
 use crate::prompts::bad;
 use crate::pyc;
 use crate::tour::{marker_record_actions, note_project_next};
 use crate::types::SessionView;
 use serde_json::Value;
+use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 type Fancy = LazyLock<Option<fancy_regex::Regex>>;
@@ -20,6 +21,8 @@ impl<'a> Tick<'a> {
     /// Aşama 3: Değişmiş son yanıtların işaretleri: kayıt eylemleri, `project_next`, dil düzeltmesi, PLAN-READY, DONE.
     pub(super) fn markers(&mut self) -> Result<(), BadValue> {
         let (cfg, now) = (self.cfg, self.now);
+        let respawned: BTreeSet<String> =
+            self.actions.iter().filter(|a| a.kind == "respawn").map(|a| a.name.clone()).collect();
         for v in self.inp.views {
             if !v.running || v.last_assistant.is_empty() || v.name == cfg.brain_name {
                 continue;
@@ -53,6 +56,8 @@ impl<'a> Tick<'a> {
                 // sürekli geliştirme projesi: iş paketinin bitişi projeyi `done` yapmaz
             } else if let Some(body) = &m.confirmed {
                 self.confirmed(v, proj, body);
+            } else if m.done && (rfh_marker_in(&v.last_assistant) || respawned.contains(&v.name)) {
+                // devir özeti: teyit isteği bağlamı olmayan yeni oturuma düşerdi (ncs, sahte DONE)
             } else if m.done && !self.done_confirm.contains_key(proj) {
                 self.done_confirm.insert(proj.to_string(), Value::from(now));
                 let a = confirm_action(&v.name, proj, cfg, "STEWARD-DONE iddiası: teyit istendi");
@@ -116,22 +121,38 @@ impl<'a> Tick<'a> {
             self.done_pending.insert(v.name.clone(), Value::from(proj)); // alt ajan bitince uygulanır
         } else {
             self.done_confirm.shift_remove(proj);
-            // D4: projenin sahibe açık sorusu varken done DEĞİL paused
-            let owner_open: Vec<_> = questions.iter().filter(|q| q.status == "open" && q.project == proj).collect();
-            if owner_open.is_empty() {
-                self.act("set_phase", proj, "STEWARD-DONE", &[("phase", "done".into())]);
-                if !self.busy.contains(&v.name) {
-                    self.close_done(v, proj, "STEWARD-DONE");
-                }
-            } else {
-                let never = owner_open.iter().filter(|q| q.notified_at == 0.0).count();
-                let extra = if never != 0 { format!(" ({never} tanesi telefona gitmedi)") } else { String::new() };
-                let reason = format!("STEWARD-DONE + {} açık sahip sorusu{extra}: sahip bekliyor", owner_open.len());
-                self.act("set_phase", proj, reason, &[("phase", "paused".into())]);
-                if !self.busy.contains(&v.name) {
-                    self.close_done(v, proj, "STEWARD-DONE + açık sahip sorusu");
-                }
-            }
+            self.finish_done(v, proj, "STEWARD-DONE");
+        }
+    }
+
+    /// Teyitli bitiş, hemen ya da ertelenmiş. D4: projenin sahibe açık sorusu varken done DEĞİL paused. Aynı yanıttaki
+    /// STEWARD-ASK henüz depoda değildir: bu tick'in (rutin olmayan) `ask_user` eylemleri de sayılır (P5-05).
+    fn finish_done(&mut self, v: &SessionView, proj: &str, why: &str) {
+        let stored = self.inp.questions.iter().filter(|q| q.status == "open" && q.project == proj);
+        let (mut waiting, mut never) = (0usize, 0usize);
+        for q in stored {
+            waiting += 1;
+            never += usize::from(q.notified_at == 0.0);
+        }
+        let new = self.actions.iter().filter(|a| {
+            a.kind == "ask_user"
+                && a.payload.get("project").and_then(Value::as_str) == Some(proj)
+                && !a.payload.get("routine").is_some_and(pyc::truthy)
+        });
+        let new = new.count();
+        waiting += new;
+        never += new;
+        let closing = if waiting == 0 {
+            self.act("set_phase", proj, why, &[("phase", "done".into())]);
+            why.to_string()
+        } else {
+            let extra = if never != 0 { format!(" ({never} tanesi telefona gitmedi)") } else { String::new() };
+            let reason = format!("{why} + {waiting} açık sahip sorusu{extra}: sahip bekliyor");
+            self.act("set_phase", proj, reason, &[("phase", "paused".into())]);
+            format!("{why} + açık sahip sorusu")
+        };
+        if !self.busy.contains(&v.name) {
+            self.close_done(v, proj, &closing);
         }
     }
 
@@ -167,13 +188,13 @@ impl<'a> Tick<'a> {
                 continue;
             }
             let has = |f: Option<crate::tour::OpenWork<'a>>| f.is_some_and(|f| f(proj).unwrap_or(0) != 0);
-            if has(self.inp.open_work) || has(self.inp.open_tbd) {
-                self.done_pending.shift_remove(&name); // ertelemeden sonra açık iş düşmüş: kapatma
-                continue;
-            }
-            self.act("set_phase", proj, "STEWARD-DONE (ertelenmişti)", &[("phase", "done".into())]);
-            self.close_done(v, proj, "STEWARD-DONE (ertelenmişti)");
             self.done_pending.shift_remove(&name);
+            if (has(self.inp.open_work) || has(self.inp.open_tbd))
+                && done_conflict_answer(self.inp.questions, proj, self.now) != Some(true)
+            {
+                continue; // ertelemeden sonra açık iş düşmüş: kapatma (sahip 'bitti' dediyse sayı çelişki değil)
+            }
+            self.finish_done(v, proj, "STEWARD-DONE (ertelenmişti)");
         }
         Ok(())
     }

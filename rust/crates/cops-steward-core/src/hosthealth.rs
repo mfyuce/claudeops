@@ -60,6 +60,10 @@ pub const REMOTE_DENIED_DEDUP_SECONDS: f64 = 3600.0;
 pub const REMOTE_PROBES_PER_TICK: i64 = 2;
 /// py: web_steward.DISK_WARN_PCT
 pub const DISK_WARN_PCT: f64 = 95.0;
+/// Eşik çevresinde salınan doluluk aynı gün yeniden uyarmasın: bayrak ancak bu kadar puan altına inince sıfırlanır.
+///
+/// py: web_steward.DISK_REARM_PCT
+pub const DISK_REARM_PCT: f64 = 2.0;
 /// `notify_phone(body, title="claudeops disk")`.
 pub const DISK_NOTIFY_TITLE: &str = "claudeops disk";
 
@@ -155,14 +159,20 @@ impl HostHealth {
         was_down
     }
 
-    /// `_remote_tick_done(rt, paths)`: `failed`/`succeeded` kümelerinin birleşimi `sorted` sırada; hem `failed` hem `succeeded`
-    /// ise `failed` kazanır. `down`a geçişte (streak >= `REMOTE_BACKOFF_TICKS`, `until = now + REMOTE_BACKOFF_SECONDS` HER hatalı
+    /// `_remote_tick_done(rt, paths)`: `failed`/`succeeded`/`read_ok` (okuması temiz dönen host'lar; yalnız sayacı sıfırlar)
+    /// kümelerinin birleşimi `sorted` sırada; `failed` öteki kümelere karşı kazanır. `down`a geçişte (streak >= `REMOTE_BACKOFF_TICKS`, `until = now + REMOTE_BACKOFF_SECONDS` HER hatalı
     /// tick'te yenilenir) ve `up`a dönüşte değişim döner (olayı çağıran yazar).
     ///
     /// py: web_steward._remote_tick_done
-    pub fn tick_done(&mut self, failed: &BTreeSet<String>, succeeded: &BTreeSet<String>, now: f64) -> Vec<HostChange> {
+    pub fn tick_done(
+        &mut self,
+        failed: &BTreeSet<String>,
+        succeeded: &BTreeSet<String>,
+        read_ok: &BTreeSet<String>,
+        now: f64,
+    ) -> Vec<HostChange> {
         let mut changes = Vec::new();
-        for h in failed.union(succeeded) {
+        for h in failed.iter().chain(succeeded).chain(read_ok).collect::<BTreeSet<_>>() {
             let hh = self.map.entry(h.clone()).or_default();
             if failed.contains(h) {
                 hh.streak += 1;
@@ -210,6 +220,8 @@ pub struct RemoteTick {
     pub fresh: BTreeSet<String>,
     pub failed: BTreeSet<String>,
     pub succeeded: BTreeSet<String>,
+    /// Okuması temiz dönen host'lar (yalnız geri çekilme sayacını sıfırlar).
+    pub read_ok: BTreeSet<String>,
     pub destructive: IndexMap<String, i64>,
     pub started: BTreeSet<(String, String)>,
 }
@@ -222,6 +234,7 @@ impl RemoteTick {
             fresh: BTreeSet::new(),
             failed: BTreeSet::new(),
             succeeded: BTreeSet::new(),
+            read_ok: BTreeSet::new(),
             destructive: IndexMap::new(),
             started: BTreeSet::new(),
         }
@@ -481,22 +494,17 @@ impl DiskWatch {
         Self::default()
     }
 
-    /// `disk_watch` karar kısmı: `pct = 100*used/total` (total 0 -> 0); gün değişir ya da eşik altına inerse bayrak sıfırlanır;
+    /// `disk_watch` karar kısmı: `pct = 100*used/(used+free)` (`df` gibi: root'a ayrılan bloklar sayılmaz; toplam 0 -> 0); gün
+    /// değişir ya da doluluk eşiğin `DISK_REARM_PCT` altına inerse bayrak sıfırlanır;
     /// `pct >= threshold` ve bayrak kapalıysa uyarı (bayrak açılır). Uyarı varsa çağıran `diag_log("disk_full_warning", path=,
     /// pct=, free_gb=)` yazar ve (iş parçacığında) `disk_notify_body(head, du_sonucu)` ile `notify_phone(..., DISK_NOTIFY_TITLE)` yollar.
     ///
     /// py: web_steward.disk_watch
-    pub fn decide(
-        &mut self,
-        used: i64,
-        total: i64,
-        free: i64,
-        day: &str,
-        threshold: f64,
-    ) -> (DiskReading, Option<DiskWarning>) {
-        let pct = if total != 0 { 100.0 * used as f64 / total as f64 } else { 0.0 };
+    pub fn decide(&mut self, used: i64, free: i64, day: &str, threshold: f64) -> (DiskReading, Option<DiskWarning>) {
+        let usable = used + free;
+        let pct = if usable != 0 { 100.0 * used as f64 / usable as f64 } else { 0.0 };
         let free_gb = free as f64 / 1_073_741_824.0;
-        if self.day != day || pct < threshold {
+        if self.day != day || pct < threshold - DISK_REARM_PCT {
             self.day = day.to_string();
             self.notified = false;
         }
@@ -525,11 +533,11 @@ pub fn disk_notify_body(head: &str, top: &[(i64, String)]) -> String {
     s
 }
 
-/// `disk_top_dirs`in baktığı kökler (sıralı): `/tmp/claude-1000` + `<home>/{.claude,work,Downloads,backups,Android}`.
+/// `disk_top_dirs`in baktığı kökler (sıralı): `/tmp/claude-<uid>` + `<home>/{.claude,work,Downloads,backups,Android}`.
 ///
 /// py: web_steward.disk_top_dirs
-pub fn disk_roots(home: &str) -> Vec<String> {
-    let mut v = vec!["/tmp/claude-1000".to_string()];
+pub fn disk_roots(home: &str, uid: u32) -> Vec<String> {
+    let mut v = vec![format!("/tmp/claude-{uid}")];
     for d in [".claude", "work", "Downloads", "backups", "Android"] {
         v.push(format!("{home}/{d}"));
     }

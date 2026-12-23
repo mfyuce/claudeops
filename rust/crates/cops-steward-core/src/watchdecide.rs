@@ -271,6 +271,8 @@ pub struct ReopenPlan {
 pub enum SidIo {
     /// `steward_config(sid).enabled` zaten doğru: listeden düşer, ayar/olay yok.
     AlreadyEnabled,
+    /// Kota kapattıktan sonra insan da kapattı (`state.human_off`): açılmaz, listeden düşer.
+    HumanOff,
     /// `save_settings` yapıldı.
     Enabled,
     /// `steward_config`/`save_settings` istisnası (`repr(e)` metni): `steward_quota_reopen_failed` tanılaması, kimlik listede KALIR.
@@ -284,6 +286,8 @@ pub enum ReopenCall {
     Save(Value),
     /// `sw.log_event("quota_reopen", paths="default", sid, used, gap_min, cold)`.
     Event { sid: String, used: Value, gap_min: i64, cold: bool },
+    /// `sw.log_event("quota_reopen_skipped", paths="default", sid, reason="human_off")`.
+    Skipped { sid: String },
     /// `diag_log("steward_quota_reopen_failed", sid=sid, error=...)`.
     Diag { sid: String, error: String },
     /// Soğuk açılış özet bildirimi.
@@ -301,6 +305,9 @@ impl ReopenCall {
             ReopenCall::Save(p) => json!(["save", p]),
             ReopenCall::Event { sid, used, gap_min, cold } => {
                 json!(["event", "quota_reopen", {"sid": sid, "used": used, "gap_min": gap_min, "cold": cold}])
+            }
+            ReopenCall::Skipped { sid } => {
+                json!(["event", "quota_reopen_skipped", {"sid": sid, "reason": "human_off"}])
             }
             ReopenCall::Diag { sid, error } => json!(["diag", "steward_quota_reopen_failed", sid, error]),
             ReopenCall::NotifyCold(t) | ReopenCall::NotifyReopened(t) => json!(["notify", t]),
@@ -343,9 +350,14 @@ impl QuotaClosed {
         let gap_min = (pyc::floor_div(plan.gap_s, 60.0)) as i64;
         let mut calls = Vec::new();
         let mut reopened: Vec<String> = Vec::new();
+        let mut dropped: Vec<&String> = Vec::new();
         for (sid, r) in plan.closed.iter().zip(io) {
             match r {
                 SidIo::AlreadyEnabled => reopened.push(sid.clone()),
+                SidIo::HumanOff => {
+                    dropped.push(sid);
+                    calls.push(ReopenCall::Skipped { sid: sid.clone() });
+                }
                 SidIo::Enabled => {
                     let patch = if sid == "default" {
                         json!({"steward": {"enabled": "on"}})
@@ -367,7 +379,7 @@ impl QuotaClosed {
                 gap_min
             )));
         }
-        self.closed.retain(|s| !reopened.contains(s));
+        self.closed.retain(|s| !reopened.contains(s) && !dropped.contains(&s));
         if self.closed.is_empty() {
             self.closed_at = 0.0;
         }
@@ -398,7 +410,7 @@ pub fn directive_is_nudge(text: &str) -> bool {
 pub enum DirectivePlan {
     /// `skipped:<neden>` (dönen metin).
     Skip(&'static str),
-    /// TODO satırı yazılacak: `summary` boşlukları katlanmış, 400 kod noktasını aşarsa 397 + `...`; `host` doluysa uzak yazım.
+    /// TODO satırı yazılacak: `summary` boşlukları katlanmış tam metin; `host` doluysa uzak yazım.
     Insert { summary: String, host: bool },
 }
 
@@ -416,9 +428,7 @@ pub fn plan_todo_directive(project_known: bool, host: bool, text: &str, actor: &
     if actor == "brain" && (!inserts::answer_has_action(text) || directive_is_nudge(text)) {
         return DirectivePlan::Skip("skipped:nudge");
     }
-    let flat = pyc::collapse_ws(text);
-    let summary = if pyc::len(&flat) <= 400 { flat } else { format!("{}...", pyc::head(&flat, 397)) };
-    DirectivePlan::Insert { summary, host }
+    DirectivePlan::Insert { summary: pyc::collapse_ws(text), host } // tam metin (kesilmez)
 }
 
 /// Uzak yazımın (`_remote_edit_doc`) sonucu -> dönüş metni (`None` = istisna). Python `{"written": "added", "already": "duplicate"}

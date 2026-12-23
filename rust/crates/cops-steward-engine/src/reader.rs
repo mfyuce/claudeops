@@ -31,6 +31,14 @@ impl Reader {
         }
     }
 
+    /// GÖLGE tick'in okuyucusu: `db`/`dual` kipte eksik/farklı belgeyi canlı `claudeops.db`ye İÇE AKTARMAZ (R1-11). [`Self::append_log`]
+    /// de bununla çalışmaz; kilidi tutan motor [`Reader::new`] kullanır.
+    pub fn read_only(root: &Path) -> Reader {
+        Reader {
+            docs: StateDocs::new(StateDir::at(root)).into_read_only(),
+        }
+    }
+
     /// TEK yazma istisnası (C8c olay günlüğü): kimliğin `log.jsonl`ine Python `log_event` ile aynı biçimde (kilitli, tekilleştirmeli,
     /// db aynalı) satır ekler. `now` epoch saniye; damga yerel saat `%Y-%m-%dT%H:%M:%S`. Hata yutulur.
     pub fn append_log(&self, sid: &str, event: &str, fields: Vec<(&str, Json)>, now: f64) {
@@ -144,7 +152,11 @@ impl Reader {
 
     /// `load_questions`
     pub fn questions(&self, sid: &str) -> R<Vec<Question>> {
-        self.id_list(sid, "questions.json")
+        let qs: Vec<Question> = self.id_list(sid, "questions.json")?;
+        Ok(qs
+            .into_iter()
+            .map(cops_steward_core::questions::own_source)
+            .collect())
     }
 
     /// `load_ideas`

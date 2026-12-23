@@ -6,30 +6,35 @@
 //! `brain_mcp.json` değeri `i64`e sığmayan tam sayı ise Python `float()` (taşarsa `OverflowError`, yakalanmaz); burada sıfırlanır.
 use cops_state::Json;
 use cops_steward_core::{prompts, pyc};
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 /// py `steward_ask.DECISIONS_MAX_CHARS`.
 pub const DECISIONS_MAX_CHARS: usize = 8000;
 
-/// py `steward_ask.decisions_section(lang)`: dosya yok/okunamaz/boşsa "".
+/// py `steward_ask.decisions_section(lang)`: dosya yok/okunamaz/boşsa "". Uzun dosyanın SONU (yeni kararlar) tutulur, kesildiği
+/// yazılır (P5-14).
 pub fn decisions_section(path: &Path, lang: &str) -> String {
-    let Ok(f) = std::fs::File::open(path) else {
+    let Ok(buf) = std::fs::read(path) else {
         return String::new();
     };
-    let mut buf = Vec::new();
-    // 8000 karakter en çok 32000 bayt; sonrası okunmaz
-    if f.take(DECISIONS_MAX_CHARS as u64 * 4)
-        .read_to_end(&mut buf)
-        .is_err()
-    {
-        return String::new();
-    }
     let text = pyc::universal_newlines(&String::from_utf8_lossy(&buf));
-    let head: String = text.chars().take(DECISIONS_MAX_CHARS).collect();
-    let body = pyc::strip(&head);
+    let mut body = pyc::strip(&text).to_string();
     if body.is_empty() {
         return String::new();
+    }
+    if pyc::len(&body) > DECISIONS_MAX_CHARS {
+        let tail = pyc::tail(&body, DECISIONS_MAX_CHARS);
+        let kept = match pyc::strip(tail.split_once('\n').map_or("", |(_, rest)| rest)) {
+            "" => tail, // tek uzun satır
+            rest => rest,
+        };
+        let note = if lang == "en" {
+            format!("(older part cut, full file: {})", path.display())
+        } else {
+            format!("(eski kısım kesildi, tamamı: {})", path.display())
+        };
+        body = format!("{note}\n{kept}");
     }
     let title = if lang == "en" {
         "## Owner's standing decisions"

@@ -192,13 +192,22 @@ def sv(name, running=True, **kw):
     return sw.SessionView(name=name, running=running, **kw)
 
 
-def passive(name, now, views, sid="default", lang="tr"):
+REAL_APPLY = ws._apply
+
+
+def locked_apply(*a, **k):
+    raise sw.LockTimeout("x")
+
+
+def passive(name, now, views, sid="default", lang="tr", locked=False):
     NOW[0] = now
     CFG["lang"] = lang
     del NOTES[:]
     CHANGED[0] = 0
+    ws._apply = locked_apply if locked else REAL_APPLY
     res = ws._passive_scan_inner(sid, views=views, index=None)
-    pcases.append({"name": name, "now": now, "sid": sid, "lang": lang, "views": [dataclasses.asdict(v) for v in views], "res": res,
+    ws._apply = REAL_APPLY
+    pcases.append({"name": name, "now": now, "sid": sid, "lang": lang, "locked": locked, "views": [dataclasses.asdict(v) for v in views], "res": res,
                    "notes": list(NOTES), "changed": CHANGED[0], "files": delta()})
 
 
@@ -218,6 +227,12 @@ passive("status_line_ask_skipped", T + 70, [sv("p4", last_assistant="STEWARD-ASK
 # STEWARD-JOB kapısı (`_job_marker_gate`) `apply` katmanında (job_gate_parity); burada kayıt eylemi yok
 passive("noop_empty", T + 90, [])
 passive("en_lang", T + 100, [sv("p1", last_assistant="STEWARD-ASK: Which one to pick?\n")], lang="en")
+# P2-09: depo kilitliyken düşen kayıt eylemi günlükte kalır, sonraki tarama yeniden oynatır; beşinci denemede bırakılır
+passive("locked_keeps_journal", T + 101, [sv("p2", last_assistant="STEWARD-ASK: kilitliyken soruldu?\nSTEWARD-IDEA: kilitliyken fikir\n")], locked=True)
+passive("replayed_next_scan", T + 102, [])
+passive("locked_again", T + 103, [sv("p2", last_assistant="STEWARD-ASK: hiç yazılamayan soru?\n")], locked=True)
+for i in range(4):
+    passive(f"locked_replay_{i}", T + 104 + i, [], locked=True)
 passive("aux_no_projects", T + 110, [sv("p1", last_assistant="STEWARD-ASK: x?\n")], sid="aux")
 
 # ---- C) shutdown_tick -------------------------------------------------------------------------------------------------

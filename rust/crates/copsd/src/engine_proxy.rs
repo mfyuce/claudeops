@@ -1,0 +1,333 @@
+//! C8c canlı bağ (TBD#488): `engine=rust` kimliğin `/api/steward/*` isteklerini loopback'teki `cops-stewardd`ye aktarır.
+//! VARSAYILAN KAPALI: yalnız durum dizininde [`engine_route::ACTIVATION_FILE`] varsa ve tek kullanıcı kipinde kaydedilir.
+//! Dosya iki satırdır: loopback `adres:port` ve `cops-stewardd --secret-file` yolu. Geri dönüş: dosyayı sil + restart.
+//!
+//! - Python motorlu kimlikte kanca isteği ÜSTLENMEZ: mevcut Rust kancaları ve Python aynen çalışır. Tek istisna: en az bir
+//!   kimlik Rust motorundayken POST'un kimliği gövdede olabileceği için gövde okunur; Python kimliği Python'a gider.
+//! - Rust kimlikleri bellekte tutulur (`settings.json`, saniyede bir tazelenir; `route` G/Ç yapamaz).
+//! - stewardd [`PASS_HEADER`] derse istek Python'a. Bağlantı KURULAMAZSA da Python'a (hiç bayt gitmedi). POST bağlandıktan
+//!   sonra düşerse 503: yazım yapılmış olabilir, Python'a yinelenmez.
+//! - stewardd 401 derse (gizli uyuşmuyor; istek İŞLENMEDİ) istemciye taşınmaz, panel onu kendi token'ı sanırdı: GET Python'a,
+//!   POST 502.
+use crate::routes::RouteCtx;
+use bytes::Bytes;
+use cops_auth::authz::{BoxFut, RequestView};
+use cops_ep_steward::store::settings;
+use cops_proxy::engine_route::{self, Route};
+use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse};
+use cops_proxy::routes::RouteTable;
+use cops_proxy::upstream_guard::Guard;
+use cops_state::{Json, StateDir, StateDocs};
+use http_body_util::{BodyExt, Full, Limited};
+use hyper_util::rt::TokioIo;
+use std::collections::HashSet;
+use std::net::SocketAddr;
+use std::sync::{Arc, RwLock};
+use std::time::Duration;
+
+pub const PATTERN: &str = "/api/steward/*";
+pub const PASS_HEADER: &str = "x-cops-stewardd";
+const SECRET_HEADER: &str = "x-cops-front-secret";
+const BODY_LIMIT: usize = 1 << 20;
+const REPLY_LIMIT: usize = 16 << 20;
+/// `tick`/`tour` uzun sürer.
+const TIMEOUT: Duration = Duration::from_secs(600);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
+const REFRESH: Duration = Duration::from_secs(1);
+
+type Sids = Arc<RwLock<HashSet<String>>>;
+
+struct EngineProxy {
+    addr: SocketAddr,
+    secret: String,
+    rust: Sids,
+}
+
+/// `engine=rust` olan kimlikler; `settings.json` okunamıyorsa `None` (son iyi küme kalır).
+fn rust_sids(docs: &StateDocs) -> Option<HashSet<String>> {
+    let s = settings(docs)?;
+    let is_rust = |v: &Json| v.get("engine").and_then(Json::as_str) == Some("rust");
+    let mut out = HashSet::new();
+    if s.get("steward").is_some_and(is_rust) {
+        out.insert("default".to_string());
+    }
+    if let Some(m) = s.get("stewards").and_then(Json::as_object) {
+        out.extend(
+            m.iter()
+                .filter(|(k, v)| *k != "default" && is_rust(v))
+                .map(|(k, _)| k.clone()),
+        );
+    }
+    Some(out)
+}
+
+/// Etkinleştirme dosyası: loopback adres + gizli dosya yolu.
+fn parse_activation(text: &str) -> Result<(SocketAddr, String), String> {
+    let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty());
+    let addr: SocketAddr = lines
+        .next()
+        .ok_or("adres satırı yok")?
+        .parse()
+        .map_err(|e| format!("adres: {e}"))?;
+    if !addr.ip().is_loopback() {
+        return Err(format!("{addr}: yalnız loopback"));
+    }
+    let file = lines.next().ok_or("gizli dosya satırı yok")?;
+    let secret = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+    let secret = secret.trim().to_string();
+    if secret.is_empty() {
+        return Err(format!("{file}: boş gizli"));
+    }
+    Ok((addr, secret))
+}
+
+pub(crate) fn register(table: &mut RouteTable, ctx: &RouteCtx) {
+    let file = ctx.state_dir.join(engine_route::ACTIVATION_FILE);
+    if ctx.multi_user || !file.is_file() {
+        return;
+    }
+    let (addr, secret) = match std::fs::read_to_string(&file)
+        .map_err(|e| e.to_string())
+        .and_then(|t| parse_activation(&t))
+    {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!(
+                "copsd: {} geçersiz, motor vekili KAPALI: {e}",
+                file.display()
+            );
+            return;
+        }
+    };
+    let docs = StateDocs::new(StateDir::at(&ctx.state_dir)).into_read_only();
+    let rust: Sids = Arc::new(RwLock::new(rust_sids(&docs).unwrap_or_default()));
+    let weak = Arc::downgrade(&rust);
+    std::thread::spawn(move || loop {
+        std::thread::sleep(REFRESH);
+        let Some(set) = weak.upgrade() else { return };
+        if let (Some(new), Ok(mut w)) = (rust_sids(&docs), set.write()) {
+            *w = new;
+        };
+    });
+    let hook: Arc<dyn RouteHook> = Arc::new(EngineProxy { addr, secret, rust });
+    table.first("GET", PATTERN, hook.clone());
+    table.first("POST", PATTERN, hook);
+    eprintln!("copsd: {PATTERN} rust kimlikleri cops-stewardd'ye ({addr})");
+}
+
+/// Panel token'ı stewardd'ye gitmez.
+fn without_token(raw: &str) -> String {
+    raw.split('&')
+        .filter(|kv| !kv.is_empty() && *kv != "token" && !kv.starts_with("token="))
+        .collect::<Vec<_>>()
+        .join("&")
+}
+
+const SECRET_MISMATCH: &str =
+    "gizli uyuşmuyor (401): gizli dosyası yenilendiyse copsd ve cops-stewardd birlikte yeniden başlatılmalı";
+
+enum Fail {
+    /// Bağlantı kurulamadı: hiç bayt gitmedi.
+    Connect(String),
+    /// İstek gitmiş olabilir.
+    Sent(String),
+    /// stewardd gizliyi reddetti (401): istek işlenmedi.
+    Secret,
+}
+
+impl EngineProxy {
+    fn is_rust(&self, sid: &str) -> bool {
+        self.rust.read().is_ok_and(|s| s.contains(sid))
+    }
+
+    fn goes_to_engine(&self, view: &RequestView, body: Option<&[u8]>) -> bool {
+        if view.method == "GET" && view.path == engine_route::ENGINE_STATUS {
+            return self.rust.read().is_ok_and(|s| !s.is_empty());
+        }
+        engine_route::route(
+            &view.path,
+            &view.raw_query,
+            body,
+            &|s| self.is_rust(s),
+            &|_| None,
+        ) == Ok(Route::Stewardd)
+    }
+
+    /// `Ok(None)` = stewardd "Python'a" dedi.
+    async fn forward(
+        &self,
+        view: &RequestView,
+        body: Bytes,
+    ) -> Result<Option<RouteResponse>, Fail> {
+        let stream = tokio::time::timeout(CONNECT_TIMEOUT, Guard::system().connect(self.addr))
+            .await
+            .map_err(|_| Fail::Connect("bağlantı süre aşımı".into()))?
+            .map_err(|e| Fail::Connect(e.to_string()))?;
+        let sent = |e: hyper::Error| Fail::Sent(e.to_string());
+        let (mut tx, conn) = hyper::client::conn::http1::handshake(TokioIo::new(stream))
+            .await
+            .map_err(sent)?;
+        tokio::spawn(async move {
+            let _ = conn.await;
+        });
+        let query = without_token(&view.raw_query);
+        let target = if query.is_empty() {
+            view.path.clone()
+        } else {
+            format!("{}?{query}", view.path)
+        };
+        let req = hyper::Request::builder()
+            .method(view.method.as_str())
+            .uri(target)
+            .header("host", self.addr.to_string())
+            .header("content-type", "application/json")
+            .header("content-length", body.len())
+            .header("connection", "close")
+            .header(SECRET_HEADER, &self.secret)
+            .body(Full::new(body))
+            .map_err(|e| Fail::Connect(e.to_string()))?;
+        let resp = tx.send_request(req).await.map_err(sent)?;
+        if resp.headers().get(PASS_HEADER).is_some_and(|v| v == "pass") {
+            return Ok(None);
+        }
+        let status = resp.status().as_u16();
+        if status == 401 {
+            return Err(Fail::Secret);
+        }
+        let headers = ["content-type", "cache-control", "content-disposition"]
+            .iter()
+            .filter_map(|n| {
+                let v = resp.headers().get(*n)?.to_str().ok()?;
+                Some((n.to_string(), v.to_string()))
+            })
+            .collect();
+        let body = Limited::new(resp.into_body(), REPLY_LIMIT)
+            .collect()
+            .await
+            .map_err(|e| Fail::Sent(e.to_string()))?
+            .to_bytes()
+            .to_vec();
+        Ok(Some(RouteResponse {
+            status,
+            headers,
+            body,
+        }))
+    }
+}
+
+impl RouteHook for EngineProxy {
+    fn route(&self, view: &RequestView) -> Option<usize> {
+        if !cops_ep_state::local_host(&view.raw_query)
+            || view
+                .headers
+                .iter()
+                .any(|(k, _)| k.to_ascii_lowercase().starts_with("x-cops-fwd"))
+        {
+            return None;
+        }
+        let claimed = match view.method.as_str() {
+            "GET" => self.goes_to_engine(view, None),
+            // Kimlik gövdede olabilir: Rust kimliği varsa ve uç kimliğe bağlıysa üstlen, karar gövdeyle.
+            "POST" => {
+                self.rust.read().is_ok_and(|s| !s.is_empty())
+                    && engine_route::route(&view.path, "", None, &|_| true, &|_| None)
+                        == Ok(Route::Stewardd)
+            }
+            _ => false,
+        };
+        claimed.then_some(BODY_LIMIT)
+    }
+
+    fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
+        Box::pin(async { RouteResponse::error(500, "internal error") })
+    }
+
+    fn timeout(&self) -> Duration {
+        TIMEOUT
+    }
+
+    fn may_pass(&self) -> bool {
+        true
+    }
+
+    fn handle_or_pass(&self, view: RequestView) -> BoxFut<'_, Option<RouteResponse>> {
+        Box::pin(async move {
+            match self.forward(&view, Bytes::new()).await {
+                Ok(r) => r,
+                Err(Fail::Connect(e) | Fail::Sent(e)) => {
+                    eprintln!("copsd: {}: cops-stewardd: {e}", view.path);
+                    None
+                }
+                Err(Fail::Secret) => {
+                    eprintln!("copsd: {}: cops-stewardd: {SECRET_MISMATCH}", view.path);
+                    None
+                }
+            }
+        })
+    }
+
+    fn may_pass_body(&self) -> bool {
+        true
+    }
+
+    fn handle_or_pass_body(&self, req: RouteRequest) -> BoxFut<'_, Option<RouteResponse>> {
+        Box::pin(async move {
+            let Ok(body) = req.body else {
+                return Some(RouteResponse::error(413, "body too large"));
+            };
+            // Uzak `host` yazımı Python'un (bozuk JSON'da da karar Python'un).
+            if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&body) {
+                let host = v.get("host").and_then(|h| h.as_str()).unwrap_or("").trim();
+                if !host.is_empty() && host != "local" {
+                    return None;
+                }
+            }
+            if !self.goes_to_engine(&req.view, Some(&body)) {
+                return None;
+            }
+            match self.forward(&req.view, body).await {
+                Ok(r) => r,
+                Err(Fail::Connect(e)) => {
+                    eprintln!("copsd: {}: cops-stewardd: {e}", req.view.path);
+                    None
+                }
+                Err(Fail::Secret) => {
+                    eprintln!("copsd: {}: cops-stewardd: {SECRET_MISMATCH}", req.view.path);
+                    Some(RouteResponse::error(
+                        502,
+                        "steward engine rejected the proxy secret",
+                    ))
+                }
+                Err(Fail::Sent(e)) => {
+                    eprintln!("copsd: {}: cops-stewardd: {e}", req.view.path);
+                    Some(RouteResponse::error(503, "steward engine did not answer"))
+                }
+            }
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn activation_needs_loopback_and_secret() {
+        let d = tempfile::tempdir().unwrap();
+        let f = d.path().join("s");
+        std::fs::write(&f, "abc\n").unwrap();
+        let ok = format!("127.0.0.1:9\n{}\n", f.display());
+        assert_eq!(parse_activation(&ok).unwrap().1, "abc");
+        assert!(parse_activation(&format!("10.0.0.1:9\n{}", f.display())).is_err());
+        assert!(parse_activation("127.0.0.1:9").is_err());
+        std::fs::write(&f, "\n").unwrap();
+        assert!(parse_activation(&ok).is_err());
+    }
+
+    #[test]
+    fn token_is_not_forwarded() {
+        assert_eq!(without_token("token=x&steward=iso"), "steward=iso");
+        assert_eq!(without_token("token=x"), "");
+        assert_eq!(without_token("tokens=1"), "tokens=1");
+    }
+}

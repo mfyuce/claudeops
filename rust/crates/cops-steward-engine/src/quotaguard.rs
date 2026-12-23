@@ -16,6 +16,9 @@ pub const QUOTA_COLD_REOPEN_SECONDS: f64 = 2.0 * 3600.0;
 /// py `DEFAULT_POLL_MINUTES`.
 pub const DEFAULT_POLL_MINUTES: f64 = 10.0;
 
+/// py `QUOTA_RESTORE_SECONDS`: servis açılışında bu kadar taze kayıtlı karar (ya da iki yoklama aralığı) geçerli sayılır.
+pub const QUOTA_RESTORE_SECONDS: f64 = 3600.0;
+
 /// Kapatma turunda bir kimlik.
 #[derive(Debug, Clone)]
 pub struct Steward {
@@ -124,8 +127,25 @@ impl QuotaGuard {
         let _ = StoreWriter::new(state_dir, "default").save_root_json("quota.json", &v);
     }
 
-    /// py `_quota_restore`: açılışta son seviyeyi belleğe al (yinelenen kapatma/ntfy olmasın). Yalnız bir kez.
-    pub fn restore(&mut self, state_dir: &Path) {
+    /// py `_quota_forget_closed`: kip kapandı; `closed` listesi ve seviye unutulur (kip haftalar sonra açılınca bayat listedeki,
+    /// sahibin kapalı tuttuğu kimlik AÇILMASIN). Dosyaya yalnız silinecek bir şey varsa yazılır.
+    fn forget_closed(&mut self, state_dir: &Path, cfg: &Doc, now: f64) {
+        self.restore(state_dir, cfg, now);
+        self.decision = None;
+        if self.closed.is_empty() && self.closed_at == 0.0 && self.level == 0 {
+            return;
+        }
+        self.closed.clear();
+        self.closed_at = 0.0;
+        self.level = 0;
+        self.stopped = false;
+        self.ok_polls = 0;
+        self.save(state_dir);
+    }
+
+    /// py `_quota_restore`: açılışta son seviyeyi belleğe al (yinelenen kapatma/ntfy olmasın); TAZE kaydın kararı da
+    /// yüklenir (drain ilk yoklamaya kadar kalkmasın). Yalnız bir kez.
+    pub fn restore(&mut self, state_dir: &Path, cfg: &Doc, now: f64) {
         if self.loaded {
             return;
         }
@@ -152,6 +172,27 @@ impl QuotaGuard {
             .get("closed_at")
             .and_then(Value::as_f64)
             .unwrap_or(0.0);
+        let poll = cfg
+            .get("poll_minutes")
+            .and_then(cops_steward_core::pyc::to_float)
+            .unwrap_or(0.0);
+        let age = now - saved.get("at").and_then(Value::as_f64).unwrap_or(0.0);
+        let dec = saved.get("decision").and_then(Value::as_object);
+        if let Some(d) = dec.filter(|d| !d.is_empty()) {
+            if self.decision.is_none()
+                && (0.0..QUOTA_RESTORE_SECONDS.max(120.0 * poll)).contains(&age)
+            {
+                self.decision = Some(Decision {
+                    action: act.to_string(),
+                    cap: d.get("cap").and_then(Value::as_f64),
+                    reason: d
+                        .get("reason")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string(),
+                });
+            }
+        }
     }
 
     fn log(state_dir: &Path, sid: &str, ev: &str, f: Vec<(&str, Json)>, now: f64) {
@@ -187,6 +228,8 @@ impl QuotaGuard {
             if let ShutdownOutcome::Raised(_) = ports.shutdown_start(&s.sid) {
                 continue; // py: `except Exception: diag_log(...)`: bu kimliğin kalanı atlanır
             }
+            // py `_mark_human_off(sid, off=False)`: kimliği BU kez bekçi kapattı
+            let _ = StoreWriter::new(state_dir, &s.sid).mark_human_off(false, now);
             if !self.closed.contains(&s.sid) {
                 self.closed.push(s.sid.clone());
             }
@@ -255,10 +298,34 @@ impl QuotaGuard {
         }
         let gap_s = (now - self.closed_at).max(0.0);
         let mut reopened: Vec<String> = vec![];
+        let mut dropped: Vec<String> = vec![];
         for sid in &closed {
             if ports.is_enabled(sid) {
                 reopened.push(sid.clone());
                 continue;
+            }
+            match StoreWriter::new(state_dir, sid).reader().state(sid) {
+                Err(_) => continue, // durum okunamadı: insanın kararı bilinmiyor, açılmaz
+                Ok(st)
+                    if st
+                        .get("human_off")
+                        .is_some_and(cops_steward_core::pyc::truthy) =>
+                {
+                    // kota kapattıktan sonra insan da kapattı: açılmaz, listeden düşer
+                    dropped.push(sid.clone());
+                    Self::log(
+                        state_dir,
+                        "default",
+                        "quota_reopen_skipped",
+                        vec![
+                            ("sid", Json::from(sid.as_str())),
+                            ("reason", Json::from("human_off")),
+                        ],
+                        now,
+                    );
+                    continue;
+                }
+                Ok(_) => {}
             }
             if ports.enable_steward(sid).is_err() {
                 continue;
@@ -284,7 +351,8 @@ impl QuotaGuard {
                 (gap_s / 60.0).floor() as i64
             ));
         }
-        self.closed.retain(|s| !reopened.contains(s));
+        self.closed
+            .retain(|s| !reopened.contains(s) && !dropped.contains(s));
         if self.closed.is_empty() {
             self.closed_at = 0.0;
         }
@@ -386,10 +454,10 @@ impl QuotaGuard {
             .filter(|v| cops_steward_core::pyc::truthy(v))
             .map(cops_steward_core::pyc::str_of);
         if !matches!(mode.as_deref(), Some("manual" | "auto")) {
-            self.decision = None;
+            self.forget_closed(state_dir, &cfg, now);
             return false;
         }
-        self.restore(state_dir);
+        self.restore(state_dir, &cfg, now);
         let poll = cfg
             .get("poll_minutes")
             .filter(|v| cops_steward_core::pyc::truthy(v))

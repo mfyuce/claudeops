@@ -1,16 +1,17 @@
 //! C8d dilim 10: asgari GERÇEK tick döngüsü iskeleti. Python `tick_once`in yalnız okuma + planlama + uygulama çekirdeği: gölge tick
 //! ([`shadow_tick_with`]) -> devir sonrası ilk tick `observe` ([`take_first_tick_observe`]) -> eylemleri [`apply`] ile uygula.
-//! KAPALI: uygulama yalnız çağıran `apply_on` ve bir [`Effects`] verirse, kimlikte bayrak `rust` + kilit tutuluyken ve kip `act` ise yapılır.
-//! Python'un tick ön adımlarından `_maintain_owned`, `_sync_tbd_questions`, `_check_outcomes` dilim 12'de `tickprep`te (`_replay_journal` precheck ile
-//! kapsanır); `_maintain_manual_*` `tickprep.rs`te (dilim 12), iş yoklaması `jobpoll.rs`te; ayrı hızlı iş iş parçacığı (`jobs_fast_step`), `card_tick`/`cards_round` kütüphanesi `cardjob.rs`te (dilim 43, G2; bu döngüye BAĞLI DEĞİL); `persist_retry_step` kütüphanesi `persist.rs`te (dilim 41, G3; bu döngüye BAĞLI DEĞİL); `passive_scan`/`shutdown_tick` kütüphanesi `tickside.rs`te (dilim 40, bu döngüye BAĞLI DEĞİL); tmux/başlatma/uzak yöntemleri `realfx::UNBOUND` olduğundan güvenli tarafa düşer.
+//! KAPALI: uygulama yalnız çağıran `apply_on` ve bir [`Effects`] verirse, kimlikte bayrak `rust` + kilit tutuluyken yapılır (`observe`da yalnız kayıt eylemleri).
+//! Python'un tick ön adımlarından `_maintain_owned`, `_sync_tbd_questions`, `_check_outcomes` dilim 12'de `tickprep`te (`_replay_journal`
+//! hemen ardından burada, `tickside::replay_journal`); `_maintain_manual_*` `tickprep.rs`te (dilim 12), iş yoklaması `jobpoll.rs`te; ayrı hızlı iş iş parçacığı (`jobs_fast_step`), `card_tick`/`cards_round` kütüphanesi `cardjob.rs`te (dilim 43, G2; bu döngüye BAĞLI DEĞİL); `persist_retry_step` (`persist.rs`, dilim 41, G3) her tick'in başında bir kez; `passive_scan`/`shutdown_tick` kütüphanesi `tickside.rs`te (dilim 40, bu döngüye BAĞLI DEĞİL); tmux/başlatma/uzak yöntemleri `realfx::UNBOUND` olduğundan güvenli tarafa düşer.
 use crate::apply::{apply, ApplyCfg, Effects};
-use crate::engine::{precheck, take_first_tick_observe, Owner};
+use crate::engine::{take_first_tick_observe, tick_gate, Owner};
 use crate::reader::Reader;
 use crate::shadow::{shadow_tick_prep, shadow_tick_with, PreCtx, Sources};
 use crate::shadowdb::{ShadowDb, ShadowRow};
 use crate::storewrite::StoreWriter;
-use crate::tickpost::finish;
+use crate::tickpost::{finish, JOURNAL_KINDS};
 use crate::tickprep::{rand_hex, run_pre_steps};
+use crate::tickside::replay_journal;
 use crate::ticktail::{
     maybe_daily_summary, maybe_dry_ask, maybe_pending_digest, orphan_summary, TailCfg,
     LOG_MAX_BYTES,
@@ -31,6 +32,65 @@ pub struct TickReport {
     pub kick: bool,
 }
 
+/// Aynı ret bu kadar ART ARDA tick sürerse sahibe bir kez bildirilir (geçici bir okuma hatası telefona gitmez).
+const REFUSED_NOTIFY_TICKS: i64 = 3;
+
+fn apply_cfg(reader: &Reader, sid: &str) -> Option<ApplyCfg> {
+    let c = reader
+        .settings()
+        .and_then(|s| reader.config(&s, sid))
+        .ok()?;
+    Some(ApplyCfg {
+        sid: sid.to_string(),
+        lang: c.lang.clone(),
+        brain_name: c.brain_name.clone(),
+    })
+}
+
+/// Kilit bizdeyken tick uygulanamadı (`why`; boş = uygulandı): Python da çalışmadığı için kimlikte HİÇBİR eylem yok. Neden değişince
+/// `engine_tick_refused` olayı, [`REFUSED_NOTIFY_TICKS`] ardışık tick sürerse bir kez bildirim.
+fn note_refusal(
+    reader: &Reader,
+    db: &ShadowDb,
+    sid: &str,
+    why: &str,
+    now: f64,
+    fx: Option<&mut dyn Effects>,
+) {
+    const KEY: &str = "tick_refused";
+    let prev = db.mem_get(sid, KEY).ok().flatten().unwrap_or(Value::Null);
+    let prev_why = prev.get("reason").and_then(Value::as_str).unwrap_or("");
+    if why.is_empty() {
+        if !prev_why.is_empty() {
+            let _ = db.mem_put(sid, KEY, &json!({"reason": "", "n": 0}), now);
+        }
+        return;
+    }
+    let n = match prev_why == why {
+        true => prev.get("n").and_then(Value::as_i64).unwrap_or(0) + 1,
+        false => 1,
+    };
+    let _ = db.mem_put(sid, KEY, &json!({"reason": why, "n": n}), now);
+    if n == 1 {
+        reader.append_log(
+            sid,
+            "engine_tick_refused",
+            vec![("reason", Json::from(why))],
+            now,
+        );
+    }
+    if n == REFUSED_NOTIFY_TICKS {
+        if let Some(fx) = fx {
+            let en = apply_cfg(reader, sid).is_some_and(|c| c.lang == "en");
+            fx.notify(&if en {
+                format!("[{sid}] The steward engine is not applying any action: {why}")
+            } else {
+                format!("[{sid}] Değnekçi motoru hiçbir eylem uygulamıyor: {why}")
+            });
+        }
+    }
+}
+
 /// Bir tur. `fx` ve `apply_on` birlikte verilmedikçe hiçbir eylem uygulanmaz (gölge).
 #[allow(clippy::too_many_arguments)]
 pub fn live_tick(
@@ -44,14 +104,78 @@ pub fn live_tick(
     apply_on: bool,
     fx: Option<&mut dyn Effects>,
 ) -> (ShadowRow, TickReport) {
+    match fx {
+        // uzak devre kesici tick boyunca sayar (R1-08): başlatılmazsa asılı host her eylemde tam zaman aşımını bekletir
+        Some(f) if apply_on && owner.holds(sid) => {
+            f.remote_tick_begin(now);
+            let inner: &mut dyn Effects = &mut *f;
+            let out = tick_inner(
+                reader,
+                db,
+                src,
+                owner,
+                sid,
+                now,
+                starts_left,
+                apply_on,
+                Some(inner),
+            );
+            f.remote_tick_end(now);
+            out
+        }
+        fx => tick_inner(reader, db, src, owner, sid, now, starts_left, apply_on, fx),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn tick_inner(
+    reader: &Reader,
+    db: &ShadowDb,
+    src: &mut dyn Sources,
+    owner: &Owner,
+    sid: &str,
+    now: f64,
+    starts_left: Option<i64>,
+    apply_on: bool,
+    fx: Option<&mut dyn Effects>,
+) -> (ShadowRow, TickReport) {
     // Ön adımlar (state/soru yazar) YALNIZ kilit tutuluyken + önkoşul geçtiyse + uygulayıcı verildiyse (Python sırası: planlamadan önce).
     let mut fx = fx;
-    let prep_ok = apply_on && owner.holds(sid) && precheck(reader, sid).is_ok() && fx.is_some();
+    let live = apply_on && owner.holds(sid);
+    if live {
+        if let Some(f) = fx.as_mut() {
+            f.persist_retry_step(); // py `jobs_fast_step`: kimlik kapalı ya da tick reddedilmiş olsa da
+        }
+    }
+    let gate = match owner.holds(sid) {
+        // olgu kaynağı bağlı değilse görünümler varsayılanda kalır (token yok, alt ajan yok): kör eylem uygulanmaz (R1-06)
+        true if live && !src.facts_wired() => {
+            Err("yerel oturum olguları okunmuyor (--live-facts)".to_string())
+        }
+        true => tick_gate(reader, sid),
+        false => Ok(()),
+    };
+    let acfg = apply_cfg(reader, sid);
+    let prep_ok = live && gate.is_ok() && fx.is_some();
     let mut row = if prep_ok {
         let store = StoreWriter::new(reader.state_root(), sid);
         let fxr = fx.as_mut().expect("prep_ok");
         let mut hex = |k: usize| rand_hex(k);
-        let mut cb = |c: &PreCtx| run_pre_steps(&store, c, &mut |t| fxr.notify(t), &mut hex);
+        let mut cb = |c: &PreCtx| {
+            let mut dirty = run_pre_steps(&store, c, &mut |t| fxr.notify(t), &mut hex);
+            // önceki tick yarıda kaldı ya da kayıt geçici hatayla düştü: bekleyen kayıt eylemleri
+            if let Some(a) = &acfg {
+                match replay_journal(&store, now, JOURNAL_KINDS, &mut |x| apply(x, a, &mut **fxr)) {
+                    Ok(n) => dirty |= n > 0,
+                    Err(e) => store.log(
+                        "action_replay_failed",
+                        vec![("error", Json::from(e.as_str()))],
+                        now,
+                    ),
+                }
+            }
+            dirty
+        };
         shadow_tick_prep(reader, src, sid, now, starts_left, Some(&mut cb))
     } else {
         shadow_tick_with(reader, src, sid, now, starts_left)
@@ -66,12 +190,15 @@ pub fn live_tick(
     if !owner.holds(sid) {
         return (row, mk("shadow", false, vec![]));
     }
-    if let Err(e) = precheck(reader, sid) {
+    if let Err(e) = gate {
+        note_refusal(reader, db, sid, &e, now, fx);
         return (row, mk(&format!("precheck:{e}"), false, vec![]));
     }
     if !row.error.is_empty() {
+        note_refusal(reader, db, sid, &row.error, now, fx);
         return (row, mk("error", false, vec![]));
     }
+    note_refusal(reader, db, sid, "", now, None);
     if !row.skipped.is_empty() {
         return (row, mk("shadow", false, vec![]));
     }
@@ -84,20 +211,13 @@ pub fn live_tick(
         );
         return (row, mk("observe", true, vec![]));
     }
-    let (true, Some(fx), "act") = (apply_on, fx, row.mode.as_str()) else {
+    // `observe`da (ayar ya da PANIC) da koşar: oturuma dokunan türler `observe_filter`da kuruya ayrıldı, kalan yalnız kayıttır
+    // (soru/fikir/faz); oturumun son metni değişince kaybolurlardı (R1-05)
+    let (true, Some(fx)) = (apply_on, fx) else {
         return (row, mk("shadow", false, vec![]));
     };
     let actions: Vec<Action> = serde_json::from_str(&row.actions).unwrap_or_default();
-    let cfg = reader
-        .settings()
-        .and_then(|s| reader.config(&s, sid))
-        .ok()
-        .map(|c| ApplyCfg {
-            sid: sid.to_string(),
-            lang: c.lang.clone(),
-            brain_name: c.brain_name.clone(),
-        });
-    let Some(cfg) = cfg else {
+    let Some(cfg) = acfg else {
         return (row, mk("error", false, vec![]));
     };
     let Some(plan) = row.post.take() else {
@@ -171,7 +291,8 @@ pub fn live_tick(
             let mut k = crate::jobpoll::process_kicks()
                 .lock()
                 .unwrap_or_else(|e| e.into_inner());
-            crate::jobpoll::kick_delivery(&store, sid, &c.mode, c.enabled, &mut k, now)
+            // tick'in kipi (PANIC = observe), ayardaki değil
+            crate::jobpoll::kick_delivery(&store, sid, &row.mode, c.enabled, &mut k, now)
         });
     let results: Vec<Value> = fin
         .applied

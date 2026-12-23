@@ -56,6 +56,8 @@ impl Entry {
 #[derive(Default, Clone)]
 pub struct RouteTable {
     entries: Vec<Entry>,
+    /// [`RouteTable::first`] kayıtları: desen sırasından bağımsız, hepsinden ÖNCE sorulur.
+    front: Vec<Entry>,
 }
 
 const OWN_METHODS: [&str; 6] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
@@ -183,13 +185,40 @@ impl RouteTable {
         self
     }
 
+    /// Önek kaydı olsa bile tablodaki her adaydan (tam yollar dahil) önce sorulan panel kimlikli kanca (`GET` ya da `POST`).
+    /// `route` `None` dönerse istek hiç kayıt yokmuş gibi sıradaki adaylara gider; kimliğe göre başka sürece yönlendiren
+    /// kancalar içindir. `GET` `may_pass`, `POST` `may_pass_body` ile `None` = Python diyebilir.
+    pub fn first(
+        &mut self,
+        method: &'static str,
+        pattern: &'static str,
+        hook: Arc<dyn RouteHook>,
+    ) -> &mut Self {
+        assert!(
+            matches!(method, "GET" | "POST")
+                && pattern.starts_with("/api/")
+                && pattern.ends_with("/*"),
+            "rota: öncelikli kayıt yalnız GET/POST `/api/.../*`: {method} {pattern}"
+        );
+        self.front.push(Entry {
+            method,
+            pattern,
+            auth: Auth::Panel,
+            hook: Hook::Route(hook),
+        });
+        self
+    }
+
     pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
+        self.entries.is_empty() && self.front.is_empty()
     }
 
     /// `(yöntem, desen)` listesi, sorulma sırasıyla.
     pub fn routes(&self) -> impl Iterator<Item = (&'static str, &'static str)> + '_ {
-        self.entries.iter().map(|e| (e.method, e.pattern))
+        self.front
+            .iter()
+            .chain(&self.entries)
+            .map(|e| (e.method, e.pattern))
     }
 
     pub(crate) fn candidates<'a>(
@@ -197,6 +226,9 @@ impl RouteTable {
         method: &'a str,
         path: &'a str,
     ) -> impl Iterator<Item = &'a Entry> + 'a {
-        self.entries.iter().filter(move |e| e.matches(method, path))
+        self.front
+            .iter()
+            .chain(&self.entries)
+            .filter(move |e| e.matches(method, path))
     }
 }

@@ -129,7 +129,8 @@ fn remote_advance_candidates_match_python() {
             &world,
             &cwd_of,
             Some(&remote),
-        );
+        )
+        .unwrap();
         let got = Value::Array(rows.into_iter().map(Value::Object).collect());
         let want: Value =
             serde_json::from_str(&c["res"].to_string().replace("<ROOT>", &root)).unwrap();

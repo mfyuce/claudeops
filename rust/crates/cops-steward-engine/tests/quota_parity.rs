@@ -143,6 +143,11 @@ fn quota_guard_matches_python() {
             },
             calls: vec![],
         };
+        for sid in c["human_off"].as_array().unwrap() {
+            cops_steward_engine::storewrite::StoreWriter::new(d, sid.as_str().unwrap())
+                .mark_human_off(true, now)
+                .unwrap();
+        }
         if c["restart"].as_bool().unwrap() {
             guard = QuotaGuard::default();
         }
@@ -181,6 +186,15 @@ fn quota_guard_matches_python() {
             guard.closed_at,
             c["closed_at"].as_f64().unwrap(),
             "{name}: closed_at"
+        );
+        let blocking = guard
+            .decision
+            .as_ref()
+            .is_some_and(|d| matches!(d.action.as_str(), "drain" | "shutdown" | "stop"));
+        assert_eq!(
+            blocking,
+            c["blocking"].as_bool().unwrap(),
+            "{name}: blocking"
         );
         assert_eq!(
             guard.idle_alarm_at,

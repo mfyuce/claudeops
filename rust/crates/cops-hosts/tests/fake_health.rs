@@ -124,6 +124,16 @@ fn breaker_ignores_idle_ticks_and_success_resets_streak() {
     b.settle(&tick(&["a"], &[]), 4.0);
     assert!(!b.backing_off("a", 4.0), "a clean tick resets the streak");
 
+    // Aradaki temiz okuma da sıfırlar (F11-5).
+    let b = Breaker::default();
+    let mut read = TickState::default();
+    read.record_reads(&set(&["b"]), &set(&["a"]));
+    b.settle(&tick(&["a"], &[]), 1.0);
+    b.settle(&tick(&["a"], &[]), 2.0);
+    b.settle(&read, 3.0);
+    b.settle(&tick(&["a"], &[]), 4.0);
+    assert!(!b.backing_off("a", 4.0), "a clean read resets the streak");
+
     // Aynı tick'te hem hata hem başarı: hata sayılır (Python: `failed` önce).
     let b = Breaker::default();
     for t in 0..BACKOFF_TICKS {

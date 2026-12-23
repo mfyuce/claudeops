@@ -77,7 +77,7 @@ os.makedirs(QA + "/p1-prv")
 open(QA + "/p1-prv/SORU-CEVAP.md", "w").write("# QA\n")
 
 S = lambda name, pid=100, cli="claude": _t.SimpleNamespace(name=name, cli=cli, pid=pid, sid=None, cwd="/w")
-ST = {"live": [], "live_after": None, "waiting": False, "ho_done": False, "stop": None, "ensure": {"ok": True, "started": True},
+ST = {"live": [], "live_after": None, "waiting": False, "ho_done": False, "refusal": None, "stop": None, "ensure": {"ok": True, "started": True},
       "backed": True, "born": 1700.0, "reason": "", "send_ok": True}
 SENT = []
 CALLS = []
@@ -93,6 +93,7 @@ ws._live_sessions = live_sessions
 ws._running = lambda name: (live_sessions(name) or [None])[0]
 ws._session_waiting = lambda s: ST["waiting"]
 ws._live_ho_done = lambda s: ST["ho_done"]
+ws._start_refusal = lambda name, sid="default", exact=False: ST["refusal"]
 ws._stop_exact_and_wait = lambda name, target, lang, sid: (CALLS.append(("stop", name)), ST["stop"])[1]
 ws._main_model_effort = lambda *a, **k: ("m1", "e1")
 ws._ensure_running = lambda target, **kw: (CALLS.append(("ensure", target, kw.get("model"), kw.get("effort"), bool(kw.get("fresh")))), phase.update(after=True), dict(ST["ensure"]))[2]
@@ -121,11 +122,13 @@ T = 1700000000.0
 cases = []
 
 
-def case(name, now, text="yap", reason="", answer=False, more=False, start=True, session_name="", gate="dry", actor="", dlg="", verify=False, **st):
+def case(name, now, text="yap", reason="", answer=False, more=False, start=True, session_name="", gate="dry", actor="", dlg="", verify=False, prime=None, **st):
+    if prime:
+        s0 = sw.load_state(None); s0.update(prime); sw.save_state(s0, None)
     NOW[0] = now
     del SENT[:]; del CALLS[:]
     phase["after"] = False
-    ST.update({"live": [], "live_after": None, "waiting": False, "ho_done": False, "stop": None, "ensure": {"ok": True, "started": True},
+    ST.update({"live": [], "live_after": None, "waiting": False, "ho_done": False, "refusal": None, "stop": None, "ensure": {"ok": True, "started": True},
                "backed": True, "born": 1700.0, "reason": dlg, "send_ok": True, "pane": "blank"})
     ST.update(st)
     qs = sw.load_questions(None)
@@ -136,7 +139,7 @@ def case(name, now, text="yap", reason="", answer=False, more=False, start=True,
                              cfg=cfg_for(gate), host="", actor=actor, verify=verify)
     cases.append({"name": name, "now": now, "text": text, "reason": reason, "answer": q1.id if answer else None,
                   "more": [q2.id] if more else [], "start": start, "session_name": session_name, "gate": gate, "actor": actor,
-                  "st": dict(st), "dlg": dlg, "verify": verify, "res": res, "sent": [list(x) for x in SENT], "calls": [list(c) for c in CALLS],
+                  "st": dict(st), "dlg": dlg, "verify": verify, "prime": prime, "res": res, "sent": [list(x) for x in SENT], "calls": [list(c) for c in CALLS],
                   "files": {k: v.replace(STEW, "<STEW>").replace(QA, "<QA>") for k, v in snap().items()},
                   "qa": open(QA + "/p1-prv/SORU-CEVAP.md").read().replace(STEW, "<STEW>").replace(QA, "<QA>")})
 
@@ -155,6 +158,8 @@ case("start_ok_but_no_process", T + 90, live=[], live_after=[], ensure={"ok": Tr
 case("ambiguous", T + 100, live=[("p1x", 101), ("p1y", 102)])
 case("ho_done_stops_and_fresh_starts", T + 110, live=[("p1x", 101)], ho_done=True, live_after=[("p1z", 103)], born=2000.0)
 case("ho_done_stop_refused", T + 120, live=[("p1x", 101)], ho_done=True, stop={"ok": False, "error": "waiting_for", "code": "waiting_for"})
+case("ho_done_but_start_refused_writes_to_open_session", T + 125, live=[("p1x", 101)], ho_done=True, born=1800.0,
+     refusal={"ok": False, "code": "start_backoff", "error": "start backoff: retry in 60s", "retry_in": 60})
 case("ho_done_but_waiting_box_untouched", T + 130, live=[("p1x", 101)], ho_done=True, waiting=True, born=1800.0)
 case("not_tmux", T + 140, live=[("p1x", 101)], backed=False)
 case("dialog_refusal", T + 150, live=[("p1x", 101)], dlg="session:permission")
@@ -167,6 +172,16 @@ case("verify_delivered", T + 450, live=[("p1x", 101)], born=1800.0, verify=True,
 case("verify_unconfirmed_resends", T + 460, live=[("p1x", 101)], born=1800.0, verify=True, pane="blank", actor="human", reason="ho")
 case("verify_send_fails", T + 470, live=[("p1x", 101)], born=1800.0, verify=True, pane="echo", send_ok=False)
 case("session_name_target", T + 500, live=[("p1x", 101)], session_name="p1x", born=1800.0)
+# P1-03/P1-06: ho_on_open metni saklanır (`start_ho_on_open`), devir sürerken gitmez, devirden sonra bir kez gider; bayrak yalnız gerçek başlatmada tüketilir
+case("ho_on_open_same_text_held_once", T + 600, live=[], text="yap", ensure={"ok": True, "started": True, "ho_on_open": True})
+case("ho_on_open_second_text_held", T + 610, live=[], text="ikinci is", ensure={"ok": True, "started": True, "ho_on_open": True})
+case("held_not_sent_while_handover_pending", T + 620, live=[("p1x", 101)], text="ara", born=1800.0, prime={"ho_pending": {"p1x": T + 610}})
+case("held_kept_when_send_fails", T + 630, live=[("p1x", 101)], text="", born=1800.0, send_ok=False, prime={"ho_pending": {}})
+case("held_sent_with_respawn", T + 640, live=[("p1x", 101)], text="", reason="respawn", born=2100.0)
+case("held_gone_after_send", T + 650, live=[("p1x", 101)], text="son", born=2100.0)
+case("fresh_flag_kept_on_failed_start", T + 660, live=[], ensure={"ok": False, "error": "no spawn"}, prime={"fresh_start": {"p1": T}})
+case("fresh_flag_consumed_on_start", T + 670, live=[], live_after=[("p1x", 104)], born=2200.0)
+case("fresh_flag_gone", T + 680, live=[], live_after=[("p1x", 105)], born=2300.0)
 shutil.rmtree(ROOT, ignore_errors=True)
 shutil.rmtree(QA, ignore_errors=True)
 json.dump({"seed": SEED, "cases": cases}, open(OUT, "w"), ensure_ascii=False, indent=1)

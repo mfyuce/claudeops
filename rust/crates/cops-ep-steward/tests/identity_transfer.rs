@@ -174,7 +174,29 @@ fn scenarios() -> Vec<Sc> {
         sc("oth->iso", r#"{"project": "othp", "to": "iso"}"#),
         sc("oth->default", r#"{"project": "othp", "to": "default"}"#),
         sc("default->oth", r#"{"project": "zqxd", "to": "oth"}"#),
-        sc("uzak proje taşınır", r#"{"project": "zqxb", "to": "iso"}"#),
+        // uzak oturumun durumu bu uçta bilinmez: Python karar verir; `force` ile taşınır (P3-12)
+        sc("uzak proje", r#"{"project": "zqxb", "to": "iso"}"#).defer(),
+        sc(
+            "uzak proje force taşınır",
+            r#"{"project": "zqxb", "to": "iso", "force": true}"#,
+        ),
+        sc("bekleyen izler taşınır", a).with(&[
+            (
+                "steward/state.json",
+                r#"{"z": 1, "persist_retry": {"q3": {"first": 1.0, "next": 2.0, "tries": 1}, "q4": {"tries": 0}},
+ "held_directives": {"zqxa": [{"text": "yap", "at": 1.0}], "zqxb": [{"text": "k", "at": 1.0}]},
+ "owned": {"zqxa": "", "zqxb": "zqxb1"}, "ho_pending": {"zqxa20261201": 5.0, "zqxc": 6.0}, "ho_close": {"zqxa20261201": "zqxa"},
+ "ho_pause": 5, "ho_unsure": {}}"#,
+            ),
+            (
+                "steward/stewards/iso/state.json",
+                r#"{"held_directives": {"isop": []}, "y": 2, "ho_close": null}"#,
+            ),
+        ]),
+        sc("bekleyen izler başka projenin", a).with(&[(
+            "steward/state.json",
+            r#"{"held_directives": {"zqxb": [1]}, "ho_pending": {"zqxaother": 1.0}}"#,
+        )]),
         sc("faz düzelir", r#"{"project": "zqxc", "to": "iso"}"#),
         sc(
             "sorular ve işler olmayan proje",
@@ -311,7 +333,9 @@ fn scenarios() -> Vec<Sc> {
             .live(&["zqxi"])
             .with(&[("instances.json", inst_num)])
             .defer(),
-        sc("canlı uzak proje", r#"{"project": "zqxb", "to": "iso"}"#).live(&["zqxb20261201"]),
+        sc("canlı uzak proje", r#"{"project": "zqxb", "to": "iso"}"#)
+            .live(&["zqxb20261201"])
+            .defer(),
         sc(
             "canlı hiçbir kimlikte olmayan ad",
             r#"{"project": "zqxnone", "to": "iso"}"#,
@@ -534,6 +558,71 @@ fn identity_transfer_parity_with_python() {
     }
     eprintln!("parite: {same_n} Same, {defer_n} Defer, {moved_n} taşıma, {refused_n} oturum reddi");
     assert!(moved_n >= 20 && refused_n >= 15);
+}
+
+/// R2-08: hedef kimliğin belgeleri yokken taşıma yarıda düşerse `dual`/`db` kipte de yoktan yaratılan satır ve dosya silinir;
+/// proje iki kimlikte kalmaz, yeniden deneme başarılı olur.
+#[test]
+fn failed_transfer_removes_created_docs_in_db_modes() {
+    const ISO: &str = "steward/stewards/iso/projects";
+    let sc = sc("geri alma db", r#"{"project": "isop", "to": "oth"}"#)
+        .with(&[("steward/stewards/oth/projects.json", "<yok>")]);
+    for b in BACKENDS {
+        let e = fresh(b, &sc);
+        for r in ["steward", "steward/stewards/iso", "steward/stewards/oth"] {
+            e.write(&format!("{r}/.lock"), "");
+        }
+        e.write("steward/.ownership.lock", "");
+        let db = |sql: &str| {
+            if b != Backend::Files {
+                rusqlite::Connection::open(e.state.join("claudeops.db"))
+                    .unwrap()
+                    .execute_batch(sql)
+                    .unwrap();
+            }
+        };
+        if b == Backend::Db {
+            // `db` kipte dosya yalnız aynadır: kaynak satırının yazımı da düşmeli
+            db(&format!(
+                "CREATE TRIGGER dur BEFORE UPDATE ON docs WHEN NEW.name = '{ISO}' BEGIN SELECT RAISE(ABORT, 'dur'); END;"
+            ));
+        }
+        let before = content(&e);
+        let iso = e.state.join("steward/stewards/iso");
+        set_mode(&iso, 0o555);
+        let got = rust(&e, b, &sc);
+        set_mode(&iso, 0o755);
+        assert_eq!(got, vec![None], "{b:?}: Python'a düşmeli");
+        let after = content(&e);
+        assert_eq!(
+            after.keys().collect::<Vec<_>>(),
+            before.keys().collect::<Vec<_>>(),
+            "{b:?}: dosya kümesi"
+        );
+        if b != Backend::Files {
+            let rows = state_of(&e, b);
+            assert!(
+                !rows
+                    .iter()
+                    .any(|(k, _)| k.starts_with("db:steward/stewards/oth/")),
+                "{b:?}: hedefte satır kaldı"
+            );
+            // düşen adımın satırı da eski halinde (`dual`: satır dosyadan önce yazılır)
+            let row = rows.iter().find(|(k, _)| k == &format!("db:{ISO}"));
+            let row = Json::parse(std::str::from_utf8(&row.expect("kaynak satırı").1).unwrap());
+            assert_eq!(row.ok(), Json::parse(ISO_PROJECTS).ok(), "{b:?}");
+        }
+        let diag = std::fs::read_to_string(e.state.join("diag.log")).unwrap_or_default();
+        assert!(!diag.contains("rollback_failed"), "{b:?}: {diag}");
+        if b == Backend::Db {
+            db("DROP TRIGGER dur;");
+        }
+        assert_eq!(
+            rust(&e, b, &sc)[0].as_deref(),
+            Some(r#"{"ok": true, "project": "isop", "from": "iso", "to": "oth"}"#),
+            "{b:?}: yeniden deneme"
+        );
+    }
 }
 
 /// Python tarafı belirlenimli: aynı senaryo iki kez aynı sonucu verir (karşılaştırmanın kendisi sağlam).

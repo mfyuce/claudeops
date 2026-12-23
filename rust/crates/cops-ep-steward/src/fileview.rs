@@ -115,13 +115,12 @@ pub fn file(docs: &StateDocs, ports: &dyn GetPorts, raw_query: &str) -> Option<J
         Some(v) => pycompat::parse_int(&v).map_or(MAX_FILE_READ_CHARS, |n| n.saturating_i64()),
     }
     .clamp(1, MAX_FILE_READ_CHARS) as usize;
-    if valid_name(&name) {
-        if let Some(d) = read_denied(docs, &sid, &name)? {
-            return Some(d);
-        }
-        if !name_host(docs, &name)?.is_empty() {
-            return None; // uzak proje: host-routed files/read
-        }
+    // ad kalıbı geçersiz olsa da (rakamla başlayan roster adı) kapı atlanmaz (Python WS-3)
+    if let Some(d) = read_denied(docs, &sid, &name)? {
+        return Some(d);
+    }
+    if valid_name(&name) && !name_host(docs, &name)?.is_empty() {
+        return None; // uzak proje: host-routed files/read
     }
     let cwd = local_cwd(docs, ports, &name)?;
     let full = if cwd.is_empty() {
@@ -221,7 +220,7 @@ pub fn context(docs: &StateDocs, ports: &dyn GetPorts, raw_query: &str) -> Optio
     };
     out.insert("git".into(), Json::from(git));
     let qpath = store::root(docs, &sid).join("questions.json");
-    let qs = crate::lists::records(store::load(docs, &qpath)?, crate::lists::QUESTION)?;
+    let qs = crate::lists::question_views(store::load(docs, &qpath)?)?;
     let open = qs
         .into_iter()
         .filter(|q| {

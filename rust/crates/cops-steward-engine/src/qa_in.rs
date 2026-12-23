@@ -30,7 +30,7 @@ use cops_state::Json;
 use cops_steward_core::consts_gen::{
     BRAIN_ASK_PREFIX, JOB_REQUEST_PREFIX, P_QPAGE_TXT, REVIEW_ASK_SOURCE,
 };
-use cops_steward_core::store::{Ask, Reply};
+use cops_steward_core::store::{AddKind, Ask, Reply};
 use cops_steward_core::types::{Config, Question};
 use cops_steward_core::{ask, gates, identity, jobs, jobs2, notify, pyc, questions};
 use serde_json::{json, Map, Value};
@@ -162,8 +162,9 @@ fn s_or(data: &Value, key: &str, default: &str) -> String {
     }
 }
 
-fn is_empty_err(e: &str) -> bool {
-    e == "empty answer" || e == "empty question"
+/// Python `ValueError`: boş ya da sınırı aşan metin.
+fn is_refused(e: &str) -> bool {
+    e == "empty answer" || e == "empty question" || e.starts_with("answer too long")
 }
 
 /// py `_record_brain_denied`: `state.brain_denied[qid] = now` (14 günden eski kayıtlar düşer).
@@ -277,6 +278,20 @@ fn with_persisted(mut out: Map<String, Value>, persisted: Value) -> Value {
     Value::Object(out)
 }
 
+/// py `_question_public`: soru sözlüğü, `/q/<id>?k=` anahtarı OLMADAN (token'sız sahip-cevabı kapısı).
+fn question_public(q: &Question) -> Result<Value, String> {
+    let mut v = serde_json::to_value(q).map_err(|e| e.to_string())?;
+    if let Some(m) = v.as_object_mut() {
+        m.shift_remove("key");
+    }
+    Ok(v)
+}
+
+/// py `_ALREADY_ANSWERED`.
+fn already_answered() -> Value {
+    json!({"ok": false, "code": "already_answered", "error": "question already answered"})
+}
+
 /// py `http_ask`: soru aç (+ `options`), ntfy yalnız soru metni + seçenekler + CLI ipucu (BAĞLANTI/Click YOK, sahip kararı 14 Ara).
 pub fn http_ask(c: &QaCtx<'_>, p: &mut QaPorts<'_>, data: &Value) -> Result<Value, String> {
     let sid = c.sid;
@@ -293,17 +308,28 @@ pub fn http_ask(c: &QaCtx<'_>, p: &mut QaPorts<'_>, data: &Value) -> Result<Valu
         routine: false,
         detail: &detail,
     };
-    let (q, _kind) = match store.add_question_ex(ask, c.now, &mut *p.hex) {
+    let (q, kind) = match store.add_question_ex(ask, c.now, &mut *p.hex) {
         Ok(r) => r,
-        Err(e) if is_empty_err(&e) => return Ok(json!({"ok": false, "error": e})),
+        Err(e) if is_refused(&e) => return Ok(json!({"ok": false, "error": e})),
         Err(e) => return Err(e),
     };
     if q.notified_at == 0.0 {
         (p.auto_detail)(&q, sid);
     }
-    let link = notify::question_link(&q, c.public_base, &cfg.sid);
-    if q.notified_at != 0.0 {
-        return Ok(json!({"ok": true, "id": q.id, "notified": false, "link": link, "dup": true}));
+    // bağlantı sahip-cevabı anahtarını taşır (WS-1): beynin yanıtında (`actor: brain`) YOK
+    let reply = |notified: bool, dup: bool| {
+        let mut out = json!({"ok": true, "id": q.id, "notified": notified});
+        if data.get("actor").and_then(Value::as_str) != Some("brain") {
+            out["link"] = json!(notify::question_link(&q, c.public_base, &cfg.sid));
+        }
+        if dup {
+            out["dup"] = json!(true);
+        }
+        out
+    };
+    // ertelenmiş soruya yeni içerik geldiyse (`Promoted`) yeniden bildirilir
+    if q.notified_at != 0.0 && kind != AddKind::Promoted {
+        return Ok(reply(false, true));
     }
     let host = if q.project.is_empty() {
         String::new()
@@ -326,7 +352,7 @@ pub fn http_ask(c: &QaCtx<'_>, p: &mut QaPorts<'_>, data: &Value) -> Result<Valu
         ],
         c.now,
     );
-    Ok(json!({"ok": true, "id": q.id, "notified": notified, "link": link}))
+    Ok(reply(notified, false))
 }
 
 fn key_matches(key: &str, q: &Question) -> bool {
@@ -378,10 +404,10 @@ pub fn find_question_any(
     (String::new(), None)
 }
 
-fn qpage_empty(lang: &str) -> String {
+fn qpage_error(lang: &str, key: &str) -> String {
     P_QPAGE_TXT
         .get(if lang == "en" { "en" } else { "tr" })
-        .and_then(|m| m.get("empty"))
+        .and_then(|m| m.get(key))
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_string()
@@ -471,10 +497,16 @@ pub fn question_page(
     let answered = match answer_q(c, p, &store, &found_sid, reply) {
         Ok(Some(a)) => a,
         Ok(None) => return Err("question vanished".into()),
-        Err(e) if is_empty_err(&e) => {
+        Err(e) if is_refused(&e) => {
+            let why = if pyc::strip(&answer).is_empty() {
+                "empty"
+            } else {
+                "long"
+            };
+            let error = qpage_error(&lang, why);
             return Ok((
                 400,
-                notify::question_page_html(Some(&q), &lang, "ask", &qpage_empty(&lang), &action),
+                notify::question_page_html(Some(&q), &lang, "ask", &error, &action),
             ));
         }
         Err(e) => return Err(e),
@@ -570,8 +602,7 @@ fn brain_ask_answer(
 ) -> Result<Value, String> {
     let sid = c.sid;
     let store = StoreWriter::new(c.dir, sid);
-    let closed =
-        json!({"ok": false, "code": "already_answered", "error": "question already answered"});
+    let closed = already_answered();
     if q0.status != "open" {
         return Ok(closed);
     }
@@ -678,10 +709,7 @@ fn brain_ask_answer(
         let persisted = persist_value(c, p, sid, &q);
         let mut out = Map::new();
         out.insert("ok".into(), Value::Bool(true));
-        out.insert(
-            "question".into(),
-            serde_json::to_value(&q).map_err(|e| e.to_string())?,
-        );
+        out.insert("question".into(), question_public(&q)?);
         return Ok(with_persisted(out, persisted));
     }
     let open_now = store
@@ -744,6 +772,10 @@ pub fn http_answer(c: &QaCtx<'_>, p: &mut QaPorts<'_>, data: &Value) -> Result<V
                 if cfg.ask_gate != "off" {
                     return brain_ask_answer(c, p, q0, pyc::strip(&answer_raw), &cfg);
                 }
+            }
+            if q0.status != "open" {
+                // sahip (ya da motor) beyinden önce cevapladı: ezilmez, RED de yeni soru açmaz
+                return Ok(already_answered());
             }
             let (ok, why) = gates::brain_may_answer(q0);
             if !ok {
@@ -827,13 +859,17 @@ pub fn http_answer(c: &QaCtx<'_>, p: &mut QaPorts<'_>, data: &Value) -> Result<V
         question_id: &id,
         answer: &answer_raw,
         by,
-        only_open: false,
+        only_open: by == "brain",
         prefix: "",
     };
     let q = match answer_q(c, p, &store, sid, reply) {
         Ok(Some(q)) => q,
+        // denetimle yazım arasında cevaplandı
+        Ok(None) if by == "brain" && find_in(c, &id, sid).is_some() => {
+            return Ok(already_answered())
+        }
         Ok(None) => return Ok(json!({"ok": false, "error": "unknown question id"})),
-        Err(e) if is_empty_err(&e) => return Ok(json!({"ok": false, "error": e})),
+        Err(e) if is_refused(&e) => return Ok(json!({"ok": false, "error": e})),
         Err(e) => return Err(e),
     };
     store.log(
@@ -848,9 +884,6 @@ pub fn http_answer(c: &QaCtx<'_>, p: &mut QaPorts<'_>, data: &Value) -> Result<V
     let persisted = persist_value(c, p, sid, &q); // sahip cevabı HER ZAMAN projenin TBD/TODO dosyasına
     let mut out = Map::new();
     out.insert("ok".into(), Value::Bool(true));
-    out.insert(
-        "question".into(),
-        serde_json::to_value(&q).map_err(|e| e.to_string())?,
-    );
+    out.insert("question".into(), question_public(&q)?);
     Ok(with_persisted(out, persisted))
 }

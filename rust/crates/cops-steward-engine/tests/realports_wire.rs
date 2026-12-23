@@ -15,6 +15,9 @@ struct D {
     now: f64,
     logs: Mutex<Vec<String>>,
     jsonl: Option<PathBuf>,
+    own_sid: Option<String>,
+    manual: Vec<String>,
+    until: Value,
 }
 
 fn base() -> D {
@@ -26,6 +29,9 @@ fn base() -> D {
         now: 1.0e10,
         logs: Mutex::default(),
         jsonl: None,
+        own_sid: None,
+        manual: vec![],
+        until: Value::Null,
     }
 }
 
@@ -50,6 +56,18 @@ impl WireData for D {
     }
     fn jsonl_path(&self, _: &str, _: Option<&str>) -> Option<PathBuf> {
         self.jsonl.clone()
+    }
+    fn idle_own_sid(&self, _: u32) -> Option<String> {
+        self.own_sid.clone()
+    }
+    fn background_active(&self, _: &LocalSess, cwd: &str, sid: &str) -> bool {
+        (cwd, sid) != ("/w", "own")
+    }
+    fn manual_sessions(&self, _: &str) -> Result<Vec<String>, String> {
+        Ok(self.manual.clone())
+    }
+    fn api_block_until(&self) -> Value {
+        self.until.clone()
     }
     fn project(&self, n: &str) -> Option<Project> {
         Some(Project { name: n.into(), ..Project::default() })
@@ -164,13 +182,45 @@ fn main_model_effort_fills_claude_defaults() {
 }
 
 #[test]
-fn jsonl_of_only_claude() {
+fn jsonl_of_only_an_idle_claude_process_with_a_known_conversation() {
     let t = tempfile::tempdir().unwrap();
     let mut d = base();
     d.jsonl = Some(t.path().join("x.jsonl"));
     let s = |cli: &str| LocalSess { name: "alfa".into(), cli: cli.into(), cwd: "/w".into(), sid: None, pid: 1 };
+    // `resume_id` "rid" dese de sürecin kendi konuşması bilinmiyorsa (kayıt yok ya da boşta değil) yol yok, iş var sayılır
+    assert!(jsonl_of(&d, &s("claude")).is_none());
+    assert!(background_active(&d, &s("claude")));
+    d.own_sid = Some("own".into());
     assert!(jsonl_of(&d, &s("claude")).is_some());
+    assert!(!background_active(&d, &s("claude")));
     assert!(jsonl_of(&d, &s("codex")).is_none());
+}
+
+/// py `_start_refusal`: elle açılmış oturum > model/API kapısı > geri çekilme.
+#[test]
+fn start_refusal_gates_in_order() {
+    let fails = Mutex::new(cops_steward_core::launch::StartFails::new());
+    let mut d = base();
+    assert_eq!(start_refusal(&d, "alfa", false, &fails), None);
+    fails.lock().unwrap().note("alfa", false, d.now - 100.0);
+    let r = start_refusal(&d, "alfa", false, &fails).unwrap();
+    assert_eq!(r, json!({"ok": false, "error": "start backoff: retry in 500s", "code": "start_backoff", "retry_in": 500}));
+    let rec = |service: &str| {
+        let v = json!({"cli": "ucli", "model": "claude-x", "cli_opts": {"service": service}});
+        v.as_object().cloned()
+    };
+    d.last = rec("evren");
+    assert_eq!(start_refusal(&d, "alfa", false, &fails).unwrap()["code"], "model_endpoint_mismatch");
+    d.last = rec("claude");
+    d.until = json!("9999-01-01");
+    assert_eq!(start_refusal(&d, "alfa", false, &fails).unwrap()["code"], "anthropic_api_blocked");
+    d.manual = vec!["alfa_x".into()];
+    let r = start_refusal(&d, "alfa", false, &fails).unwrap();
+    assert_eq!((&r["code"], &r["sessions"]), (&json!("manual_session_running"), &json!(["alfa_x"])));
+    assert_eq!(r["error"], "'alfa': the owner's own session is running (alfa_x); steward does not touch it");
+    // TAM ad (respawn): elle açılmış oturum denetimi yok
+    assert_eq!(start_refusal(&d, "alfa", true, &fails).unwrap()["code"], "anthropic_api_blocked");
+    assert_eq!(*d.logs.lock().unwrap(), ["api_blocked", "api_blocked", "manual_hold", "api_blocked"]);
 }
 
 #[test]

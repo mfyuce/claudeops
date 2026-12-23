@@ -30,6 +30,8 @@ parity!("World.name_class", world_name_class, |c| me(c).name_class(&c.str("name"
 parity!("World.session_class", world_session_class, |c| me(c).session_class(&c.str("name"), bp(c).as_deref()));
 parity!("World.owned_key", world_owned_key, |c| me(c).owned_key(&c.str("name"), bp(c).as_deref()));
 parity!("World.is_manual", world_is_manual, |c| me(c).is_manual(&c.str("name"), bp(c).as_deref()));
+parity!("World.registered_project", world_registered_project, |c| me(c)
+    .registered_project(&c.str("name"), bp(c).as_deref()));
 parity!("World.project_key", world_project_key, |c| me(c).project_key(&c.str("name")));
 
 parity!("world_for", world_for_vectors, |c| {

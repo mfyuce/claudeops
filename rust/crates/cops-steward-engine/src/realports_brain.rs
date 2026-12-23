@@ -369,8 +369,8 @@ impl BrainLocks {
 }
 
 /// SÜREÇ GENELİ kimlik kilidi defteri: motor tick'i ([`with_tick_lock`]) ve uçların `BrainControl`ü (`realports_brainwire`) AYNI defteri
-/// kullanır (Python `_ctx(sid).lock`; orada `RLock`, burada `Mutex`: tick'in İÇİNDEN `BrainControl::start/control` ÇAĞRILMAZ, tick'teki beyin
-/// eylemleri `RealBrainPorts`ı doğrudan kullanır, yoksa kilitlenir).
+/// kullanır (Python `_ctx(sid).lock`; orada `RLock`, burada `Mutex`: tick'in İÇİNDEN `BrainControl::start/start_plain/control` ÇAĞRILMAZ,
+/// yoksa motor kendini kilitler; tick'teki beyin eylemleri kilit almayan [`BrainControl::start_in_tick`]i kullanır).
 pub fn process_brain_locks() -> Arc<BrainLocks> {
     static G: std::sync::OnceLock<Arc<BrainLocks>> = std::sync::OnceLock::new();
     G.get_or_init(Default::default).clone()
@@ -415,14 +415,34 @@ impl BrainControl {
         let cfg = (self.cfg_of)(sid)?;
         let lock = (self.lock_of)(sid);
         let _g = lock.lock().unwrap_or_else(|e| e.into_inner());
+        self.run(sid, &cfg, f)
+    }
+
+    /// Gövde, kilitsiz (kilidi çağıran tutar).
+    fn run<T>(
+        &self,
+        sid: &str,
+        cfg: &BrainCfg,
+        f: impl FnOnce(&BrainCfg, &mut dyn BrainPorts) -> Option<T>,
+    ) -> Option<T> {
         let mut f = Some(f);
         let mut out = None;
         (self.with_ports)(sid, &mut |p| {
             if let Some(f) = f.take() {
-                out = f(&cfg, p);
+                out = f(cfg, p);
             }
         });
         out
+    }
+
+    /// `brain_start(cfg, fresh)`, tick'in İÇİNDEN: kimliğin kilidini çağıran ([`with_tick_lock`]) zaten tutar, burada yeniden
+    /// alınmaz (Python `RLock`).
+    pub fn start_in_tick(&self, sid: &str, fresh: bool) -> Option<cops_state::Json> {
+        let cfg = (self.cfg_of)(sid)?;
+        self.run(sid, &cfg, |cfg, p| {
+            let v = brainlife::brain_start(cfg, p, fresh, false).ok()?;
+            cops_state::Json::parse(&cops_steward_core::pyc::json_dumps(&v)).ok()
+        })
     }
 
     /// `http_brain` (`brainlife::brain_control`).
@@ -751,6 +771,29 @@ mod tests {
         assert!(seen4.lock().unwrap().is_empty());
         drop(held);
         assert!(t.join().unwrap().is_some());
+    }
+
+    #[test]
+    fn start_in_tick_does_not_take_the_held_sid_lock() {
+        let sid = "start_in_tick_test";
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let (c, seen) = control(false, true, process_brain_locks());
+            let v = with_tick_lock(sid, || {
+                (c.start_in_tick(sid, false), c.start_in_tick(sid, true))
+            });
+            let _ = tx.send((v, seen.lock().unwrap().len()));
+        });
+        let ((plain, fresh), n) = rx
+            .recv_timeout(Duration::from_secs(10))
+            .expect("tick içinden beyin açma kilitlendi");
+        for v in [plain, fresh] {
+            assert_eq!(
+                v.unwrap().get("started"),
+                Some(&cops_state::Json::Bool(true))
+            );
+        }
+        assert!(n >= 8);
     }
 
     #[test]

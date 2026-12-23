@@ -78,6 +78,11 @@ pub fn atomic_write_json(path: &Path, obj: &Json, mode: Option<u32>) -> io::Resu
 
 /// `atomic_json.atomic_write_text`: `atomic_write_json`un düz metin karşılığı (`mode=None` iken var olan izin korunur).
 pub fn atomic_write_text(path: &Path, text: &str, mode: Option<u32>) -> io::Result<()> {
+    atomic_write_bytes(path, text.as_bytes(), mode)
+}
+
+/// [`atomic_write_text`]in bayt hali (Python `errors="surrogateescape"`: UTF-8 olmayan baytlar aynen geri yazılır).
+pub fn atomic_write_bytes(path: &Path, body: &[u8], mode: Option<u32>) -> io::Result<()> {
     crate::paths::guard_write(path); // dosya sistemine dokunmadan önce (üst dizin yaratılmadan)
     fs::create_dir_all(parent_of(path))?;
     let mode = mode.or_else(|| {
@@ -89,7 +94,7 @@ pub fn atomic_write_text(path: &Path, text: &str, mode: Option<u32>) -> io::Resu
     let n = COUNTER.fetch_add(1, Ordering::Relaxed);
     let tmp = with_suffix(path, &format!(".{}-rs{n}.tmp", std::process::id()));
     let _ = fs::remove_file(&tmp);
-    write_replace(&tmp, path, text.as_bytes(), mode)
+    write_replace(&tmp, path, body, mode)
 }
 
 /// `dir` içinde `prefix<eşsiz>suffix` adlı YENİ dosya (`O_EXCL|O_NOFOLLOW`, 0600; Python `tempfile.mkstemp`).

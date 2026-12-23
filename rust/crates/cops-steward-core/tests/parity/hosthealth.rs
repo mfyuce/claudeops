@@ -87,7 +87,7 @@ fn rt_view(rt: &RemoteTick) -> (Value, Value) {
     (Value::Object(m), json!(rt.fresh))
 }
 
-/// py: web_steward.REMOTE_STALE_SECONDS, web_steward.REMOTE_READ_BUDGET_SECONDS, web_steward.MAX_REMOTE_CARDS_PER_TICK, web_steward.REMOTE_CARD_BUDGET_SECONDS, web_steward.READY_REMOTE_TIMEOUT_SECONDS, web_steward.REMOTE_DESTRUCTIVE_KINDS, web_steward.MAX_DESTRUCTIVE_PER_HOST, web_steward.REMOTE_STOP_TIMEOUT_SECONDS, web_steward.REMOTE_INPUT_TIMEOUT_SECONDS, web_steward.REMOTE_HANDOVER_TIMEOUT_SECONDS, web_steward.REMOTE_START_TIMEOUT_SECONDS, web_steward.REMOTE_READY_UNKNOWN_POLLS, web_steward.REMOTE_READY_POLL_SECONDS, web_steward.REMOTE_BORN_TOLERANCE_SECONDS, web_steward.REMOTE_BACKOFF_TICKS, web_steward.REMOTE_BACKOFF_SECONDS, web_steward.REMOTE_DENIED_DEDUP_SECONDS, web_steward.REMOTE_PROBES_PER_TICK, web_steward.DISK_WARN_PCT
+/// py: web_steward.REMOTE_STALE_SECONDS, web_steward.REMOTE_READ_BUDGET_SECONDS, web_steward.MAX_REMOTE_CARDS_PER_TICK, web_steward.REMOTE_CARD_BUDGET_SECONDS, web_steward.READY_REMOTE_TIMEOUT_SECONDS, web_steward.REMOTE_DESTRUCTIVE_KINDS, web_steward.MAX_DESTRUCTIVE_PER_HOST, web_steward.REMOTE_STOP_TIMEOUT_SECONDS, web_steward.REMOTE_INPUT_TIMEOUT_SECONDS, web_steward.REMOTE_HANDOVER_TIMEOUT_SECONDS, web_steward.REMOTE_START_TIMEOUT_SECONDS, web_steward.REMOTE_READY_UNKNOWN_POLLS, web_steward.REMOTE_READY_POLL_SECONDS, web_steward.REMOTE_BORN_TOLERANCE_SECONDS, web_steward.REMOTE_BACKOFF_TICKS, web_steward.REMOTE_BACKOFF_SECONDS, web_steward.REMOTE_DENIED_DEDUP_SECONDS, web_steward.REMOTE_PROBES_PER_TICK, web_steward.DISK_WARN_PCT, web_steward.DISK_REARM_PCT
 #[test]
 fn hosthealth_constants_match_python() {
     run_c8a("web_steward.hosthealth_consts", |_| {
@@ -100,7 +100,7 @@ fn hosthealth_constants_match_python() {
                "REMOTE_READY_POLL_SECONDS": REMOTE_READY_POLL_SECONDS, "REMOTE_BORN_TOLERANCE_SECONDS": REMOTE_BORN_TOLERANCE_SECONDS,
                "REMOTE_BACKOFF_TICKS": REMOTE_BACKOFF_TICKS, "REMOTE_BACKOFF_SECONDS": REMOTE_BACKOFF_SECONDS,
                "REMOTE_DENIED_DEDUP_SECONDS": REMOTE_DENIED_DEDUP_SECONDS, "REMOTE_PROBES_PER_TICK": REMOTE_PROBES_PER_TICK,
-               "DISK_WARN_PCT": DISK_WARN_PCT})
+               "DISK_WARN_PCT": DISK_WARN_PCT, "DISK_REARM_PCT": DISK_REARM_PCT})
     });
 }
 
@@ -128,7 +128,10 @@ fn host_health_vectors() {
                 "backing_off" => json!(h.backing_off(op[1].as_str().unwrap_or(""), op[2].as_f64().unwrap_or(f64::NAN))),
                 "clear" => json!(h.clear_backoff(op[1].as_str().unwrap_or(""))),
                 _ => {
-                    let changes = h.tick_done(&set_of(&op[1]), &set_of(&op[2]), op[3].as_f64().unwrap_or(f64::NAN));
+                    let changes = {
+                        let read_ok = op.get(4).map(set_of).unwrap_or_default();
+                        h.tick_done(&set_of(&op[1]), &set_of(&op[2]), &read_ok, op[3].as_f64().unwrap_or(f64::NAN))
+                    };
                     Value::Array(changes.iter().map(|ch| Value::Object(ch.event_fields())).collect())
                 }
             };
@@ -282,7 +285,6 @@ fn disk_watch_vectors() {
         for op in &ops {
             let (rd, warn) = dw.decide(
                 op["used"].as_i64().unwrap_or(0),
-                op["total"].as_i64().unwrap_or(0),
                 op["free"].as_i64().unwrap_or(0),
                 op["day"].as_str().unwrap_or(""),
                 threshold.unwrap_or(DISK_WARN_PCT),
@@ -326,7 +328,7 @@ fn disk_notify_vectors() {
 #[test]
 fn disk_top_dirs_vectors() {
     run_c8a("web_steward.disk_top_dirs", |c| {
-        let roots = disk_roots("/home/x");
+        let roots = disk_roots("/home/x", 1000);
         let stdouts: Vec<Value> = c.arg("stdouts");
         let outputs: Vec<(String, Option<String>)> = roots
             .iter()

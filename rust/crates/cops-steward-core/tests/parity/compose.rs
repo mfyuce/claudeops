@@ -55,11 +55,12 @@ fn run(c: &Case) -> ComposeOut {
     let send_fail: Doc = c.arg("send_fail");
     let (work, real, tbd) = (lookup(c, "open_work"), lookup(c, "open_work_real"), lookup(c, "open_tbd"));
     let (claims, sha, gated) = (lookup(c, "claim_check"), lookup(c, "todo_sha"), lookup(c, "open_work_gated"));
-    let (owner, oldest) = (lookup(c, "owner_todo"), lookup(c, "oldest_open"));
+    let (owner, oldest, close) = (lookup(c, "owner_todo"), lookup(c, "oldest_open"), lookup(c, "open_work_close"));
     let open_work = |p: &str| work(p).as_i64();
     let open_work_real = |p: &str| real(p).as_i64();
     let open_tbd = |p: &str| tbd(p).as_i64();
     let open_work_gated = |p: &str| gated(p).as_i64();
+    let open_work_close = |p: &str| close(p).as_i64();
     let owner_todo = |p: &str| owner(p).as_i64();
     let claim_check = |p: &str| serde_json::from_value::<Vec<String>>(claims(p)).unwrap_or_default();
     let todo_sha = |p: &str| text_of(sha(p));
@@ -101,6 +102,7 @@ fn run(c: &Case) -> ComposeOut {
             todo_sha: &todo_sha,
             ready_check: &ready_check,
             open_work_gated: &open_work_gated,
+            open_work_close: &open_work_close,
             owner_todo: &owner_todo,
             oldest_open: &oldest_open,
         },

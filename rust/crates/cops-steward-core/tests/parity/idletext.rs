@@ -25,6 +25,7 @@ parity!("ucli_idle_threshold", ucli_idle_threshold_vectors, |c| ucli_idle_thresh
     &text(c, "cache_ttl")
 ));
 parity!("is_negative_answer", is_negative_answer_vectors, |c| is_negative_answer(&text(c, "text")));
+parity!("_bare_answer", p_bare_answer, |c| bare_answer(&text(c, "text")).to_string());
 parity!("is_open_answer", is_open_answer_vectors, |c| is_open_answer(&text(c, "text")));
 parity!("_held_instruction_item", p_held_instruction_item, |c| held_instruction_item(&c.arg::<Question>("q")));
 parity!("expired_handover_note", expired_handover_note_vectors, |c| expired_handover_note(
@@ -80,4 +81,6 @@ fn on_behalf_hold_is_negative_and_not_an_action() {
 fn on_behalf_open_and_instruction_unchanged() {
     assert!(is_open_answer(&format!("{ON_BEHALF}Aç")));
     assert!(answer_has_action(&format!("{ON_BEHALF}yuhem adımını atla, açılınca yap")));
+    let brain = cops_steward_core::consts_gen::BRAIN_ASK_PREFIX;
+    assert!(!answer_has_action(&format!("{brain}evet")));
 }

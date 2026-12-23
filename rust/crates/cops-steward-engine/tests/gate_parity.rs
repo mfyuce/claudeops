@@ -1,6 +1,6 @@
 //! C8d dilim 26: `gate::{target, remote_denied, locate}` Python `_target` / `_remote_denied` / `_locate` ile aynı karar, sonuç ve
 //! (saatte bir tekrarsız) `target_denied` olaylarını üretir (`parity/gate_golden.py`; host kaydı/tazelik anlık görüntüsü sahte).
-use cops_steward_engine::gate::{locate, target, GateEnv};
+use cops_steward_engine::gate::{locate, target_live, GateEnv};
 use cops_steward_engine::reader::Reader;
 use cops_steward_engine::storewrite::StoreWriter;
 use serde_json::Value;
@@ -37,7 +37,10 @@ fn gates_match_python() {
         cfg.brain_name = "degnekci".into();
         let projects = reader.projects("default").unwrap();
         let index = reader.ownership_index(&settings).unwrap();
-        let world = reader.world(sid, &cfg, &index, &reader.state("default").unwrap(), None);
+        let mut world = reader.world(sid, &cfg, &index, &reader.state("default").unwrap(), None);
+        for (k, v) in c["owned"].as_object().unwrap() {
+            world.owned.insert(k.clone(), v.as_str().unwrap().into());
+        }
         let inst: HashMap<String, String> = c["inst"]
             .as_object()
             .unwrap()
@@ -59,12 +62,19 @@ fn gates_match_python() {
             now,
         };
         let tname = c["tname"].as_str().unwrap();
-        let denied = target(
+        let running = set(&c["running"]);
+        let denied = target_live(
             &env,
             tname,
             c["actor"].as_str().unwrap(),
             c["kind"].as_str().unwrap(),
             c["host"].as_str(),
+            c["owned_now"].as_object().map(|m| {
+                m.iter()
+                    .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string()))
+                    .collect()
+            }),
+            &mut |n| running.contains(n),
         );
         assert_eq!(
             denied

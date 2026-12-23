@@ -59,7 +59,7 @@ out = {"bundled": BUNDLED, "workspace": [], "close": [], "verify": [], "mcp": []
 # ── ensure_workspace ──────────────────────────────────────────────────────────
 LONG = ("kararçğ_" * 3000).encode()
 DECS = {"yok": None, "bos": b"", "bosluk": b"  \n\t ", "kisa": "- A kararı\n- B ş\n".encode(), "crlf": b"- a\r\n- b\r- c\n",
-        "uzun": LONG, "bozuk_utf8": b"- x \xff\xfe y\n", "dizin": "DIR"}
+        "uzun": LONG, "uzun_satirli": "".join(f"- karar {i} çğ\r\n" for i in range(560)).encode(), "bozuk_utf8": b"- x \xff\xfe y\n", "dizin": "DIR"}
 ws_cases = []
 for dn, dbody in DECS.items():
     for sid, lang, role, label, shared, own, remote, pre in [
@@ -99,7 +99,7 @@ for dn, dbody in DECS.items():
         except Exception as e:  # noqa: BLE001
             path, err = None, type(e).__name__
         rewritten = os.path.getmtime(cm) != 1000 if (pre and os.path.exists(cm)) else None
-        after = open(cm, encoding="utf-8", newline="").read() if os.path.isfile(cm) else None
+        after = open(cm, encoding="utf-8", newline="").read().replace(DEC, "<DEC>") if os.path.isfile(cm) else None
         out["workspace"].append({"name": f"{dn}/{sid}/{lang}/{role}/{pre}", "dec": None if dbody in (None, "DIR") else list(dbody),
                                  "dec_dir": dbody == "DIR", "sid": sid, "lang": lang, "role": role, "label": label,
                                  "shared": shared, "own": own, "remote": remote, "pre": pre,

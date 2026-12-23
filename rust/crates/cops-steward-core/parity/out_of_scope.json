@@ -64,5 +64,20 @@
   "_NO_LOG_DAYS",
   "LOCK_TIMEOUT",
   "_LOCK_POLL"
+ ],
+ "kimlik silme / proje devri: `cops-ep-steward/src/post.rs::retire_identity_dir`, `src/post/transfer.rs::split_project_state` (parite `tests/{setting_post,identity_transfer}.rs`)": [
+  "_retire_identity_dir",
+  "_identity_docs",
+  "_split_project_state"
+ ],
+ "iç yardımcı: `inserts::line_has_answer`; `tbd_insert_answer`/`todo_insert_answer` el vakalarıyla sınanır (`parity/hand_cases.py` 22 Ara Parça 3)": [
+  "_line_has_answer"
+ ],
+ "iç yardımcı: `markers::first_mark`; `scan_markers` el vakalarıyla sınanır (`parity/hand_cases.py` 22 Ara Parça 4)": [
+  "_first_mark"
+ ],
+ "beyin adı denetimi: `cops-state/src/steward_settings.rs::{brain_name_valid, brain_name_error}` (birim testi aynı dosyada; açma/kapama/yeniden açma reddi `cops-steward-engine/tests/brain_name_invalid.rs`)": [
+  "brain_name_valid",
+  "brain_name_error"
  ]
 }

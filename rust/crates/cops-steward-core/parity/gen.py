@@ -89,6 +89,7 @@ def consts():
     # steward.py'nin başka modülden okuduğu sabitler
     L.append(f"pub const REVIEW_WHERE_VALUES: &[&str] = &[{', '.join(map(rs, review_remote.WHERE_VALUES))}];")
     L.append(f"pub const REVIEW_ASK_SOURCE: &str = {rs(review_remote.ASK_SOURCE)};")
+    L.append(f"pub const REVIEW_ASK_MARKS: &[&str] = &[{', '.join(map(rs, review_remote.ASK_MARKS))}];")
     return "\n".join(L) + "\n"
 
 

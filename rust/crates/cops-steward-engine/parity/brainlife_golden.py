@@ -133,7 +133,7 @@ def f_close(cfg):
 
 def f_act(name, *a, **kw):
     r = dict(nxt("stop", {"ok": True}))
-    TR.append(["act_stop", name, a[0] if a else None, kw.get("lang"), r])
+    TR.append(["act_stop", name, a[0] if a else None, kw.get("lang"), kw.get("exact") is True, r])
     return r
 
 
@@ -257,12 +257,13 @@ A(run("mcp_retry_param", "start", running=R(False), verify=R(False), waiting=R("
 # ── stop ──
 A(run("stop_notrunning", "stop", running=R(False)))
 for note in (True, False):
-    for st in ({"ok": True}, {"ok": False, "error": "x"}, {}, {"ok": 0}, {"ok": True, "extra": [1]}):
+    for st in ({"ok": True}, {"ok": False, "error": "x"}, {}, {"ok": 0}, {"ok": True, "extra": [1]}, {"ok": False, "error": "no_exact_match"}):
         A(run(f"stop:{note}:{json.dumps(st)}", "stop", running=R(True), note=R(note), stop=R(st)))
 # ── restart ──
 A(run("restart_notrunning_stopfail", "restart", running=R(False), stop=R({"ok": False, "error": "e"})))
 A(run("restart_waiting", "restart", running=R(True), waiting=R("trust dialog")))
 A(run("restart_stop_fail", "restart", running=R(True), waiting=R(""), stop=R({"ok": False, "error": "kill failed"})))
+A(run("restart_already_closed", "restart", running=R(True, False), waiting=R(""), stop=R({"ok": False, "error": "no_exact_match"})))
 A(run("restart_ok", "restart", running=R(True, False), waiting=R(""), stop=R({"ok": True}), verify=R(True)))
 A(run("restart_ok_start_running", "restart", running=R(True, True), waiting=R(""), stop=R({"ok": True})))
 A(run("restart_ok_ucli", "restart", {"brain_cli": "ucli"}, running=R(True, False), waiting=R(""), stop=R({"ok": True}), ucli=[{"service": "claude"}, "m", ""]))

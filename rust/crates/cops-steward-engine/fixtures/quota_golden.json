@@ -22,6 +22,7 @@
    "tick": true,
    "restart": false,
    "en": null,
+   "human_off": [],
    "views": {},
    "idle": [
     4,
@@ -36,6 +37,7 @@
    "closed": [],
    "closed_at": 0.0,
    "idle_alarm_at": 0.0,
+   "blocking": false,
    "files": {}
   },
   {
@@ -57,6 +59,7 @@
    "tick": false,
    "restart": false,
    "en": null,
+   "human_off": [],
    "views": {},
    "idle": [
     4,
@@ -71,6 +74,7 @@
    "closed": [],
    "closed_at": 0.0,
    "idle_alarm_at": 0.0,
+   "blocking": false,
    "files": {}
   },
   {
@@ -87,6 +91,7 @@
    "tick": false,
    "restart": false,
    "en": null,
+   "human_off": [],
    "views": {},
    "idle": [
     4,
@@ -101,6 +106,7 @@
    "closed": [],
    "closed_at": 0.0,
    "idle_alarm_at": 0.0,
+   "blocking": false,
    "files": {}
   },
   {
@@ -122,6 +128,7 @@
    "tick": false,
    "restart": false,
    "en": null,
+   "human_off": [],
    "views": {
     "default": [
      {
@@ -215,6 +222,7 @@
    ],
    "closed_at": 1700000030.0,
    "idle_alarm_at": 0.0,
+   "blocking": true,
    "files": {}
   },
   {
@@ -236,6 +244,7 @@
    "tick": false,
    "restart": false,
    "en": null,
+   "human_off": [],
    "views": {},
    "idle": [
     4,
@@ -253,6 +262,7 @@
    ],
    "closed_at": 1700000030.0,
    "idle_alarm_at": 0.0,
+   "blocking": true,
    "files": {}
   },
   {
@@ -274,6 +284,7 @@
    "tick": false,
    "restart": false,
    "en": null,
+   "human_off": [],
    "views": {
     "default": [
      {
@@ -431,6 +442,7 @@
    ],
    "closed_at": 1700000030.0,
    "idle_alarm_at": 0.0,
+   "blocking": true,
    "files": {}
   },
   {
@@ -452,6 +464,7 @@
    "tick": false,
    "restart": false,
    "en": null,
+   "human_off": [],
    "views": {},
    "idle": [
     4,
@@ -469,6 +482,7 @@
    ],
    "closed_at": 1700000030.0,
    "idle_alarm_at": 0.0,
+   "blocking": false,
    "files": {}
   },
   {
@@ -490,6 +504,7 @@
    "tick": false,
    "restart": false,
    "en": null,
+   "human_off": [],
    "views": {},
    "idle": [
     4,
@@ -507,6 +522,7 @@
    ],
    "closed_at": 1700000030.0,
    "idle_alarm_at": 0.0,
+   "blocking": false,
    "files": {}
   },
   {
@@ -531,6 +547,7 @@
     "default": false,
     "b": false
    },
+   "human_off": [],
    "views": {},
    "idle": [
     4,
@@ -572,6 +589,7 @@
    "closed": [],
    "closed_at": 0.0,
    "idle_alarm_at": 0.0,
+   "blocking": false,
    "files": {}
   },
   {
@@ -593,6 +611,7 @@
    "tick": false,
    "restart": false,
    "en": null,
+   "human_off": [],
    "views": {},
    "idle": [
     4,
@@ -612,6 +631,7 @@
    "closed": [],
    "closed_at": 0.0,
    "idle_alarm_at": 1700005000.0,
+   "blocking": false,
    "files": {}
   },
   {
@@ -633,6 +653,7 @@
    "tick": false,
    "restart": false,
    "en": null,
+   "human_off": [],
    "views": {},
    "idle": [
     4,
@@ -647,6 +668,7 @@
    "closed": [],
    "closed_at": 0.0,
    "idle_alarm_at": 1700005000.0,
+   "blocking": false,
    "files": {}
   },
   {
@@ -668,6 +690,7 @@
    "tick": false,
    "restart": false,
    "en": null,
+   "human_off": [],
    "views": {},
    "idle": [
     4,
@@ -687,6 +710,7 @@
    "closed": [],
    "closed_at": 0.0,
    "idle_alarm_at": 1700027000.0,
+   "blocking": false,
    "files": {}
   },
   {
@@ -708,6 +732,7 @@
    "tick": true,
    "restart": true,
    "en": null,
+   "human_off": [],
    "views": {},
    "idle": [
     4,
@@ -738,6 +763,559 @@
    ],
    "closed_at": 1700030000.0,
    "idle_alarm_at": 0.0,
+   "blocking": true,
+   "files": {}
+  },
+  {
+   "name": "human_off_setup_ok",
+   "now": 1700100000.0,
+   "usage": {
+    "week_pct": 40.0,
+    "fable_pct": null,
+    "session_pct": null,
+    "reset_ts": null
+   },
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": false,
+   "restart": false,
+   "en": {
+    "default": true,
+    "b": true
+   },
+   "human_off": [],
+   "views": {},
+   "idle": [
+    4,
+    1,
+    0
+   ],
+   "calls": [],
+   "quota": "{\n  \"at\": 1700030000.0,\n  \"usage\": {\n    \"week_pct\": 40.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"ok\",\n    \"cap\": null,\n    \"reason\": \"\"\n  },\n  \"stopped\": false,\n  \"closed\": [\n    \"default\",\n    \"b\"\n  ],\n  \"closed_at\": 1700030000.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"b\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T05:43:20\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n",
+   "level": 0,
+   "ok_polls": 1,
+   "closed": [
+    "default",
+    "b"
+   ],
+   "closed_at": 1700030000.0,
+   "idle_alarm_at": 0.0,
+   "blocking": false,
+   "files": {}
+  },
+  {
+   "name": "human_off_quota_closes_again",
+   "now": 1700100010.0,
+   "usage": {
+    "week_pct": 94.0,
+    "fable_pct": null,
+    "session_pct": null,
+    "reset_ts": null
+   },
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": false,
+   "restart": false,
+   "en": null,
+   "human_off": [
+    "default"
+   ],
+   "views": {},
+   "idle": [
+    4,
+    1,
+    0
+   ],
+   "calls": [
+    [
+     "shutdown_start",
+     "default"
+    ],
+    [
+     "shutdown_start",
+     "b"
+    ],
+    [
+     "notify",
+     "Kota bekçisi: devirli kapatma başladı (kullanılan %94 >= kapatma limiti %93 (devirle kapat)). Açmak için: py/cops steward up"
+    ]
+   ],
+   "quota": "{\n  \"at\": 1700030000.0,\n  \"usage\": {\n    \"week_pct\": 94.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"shutdown\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"default\",\n    \"b\"\n  ],\n  \"closed_at\": 1700030000.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"b\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T05:43:20\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n",
+   "level": 1,
+   "ok_polls": 0,
+   "closed": [
+    "default",
+    "b"
+   ],
+   "closed_at": 1700030000.0,
+   "idle_alarm_at": 0.0,
+   "blocking": true,
+   "files": {}
+  },
+  {
+   "name": "human_off_b_after_close",
+   "now": 1700100020.0,
+   "usage": {
+    "week_pct": 40.0,
+    "fable_pct": null,
+    "session_pct": null,
+    "reset_ts": null
+   },
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": false,
+   "restart": false,
+   "en": {
+    "default": false,
+    "b": false
+   },
+   "human_off": [
+    "b"
+   ],
+   "views": {},
+   "idle": [
+    2,
+    1,
+    0
+   ],
+   "calls": [],
+   "quota": "{\n  \"at\": 1700030000.0,\n  \"usage\": {\n    \"week_pct\": 40.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"ok\",\n    \"cap\": null,\n    \"reason\": \"\"\n  },\n  \"stopped\": false,\n  \"closed\": [\n    \"default\",\n    \"b\"\n  ],\n  \"closed_at\": 1700030000.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"b\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T05:43:20\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n",
+   "level": 0,
+   "ok_polls": 1,
+   "closed": [
+    "default",
+    "b"
+   ],
+   "closed_at": 1700030000.0,
+   "idle_alarm_at": 0.0,
+   "blocking": false,
+   "files": {}
+  },
+  {
+   "name": "human_off_b_stays_closed",
+   "now": 1700101910.0,
+   "usage": {
+    "week_pct": 40.0,
+    "fable_pct": null,
+    "session_pct": null,
+    "reset_ts": null
+   },
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": false,
+   "restart": false,
+   "en": null,
+   "human_off": [],
+   "views": {},
+   "idle": [
+    3,
+    1,
+    0
+   ],
+   "calls": [
+    [
+     "save_settings",
+     {
+      "steward": {
+       "enabled": "on"
+      }
+     }
+    ],
+    [
+     "notify",
+     "Kota bekçisi: kullanım düştü (%40.0), kapatılan değnekçiler yeniden açıldı: default"
+    ]
+   ],
+   "quota": "{\n  \"at\": 1700030000.0,\n  \"usage\": {\n    \"week_pct\": 40.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"ok\",\n    \"cap\": null,\n    \"reason\": \"\"\n  },\n  \"stopped\": false,\n  \"closed\": [],\n  \"closed_at\": 0.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"b\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T05:43:20\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 1198, \"cold\": false}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen_skipped\", \"sid\": \"b\", \"reason\": \"human_off\"}\n",
+   "level": 0,
+   "ok_polls": 2,
+   "closed": [],
+   "closed_at": 0.0,
+   "idle_alarm_at": 0.0,
+   "blocking": false,
+   "files": {}
+  },
+  {
+   "name": "mode_off_forget_setup",
+   "now": 1700103000.0,
+   "usage": {
+    "week_pct": 94.0,
+    "fable_pct": null,
+    "session_pct": null,
+    "reset_ts": null
+   },
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": false,
+   "restart": false,
+   "en": {
+    "default": true,
+    "b": true
+   },
+   "human_off": [],
+   "views": {},
+   "idle": [
+    4,
+    1,
+    0
+   ],
+   "calls": [
+    [
+     "shutdown_start",
+     "default"
+    ],
+    [
+     "shutdown_start",
+     "b"
+    ],
+    [
+     "notify",
+     "Kota bekçisi: devirli kapatma başladı (kullanılan %94 >= kapatma limiti %93 (devirle kapat)). Açmak için: py/cops steward up"
+    ]
+   ],
+   "quota": "{\n  \"at\": 1700030000.0,\n  \"usage\": {\n    \"week_pct\": 94.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"shutdown\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"default\",\n    \"b\"\n  ],\n  \"closed_at\": 1700103000.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"b\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T05:43:20\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 1198, \"cold\": false}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen_skipped\", \"sid\": \"b\", \"reason\": \"human_off\"}\n{\"ts\": \"2023-11-16T02:50:00\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:50:00\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n",
+   "level": 1,
+   "ok_polls": 0,
+   "closed": [
+    "default",
+    "b"
+   ],
+   "closed_at": 1700103000.0,
+   "idle_alarm_at": 0.0,
+   "blocking": true,
+   "files": {}
+  },
+  {
+   "name": "mode_off_forgets_closed_after_restart",
+   "now": 1700103100.0,
+   "usage": null,
+   "cfg": {
+    "mode": "off"
+   },
+   "tick": true,
+   "restart": true,
+   "en": {
+    "default": false,
+    "b": false
+   },
+   "human_off": [],
+   "views": {},
+   "idle": [
+    2,
+    1,
+    0
+   ],
+   "calls": [],
+   "quota": "{\n  \"at\": 0.0,\n  \"usage\": null,\n  \"decision\": null,\n  \"stopped\": false,\n  \"closed\": [],\n  \"closed_at\": 0.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"b\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T05:43:20\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 1198, \"cold\": false}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen_skipped\", \"sid\": \"b\", \"reason\": \"human_off\"}\n{\"ts\": \"2023-11-16T02:50:00\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:50:00\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n",
+   "level": 0,
+   "ok_polls": 0,
+   "closed": [],
+   "closed_at": 0.0,
+   "idle_alarm_at": 0.0,
+   "blocking": false,
+   "files": {}
+  },
+  {
+   "name": "mode_on_again_does_not_reopen",
+   "now": 1700109000.0,
+   "usage": {
+    "week_pct": 40.0,
+    "fable_pct": null,
+    "session_pct": null,
+    "reset_ts": null
+   },
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": false,
+   "restart": true,
+   "en": null,
+   "human_off": [],
+   "views": {},
+   "idle": [
+    2,
+    1,
+    0
+   ],
+   "calls": [],
+   "quota": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 40.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"ok\",\n    \"cap\": null,\n    \"reason\": \"\"\n  },\n  \"stopped\": false,\n  \"closed\": [],\n  \"closed_at\": 0.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"b\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T05:43:20\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 1198, \"cold\": false}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen_skipped\", \"sid\": \"b\", \"reason\": \"human_off\"}\n{\"ts\": \"2023-11-16T02:50:00\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:50:00\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T04:30:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n",
+   "level": 0,
+   "ok_polls": 1,
+   "closed": [],
+   "closed_at": 0.0,
+   "idle_alarm_at": 0.0,
+   "blocking": false,
+   "files": {}
+  },
+  {
+   "name": "mode_on_again_second_poll",
+   "now": 1700109100.0,
+   "usage": {
+    "week_pct": 40.0,
+    "fable_pct": null,
+    "session_pct": null,
+    "reset_ts": null
+   },
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": false,
+   "restart": false,
+   "en": null,
+   "human_off": [],
+   "views": {},
+   "idle": [
+    2,
+    1,
+    0
+   ],
+   "calls": [],
+   "quota": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 40.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"ok\",\n    \"cap\": null,\n    \"reason\": \"\"\n  },\n  \"stopped\": false,\n  \"closed\": [],\n  \"closed_at\": 0.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"b\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T05:43:20\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 1198, \"cold\": false}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen_skipped\", \"sid\": \"b\", \"reason\": \"human_off\"}\n{\"ts\": \"2023-11-16T02:50:00\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:50:00\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T04:30:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n",
+   "level": 0,
+   "ok_polls": 2,
+   "closed": [],
+   "closed_at": 0.0,
+   "idle_alarm_at": 0.0,
+   "blocking": false,
+   "files": {}
+  },
+  {
+   "name": "drain_saved",
+   "now": 1700109200.0,
+   "usage": {
+    "week_pct": 91.0,
+    "fable_pct": null,
+    "session_pct": null,
+    "reset_ts": null
+   },
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": true,
+   "restart": false,
+   "en": null,
+   "human_off": [],
+   "views": {},
+   "idle": [
+    2,
+    1,
+    0
+   ],
+   "calls": [],
+   "quota": "{\n  \"at\": 1700109200.0,\n  \"usage\": {\n    \"week_pct\": 91.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"drain\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %91 >= yeni-iş-yok limiti %90\"\n  },\n  \"stopped\": false,\n  \"closed\": [],\n  \"closed_at\": 0.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"b\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T05:43:20\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 1198, \"cold\": false}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen_skipped\", \"sid\": \"b\", \"reason\": \"human_off\"}\n{\"ts\": \"2023-11-16T02:50:00\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:50:00\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T04:30:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T04:33:20\", \"event\": \"quota_decision\", \"action\": \"drain\", \"used\": 91.0, \"cap\": null, \"reason\": \"kullanılan %91 >= yeni-iş-yok limiti %90\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n",
+   "level": 0,
+   "ok_polls": 0,
+   "closed": [],
+   "closed_at": 0.0,
+   "idle_alarm_at": 0.0,
+   "blocking": true,
+   "files": {}
+  },
+  {
+   "name": "drain_restored_when_unreadable",
+   "now": 1700109300.0,
+   "usage": null,
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": true,
+   "restart": true,
+   "en": null,
+   "human_off": [],
+   "views": {},
+   "idle": [
+    2,
+    1,
+    0
+   ],
+   "calls": [],
+   "quota": "{\n  \"at\": 1700109200.0,\n  \"usage\": {\n    \"week_pct\": 91.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"drain\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %91 >= yeni-iş-yok limiti %90\"\n  },\n  \"stopped\": false,\n  \"closed\": [],\n  \"closed_at\": 0.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"b\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T05:43:20\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 1198, \"cold\": false}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen_skipped\", \"sid\": \"b\", \"reason\": \"human_off\"}\n{\"ts\": \"2023-11-16T02:50:00\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:50:00\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T04:30:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T04:33:20\", \"event\": \"quota_decision\", \"action\": \"drain\", \"used\": 91.0, \"cap\": null, \"reason\": \"kullanılan %91 >= yeni-iş-yok limiti %90\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n",
+   "level": 0,
+   "ok_polls": 0,
+   "closed": [],
+   "closed_at": 0.0,
+   "idle_alarm_at": 0.0,
+   "blocking": true,
+   "files": {}
+  },
+  {
+   "name": "mode_off_drops_fresh_decision",
+   "now": 1700109250.0,
+   "usage": null,
+   "cfg": {
+    "mode": "off"
+   },
+   "tick": true,
+   "restart": true,
+   "en": null,
+   "human_off": [],
+   "views": {},
+   "idle": [
+    2,
+    1,
+    0
+   ],
+   "calls": [],
+   "quota": "{\n  \"at\": 1700109200.0,\n  \"usage\": {\n    \"week_pct\": 91.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"drain\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %91 >= yeni-iş-yok limiti %90\"\n  },\n  \"stopped\": false,\n  \"closed\": [],\n  \"closed_at\": 0.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"b\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T05:43:20\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 1198, \"cold\": false}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen_skipped\", \"sid\": \"b\", \"reason\": \"human_off\"}\n{\"ts\": \"2023-11-16T02:50:00\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:50:00\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T04:30:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T04:33:20\", \"event\": \"quota_decision\", \"action\": \"drain\", \"used\": 91.0, \"cap\": null, \"reason\": \"kullanılan %91 >= yeni-iş-yok limiti %90\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n",
+   "level": 0,
+   "ok_polls": 0,
+   "closed": [],
+   "closed_at": 0.0,
+   "idle_alarm_at": 0.0,
+   "blocking": false,
+   "files": {}
+  },
+  {
+   "name": "drain_saved_again",
+   "now": 1700109260.0,
+   "usage": {
+    "week_pct": 91.0,
+    "fable_pct": null,
+    "session_pct": null,
+    "reset_ts": null
+   },
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": true,
+   "restart": true,
+   "en": null,
+   "human_off": [],
+   "views": {},
+   "idle": [
+    2,
+    1,
+    0
+   ],
+   "calls": [],
+   "quota": "{\n  \"at\": 1700109260.0,\n  \"usage\": {\n    \"week_pct\": 91.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"drain\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %91 >= yeni-iş-yok limiti %90\"\n  },\n  \"stopped\": false,\n  \"closed\": [],\n  \"closed_at\": 0.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"b\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T05:43:20\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 1198, \"cold\": false}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen_skipped\", \"sid\": \"b\", \"reason\": \"human_off\"}\n{\"ts\": \"2023-11-16T02:50:00\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:50:00\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T04:30:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T04:33:20\", \"event\": \"quota_decision\", \"action\": \"drain\", \"used\": 91.0, \"cap\": null, \"reason\": \"kullanılan %91 >= yeni-iş-yok limiti %90\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n",
+   "level": 0,
+   "ok_polls": 0,
+   "closed": [],
+   "closed_at": 0.0,
+   "idle_alarm_at": 0.0,
+   "blocking": true,
+   "files": {}
+  },
+  {
+   "name": "drain_too_old_not_restored",
+   "now": 1700112860.0,
+   "usage": null,
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": true,
+   "restart": true,
+   "en": null,
+   "human_off": [],
+   "views": {},
+   "idle": [
+    2,
+    1,
+    0
+   ],
+   "calls": [],
+   "quota": "{\n  \"at\": 1700109260.0,\n  \"usage\": {\n    \"week_pct\": 91.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"drain\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %91 >= yeni-iş-yok limiti %90\"\n  },\n  \"stopped\": false,\n  \"closed\": [],\n  \"closed_at\": 0.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"b\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T05:43:20\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 1198, \"cold\": false}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen_skipped\", \"sid\": \"b\", \"reason\": \"human_off\"}\n{\"ts\": \"2023-11-16T02:50:00\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:50:00\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T04:30:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T04:33:20\", \"event\": \"quota_decision\", \"action\": \"drain\", \"used\": 91.0, \"cap\": null, \"reason\": \"kullanılan %91 >= yeni-iş-yok limiti %90\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n",
+   "level": 0,
+   "ok_polls": 0,
+   "closed": [],
+   "closed_at": 0.0,
+   "idle_alarm_at": 0.0,
+   "blocking": false,
+   "files": {}
+  },
+  {
+   "name": "drain_old_but_long_poll_restored",
+   "now": 1700112960.0,
+   "usage": null,
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 60
+   },
+   "tick": true,
+   "restart": true,
+   "en": null,
+   "human_off": [],
+   "views": {},
+   "idle": [
+    2,
+    1,
+    0
+   ],
+   "calls": [],
+   "quota": "{\n  \"at\": 1700109260.0,\n  \"usage\": {\n    \"week_pct\": 91.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"drain\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %91 >= yeni-iş-yok limiti %90\"\n  },\n  \"stopped\": false,\n  \"closed\": [],\n  \"closed_at\": 0.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"b\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T05:43:20\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:00:10\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T02:00:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 1198, \"cold\": false}\n{\"ts\": \"2023-11-16T02:31:50\", \"event\": \"quota_reopen_skipped\", \"sid\": \"b\", \"reason\": \"human_off\"}\n{\"ts\": \"2023-11-16T02:50:00\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T02:50:00\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-16T04:30:00\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-16T04:33:20\", \"event\": \"quota_decision\", \"action\": \"drain\", \"used\": 91.0, \"cap\": null, \"reason\": \"kullanılan %91 >= yeni-iş-yok limiti %90\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n",
+   "level": 0,
+   "ok_polls": 0,
+   "closed": [],
+   "closed_at": 0.0,
+   "idle_alarm_at": 0.0,
+   "blocking": true,
    "files": {}
   }
  ]

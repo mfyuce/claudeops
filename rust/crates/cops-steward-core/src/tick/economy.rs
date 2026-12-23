@@ -190,15 +190,22 @@ impl<'a> Tick<'a> {
             let since = if v.owner_input_at > sent { v.owner_input_at } else { sent };
             let expired = (now - since) >= cfg.ho_grace_minutes.saturating_mul(60) as f64;
             // Sahip devir isteğinden sonra konuşmayı sürdürdü: kapatma yerine BİR kez yeni devir notu istenir
+            // Aynı tek tekrar, isteğin ulaştığı bilinmiyorsa da (`ho_unsure`: uzak istek yolda düştü): notsuz kapatılmaz
+            let unsure = self.st.get("ho_unsure").and_then(Value::as_object).is_some_and(|m| m.contains_key(&name));
             let mut reasked = self.st.get("ho_reasked").and_then(Value::as_object).cloned().unwrap_or_default();
             if expired
                 && !ready
                 && v.busy != Some(true)
                 && (self.ho_close.contains_key(&name) || halted.is_empty())
                 && !reasked.contains_key(&name)
-                && v.owner_input_at > sent + HO_OWNER_MARGIN_SECONDS as f64
+                && (unsure || v.owner_input_at > sent + HO_OWNER_MARGIN_SECONDS as f64)
             {
-                self.act("handover", &name, "owner talked after the handover request", &[]);
+                let why = if unsure {
+                    "handover request may not have arrived"
+                } else {
+                    "owner talked after the handover request"
+                };
+                self.act("handover", &name, why, &[]);
                 reasked.insert(name.clone(), Value::from(now));
                 self.st.insert("ho_reasked".into(), Value::Object(reasked));
                 self.ho_pending.insert(name.clone(), Value::from(now));

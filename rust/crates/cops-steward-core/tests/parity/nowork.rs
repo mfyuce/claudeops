@@ -6,7 +6,7 @@ use crate::keepwarm::with_open_work;
 use cops_steward_core::cards::BadValue;
 use cops_steward_core::idle::TextOf;
 use cops_steward_core::nowork::*;
-use cops_steward_core::types::{Config, Project, SessionView};
+use cops_steward_core::types::{Action, Config, Project, SessionView, World};
 use indexmap::IndexMap;
 use serde_json::{json, Map, Value};
 
@@ -59,7 +59,17 @@ fn plan_no_work_reopen_vectors() {
         let table = by_name(c, "todo_sha");
         let sha = |p: &str| table.as_ref().and_then(|t| t(p).as_str().map(str::to_string));
         let todo_sha: Option<TextOf<'_>> = if table.is_some() { Some(&sha) } else { None };
-        let got = plan_no_work_reopen(&projects, &state, &ctx, todo_sha);
+        let (cfg, world): (Option<Config>, Option<World>) = (c.opt("cfg"), c.opt("world"));
+        let views: Vec<SessionView> = c.opt("views").unwrap_or_default();
+        let actions: Vec<Action> = c.opt("actions").unwrap_or_default();
+        let limits = cfg.as_ref().map(|cfg| ReopenLimits {
+            cfg,
+            views: &views,
+            now: c.arg("now"),
+            actions: &actions,
+            world: world.as_ref(),
+        });
+        let got = plan_no_work_reopen(&projects, &state, &ctx, todo_sha, limits.as_ref());
         outcome(c, got, |a| serde_json::to_value(a).expect("eylemler"))
     });
 }
@@ -105,7 +115,7 @@ fn input_state_untouched_and_ctx_defaults_empty() {
             .into_iter()
             .collect();
     let sha = |_: &str| Some("b".to_string());
-    let acts = plan_no_work_reopen(&projects, &state, &ctx, Some(&sha)).expect("reopen");
+    let acts = plan_no_work_reopen(&projects, &state, &ctx, Some(&sha), None).expect("reopen");
     assert_eq!(acts.len(), 1);
     assert_eq!(acts[0].payload["trigger"], "todo_changed");
     assert_eq!(state, before);

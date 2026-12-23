@@ -12,6 +12,7 @@ use indexmap::IndexMap;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 mod directive;
 mod sessact;
@@ -23,6 +24,34 @@ pub const UNBOUND: &[&str] = &[];
 
 const ANSWER_FAIL_ALERT: i64 = 3;
 const PERSIST_NOTIFY_SECONDS: f64 = 1800.0;
+
+/// Tick'ler ARASI iletim hafızası (Python'da modül geneli sözlükler). `RealEffects` her tick'te yeniden kurulduğu için canlı bağ
+/// [`RealEffects::with_process_memory`] ile süreç genelini verir; yoksa yalnız o nesnenin ömrü (R1-03).
+#[derive(Default)]
+pub struct DeliveryMem {
+    /// py `_ANSWER_FAILS`
+    fails: HashMap<String, i64>,
+    /// py `_ANSWER_FAIL_SINCE`
+    fail_since: HashMap<String, f64>,
+    /// py `_SENT_UNMARKED`: gitti ama işareti yazılamadı (kimlik, tür, id)
+    unmarked: HashSet<(String, String, String)>,
+    /// py `_JOB_KINDS_CACHE`
+    kinds: KindsCache,
+    /// py `_JOB_NOTE_SENT`: oturum -> not zamanı (oturum başına BİR kez).
+    note_sent: HashMap<String, f64>,
+}
+
+type SharedMem = Arc<Mutex<DeliveryMem>>;
+
+/// Durum dizini başına süreç geneli [`DeliveryMem`].
+fn process_memory(dir: &Path) -> SharedMem {
+    static M: OnceLock<Mutex<HashMap<PathBuf, SharedMem>>> = OnceLock::new();
+    let mut m = M
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    m.entry(dir.to_path_buf()).or_default().clone()
+}
 
 pub struct RealEffects {
     w: StoreWriter,
@@ -36,18 +65,13 @@ pub struct RealEffects {
     hex: Box<dyn FnMut(usize) -> String>,
     /// `Some` = bildirim bu işlevle (test); `None` = ntfy ([`ntfy::plan`] + [`ntfy::send`]).
     notifier: Option<Notifier>,
-    fails: HashMap<String, i64>,
-    fail_since: HashMap<String, f64>,
-    unmarked: HashSet<(String, String, String)>,
+    mem: SharedMem,
     lang: String,
     /// Proje adı -> yerel klasör (`_cwd_resolver`; uzak/bilinmeyen = "").
     cwd_of: Box<dyn Fn(&str) -> String>,
     /// Sahiplik indeksindeki uzak host eşlemesi (`_ownership_index()["hosts"]`).
     hosts: HashMap<String, String>,
     varaka: Option<Box<dyn Varaka>>,
-    kinds: KindsCache,
-    /// py `_JOB_NOTE_SENT`: oturum -> not zamanı (oturum başına BİR kez).
-    note_sent: HashMap<String, f64>,
     /// `cfg.mode == "act"` (hızlı yol yalnız act kipinde).
     act: bool,
     /// `question_detail` çalıştırıcısı (varsayılan `claude -p` Haiku).
@@ -75,6 +99,35 @@ fn unbound(what: &str) -> Value {
 /// Test bildirim işlevi (metin -> gönderildi mi).
 pub type Notifier = Box<dyn FnMut(&str) -> bool>;
 
+/// Uzak host bağı yokken `_persist_retry_step`in kapısı: host hiç taze değil, yazım `remote_denied` olur ve kuyrukta kalır.
+struct NoRemote;
+
+impl crate::remotesess::RemoteIo for NoRemote {
+    fn rows(&mut self, _host: &str) -> Option<Vec<Map<String, Value>>> {
+        None
+    }
+    fn post_raw(&mut self, _h: &str, _p: &str, _b: &Value, _t: f64) -> (Value, u16) {
+        (json!({"ok": false, "error": "remote io unbound"}), 0)
+    }
+}
+
+/// `_notify(cfg, text)`: test bildirimi varsa o, yoksa ntfy.
+fn notify_via(
+    notifier: &mut Option<Notifier>,
+    dir: &Path,
+    sid: &str,
+    topic: &str,
+    text: &str,
+) -> bool {
+    if let Some(n) = notifier.as_mut() {
+        return n(text);
+    }
+    match ntfy::plan(dir, sid, topic, text, "") {
+        Some(p) => ntfy::send(&p),
+        None => false,
+    }
+}
+
 fn jv(v: &Value) -> Json {
     Json::parse(&v.to_string()).unwrap_or(Json::Null)
 }
@@ -98,15 +151,11 @@ impl RealEffects {
             sleeper: Box::new(|s| std::thread::sleep(std::time::Duration::from_secs_f64(s))),
             hex,
             notifier: None,
-            fails: HashMap::new(),
-            fail_since: HashMap::new(),
-            unmarked: HashSet::new(),
+            mem: SharedMem::default(),
             lang: "tr".into(),
             cwd_of: Box::new(|_| String::new()),
             hosts: HashMap::new(),
             varaka: None,
-            kinds: KindsCache::default(),
-            note_sent: HashMap::new(),
             act: false,
             detail_runner: std::sync::Arc::new(crate::question_detail::claude_runner),
             detail_sync: false,
@@ -117,6 +166,16 @@ impl RealEffects {
             dports: None,
             sess: None,
         }
+    }
+
+    /// İletim hafızası süreç geneli olsun (canlı döngü: nesne her tick'te yeniden kurulur).
+    pub fn with_process_memory(mut self) -> RealEffects {
+        self.mem = process_memory(&self.dir);
+        self
+    }
+
+    fn mem(&self) -> MutexGuard<'_, DeliveryMem> {
+        self.mem.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// Yerel oturum eylemleri bağı.
@@ -223,8 +282,22 @@ impl RealEffects {
     fn gate_call(&mut self, name: &str, kind: &str, host: Option<&str>) -> Option<Option<Value>> {
         let now = (self.clock)();
         let g = self.gate.as_ref()?;
+        // kayıt tick içinde değişebilir (az önce başlatılan oturum): kapı anlık görüntüsündeki `owned` bayat olabilir
+        let owned = self.w.reader().state(&self.sid).ok().map(|st| {
+            st.get("owned")
+                .and_then(Value::as_object)
+                .map(|m| {
+                    m.iter()
+                        .map(|(k, v)| (k.clone(), v.as_str().unwrap_or("").to_string()))
+                        .collect::<IndexMap<String, String>>()
+                })
+                .unwrap_or_default()
+        });
+        let local = &mut self.local;
         let denied = g.with_env(&self.projects, now, |env| {
-            crate::gate::target(env, name, "engine", kind, host)
+            crate::gate::target_live(env, name, "engine", kind, host, owned, &mut |n| {
+                local.as_mut().is_some_and(|l| l.session(n).is_some())
+            })
         });
         let sid = self.sid.clone();
         Some(denied.map(|d| {
@@ -301,12 +374,11 @@ impl RealEffects {
         if cwd.is_empty() || !Path::new(&cwd).is_dir() {
             return "no_folder".into();
         }
-        let real = crate::todofs::doc_path(&cwd, "TOBEDECIDED.md")
-            .unwrap_or_else(|| Path::new(&cwd).join("TOBEDECIDED.md"));
-        let before = match std::fs::read(&real) {
-            Ok(b) => String::from_utf8_lossy(&b).into_owned(),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-            Err(_) => return "failed".into(),
+        let Some(real) = crate::todofs::doc_write_path(&cwd, "TOBEDECIDED.md") else {
+            return "failed".into();
+        };
+        let Ok(before) = crate::todofs::read_doc(&real) else {
+            return "failed".into();
         };
         let now = (self.clock)();
         let date = self.fmt_day(now);
@@ -315,24 +387,18 @@ impl RealEffects {
         ) else {
             return "already".into();
         };
-        if cops_state::fsutil::atomic_write_text(&real, &new, None).is_err() {
+        if crate::todofs::write_doc(&real, &new).is_err() {
             return "failed".into();
         }
-        let git = |args: &[&str]| {
-            std::process::Command::new("git")
-                .arg("-C")
-                .arg(&cwd)
-                .args(args)
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status()
-                .map(|s| s.success())
+        // Python ile aynı süreler (20/30 sn): takılan commit kancası tick'i asmaz
+        let git = |args: &[&str], secs: u64| {
+            crate::persist::run_git(&cwd, args, std::time::Duration::from_secs(secs))
                 .unwrap_or(false)
         };
         let rp = real.to_string_lossy().into_owned();
-        if git(&["add", "--", &rp]) {
+        if git(&["add", "--", &rp], 20) {
             let msg = format!("TOBEDECIDED: sahip cevabı [{}] (değnekçi iletemedi)", q.id);
-            git(&["commit", "-q", "-m", &msg, "--", &rp]);
+            git(&["commit", "-q", "-m", &msg, "--", &rp], 30);
         }
         "written".into()
     }
@@ -349,6 +415,7 @@ impl RealEffects {
             text: q.text.clone(),
             status: q.status.clone(),
             routine: q.routine,
+            extra: q.extra_texts.last().cloned().unwrap_or_default(),
         }
     }
 
@@ -368,7 +435,9 @@ impl RealEffects {
         let mut last = String::new();
         for _ in 0..attempts.max(1) {
             let r = match mark {
-                SentMark::Lesson { hashes } => self.w.lesson_mark_sent(hashes, now),
+                SentMark::Lesson { hashes, lines } => {
+                    self.w.lesson_mark_sent_lines(hashes, lines, now)
+                }
                 SentMark::Job { id, service, stage } => self
                     .w
                     .job_mark_delivered(id, service, stage, now)
@@ -377,13 +446,13 @@ impl RealEffects {
             };
             match r {
                 Ok(()) => {
-                    self.unmarked.remove(&key);
+                    self.mem().unmarked.remove(&key);
                     return true;
                 }
                 Err(e) => last = e,
             }
         }
-        self.unmarked.insert(key);
+        self.mem().unmarked.insert(key);
         self.w.log(
             "delivery_unrecorded",
             vec![
@@ -404,13 +473,13 @@ impl Effects for RealEffects {
         self.w.log(event, f, now);
     }
     fn notify(&mut self, text: &str) -> bool {
-        if let Some(n) = self.notifier.as_mut() {
-            return n(text);
-        }
-        match ntfy::plan(&self.dir, &self.sid, &self.ntfy_topic, text, "") {
-            Some(p) => ntfy::send(&p),
-            None => false,
-        }
+        notify_via(
+            &mut self.notifier,
+            &self.dir,
+            &self.sid,
+            &self.ntfy_topic,
+            text,
+        )
     }
     fn answer_question(&mut self, id: &str, answer: &str, by: &str) -> Option<String> {
         let now = (self.clock)();
@@ -451,9 +520,10 @@ impl Effects for RealEffects {
             .map(|i| i.id)
             .unwrap_or_default()
     }
-    fn set_phase(&mut self, project: &str, phase: &str) {
+    fn set_phase(&mut self, project: &str, phase: &str) -> Result<(), String> {
         let now = (self.clock)();
-        if let Err(e) = self.w.set_phase(project, phase, now) {
+        let res = self.w.set_phase(project, phase, now);
+        if let Err(e) = &res {
             self.w.log(
                 "set_phase_failed",
                 vec![
@@ -463,6 +533,7 @@ impl Effects for RealEffects {
                 now,
             );
         }
+        res
     }
     fn local_tmux_session(&mut self, name: &str) -> bool {
         match self.local.as_mut() {
@@ -519,6 +590,7 @@ impl Effects for RealEffects {
                     text: e,
                     status: "error".into(),
                     routine: req.routine,
+                    extra: String::new(),
                 },
                 "error".into(),
             ),
@@ -571,7 +643,12 @@ impl Effects for RealEffects {
             .collect();
         let now = (self.clock)();
         let port = self.varaka.as_mut()?;
-        let (registered, kinds) = self.kinds.registered(port.as_mut(), now);
+        let (registered, kinds) = self
+            .mem
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .kinds
+            .registered(port.as_mut(), now);
         let kv: Option<Vec<Value>> = kinds
             .as_ref()
             .map(|k| k.iter().cloned().map(Value::from).collect());
@@ -600,7 +677,8 @@ impl Effects for RealEffects {
                 ));
             }
         }
-        if !self.note_sent.contains_key(&name)
+        let already_noted = self.mem().note_sent.contains_key(&name);
+        if !already_noted
             && host.is_empty()
             && self.local_tmux_session(&name)
             && self.dialog_refusal(&name).is_none()
@@ -609,7 +687,7 @@ impl Effects for RealEffects {
             let line = cops_steward_core::idletext::one_line(&note, 1200);
             noted = self.send(&name, &line);
             if noted {
-                self.note_sent.insert(name.clone(), now);
+                self.mem().note_sent.insert(name.clone(), now);
             }
         }
         let head: String = body.chars().take(160).collect();
@@ -657,7 +735,12 @@ impl Effects for RealEffects {
         };
         let now = (self.clock)();
         let port = self.varaka.as_mut()?;
-        let (registered, kinds) = self.kinds.registered(port.as_mut(), now);
+        let (registered, kinds) = self
+            .mem
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .kinds
+            .registered(port.as_mut(), now);
         let kind = req.get("kind").map(py_str).unwrap_or_default();
         let kinds = kinds.unwrap_or_default();
         if !registered || kinds.is_empty() || !kinds.contains(&kind) {
@@ -705,11 +788,24 @@ impl Effects for RealEffects {
             );
             return None;
         }
-        let msg = format!(
-            "{kind} işi varaka'ya GÖNDERİLDİ: #{} ({}); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.",
-            py_str(&get("id")),
-            py_str(&get("state"))
-        );
+        let (id, state) = (py_str(&get("id")), py_str(&get("state")));
+        let msg = if res.get("will_deliver") == Some(&Value::Bool(false)) {
+            // kapanmış eski kayıt döndü: servise istek gitmedi, sonuç da gelmeyecek (P5-01)
+            let made = res
+                .get("job")
+                .and_then(|j| j.get("created_at"))
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let at = cops_steward_core::pyc::localtime(made).format("%Y-%m-%d %H:%M");
+            format!(
+                "{kind} isteği YENİDEN GÖNDERİLMEDİ: aynı istek {at} tarihinde #{id} olarak gönderilmişti ve kapandı ({state}). \
+                 Yeni sonuç GELMEYECEK, bekleme; eski sonuçla ilerle, yeniden koşması şartsa sahibine sor."
+            )
+        } else {
+            format!(
+                "{kind} işi varaka'ya GÖNDERİLDİ: #{id} ({state}); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma."
+            )
+        };
         self.answer_question(&q.id, &msg, "motor");
         self.log_event(
             "job_auto_submit",
@@ -772,17 +868,17 @@ impl Effects for RealEffects {
         if matches!(out.as_str(), "remote" | "no_folder" | "failed") {
             let head: String = q.answer.chars().take(200).collect();
             let text = if self.lang != "en" {
-                let why = if out == "remote" {
-                    "uzak proje"
-                } else {
-                    "proje klasörü bilinmiyor"
+                let why = match out.as_str() {
+                    "remote" => "uzak proje",
+                    "failed" => "dosya yazılamadı",
+                    _ => "proje klasörü bilinmiyor",
                 };
                 format!("[{}] Cevabın {} projesine İLETİLEMEDİ ve hiçbir dosyaya YAZILMADI ({why}): [{}] {head}", self.sid, q.project, q.id)
             } else {
-                let why = if out == "remote" {
-                    "remote project"
-                } else {
-                    "project folder unknown"
+                let why = match out.as_str() {
+                    "remote" => "remote project",
+                    "failed" => "the file could not be written",
+                    _ => "project folder unknown",
                 };
                 format!("[{}] Your answer to {} could NOT be delivered and was NOT written anywhere ({why}): [{}] {head}", self.sid, q.project, q.id)
             };
@@ -848,7 +944,7 @@ impl Effects for RealEffects {
     }
     fn already_sent(&mut self, mark: &SentMark, kind: &str, ident: &str) -> bool {
         let key = (self.sid.clone(), kind.to_string(), ident.to_string());
-        if !self.unmarked.contains(&key) {
+        if !self.mem().unmarked.contains(&key) {
             return false;
         }
         self.mark(mark, kind, ident, 1);
@@ -900,21 +996,23 @@ impl Effects for RealEffects {
     }
     fn answer_fail_note(&mut self, id: &str, res: &Value) -> (i64, bool) {
         let now = (self.clock)();
-        let n = self.fails.get(id).copied().unwrap_or(0) + 1;
-        self.fails.insert(id.to_string(), n);
+        let mut mem = self.mem();
+        let n = mem.fails.get(id).copied().unwrap_or(0) + 1;
+        mem.fails.insert(id.to_string(), n);
         let mut alert = n == ANSWER_FAIL_ALERT;
         if Self::transient(res) {
-            let since = *self.fail_since.entry(id.to_string()).or_insert(now);
+            let since = *mem.fail_since.entry(id.to_string()).or_insert(now);
             alert = now - since >= PERSIST_NOTIFY_SECONDS;
             if alert {
-                self.fail_since.insert(id.to_string(), f64::INFINITY);
+                mem.fail_since.insert(id.to_string(), f64::INFINITY);
             }
         }
         (n, alert)
     }
     fn answer_fail_clear(&mut self, id: &str) {
-        self.fails.remove(id);
-        self.fail_since.remove(id);
+        let mut mem = self.mem();
+        mem.fails.remove(id);
+        mem.fail_since.remove(id);
     }
     fn reopen_state(&mut self, project: &str) {
         let now = (self.clock)();
@@ -925,6 +1023,81 @@ impl Effects for RealEffects {
                     ("project", Json::from(project)),
                     ("error", Json::from(e.as_str())),
                 ],
+                now,
+            );
+        }
+    }
+    fn remote_tick_begin(&mut self, now: f64) {
+        let (Some(io), Some(g)) = (self.remote.as_mut(), self.gate.as_ref()) else {
+            return;
+        };
+        let hosts: std::collections::BTreeSet<String> = g.world.hosts.values().cloned().collect();
+        io.tick_begin(&hosts.into_iter().collect::<Vec<_>>(), now);
+    }
+    fn remote_tick_end(&mut self, now: f64) {
+        let Some(io) = self.remote.as_mut() else {
+            return;
+        };
+        for d in io.tick_end() {
+            let f: Vec<(&str, Json)> = d.iter().map(|(k, v)| (k.as_str(), jv(v))).collect();
+            self.w.log("remote_unreachable", f, now);
+        }
+    }
+    fn persist_retry_step(&mut self) {
+        use crate::persist::{persist_retry_step, GitCli, PersistCtx, PersistPorts};
+        let now = (self.clock)();
+        let Some(g) = self.gate.as_ref() else {
+            return;
+        };
+        let state = self.w.reader().state(&self.sid).unwrap_or_default();
+        if !state
+            .get("persist_retry")
+            .is_some_and(cops_steward_core::pyc::truthy)
+        {
+            return;
+        }
+        let owned = state
+            .get("owned")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        let env = crate::tododoc::DocEnv {
+            world: &g.world,
+            remote_actions: g.cfg.remote_actions,
+            known_hosts: &g.known_hosts,
+            owned: &owned,
+        };
+        let index_host = |p: &str| g.world.host_of(p).to_string();
+        let ctx = PersistCtx {
+            store: &self.w,
+            cfg: &g.cfg,
+            env: &env,
+            cwd_of: &*self.cwd_of,
+            index_host: &index_host,
+            now,
+        };
+        let mut none = NoRemote;
+        let io: &mut dyn crate::remotesess::RemoteIo = match self.remote.as_mut() {
+            Some(r) => r.as_mut(),
+            None => &mut none,
+        };
+        let (notifier, dir, sid, topic) =
+            (&mut self.notifier, &self.dir, &self.sid, &self.ntfy_topic);
+        let mut notify = |t: &str| notify_via(notifier, dir, sid, topic, t);
+        let mut diag = |ev: &str, v: Value| eprintln!("cops-stewardd: {ev}: {v}");
+        let res = persist_retry_step(
+            &ctx,
+            &mut PersistPorts {
+                io,
+                git: &mut GitCli,
+                notify: &mut notify,
+                diag: &mut diag,
+            },
+        );
+        if let Err(e) = res {
+            self.w.log(
+                "persist_retry_failed",
+                vec![("error", Json::from(e.as_str()))],
                 now,
             );
         }

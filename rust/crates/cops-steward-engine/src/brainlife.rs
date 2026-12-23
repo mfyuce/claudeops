@@ -91,7 +91,7 @@ pub trait BrainPorts {
     fn notify(&mut self, text: &str);
     /// `_brain_close_note(cfg)`.
     fn close_note(&mut self) -> bool;
-    /// `_act("stop", name, lang=lang)` (`kill.py` yolu).
+    /// `_act("stop", name, lang=lang, exact=True)` (`kill.py` yolu): yalnız TAM ad; yoksa `error: "no_exact_match"`.
     fn act_stop(&mut self, name: &str) -> Value;
     fn sleep(&mut self, secs: f64);
 }
@@ -226,10 +226,19 @@ pub fn brain_start(
                 m.insert("mcp_retried".into(), Value::Bool(true));
             }
             return Ok(r);
+        } else {
+            p.notify(&format!("[{}] Beyin yeniden açıldı ama cops-steward araçları hâlâ bağlanmadı; elle bakmak gerek.", cfg.sid));
         }
-        p.notify(&format!("[{}] Beyin yeniden açıldı ama cops-steward araçları hâlâ bağlanmadı; elle bakmak gerek.", cfg.sid));
     }
     Ok(json!({"ok": true, "started": true, "name": cfg.brain_name, "kind": kind, "ready": ready}))
+}
+
+/// `_stop_brain_session` sonucu: `no_exact_match` = beyin zaten kapalı (tarama önbelleği onu çalışıyor sanıyordu).
+pub fn brain_stop_result(res: Value) -> Value {
+    if res.get("error").and_then(Value::as_str) == Some("no_exact_match") {
+        return json!({"ok": true, "stopped": false});
+    }
+    res
 }
 
 /// `brain_stop(cfg)`.
@@ -241,7 +250,7 @@ pub fn brain_stop(cfg: &BrainCfg, p: &mut dyn BrainPorts) -> Value {
         return json!({"ok": true, "stopped": false});
     }
     let note = p.close_note();
-    let res = p.act_stop(&cfg.brain_name);
+    let res = brain_stop_result(p.act_stop(&cfg.brain_name));
     p.log_event(
         "brain_stop",
         vec![
@@ -278,7 +287,7 @@ pub fn brain_restart_for_stuck_input(
             );
         }
     }
-    let stop = p.act_stop(&cfg.brain_name);
+    let stop = brain_stop_result(p.act_stop(&cfg.brain_name));
     if !truthy(&stop, "ok") {
         return Ok(stop);
     }

@@ -1,7 +1,7 @@
 //! C8d dilim 12: Python `_tick_once_inner`in ÖN adımlarından, durumu YAZANLAR: `_maintain_owned` (tohumsuz yol), `_sync_tbd_questions`,
 //! `_check_outcomes`. Gölge tick'te çalışmaz; yalnız kilidi tutan + `--apply` açık kimlikte [`crate::tickloop::live_tick`] kancası olarak
-//! (`shadow::shadow_tick_prep`) görünümler kurulunca, planlamadan ÖNCE koşar (Python sırası). `_replay_journal` YOK: `engine::precheck`
-//! açık `act_journal` varken Rust'ın tick almasını zaten reddeder (Python bitirir). `_maintain_manual_hold` ARTIK burada (1b); `_maintain_manual_adopt` (boşta doğrulaması `Sources::idle_confirmed`) ve
+//! (`shadow::shadow_tick_prep`) görünümler kurulunca, planlamadan ÖNCE koşar (Python sırası). `_replay_journal`
+//! (`tickside::replay_journal`) bu adımlardan hemen sonra `tickloop`ta koşar (uygulayıcı ister). `_maintain_manual_hold` ARTIK burada (1b); `_maintain_manual_adopt` (boşta doğrulaması `Sources::idle_confirmed`) ve
 //! `owned_seed.request` tohumlaması da burada.
 use crate::shadow::PreCtx;
 use crate::storewrite::{Hex, StoreWriter};
@@ -237,9 +237,9 @@ pub fn run_pre_steps(
     let fs = TodoFs::new(ctx.projects, ctx.cwd_of);
     let first = store.reader().questions(&ctx.cfg.sid).unwrap_or_default();
     let names: Vec<String> = ctx.projects.keys().cloned().collect();
-    let docs =
-        cops_steward_core::tbd::sync_docs(&names, &|n| fs.doc_text(n, "TOBEDECIDED.md"), &first);
-    if let Ok(n) = store.sync_tbd(&docs, ctx.now, hex) {
+    let (docs, shared) =
+        cops_steward_core::tbd::split_docs(&names, &|n| fs.doc_text(n, "TOBEDECIDED.md"), &first);
+    if let Ok(n) = store.sync_tbd(&docs, &shared, ctx.now, hex) {
         if n > 0 {
             dirty = true;
             store.log(
@@ -293,22 +293,7 @@ pub fn run_pre_steps(
     dirty
 }
 
-/// `n` baytlık rastgele hex (`/dev/urandom`; okunamazsa saatten türetilir).
+/// `n` baytlık rastgele hex (`/dev/urandom`; okunamazsa boş: soru yazımı reddedilir, bkz. `storewrite::urandom_hex`).
 pub fn rand_hex(n: usize) -> String {
-    use std::io::Read;
-    let mut b = vec![0u8; n];
-    if std::fs::File::open("/dev/urandom")
-        .and_then(|mut f| f.read_exact(&mut b))
-        .is_err()
-    {
-        let t = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos() as u64)
-            .unwrap_or(0)
-            .to_le_bytes();
-        for (i, x) in b.iter_mut().enumerate() {
-            *x = t[i % 8] ^ (i as u8);
-        }
-    }
-    b.iter().map(|x| format!("{x:02x}")).collect()
+    crate::storewrite::urandom_hex(n)
 }

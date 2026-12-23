@@ -5,18 +5,16 @@
 //! `copsd` ya da `cops-steward-engine` tarafı gerçek uygulamayla kurar (docs/rs-stew.md B12). Yazan her yanıttan (`ok: true`)
 //! SONRA `/ws` yayını uyandırılır.
 use crate::post::{handle_set, SET_PATHS};
-use crate::posthook::clock_now;
+use crate::posthook::{clock_now, BODY_LIMIT, LONG_TIMEOUT};
 use crate::setports::SetPorts;
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse, WakeSink};
 use cops_state::{Json, StateDocs};
 use std::sync::Arc;
+use std::time::Duration;
 
 /// Durum dizinindeki etkinleştirme dosyası (içeriği önemsiz; varlığına bakılır).
 pub const ACTIVATION_FILE: &str = "front_steward_set_local";
-
-/// Python `MAX_JSON_BODY_BYTES` (2 MiB) altında: daha büyük gövde Python'a gider.
-const BODY_LIMIT: usize = 64 * 1024;
 
 pub struct StewardSetHook {
     docs: Arc<StateDocs>,
@@ -68,6 +66,10 @@ impl RouteHook for StewardSetHook {
         Box::pin(async { RouteResponse::error(500, "internal error") })
     }
 
+    fn timeout(&self) -> Duration {
+        LONG_TIMEOUT
+    }
+
     fn may_pass_body(&self) -> bool {
         true
     }
@@ -88,16 +90,18 @@ impl RouteHook for StewardSetHook {
             let (path, query) = (req.view.path.clone(), req.view.raw_query.clone());
             let out = tokio::task::spawn_blocking(move || {
                 let clock = clock_now()?;
-                handle_set(&docs, &path, &query, &body, &clock, ports.as_ref())
+                let out = handle_set(&docs, &path, &query, &body, &clock, ports.as_ref())?;
+                // burada: istek süre sınırına takılsa da iş sürer, bitince `/ws` yine uyanır
+                if out.as_object().and_then(|m| m.get("ok")) == Some(&Json::Bool(true)) {
+                    wake.wake();
+                }
+                Some(out)
             })
             .await
             .unwrap_or_else(|e| {
                 eprintln!("copsd: steward ayar POST: görev düştü: {e}");
                 None
             })?;
-            if out.as_object().and_then(|m| m.get("ok")) == Some(&Json::Bool(true)) {
-                wake.wake();
-            }
             Some(cops_ep_state::json_response(&out))
         })
     }

@@ -50,6 +50,16 @@ fn done_then_work_is_work() {
     }
 }
 
+/// R2-07: tekrara düşmüş "bitti, şimdi" zinciri özyinelemeyle yığını taşırmaz (Python `RecursionError` verir); gerçek iş sayılmaz.
+/// Kısa zincirin sonundaki iş hâlâ iştir.
+#[test]
+fn repeated_done_chain_does_not_overflow() {
+    let long = "bitti, şimdi ".repeat(20_000);
+    assert!(is_no_work(&format!("{long}testleri koş")));
+    assert_eq!(marker_next_work(&format!("STEWARD-NEXT: {long}testleri koş")), "");
+    assert!(!is_no_work(&format!("{}testleri koş", "bitti, şimdi ".repeat(20))));
+}
+
 /// Beklenen değerler `py/tests/test_steward_review_notes.py` ile aynı.
 /// py: _is_confirm_line
 #[test]
@@ -109,7 +119,7 @@ const CORPUS: &[(&str, &str, &str)] = &[
     ("fence_unclosed", "```\nSTEWARD-ASK: a\nSTEWARD-DONE-CONFIRMED abc1234 0", "{\"asks\": [], \"routines\": [], \"ideas\": [], \"blocked\": [], \"jobs\": [], \"nexts\": [], \"next\": null, \"lessons\": [], \"details\": [], \"plan_ready\": false, \"done\": false, \"confirmed\": null}"),
     ("fence_cuts_cont", "STEWARD-ASK: seçenekler:\n```\nkod\n```\n- a", "{\"asks\": [\"seçenekler:\"], \"routines\": [], \"ideas\": [], \"blocked\": [], \"jobs\": [], \"nexts\": [], \"next\": null, \"lessons\": [], \"details\": [], \"plan_ready\": false, \"done\": false, \"confirmed\": null}"),
     ("quote", "> STEWARD-ASK: alıntı\n   > STEWARD-DONE\n>STEWARD-PLAN-READY", "{\"asks\": [], \"routines\": [], \"ideas\": [], \"blocked\": [], \"jobs\": [], \"nexts\": [], \"next\": null, \"lessons\": [], \"details\": [], \"plan_ready\": false, \"done\": false, \"confirmed\": null}"),
-    ("quote_inside_cont", "STEWARD-ASK: şunlar:\n> alıntı\n- a\n- b\n\n- c", "{\"asks\": [\"şunlar: a b\"], \"routines\": [], \"ideas\": [], \"blocked\": [], \"jobs\": [], \"nexts\": [], \"next\": null, \"lessons\": [], \"details\": [], \"plan_ready\": false, \"done\": false, \"confirmed\": null}"),
+    ("quote_inside_cont", "STEWARD-ASK: şunlar:\n> alıntı\n- a\n- b\n\n- c", "{\"asks\": [\"şunlar: a b c\"], \"routines\": [], \"ideas\": [], \"blocked\": [], \"jobs\": [], \"nexts\": [], \"next\": null, \"lessons\": [], \"details\": [], \"plan_ready\": false, \"done\": false, \"confirmed\": null}"),
     ("placeholder", "STEWARD-ASK: <soru>\nSTEWARD-BLOCKED: <nerede takıldın>`.\nSTEWARD-IDEA: <fikir> …\nSTEWARD-DONE-CONFIRMED <hash>\nSTEWARD-ASK: <a> ya da <b>?", "{\"asks\": [\"<a> ya da <b>?\"], \"routines\": [], \"ideas\": [], \"blocked\": [], \"jobs\": [], \"nexts\": [], \"next\": null, \"lessons\": [], \"details\": [], \"plan_ready\": false, \"done\": false, \"confirmed\": null}"),
     ("mid_sentence", "Kalan iş yok, STEWARD-DONE yazmıyorum.\nBunu STEWARD-NEXT: ile bildiririm\nAçıklama: STEWARD-ASK: ortadaki soru?\nartık ` , STEWARD-JOB: embed x\nSTEWARD-JOB: , embed\nNO-STEWARD-DONE\nxSTEWARD-DONE\nSTEWARD-DONE-X\nSTEWARD-DONE2", "{\"asks\": [\"ortadaki soru?\"], \"routines\": [], \"ideas\": [], \"blocked\": [], \"jobs\": [], \"nexts\": [], \"next\": null, \"lessons\": [], \"details\": [], \"plan_ready\": false, \"done\": false, \"confirmed\": null}"),
     ("inline_code_mention", "Soru için `STEWARD-IDEA: <fikir>` yaz ve devam et.\nşöyle: `STEWARD-ASK: x` kullan", "{\"asks\": [], \"routines\": [], \"ideas\": [], \"blocked\": [], \"jobs\": [], \"nexts\": [], \"next\": null, \"lessons\": [], \"details\": [], \"plan_ready\": false, \"done\": false, \"confirmed\": null}"),
@@ -121,7 +131,7 @@ const CORPUS: &[(&str, &str, &str)] = &[
     ("detail_empty", "STEWARD-DETAIL:\nalt satır", "{\"asks\": [], \"routines\": [], \"ideas\": [], \"blocked\": [], \"jobs\": [], \"nexts\": [], \"next\": null, \"lessons\": [], \"details\": [], \"plan_ready\": false, \"done\": false, \"confirmed\": null}"),
     ("cont_interrupted", "STEWARD-BLOCKED: şu:\nSTEWARD-bilinmeyen satır\nsonraki", "{\"asks\": [], \"routines\": [], \"ideas\": [], \"blocked\": [\"şu:\"], \"jobs\": [], \"nexts\": [], \"next\": null, \"lessons\": [], \"details\": [], \"plan_ready\": false, \"done\": false, \"confirmed\": null}"),
     ("empty_bodies", "STEWARD-ASK:\nSTEWARD-ASK:    \nSTEWARD-NEXT: ``\nSTEWARD-IDEA: `", "{\"asks\": [], \"routines\": [], \"ideas\": [\"`\"], \"blocked\": [], \"jobs\": [], \"nexts\": [], \"next\": null, \"lessons\": [], \"details\": [], \"plan_ready\": false, \"done\": false, \"confirmed\": null}"),
-    ("two_marks_one_line", "STEWARD-ASK: bkz STEWARD-ROUTINE: x?\nSTEWARD-IDEA: STEWARD-NEXT: y", "{\"asks\": [], \"routines\": [\"x?\"], \"ideas\": [\"STEWARD-NEXT: y\"], \"blocked\": [], \"jobs\": [], \"nexts\": [], \"next\": null, \"lessons\": [], \"details\": [], \"plan_ready\": false, \"done\": false, \"confirmed\": null}"),
+    ("two_marks_one_line", "STEWARD-ASK: bkz STEWARD-ROUTINE: x?\nSTEWARD-IDEA: STEWARD-NEXT: y", "{\"asks\": [\"bkz STEWARD-ROUTINE: x?\"], \"routines\": [], \"ideas\": [\"STEWARD-NEXT: y\"], \"blocked\": [], \"jobs\": [], \"nexts\": [], \"next\": null, \"lessons\": [], \"details\": [], \"plan_ready\": false, \"done\": false, \"confirmed\": null}"),
     ("done_variants", "STEWARD-DONE: bitti\n", "{\"asks\": [], \"routines\": [], \"ideas\": [], \"blocked\": [], \"jobs\": [], \"nexts\": [], \"next\": null, \"lessons\": [], \"details\": [], \"plan_ready\": false, \"done\": true, \"confirmed\": null}"),
     ("done_end", "STEWARD-DONE: COPS-STEWARD-END", "{\"asks\": [], \"routines\": [], \"ideas\": [], \"blocked\": [], \"jobs\": [], \"nexts\": [], \"next\": null, \"lessons\": [], \"details\": [], \"plan_ready\": false, \"done\": false, \"confirmed\": null}"),
     ("done_prefix_label", "Sonuç: STEWARD-DONE\n", "{\"asks\": [], \"routines\": [], \"ideas\": [], \"blocked\": [], \"jobs\": [], \"nexts\": [], \"next\": null, \"lessons\": [], \"details\": [], \"plan_ready\": false, \"done\": true, \"confirmed\": null}"),
