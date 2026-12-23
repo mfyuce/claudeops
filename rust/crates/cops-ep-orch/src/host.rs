@@ -236,8 +236,11 @@ impl<P: Pane> TurnIo for PushIo<'_, P> {
     fn live_sid_discovered(&self, sid: &str) {
         self.inner.live_sid_discovered(sid);
     }
-    fn live_sid_unknown(&self) {
-        self.inner.live_sid_unknown();
+    fn live_sid_shared(&self) -> bool {
+        self.inner.live_sid_shared()
+    }
+    fn live_sid_unknown(&self, shared: bool) {
+        self.inner.live_sid_unknown(shared);
     }
     fn remember_live_sid(&self, sid: &str) {
         self.inner.remember_live_sid(sid);

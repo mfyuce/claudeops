@@ -35,7 +35,12 @@ pub trait TurnIo {
     /// `diag_log("live_sid_discovered", ...)`.
     fn live_sid_discovered(&self, _sid: &str) {}
     /// `diag_log("live_sid_unknown", ...)`: süre bitti, kimlik hiç bulunamadı (transkript hiç okunmadı).
-    fn live_sid_unknown(&self) {}
+    /// `shared`: neden, aynı klasördeki başka oturum yüzünden belirlenemeyen kimlik.
+    fn live_sid_unknown(&self, _shared: bool) {}
+    /// `provider.live_sid_shared(cwd, snapshot)`; bu yeteneği olmayan sağlayıcıda `false`.
+    fn live_sid_shared(&self) -> bool {
+        false
+    }
     /// `provider.remember_live_sid(s.name, sid)`: tur sırasında keşfedilen kimlik, yanıtı oradan okununca.
     fn remember_live_sid(&self, _sid: &str) {}
 }
@@ -172,7 +177,7 @@ pub fn wait_for_reply<I: TurnIo>(
         }
     }
     if sid.is_none() && opts.has_live_snapshot {
-        io.live_sid_unknown();
+        io.live_sid_unknown(io.live_sid_shared());
     }
     None
 }
@@ -207,7 +212,7 @@ mod tests {
         fn discover_live_sid(&self) -> Option<String> {
             (!self.hidden).then(|| "fresh".into())
         }
-        fn live_sid_unknown(&self) {
+        fn live_sid_unknown(&self, _shared: bool) {
             self.unknown.set(self.unknown.get() + 1);
         }
         fn last_exchange(&self, _sid: Option<&str>) -> Option<String> {

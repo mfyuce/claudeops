@@ -112,8 +112,16 @@ impl<P: Pane> TurnIo for PaneTurnIo<'_, P> {
     fn live_sid_discovered(&self, sid: &str) {
         self.log("live_sid_discovered", "sid", sid);
     }
-    fn live_sid_unknown(&self) {
-        self.log("live_sid_unknown", "cli", self.cli.name());
+    fn live_sid_unknown(&self, shared: bool) {
+        let text = |s: &str| Py::Str(s.to_string()).to_value();
+        self.pane.diag(&Diag {
+            event: "live_sid_unknown",
+            fields: vec![
+                ("name", text(self.name)),
+                ("cli", text(self.cli.name())),
+                ("shared", shared.into()),
+            ],
+        });
     }
     fn last_exchange(&self, sid: Option<&str>) -> Option<Self::Exchange> {
         self.live.last_exchange(self.cli, self.cwd, sid)

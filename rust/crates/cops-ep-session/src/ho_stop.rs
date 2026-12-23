@@ -336,10 +336,14 @@ impl TurnIo for LocalTurns<'_> {
             vec![("name", self.p.name.clone()), ("sid", sid.to_string())],
         );
     }
-    fn live_sid_unknown(&self) {
+    fn live_sid_unknown(&self, shared: bool) {
         self.io.diag(
             "live_sid_unknown",
-            vec![("name", self.p.name.clone()), ("cli", self.p.cli.clone())],
+            vec![
+                ("name", self.p.name.clone()),
+                ("cli", self.p.cli.clone()),
+                ("shared", if shared { "True" } else { "False" }.to_string()),
+            ],
         );
     }
 }
