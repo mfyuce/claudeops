@@ -52,10 +52,10 @@ _REDACT = "[GİZLİ-MASKELENDİ]"
 _PEM_SEP = (r"""(?:\\[nrt]|\\u2192|(?:\\u001b|\x1b)\[[0-9;]{0,12}m|\\(?![nrt])|[\s"'`+>|│→:#\-]"""
             r"""|,(?=[ \t\\"']*(?:\\[nr]|[\r\n]))|\d{1,6}(?=\\{1,8}(?:t|u2192)|[\s:→|\-]))""")
 _PEM_B64 = r"(?:[A-Za-z0-9+/=]|\\{1,8}/|\\{1,8}u00(?:2[bBfF]|3[dD]))"
-_PEM_BEGIN_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
-_PEM_END_RE = re.compile(r"-----END [A-Z ]*PRIVATE KEY-----")
+_PEM_BEGIN_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----")    # BLOCK: PGP
+_PEM_END_RE = re.compile(r"-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----")
 _PEM_BODY_RE = re.compile(
-    r"(?:" + _PEM_SEP + r"{0,200}(?:Proc-Type|DEK-Info): ?[A-Za-z0-9,\-]+)*"
+    r"(?:" + _PEM_SEP + r"{0,200}(?:(?:Proc-Type|DEK-Info): ?[A-Za-z0-9,\-]+|(?:Version|Comment|Charset|MessageID): ?[^\r\n\\\"]{0,200}))*"
     r"(?:(?:" + _PEM_SEP + r"{0,200}" + _PEM_B64 + r"{16,})+"
     r"(?:(?:\\{1,8}r)?(?:\\{1,8}n|\r?\n)" + _PEM_B64 + r"{1,63}(?=[ \t]*(?:[\"'\\\r\n]|$)))?)?")
 # Tek base64 koşusu (dolgu yalnız sonda) ya da bir kaçış: `\nMIIE...` içindeki `n` koşuya katılmaz, JSON kaçışı bozulmaz.
@@ -76,6 +76,19 @@ def _pem_bodylike(run: str, bounded: bool) -> bool:
     if t.islower() or t.isupper() or not any(c.isalpha() for c in t):
         return False                  # tek durumlu harf: yol/özet/sayı; 40 karakterlik anahtar satırında olasılığı 1e-8'in altında
     return len(t) >= 40 or (bounded and len(t) >= 16 and not t.isalpha())
+
+
+# Parçalı gövde (dar sarılmış ya da kayıtlara bölünmüş, hiç 40+ koşusu olmayan anahtar): ayraçtan sonra başlayıp satır sonunda biten kısa koşu.
+_PEM_PIECE_BEFORE_RE = re.compile(r"""(?:[\s"'>|→:]|\\[nrt])$""")
+_PEM_PIECE_GAP = 1024      # önceki maskeden (ya da BEGIN'den) en çok bu kadar uzakta
+
+
+def _pem_piece(text: str, s: int, e: int) -> bool:
+    """`text[s:e]` tek başına satır olan anahtar parçası mı: 16+, büyük+küçük harf ve rakam/`+`/`=`; `toolu_...` gibi ekli kimlik değil."""
+    t = _PEM_ESC_RE.sub("/", text[s:e])
+    return (len(t) >= 16 and any(c.isupper() for c in t) and any(c.islower() for c in t) and any(c.isdigit() or c in "+=" for c in t)
+            and text[e:e + 1] in ("", '"', "'", "\\", "\r", "\n", "<")
+            and _PEM_PIECE_BEFORE_RE.search(text[max(0, s - 2):s]) is not None)
 
 
 def _pem_prefix(text: str, lo: int, at: int) -> str:
@@ -104,7 +117,7 @@ def _pem_scan(text: str, pos: int, body_end: int, stop: int, bounded: bool) -> L
             continue
         s, e = m.span(1)
         inside = s < body_end
-        if _pem_bodylike(run, bounded or inside):
+        if _pem_bodylike(run, bounded or inside) or (not inside and s - last_end <= _PEM_PIECE_GAP and _pem_piece(text, s, e)):
             if not inside:
                 out.append((s, e))
             prefix, last_end = _pem_prefix(text, last_end, s), e
@@ -170,7 +183,7 @@ SECRET_RES = [
 ]
 
 # Maske sürümü: SECRET_RES ya da özel anahtar maskesi (`_mask_pem`; davranışı değişirse `_PEM_VER` artar) değişince manifestteki kaynak imzaları düşer, tüm kaynaklar yeni maskeyle yeniden yazılır (geriye dönük maske).
-_PEM_VER = "pem-2"
+_PEM_VER = "pem-3"
 MASK_VER = hashlib.sha256("\n".join([_PEM_VER, _PEM_BODY_RE.pattern, _PEM_RUN_RE.pattern, *(r.pattern for r in SECRET_RES)]).encode()).hexdigest()[:12]
 _MASKVER_KEY = "_maskver"
 
