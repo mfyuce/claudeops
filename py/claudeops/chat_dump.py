@@ -231,9 +231,12 @@ def write_jsonl(rows: Iterator[Tuple[str, str, str, Dict[str, Any]]], out_root: 
                 handles.clear()
                 cur = sess
             slug = re.sub(r"[^A-Za-z0-9._-]+", "-", proj).strip("-") or UNKNOWN
-            rel = os.path.join(cli, slug, day, sess + ".jsonl")
+            safe = lambda x: re.sub(r"[^A-Za-z0-9._-]+", "-", str(x)).strip(".-") or UNKNOWN      # uzak arşivdeki kimlik/gün dosya yoluna girer (F9-1)
+            rel = os.path.join(cli, slug, safe(day), safe(sess) + ".jsonl")
             if rel not in handles:
                 p = os.path.join(out_root, rel)
+                if not os.path.realpath(p).startswith(os.path.realpath(out_root) + os.sep):
+                    continue                      # kök dışına çıkan yol yazılmaz
                 os.makedirs(os.path.dirname(p), exist_ok=True)
                 handles[rel] = open(p, "a" if rel in written else "w", encoding="utf-8")
                 written[rel] = None
@@ -410,6 +413,41 @@ def raw_to_remote(remote: str, home: Optional[str] = None, timeout: int = 10800)
     return "; ".join(errs)
 
 
+def _nonempty(path: str) -> bool:
+    try:
+        return os.stat(path).st_size > 0
+    except OSError:
+        return False
+
+
+def _db_snapshot(src: str, out: str) -> str:
+    """Yüklenecek dosya: SQLite ise `-wal` dahil tutarlı kopya (`out`), değilse `src`. Kopya alınamaz ve yanında dolu `-wal`/`-journal`
+    varsa sqlite3.Error (yalnız ana dosya eksik yedek olurdu)."""
+    try:
+        with open(src, "rb") as f:
+            head = f.read(20)
+    except OSError:
+        return src
+    if not head.startswith(b"SQLite format 3\0"):
+        return src
+    if head[18:20] == b"\2\2" and not os.path.exists(src + "-wal"):      # WAL kipi, açık tutan yok: ana dosya tam; açmak yanına -shm bırakır
+        return src
+    a = b = None
+    try:
+        a = _ro(src)
+        b = sqlite3.connect(out)
+        a.backup(b)
+        return out
+    except sqlite3.Error:
+        if _nonempty(src + "-wal") or _nonempty(src + "-journal"):
+            raise
+        return src
+    finally:
+        for c in (a, b):
+            if c is not None:
+                c.close()
+
+
 def upload_files(remote: str, files: List[Tuple[str, str]], timeout: int = 3600) -> Dict[str, str]:
     """Repoya girmeyen veritabanları: `<remote>/<host>/repo-disi/<repo içi hedef yol>`. Dönüş: {yüklenemeyen kaynak: hata}."""
     import socket, subprocess
@@ -417,9 +455,13 @@ def upload_files(remote: str, files: List[Tuple[str, str]], timeout: int = 3600)
     bad: Dict[str, str] = {}
     for src, dest in files:
         try:
-            r = subprocess.run(["rclone", "copyto", src, f"{base}/{dest}"], capture_output=True, text=True, timeout=timeout)
+            with tempfile.TemporaryDirectory(prefix="cops-db-") as td:
+                r = subprocess.run(["rclone", "copyto", _db_snapshot(src, os.path.join(td, "db")), f"{base}/{dest}"],
+                                   capture_output=True, text=True, timeout=timeout)
             if r.returncode != 0:
                 bad[src] = f"rc={r.returncode} {r.stderr[-150:]}"
+        except sqlite3.Error as e:
+            bad[src] = f"{type(e).__name__}: {e}"[:150]
         except (OSError, subprocess.TimeoutExpired) as e:
             bad[src] = type(e).__name__
     return bad

@@ -247,7 +247,7 @@ def mark_models_gone(live: Dict[str, "set"]) -> int:
     def fn(recs: Dict[str, dict]) -> int:
         n = 0
         for rec in recs.values():
-            if not isinstance(rec, dict):
+            if not isinstance(rec, dict):      # elle bozulmuş kayıt (`"a": 5`) tüm taramayı düşürmesin (M8-1)
                 continue
             models = live.get(rec.get("cli") or "")
             m = rec.get("model")

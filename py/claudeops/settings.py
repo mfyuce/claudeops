@@ -16,6 +16,7 @@ import os
 import re
 import shutil
 import stat
+import threading
 import urllib.parse
 from typing import Any, Dict, Tuple, TYPE_CHECKING
 
@@ -239,6 +240,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
 
 
 _LOAD_CACHE: Dict[str, Any] = {"sig": None, "val": None}
+_LOAD_CACHE_LOCK = threading.Lock()      # sig+val iki adımda yazılır: eşzamanlı okuyucu yeni sig + eski val görmesin
 
 
 def load_settings() -> Dict[str, Any]:
@@ -256,14 +258,17 @@ def load_settings() -> Dict[str, Any]:
         sig = (str(SETTINGS_JSON), st.st_mtime_ns, st.st_size, st.st_ino)
     except OSError:
         sig = None
-    if sig is not None and _LOAD_CACHE["sig"] == sig:
-        return _json_copy(_LOAD_CACHE["val"])
+    if sig is not None:
+        with _LOAD_CACHE_LOCK:
+            if _LOAD_CACHE["sig"] == sig:
+                return _json_copy(_LOAD_CACHE["val"])
     val, cacheable = _load_settings_uncached()
     if sig is not None and cacheable:
         try:
             st2 = os.stat(SETTINGS_JSON)
             if (str(SETTINGS_JSON), st2.st_mtime_ns, st2.st_size, st2.st_ino) == sig:     # okurken değişmediyse sakla
-                _LOAD_CACHE["sig"], _LOAD_CACHE["val"] = sig, _json_copy(val)
+                with _LOAD_CACHE_LOCK:
+                    _LOAD_CACHE["sig"], _LOAD_CACHE["val"] = sig, _json_copy(val)
         except OSError:
             pass
     return val
@@ -419,6 +424,7 @@ def _save_settings_locked(patch: Dict[str, Any]) -> Dict[str, Any]:
     current, readable = _load_settings_uncached()
     if not readable:        # varsayılanların üstüne yazmak ayarları/anahtarları silerdi (TBD#383)
         raise SettingsReadError(f"{SETTINGS_JSON} okunamadı: ayar kaydedilmedi")
+    old_services = {d["id"] for d in normalize_ucli_services(current.get("ucli_services"))} if "ucli_services" in patch else set()
     for k, v in patch.items():
         if k not in DEFAULT_SETTINGS:
             continue
@@ -474,7 +480,7 @@ def _save_settings_locked(patch: Dict[str, Any]) -> Dict[str, Any]:
             # sözlüğünden kaldırılır; sözlük boşalırsa provider'ın kendisi de
             # kaldırılır (default_model/provider_bin'in "boş=otomatiğe dön"
             # semantiğiyle aynı).
-            merged_byok = {ck: dict(cv) for ck, cv in (current.get("byok") or {}).items()}
+            merged_byok = {ck: dict(cv) for ck, cv in (current.get("byok") or {}).items() if isinstance(cv, dict)}   # diskte dict olmayan iç değer kaydı düşürmesin (M8-2)
             for cli_name, envs in v.items():
                 if not isinstance(envs, dict):
                     continue
@@ -505,7 +511,28 @@ def _save_settings_locked(patch: Dict[str, Any]) -> Dict[str, Any]:
     # izniyle değiştirdiği için elle chmod GEREKMEDİ, tek satır yeterli).
     from . import statedocs
     statedocs.write_json("settings", SETTINGS_JSON, current, mode=0o600, writer=atomic_write_json)
+    if old_services:
+        _drop_service_keys(old_services - {d["id"] for d in normalize_ucli_services(current.get("ucli_services"))})
     return current
+
+
+def _drop_service_keys(removed: set) -> None:
+    """Ayardan kaldırılan ucli hizmetinin `ucli_key_<hizmet>` dosyasını sil (sahip q20261128_174309_32e6 (a): sır diskte
+    kalmasın; hizmet geri eklenirse anahtar `byok`tan yeniden yazılır). Yalnız bu `settings.json`un dizinindeki dosya;
+    ortak kök yalnız bu örnek oraya yazabiliyorsa (TBD#412 b) ve ayar dosyası canlı dizindeyse."""
+    from .paths import shared_write_allowed, ucli_key_file
+    own = os.path.dirname(os.path.abspath(SETTINGS_JSON))
+    for sid in sorted(removed):
+        path = ucli_key_file(sid)
+        if os.path.dirname(path) != own or not shared_write_allowed(path):
+            path = os.path.join(own, os.path.basename(path))
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            from .diaglog import diag_log
+            diag_log("ucli_service_key_remove_failed", service=sid, error=e.__class__.__name__)
 
 
 def resolved_binary(cli_name: str) -> str:

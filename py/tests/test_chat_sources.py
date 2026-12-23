@@ -56,6 +56,29 @@ class MirrorScriptTests(unittest.TestCase):
             subprocess.run(["bash", f], check=True, env=dict(os.environ, HOME=d))
             self.assertEqual(os.listdir(os.path.join(d, "dst", "g", "antigravity-cli")), ["feedback_oauth.md"])
 
+    def test_toml_unsafe_fields_fall_back_to_defaults(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "s.toml")
+            for bad in ("dest='x$(touch /tmp/p)'", "dest='../../x'", "dest='ok'\nglob='a;b'", "dest='ok'\nincludes='abc'"):
+                with open(p, "w") as f:
+                    f.write("[[source]]\nid='t'\ncli='x'\nrole='main'\npath='/p'\n" + bad + "\n")
+                with self.subTest(bad=bad):
+                    self.assertEqual(cs.load_sources(p), cs.default_sources())
+
+    def test_mirror_root_private_and_ucli_paths_with_spaces(self):
+        body = cs.mirror_script([])
+        self.assertLess(body.index("\numask 077"), body.index('mkdir -p "$DST"'))
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "work", "a b", ".ucli", "chat"))
+            open(os.path.join(d, "work", "a b", ".ucli", "chat", "c.json"), "w").close()
+            f = os.path.join(d, "m.sh")
+            with open(f, "w") as fh:
+                fh.write(body)
+            subprocess.run(["bash", f], check=True, env=dict(os.environ, HOME=d))
+            dst = os.path.join(d, ".claude", "claudeops", "backups", "chat-mirror")
+            self.assertEqual(os.stat(dst).st_mode & 0o777, 0o700)
+            self.assertTrue(os.path.isfile(os.path.join(dst, "ucli", "work__a b", "c.json")))
+
     def test_remote_archive_excludes_credentials(self):
         from claudeops import chat_remote as cr
         cmd = cr.pack_command("yuhem", "20261125", outdir="/tmp")

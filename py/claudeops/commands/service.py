@@ -251,8 +251,8 @@ def run_install(args) -> int:
     print(f"✓ {WEB_UNIT}")
 
     for _field, _val in (("tunnel-name", args.tunnel_name), ("label", args.label), ("cloudflared-protocol", args.cloudflared_protocol)):
-        if any(c in str(_val or "") for c in "\n\r\x00"):      # unit dosyasına yeni satır = ek yönerge enjeksiyonu
-            raise SystemExit(f"invalid --{_field}: newline/NUL not allowed")
+        if any(c in str(_val or "") for c in "\n\r\x00 \t%\"\\"):      # yeni satır = ek yönerge; `Environment=` boşlukta bölünür ve `%` belirtici açar
+            raise SystemExit(f"invalid --{_field}: newline/NUL/space/%/quote/backslash not allowed")
     TUNNEL_UNIT.write_text(TUNNEL_UNIT_TEMPLATE.format(
         tunnel_name=args.tunnel_name, label=args.label, protocol=args.cloudflared_protocol,
         run_tunnel=RUN_TUNNEL_DEST, tunnel_log=TUNNEL_LOG,

@@ -19,7 +19,7 @@ import shutil
 import subprocess
 import time
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from ..atomic_json import atomic_write_text
 
@@ -132,6 +132,23 @@ def is_private(kind: str, path: str, why: Optional[List[str]] = None) -> bool:
         why.append(f"görünürlük {v.strip().lower()[:20]}")
         return False
     return True
+
+
+def _push_block(git: Callable[..., Tuple[int, str]], rn: str) -> str:
+    """`rn`ye itmenin engeli ya da "": git'in GERÇEKTEN iteceği her adres (get-url --push) tanınmalı ve şu an "private" okunmalı.
+    Doğrulanamayan hedef engeldir: hafıza herkese açık bir repoya gitmesin."""
+    rc, out = git("remote", "get-url", "--push", "--all", rn)
+    urls = out.split() if rc == 0 else []
+    if not urls:
+        return "itme adresi okunamadı"
+    for url in urls:
+        pr = parse_remote(url)
+        why: List[str] = []
+        if pr is None:
+            return "bilinmeyen host, private doğrulanamadı"
+        if not is_private(*pr, why=why):
+            return f"{pr[0]} {pr[1]} private doğrulanamadı ({why[0] if why else '?'})"
+    return ""
 
 
 def visibility_of(kind: str, path: str) -> Optional[str]:
@@ -273,9 +290,12 @@ def apply_one(ent: Dict[str, Any]) -> str:
         paths.append("memory/README.md")
     rc, _ = _run(["git", "add", "--"] + paths, cwd=repo)
     if rc != 0:
+        _rollback_copies(lambda a: _run(["git", *a], cwd=repo), repo, paths)
         return "HATA: git add"
     rc, _ = _run(["git", "commit", "-m", "chore(memory): Claude hafıza yedeği", "--"] + paths, cwd=repo)
     if rc != 0:
+        _run(["git", "reset", "-q", "--", *paths], cwd=repo)
+        _rollback_copies(lambda a: _run(["git", *a], cwd=repo), repo, paths)
         return "HATA: git commit"
     return _push_remotes(ent, repo, list(ent["remotes"]), len(paths))
 
@@ -306,6 +326,10 @@ def _push_remotes(ent: Dict[str, Any], repo: str, remotes: List[str], npaths: in
     rc, head = _run(["git", "rev-parse", "HEAD"], cwd=repo)
     head = head.strip()
     for rn in pushable:
+        block = _push_block(lambda *a: _run(["git", *a], cwd=repo), rn)
+        if block:
+            bad.append(f"{rn}: itilmedi, {block}")
+            continue
         rc, _ = _run(["git", "push", rn, f"HEAD:refs/heads/{ent['branch']}"], cwd=repo, timeout=120)
         if rc != 0:
             bad.append(f"{rn}: push")
@@ -439,8 +463,123 @@ def gitdir_of(name: str) -> str:
     return os.path.join(os.path.expanduser("~"), f".{name}-docs.git")
 
 
+def _rollback_copies(run: Any, repo: str, paths: List[str]) -> None:
+    """add/commit düştüyse kopyalanan dosyaları geri al: yoksa sonraki koşu hedefi kaynakla aynı görüp "değişiklik yok" der ve
+    o sürüm hiç commit'lenmezdi (R4-3). Takipli dosya HEAD'e döner, takipsiz olan silinir."""
+    for rel in paths:
+        rc, _ = run(["checkout", "--", rel])
+        if rc != 0:
+            try:
+                os.remove(os.path.join(repo, rel))
+            except OSError:
+                pass
+
+
 def _g(gitdir: str, *args: str, cwd: Optional[str] = None, timeout: int = 120) -> Tuple[int, str]:
     return _run(["git", f"--git-dir={gitdir}", *args], cwd=cwd, timeout=timeout)
+
+
+def _prv_dirty(gitdir: str, repo: str, names) -> List[str]:
+    """-prv'nin HEAD'inde çalışma ağacındaki haliyle bulunmayan hafıza yolları (yeni/değişmiş, önceki koşuda commit'lenememiş dahil).
+    Yalnız hafıza dizinindeki adlar ve bizim README."""
+    dest = os.path.join(repo, "memory")
+    paths = [f"memory/{f}" for f in sorted(names) if os.path.isfile(os.path.join(dest, f))]
+    try:
+        with open(os.path.join(dest, "README.md"), encoding="utf-8", errors="replace") as fh:
+            if _is_our_readme(fh.read()):
+                paths.append("memory/README.md")
+    except OSError:
+        pass
+    if not paths:
+        return []
+    rc, out = _g(gitdir, "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", "memory", cwd=repo)
+    if rc != 0:                     # henüz hiç commit yok
+        return paths
+    have = set(out.split("\0"))
+    rc, out = _g(gitdir, "diff", "--name-only", "-z", "HEAD", "--", *paths, cwd=repo)
+    diff = set(out.split("\0")) if rc == 0 else set(paths)
+    return [x for x in paths if x not in have or x in diff]
+
+
+def _prv_behind(gitdir: str, repo: str, remotes, head: str) -> List[str]:
+    """HEAD'i içermeyen (ya da okunamayan) -prv uzakları: gerçek uzak ref'e bakılır, yerel izleme ref'ine değil."""
+    out: List[str] = []
+    for rn in remotes:
+        rc, ls = _g(gitdir, "ls-remote", rn, "refs/heads/main", cwd=repo, timeout=60)
+        sha = ls.split()[0] if rc == 0 and ls.split() else ""
+        if sha == head:
+            continue
+        # uzak ileride olabilir (başka makine itmiş): HEAD onun atasıysa itilecek bir şey yok
+        if sha and _g(gitdir, "fetch", "-q", rn, "refs/heads/main", cwd=repo)[0] == 0 \
+                and _g(gitdir, "merge-base", "--is-ancestor", head, sha, cwd=repo)[0] == 0:
+            continue
+        out.append(rn)
+    return out
+
+
+def _merge_prv_remote(gd: str, rn: str, repo: str) -> str:
+    """Uzak main ileride/ayrıksa HEAD'e birleştirir (rebase/force YOK). "" = push edilebilir, dolu = neden elle gerekiyor.
+    -prv deposu TODO.md gibi canlı notları da tutar: uzaktaki değişiklik `memory/` dışına taşıyorsa çalışma ağacına dokunulmaz."""
+    rc, _ = _g(gd, "fetch", "-q", rn, "main", cwd=repo, timeout=120)
+    if rc != 0:                     # uzak dal yok/erişilemiyor: push kendi başına sonucu söyler
+        return ""
+    rc, out = _g(gd, "rev-parse", "-q", "--verify", "FETCH_HEAD", cwd=repo)
+    tip = out.strip()
+    if rc != 0 or not tip:
+        return ""
+    rc, _ = _g(gd, "merge-base", "--is-ancestor", tip, "HEAD", cwd=repo)
+    if rc != 1:
+        return ""
+    rc, base = _g(gd, "merge-base", "HEAD", tip, cwd=repo)
+    if rc != 0 or not base.strip():
+        return "uzak ileride, elle birleştir (ortak geçmiş yok)"
+    rc, names = _g(gd, "diff", "--name-only", "--no-renames", "-z", base.strip(), tip, cwd=repo)
+    if rc != 0 or any(n and not n.startswith("memory/") for n in names.split("\0")):
+        return "uzak ileride, elle birleştir (memory/ dışında değişiklik var)"
+    rc, _ = _g(gd, "merge", "-q", "--no-edit", tip, cwd=repo)
+    if rc != 0:
+        if _g(gd, "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=repo)[0] == 0:
+            _g(gd, "merge", "--abort", cwd=repo)
+        return "uzak ileride, elle birleştir (merge yapılamadı)"
+    return ""
+
+
+UNTRACK_MSG = "chore: Claude hafızası artık -prv reposunda (git rm --cached; geçmiş kalır)"
+
+
+def _untrack_commit(repo: str, rng: str) -> str:
+    """`rng` içindeki en yeni "hafıza repodan çıkarıldı" commit'i; yoksa ya da aralık çözülemezse ""."""
+    rc, out = _run(["git", "log", "-1", "--format=%H", "--fixed-strings", f"--grep={UNTRACK_MSG}", rng, "--"], cwd=repo)
+    return out.strip() if rc == 0 else ""
+
+
+def _untrack_unpushed(repo: str, remotes) -> bool:
+    """Çıkarma commit'i yerelde olup bir uzağın (yerel izleme ref'ine göre) almadığı durum var mı. Ağsız; kesin karar itmeden önce."""
+    rc, br = _run(["git", "symbolic-ref", "--short", "-q", "HEAD"], cwd=repo)
+    if rc != 0 or not _untrack_commit(repo, "HEAD"):
+        return False
+    return any(_run(["git", "rev-parse", "-q", "--verify", f"refs/remotes/{rn}/{br.strip()}"], cwd=repo)[0] != 0
+               or _untrack_commit(repo, f"refs/remotes/{rn}/{br.strip()}..HEAD") for rn in remotes)
+
+
+def _push_untrack(repo: str, remotes) -> List[str]:
+    """Çıkarma commit'ini (daha sonraki yerel commit'leri DEĞİL) almamış uzaklara iter. Dönüş: hâlâ hafızayı gösteren uzaklar."""
+    rc, br = _run(["git", "symbolic-ref", "--short", "-q", "HEAD"], cwd=repo)
+    if rc != 0:
+        return ["detached HEAD"]
+    ref = f"refs/heads/{br.strip()}"
+    bad: List[str] = []
+    for rn in remotes:
+        rc, ls = _run(["git", "ls-remote", rn, ref], cwd=repo, timeout=60)
+        if rc == 0 and not ls.split():                  # dal uzakta hiç yok: orada hafıza da yok, yerel dalı yayımlama
+            continue
+        if rc != 0 or _run(["git", "fetch", "-q", rn, ref], cwd=repo, timeout=120)[0] != 0:
+            bad.append(f"{rn}: okunamadı")
+            continue
+        sha = _untrack_commit(repo, "FETCH_HEAD..HEAD")
+        if sha and _run(["git", "push", rn, f"{sha}:{ref}"], cwd=repo, timeout=120)[0] != 0:
+            bad.append(f"{rn}: push")
+    return bad
 
 
 def _remote_repo_exists(kind: str, name: str) -> Optional[bool]:
@@ -453,6 +592,27 @@ def _remote_repo_exists(kind: str, name: str) -> Optional[bool]:
         return True
     rc2, out2 = _run(["gh", "api", "user", "-q", ".login"]) if kind == "github" else _run(["glab", "api", "user"])
     return False if rc2 == 0 and out2.strip() else None
+
+
+def _is_our_readme(text: str) -> bool:
+    """`memory/README.md` bu aracın yazdığı mı (`README_TEXT` / `PRV_README` başlığı)."""
+    return text.lstrip().startswith("# Claude hafıza yedeği")
+
+
+def _foreign_tracked(repo: str, tracked: List[str], names) -> List[str]:
+    """Ana repoda izlenen `memory/` yollarından hafıza kopyası OLMAYANLAR: yalnız hafıza dizininde adı geçen `.md`ler ve bizim
+    README kopyadır. Biri bile yabancıysa klasör projenin kendi kaynağıdır."""
+    out: List[str] = []
+    for path in tracked:
+        rel = path[len("memory/"):]
+        if rel in names:
+            continue
+        if rel == "README.md":
+            rc, txt = _run(["git", "show", ":memory/README.md"], cwd=repo)
+            if rc == 0 and _is_our_readme(txt):
+                continue
+        out.append(path)
+    return out
 
 
 def plan_prv(memdir: str, roster: Dict[str, str], marks: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
@@ -529,10 +689,19 @@ def plan_prv(memdir: str, roster: Dict[str, str], marks: Optional[Dict[str, str]
             excluded = False
         if not excluded:
             acts.append("exclude /memory/")
-        rc, tracked = _run(["git", "ls-files", "--", "memory"], cwd=rcwd)
-        ent["tracked"] = [x for x in tracked.splitlines() if x] if rc == 0 else []
+        rc, tracked = _run(["git", "ls-files", "-z", "--", "memory"], cwd=rcwd)
+        ent["tracked"] = [x for x in tracked.split("\0") if x] if rc == 0 else []
+        foreign = _foreign_tracked(rcwd, ent["tracked"], texts)
+        if foreign:         # repodan çıkarma, exclude ve kopyalama projenin kendi dosyalarına zarar verir: hiçbirini yapma
+            ent["reason"] = (f"ana repodaki memory/ hafıza kopyası değil ({len(foreign)} yabancı dosya: {', '.join(foreign[:3])}): "
+                             "dokunulmadı, sahibe bildir")
+            ent["foreign"] = foreign
+            return ent
         if ent["tracked"]:
             acts.append(f"git rm --cached memory ({len(ent['tracked'])} dosya; geçmiş kalır" + (", ŞİRKET repo: itme YOK" if company else ", push") + ")")
+        elif not company and _untrack_unpushed(rcwd, rems):
+            ent["untrack_unpushed"] = True
+            acts.append("önceki koşuda itilememiş untrack commit'i -> push")
     gd = ent["gitdir"]
     if os.path.isdir(gd):
         rc, wt = _g(gd, "config", "core.worktree")
@@ -555,11 +724,17 @@ def plan_prv(memdir: str, roster: Dict[str, str], marks: Optional[Dict[str, str]
             acts.append(f"{kind} {OWNER}/{ent['prv']} " + ("mevcut: remote ekle" if ex else "OLUŞTUR (private)"))
             ent.setdefault("creates", []).append((kind, ent["prv"], ex))
     dest = os.path.join(rcwd, "memory")
-    _, changed = changed_files(memdir, dest)
-    ent["changed"] = changed
+    texts, changed = changed_files(memdir, dest)
+    ent["changed"], ent["names"] = changed, sorted(texts)
     ent["readme_changed"] = not os.path.isfile(os.path.join(dest, "README.md"))
     if changed or ent["readme_changed"]:
         acts.append(f"{len(changed)} dosya" + (" + README" if ent["readme_changed"] else "") + " -> commit + push (iki remote)")
+    if ent["prv_state"] == "var":
+        left = [x for x in _prv_dirty(gd, rcwd, texts) if x[len("memory/"):] not in changed]
+        if left:
+            acts.append(f"önceki koşudan commit'lenmemiş {len(left)} dosya -> commit + push")
+        if any(_g(gd, "rev-list", "--count", f"{rn}/main..HEAD", cwd=rcwd)[1].strip() not in ("0", "") for rn in ent["targets"]):
+            acts.append("önceki koşudan itilmemiş commit -> push")
     ent["actions"] = acts
     ent["status"] = "ok"
     return ent
@@ -567,8 +742,9 @@ def plan_prv(memdir: str, roster: Dict[str, str], marks: Optional[Dict[str, str]
 
 def apply_prv(ent: Dict[str, Any]) -> str:
     """Planı uygular. Sonuç metni; hata `HATA:` ile başlar. Yalnız açık yollar `add` edilir (asla -A)."""
-    repo, gd, name = ent["repo"], ent["gitdir"], ent["name"]
+    repo = ent["repo"]
     msgs: List[str] = []
+    main_bad: List[str] = []        # hafızayı hâlâ gösteren ana repo uzakları: yedek yine alınır, sonuç HATA olur
     if ent.get("has_repo"):
         exc_dir = os.path.join(repo, ".git", "info")
         if "exclude /memory/" in ent["actions"]:
@@ -576,21 +752,31 @@ def apply_prv(ent: Dict[str, Any]) -> str:
             with open(os.path.join(exc_dir, "exclude"), "a", encoding="utf-8") as f:
                 f.write("\n/memory/\n")
         if ent.get("tracked"):
+            if not ent.get("company") and _run(["git", "symbolic-ref", "-q", "HEAD"], cwd=repo)[0] != 0:
+                return "HATA: ana repo dal üzerinde değil (detached HEAD), untrack yapılmadı (sahibe bildir)"
             rc, staged = _run(["git", "diff", "--cached", "--name-only"], cwd=repo)
             if rc != 0 or staged.strip():       # başkasının hazırladığı değişiklik bu commit'e karışmasın
                 return "HATA: ana repoda hazırlanmış (staged) değişiklik var, untrack yapılmadı (sahibe bildir)"
             rc, _ = _run(["git", "rm", "-r", "--cached", "-q", "--", "memory"], cwd=repo)
             if rc != 0:
                 return "HATA: git rm --cached"
-            rc, _ = _run(["git", "commit", "-m", "chore: Claude hafızası artık -prv reposunda (git rm --cached; geçmiş kalır)"], cwd=repo)
-            if rc != 0:
+            rc, _ = _run(["git", "commit", "-m", UNTRACK_MSG], cwd=repo)
+            if rc != 0:             # indekste bırakma: sonraki koşu "izlenmiyor" sanıp vazgeçer
+                _run(["git", "reset", "-q", "--", "memory"], cwd=repo)
                 return "HATA: untrack commit"
-            if not ent.get("company"):
-                rc, br = _run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=repo)
-                for rn in ent.get("remotes", {}):
-                    _run(["git", "push", rn, f"HEAD:refs/heads/{br.strip()}"], cwd=repo, timeout=120)
-            else:
+            if ent.get("company"):
                 msgs.append("şirket repo: untrack commit YEREL, itilmedi (sahibe bildir)")
+        if (ent.get("tracked") or ent.get("untrack_unpushed")) and not ent.get("company"):
+            main_bad = _push_untrack(repo, ent.get("remotes", {}))
+    res = _apply_prv_repo(ent, msgs)
+    if main_bad:
+        return f"HATA: hafıza ana repodan kaldırıldı ama itilemedi, uzakta hâlâ görünüyor ({', '.join(main_bad)}); -prv: {res}"
+    return res
+
+
+def _apply_prv_repo(ent: Dict[str, Any], msgs: List[str]) -> str:
+    """`apply_prv`nin -prv ayağı: gerekirse repo/gitdir oluştur, kopyala, commit, it, doğrula."""
+    repo, gd, name = ent["repo"], ent["gitdir"], ent["name"]
     if ent["prv_state"] == "yeni":
         for kind, rname, exists in ent.get("creates", []):
             if not exists:
@@ -623,34 +809,51 @@ def apply_prv(ent: Dict[str, Any]) -> str:
     files = list(ent.get("changed") or [])
     for f in files:
         shutil.copyfile(os.path.join(ent["memdir"], f), os.path.join(dest, f))
-    paths = [f"memory/{f}" for f in files]
     if ent.get("readme_changed"):
         with open(os.path.join(dest, "README.md"), "w", encoding="utf-8") as fh:
             fh.write(PRV_README.format(name=name, src=ent["memdir"]))
-        paths.append("memory/README.md")
-    if not paths:
-        return "değişiklik yok" + ("; " + "; ".join(msgs) if msgs else "")
-    env_cwd = repo
-    rc, _ = _g(gd, "add", "--", *paths, cwd=env_cwd)
-    if rc != 0:
-        return "HATA: git add"
-    rc, _ = _g(gd, "commit", "-m", "chore(memory): Claude hafıza yedeği", "--", *paths, cwd=env_cwd)
-    if rc != 0:
-        return "HATA: git commit"
-    rc, head = _g(gd, "rev-parse", "HEAD", cwd=env_cwd)
+    # Neyin gideceğine bu koşuda kopyalanana değil -prv'nin gerçek durumuna bakılır: önceki koşuda add/commit/push düştüyse
+    # dosyalar kaynakla aynı görünür ama yedekte yoktur.
+    paths = _prv_dirty(gd, repo, ent["names"])
+    if paths:
+        rc, _ = _g(gd, "add", "--", *paths, cwd=repo)
+        if rc != 0:
+            return "HATA: git add"
+        rc, _ = _g(gd, "commit", "-m", "chore(memory): Claude hafıza yedeği", "--", *paths, cwd=repo)
+        if rc != 0:
+            return "HATA: git commit"
+    rc, head = _g(gd, "rev-parse", "HEAD", cwd=repo)
     head = head.strip()
-    bad = []
-    for rn in ent["targets"]:
-        rc, _ = _g(gd, "push", rn, "HEAD:refs/heads/main", cwd=env_cwd, timeout=180)
+    if rc != 0 or not head:
+        return "HATA: -prv HEAD okunamadı"
+    behind = list(ent["targets"]) if paths else _prv_behind(gd, repo, ent["targets"], head)
+    if not behind:
+        return "değişiklik yok" + ("; " + "; ".join(msgs) if msgs else "")
+    if _g(gd, "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=repo)[0] == 0:
+        return "HATA: -prv deposunda yarım kalmış birleştirme var (sahibe bildir)"
+    bad, pushable = [], []
+    for rn in behind:               # önce hepsi birleştirilir, sonra aynı HEAD hepsine gider
+        block = _push_block(lambda *a: _g(gd, *a, cwd=repo), rn)      # yeni ya da var olan -prv: her itmeden önce
+        if block:
+            bad.append(f"{rn}: itilmedi, {block} (sahibe bildir)")
+            continue
+        why = _merge_prv_remote(gd, rn, repo)
+        if why:
+            bad.append(f"{rn}: {why}")
+        else:
+            pushable.append(rn)
+    head = _g(gd, "rev-parse", "HEAD", cwd=repo)[1].strip()
+    for rn in pushable:
+        rc, _ = _g(gd, "push", rn, "HEAD:refs/heads/main", cwd=repo, timeout=180)
         if rc != 0:
             bad.append(f"{rn}: push")
             continue
-        rc, out = _g(gd, "ls-remote", rn, "refs/heads/main", cwd=env_cwd, timeout=60)
+        rc, out = _g(gd, "ls-remote", rn, "refs/heads/main", cwd=repo, timeout=60)
         if rc != 0 or not out.split() or out.split()[0] != head:
             bad.append(f"{rn}: ls-remote uyuşmadı")
     if bad:
         return "HATA: " + ", ".join(bad)
-    return f"yedeklendi ({len(paths)} dosya, {len(ent['targets'])} remote doğrulandı)" + ("; " + "; ".join(msgs) if msgs else "")
+    return f"yedeklendi ({len(paths)} dosya, {len(behind)} remote doğrulandı)" + ("; " + "; ".join(msgs) if msgs else "")
 
 
 def run_prv(root: str, apply: bool, only: List[str], roster: Optional[Dict[str, str]] = None, marks: Optional[Dict[str, str]] = None) -> Tuple[List[Dict[str, Any]], int]:

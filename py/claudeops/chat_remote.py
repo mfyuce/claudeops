@@ -65,6 +65,7 @@ def pull(tx: Transport, tag: str, day: str, dest: str, paths: Optional[List[str]
          wait_s: float = 3600, poll_s: float = 15, sleep: Callable[[float], None] = time.sleep,
          clock: Callable[[], float] = time.monotonic) -> Dict[str, Any]:
     """pack -> `.done` bekle -> indir -> kendi geçici dosyalarını sil. Asla fırlatmaz; dönüş {ok, msg, bytes}."""
+    root = ""                               # istisna yolu da BAŞTAKİ kökü temizler (shell cwd'si iş sırasında değişebilir)
     try:
         n = names(tag, day)
         if not tx.idle():                  # paylaşımlı shell: başkası bir iş çalıştırıyor/yazıyor -> TEMİZ vazgeç, hiçbir şey gönderme
@@ -101,7 +102,7 @@ def pull(tx: Transport, tag: str, day: str, dest: str, paths: Optional[List[str]
         return {"ok": True, "msg": f"{tag}: {size} bayt", "bytes": size}
     except Exception as e:  # noqa: BLE001
         try:                               # istisna yolunda da kendi uzak geçici dosyalarını sil (en iyi çaba)
-            tx.send(cleanup_command(tag, day, tx.root()))
+            tx.send(cleanup_command(tag, day, root or tx.root()))
         except Exception:  # noqa: BLE001
             pass
         return {"ok": False, "msg": f"{type(e).__name__}: {e}"[:200], "bytes": 0}
@@ -142,6 +143,10 @@ def _download_parts(tx: "Transport", root: str, parts: List[str], dest: str) -> 
             pass
 
 
+# Devam/REPL istemi (bash PS2 `> `, zsh `heredoc> `, Python `>>> `/`... `): kabuk boşta DEĞİL, yazılan komut yarım işe karışır.
+_CONTINUATION_PROMPT = re.compile(r"^(?:>|>>>|\.\.\.|(?:\w+ )*(?:quote|dquote|bquote|heredoc|cursh|cmdsubst|pipe|for|while|then)>)\s*$")
+
+
 class PanelTransport:
     """Panel API üzerinden canlı uzak shell oturumu (`/api/term/input`, `/api/files/*`, host=<ad>); istek zaman aşımı 90 sn."""
     TO = 90.0
@@ -161,7 +166,9 @@ class PanelTransport:
         r, _s = H.proxy_get("/api/term/output", self.host, {"name": self.session, "lang": "en"}, dedup=False, timeout=self.TO)
         from .tmux_backend import strip_ansi          # renkli prompt'ta kaçış dizileri `$ ` eşleşmesini bozmasın
         lines = [ln for ln in strip_ansi(str(r.get("text", ""))).rstrip().split("\n") if ln.strip()]
-        return bool(r.get("ok")) and bool(lines) and bool(re.search(r"[$#%>] ?$", lines[-1].rstrip() + " "))
+        if not r.get("ok") or not lines or _CONTINUATION_PROMPT.match(lines[-1]):
+            return False
+        return bool(re.search(r"[$#%>] ?$", lines[-1].rstrip() + " "))
 
     def _list(self, path: str = "") -> Dict[str, Any]:
         from .commands import web_hosts as H

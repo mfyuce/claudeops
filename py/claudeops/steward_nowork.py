@@ -29,13 +29,15 @@ def check_session(v: Any, proj: Any, state: Dict[str, Any], cfg: sw.Config, now:
     only_task = proj is not None and proj.only_task
     sn = sw.marker_next_work(txt)
     try:
-        n_open = int(open_work(proj_name) or 0) if open_work is not None else 0
+        counted = open_work(proj_name) if open_work is not None else 0
     except Exception:
-        n_open = 0
+        counted = None
+    n_open = int(counted or 0)
     note_hint = sw.next_work_hint(proj, None, real_only=True) if proj is not None else ""
     none_stated = sw.next_none_stated(txt)
     # sahip 14 Kas (TBD#185): TODO'da sahipsiz açık madde varsa oturum 'yok' dese de kapatma, triage'a bırak
-    no_work = (not sn) and n_open <= 0 and (not note_hint or none_stated)
+    # Okunamayan TODO (None: sınır üstü dosya, okuma hatası) "iş yok" DEĞİL, bilinmiyor: kapatma (P5-03)
+    no_work = (not sn) and counted is not None and n_open <= 0 and (not note_hint or none_stated)
     if only_task:      # yalnız görev: TODO/not/STEWARD-NEXT'i kimse dürtmez; açık kalırsa sıradaki periyodik tur hiç açılmaz
         no_work = True
     since = float(getattr(v, "last_activity", 0) or 0)
@@ -72,6 +74,8 @@ def check_session(v: Any, proj: Any, state: Dict[str, Any], cfg: sw.Config, now:
         if not checks[k]:
             why = k
             break
+    if why == "no_work" and counted is None:
+        why = "no_work:todo_unknown"
     if why == "no_review_item" and review_why:
         why = "no_review_item:" + review_why
     return {"close": not why, "why": why, "checks": checks, "idle_min": round(idle_min, 1), "next": sn,
@@ -167,16 +171,59 @@ def verified_stuck_reason(level: int, rec: Dict[str, Any], sensitive: bool) -> s
     return f"{sev}: otomatik onay kapsamında ama onaylanmadı (auto_approve çalışmıyor/başarısız olabilir)"
 
 
+def _start_room(views: List[Any], projects: Dict[str, Any], state: Dict[str, Any], cfg: sw.Config, now: float,
+                actions: List[sw.Action], world: Any) -> int:
+    """Bu tick'te kalan başlatma hakkı: `plan_tick`in başlatma sınırları (drain, `max_starts_per_tick`, `world.starts_left`,
+    `max_active`, `max_active_total`) eksi `actions`taki `start`lar. SAF."""
+    starts = sum(1 for a in actions if a.kind == "start")
+    left = 0 if cfg.drain else cfg.max_starts_per_tick
+    if world is not None and world.starts_left is not None:
+        left = min(left, world.starts_left)
+    own = world.own_projects(projects) if world is not None else projects
+    mine = [v for v in views if v.running and v.project in own
+            and (world is None or world.session_class(v.name, v.blueprint) == "own")]
+    active = {v.project for v in mine}
+    if world is not None:
+        active |= {world.owned_key(v.name, v.blueprint) for v in views
+                   if v.running and world.session_class(v.name, v.blueprint) == "manual"} - {""}
+    left = min(left, cfg.max_active - len(active))
+    if world is not None and cfg.max_active_total > 0:
+        last, pend = state.get("last_directive_at") or {}, state.get("ho_pending") or {}
+        busy = {v.project for v in mine if v.name in pend or sw.holds_total_slot(v, now, float(last.get(v.name) or 0.0))}
+        others = set()
+        for v in views:
+            if not sw.holds_total_slot(v, now):
+                continue
+            key = v.blueprint if v.blueprint and v.blueprint in world.owners else ""
+            if not key:
+                kind, key = world.resolve(v.name)
+                if kind != "project":
+                    continue
+            if world.owner_of(key) not in ("", world.sid):
+                others.add(key)
+        left = min(left, cfg.max_active_total - len(busy) - len(others))
+    return max(0, left - starts)
+
+
 def plan_no_work_reopen(projects: Dict[str, Any], state: Dict[str, Any], now: float, ctx: Dict[str, Any],
-                        todo_sha: Optional[Callable[[str], str]] = None) -> List[sw.Action]:
+                        todo_sha: Optional[Callable[[str], str]] = None, *, cfg: Optional[sw.Config] = None,
+                        views: Optional[List[Any]] = None, actions: Optional[List[sw.Action]] = None,
+                        world: Any = None) -> List[sw.Action]:
     """`iş yok` ile paused edilmiş projeleri yeniden açma kararı (`state["no_work_paused"][proje] = {at, sha}`): (1) sahip cevabı
     (iletilmemiş cevap), (2) TODO sha değişimi (sahibin yeni todo'su), (3) projeye review bulgusu/ders iletilecek. Direktif tetikleyicisi
-    `http_directive` yolunda. Eylem `no_work_reopen` (paused -> planned + start --new). SAF."""
+    `http_directive` yolunda. Eylem `no_work_reopen` (paused -> planned + start --new). `cfg` verilirse her yeniden açma bir
+    BAŞLATMADIR ve `plan_tick`in sınırlarına uyar (`_start_room`; kota/erişilemeyen host/`cops close` süzülür): sığmayan proje
+    kaydı durduğu için sonraki tick'te yeniden değerlendirilir. SAF."""
     paused = dict(state.get("no_work_paused") or {})
     out: List[sw.Action] = []
+    room = _start_room(views or [], projects, state, cfg, now, actions or [], world) if cfg is not None else None
     for name, rec in sorted(paused.items()):
         p = projects.get(name)
         if p is None or p.phase != "paused":
+            continue
+        if room is not None and len(out) >= room:
+            break
+        if world is not None and (world.start_held(name) or name in world.closed):
             continue
         trig = ""
         qid = ""
@@ -192,7 +239,8 @@ def plan_no_work_reopen(projects: Dict[str, Any], state: Dict[str, Any], now: fl
                 cur = str(todo_sha(name) or "")
             except Exception:
                 cur = ""
-            if cur and rec.get("sha") and cur != rec.get("sha"):
+            # sha "" = kapanırken TODO.md yoktu/okunamadı: sonradan gelen içerik de değişimdir (P5-13); alan hiç yoksa bilinmiyor
+            if cur and rec.get("sha") is not None and cur != rec.get("sha"):
                 trig = "todo_changed"
         if trig:
             out.append(sw.Action("no_work_reopen", name, f"iş yok durdurması kalktı: {trig}", {"project": name, "trigger": trig, "question_id": qid}))

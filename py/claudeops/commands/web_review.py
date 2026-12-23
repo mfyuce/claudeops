@@ -268,26 +268,22 @@ def codex_argv(binary: str, cwd: str, model: str, effort: str, prompt: str) -> L
     return argv + [prompt]
 
 
-# copilot: yalnız bu salt-okunur komutlar onaysız çalışır; yazma ve yıkıcı/ağ komutları açıkça reddedilir.
-COPILOT_ALLOW_SHELL = ("ls", "grep", "head", "tail", "wc")
-COPILOT_DENY_SHELL = ("rm", "mv", "cp", "curl", "wget", "sed", "find", "sh", "bash", "zsh", "python", "python3", "tee",
-                      "awk", "perl", "ruby", "node", "xargs", "env", "nc", "ssh", "scp", "dd", "chmod", "chown", "ln", "touch",
-                      "mkdir", "rmdir", "truncate", "git push", "git commit", "git checkout", "git apply", "git reset",
-                      "git clean", "git stash", "git add")
-# Asıl koruma izin listesi (`--allow-tool shell(ls)`...; başsız kipte listede olmayan komut sorulmaz); bu liste ikinci kat.
-COPILOT_DENY = ("write",) + tuple(f"shell({c})" for c in COPILOT_DENY_SHELL)
+# copilot: shell TÜMDEN kapalı. `copilot help permissions`: argümansız `shell` her kabuk komutunu kapsar, ret her izinden
+# önceliklidir. Gerekçe: yol kuralı shell komutlarına uygulanmaz (`head .env` yasak yolu okurdu) ve copilot salt-okunur saydığı
+# komutları izin listesi olmadan da çalıştırır. Dosya okuma yalnız yerleşik araçlarla; yasak yollar onlarda `read(desen)` ile
+# kapalı (göreli desen sondaki yol parçasıyla eşleşir).
+COPILOT_DENY_READ = tuple(f"read({p})" for p in rv.FORBIDDEN_PATHS)
+COPILOT_DENY = ("write", "shell")
 
 
 def copilot_argv(binary: str, model: str, effort: str, prompt: str) -> List[str]:
-    """`copilot -p <prompt> -s --model M [--reasoning-effort E] --no-ask-user --allow-tool shell(ls) ... --deny-tool write ...`.
-    DOĞRULANMADI (2026-10-24: hesap aylık kotası dolu, canlı koşu yapılamadı): reddetme kuralları belgeye göre izinden önceliklidir
-    (`--deny-tool` > `--allow-tool`); başsız kipte izinsiz aracın davranışı (hata mı, sessiz ret mi) canlı denenmedi."""
+    """`copilot -p <prompt> -s --model M [--reasoning-effort E] --no-ask-user --deny-tool write --deny-tool shell ...`.
+    DOĞRULANMADI (canlı koşu yapılmadı): kurallar yalnız `copilot help permissions` belgesine dayanır; `read(desen)`in yerleşik
+    arama aracını da kapsayıp kapsamadığı ve shell'siz review'un yeterliliği canlı denenmedi."""
     argv = [binary, "-p", prompt, "-s", "--model", model, "--no-ask-user", "--disable-client-telemetry"]
     if effort:
         argv += ["--reasoning-effort", effort]
-    for c in COPILOT_ALLOW_SHELL:
-        argv += ["--allow-tool", f"shell({c})"]
-    for d in COPILOT_DENY:
+    for d in COPILOT_DENY + COPILOT_DENY_READ:
         argv += ["--deny-tool", d]
     return argv
 
@@ -434,6 +430,8 @@ def _killpg(proc: Any, sig: int) -> None:
         return
     pid = getattr(proc, "pid", None)
     if not isinstance(pid, int) or pid <= 1:
+        return
+    if isinstance(proc, AdoptedProc) and not proc.alive():      # çocuğumuz değil: çıktıysa pid başka sürece geçmiş olabilir
         return
     try:
         os.killpg(pid, sig)
@@ -3158,6 +3156,11 @@ def _remote_verify_run(cfg: Any, project: str, host: str, rows: List[Dict[str, A
                 if _remote_project_sessions(io.sessions(host), project, host):
                     break
             sleep(20)        # TUI girdiye hazır olsun
+        baseline = io.last_assistant(host, name)        # gönderimden ÖNCEKİ son yanıt: aynı metin yeni karar sayılmaz
+        if baseline is None:
+            if not opened:
+                raise RuntimeError("baseline unreadable: verification not sent")
+            baseline = ""       # yeni açılan oturumun henüz transkripti yok (`supported: false`): eski karar da yok
         res = io.send(host, name, rv.build_verify_message(rows, getattr(cfg, "lang", "tr")))
         if not res.get("ok"):
             raise RuntimeError(f"send failed: {_tail(str(res.get('error') or res))}")
@@ -3168,6 +3171,8 @@ def _remote_verify_run(cfg: Any, project: str, host: str, rows: List[Dict[str, A
         while now() - t0 < REMOTE_VERIFY_TIMEOUT and not want <= set(got):
             sleep(REMOTE_VERIFY_POLL)
             text = io.last_assistant(host, name)
+            if text == baseline:
+                continue
             for v in rv.scan_verdicts(text or ""):
                 if v[0] in want:
                     got[v[0]] = v
@@ -3175,7 +3180,7 @@ def _remote_verify_run(cfg: Any, project: str, host: str, rows: List[Dict[str, A
             with sw.steward_lock(p):
                 cur = rv.load_findings(p)
                 done = rv.apply_verdicts(cur, project, list(got.values()), rv.text_hash(repr(sorted(got.items()))),
-                                         name, now())
+                                         name, now(), verify_session=REMOTE_VERIFY_SESSION)
                 if done:
                     rv.save_findings(p, cur)
             if done:
@@ -3476,12 +3481,18 @@ def store_reports(cfg: Any) -> List[str]:
             dst = os.path.join(dst_root, rel)
             if os.path.exists(dst) or os.path.islink(os.path.join(dirpath, name)):
                 continue
+            if (name.endswith(".usage.jsonl") or name.endswith(".io.jsonl")) and not os.path.exists(os.path.join(dirpath, f"{ts}.md")):
+                continue      # koşu bitmedi (rapor yok): yarım günlük kopyalanıp "var" diye bir daha güncellenmesin (R4-1)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             tmp = _uniq_tmp(dst)
             if name.endswith(".io.jsonl"):
                 _copy_masked(os.path.join(dirpath, name), tmp)
             else:
                 shutil.copyfile(os.path.join(dirpath, name), tmp)
+            try:
+                os.chmod(tmp, stat.S_IMODE(os.stat(os.path.join(dirpath, name)).st_mode))   # kaynağın (bilerek 0600) izni korunur (R4-6)
+            except OSError:
+                pass
             os.replace(tmp, dst)
             copied.append(rel)
     if copied:
@@ -3662,10 +3673,19 @@ def _export_remote(cfg: Any, project: str, fname: str, t: float, by: str, states
     msg = (f"Review bulguları {fname} dosyasına eklendi ({len(ids)} madde, 'Review bulguları' başlığı); sırası geldiğinde bak."
            if getattr(cfg, "lang", "tr") != "en" else
            f"Review findings were appended to {fname} ({len(ids)} items, 'Review bulguları' section); see it when convenient.")
-    res = drv.export_file(fname, lambda text: rv.appended_export(text, rows, p.reviews, stamp), msg)
+    def build(text: str) -> Tuple[Optional[str], List[str]]:
+        with sw.steward_lock(p):        # yazımdan hemen önce durum yeniden okunur: arada reddedilen yazılmaz
+            cur = rv.load_findings(p)
+        live = [r for r in rows if isinstance(cur.get(r["id"]), dict) and cur[r["id"]].get("state") in states]
+        ids[:] = [r["id"] for r in live]
+        return rv.appended_export(text, live, p.reviews, stamp)
+
+    res = drv.export_file(fname, build, msg)
     if not res.get("ok"):
         sw.log_event("review_export_failed", paths=p, project=project, file=fname, error=_tail(str(res.get("error"))))
         return dict(res, project=project)
+    if not ids:
+        return {"ok": False, "error": "no findings to export", "project": project, "skipped_sensitive": skipped_sensitive}
     written = list(res.get("written") or [])
     already = [i for i in ids if i not in written]
     target = f"{res.get('host')}:{res.get('path')}"
@@ -3706,12 +3726,51 @@ def _export_write_path(root: str, fname: str) -> str:
     return real
 
 
+_EXPORT_LOCKS: Dict[str, Any] = {}       # proje -> süreç içi dışa aktarım kilidi (sıra: önce bu, sonra steward_lock)
+_EXPORT_LOCKS_GUARD = threading.Lock()
+
+
+def _append_export(target: str, rows: List[Dict[str, Any]], reviews_root: str, stamp: str) -> List[str]:
+    """Bulguları `target`ın sonuna O_APPEND ile ekler; dosya yeniden yazılmaz, canlı oturumun eşzamanlı eklediği satır kaybolmaz
+    (R4-7). Yazım sırasında düzenleyici dosyayı yenisiyle değiştirdiyse (inode farklı) yeniden denenir. Dönüş: yazılan fid'ler."""
+    written: List[str] = []
+    for _ in range(3):
+        fd = os.open(target, os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o666)
+        with open(fd, "r+b", buffering=0) as f:
+            text = f.readall().decode("utf-8", "replace")
+            new, w = rv.appended_export(text, rows, reviews_root, stamp)
+            if new is None:
+                return written
+            data = rv.export_suffix(text, new).encode("utf-8")
+            while data:
+                data = data[f.write(data):]
+            written += [x for x in w if x not in written]
+            ino = os.fstat(fd)
+        try:
+            cur = os.stat(target)
+        except FileNotFoundError:
+            continue
+        if (cur.st_dev, cur.st_ino) == (ino.st_dev, ino.st_ino):
+            return written
+    raise OSError(f"{target} yazım sırasında sürekli değişiyor, dışa aktarım yapılmadı")
+
+
 def export_findings(cfg: Any, project: str, fname: str, now: Optional[float] = None, by: str = "",
                     states: Sequence[str] = ("approved",), only: Optional[Callable[[Dict[str, Any]], bool]] = None,
                     note: str = "") -> Dict[str, Any]:
     """Projenin ONAYLI bulgularını yerel proje klasöründeki `fname` (TODO.md / TOBEDECIDED.md) sonuna
     `## Review bulguları` başlığı altında ekler; yazılanlar `exported` olur (çift dışa aktarma yok). Onaysız bulgu ASLA
-    yazılmaz. Uzak proje reddedilir (yerel dosya sistemi ona ait değil)."""
+    yazılmaz. İki istisna `states` ile gelir: `auto_export` `unclear` bulguyu TOBEDECIDED.md'ye, elle `rtodo`/`rtbd`
+    `new|unclear` bulguyu RTODO.md/RTBD.md'ye yazar (ikisi de `exported` yapar). Uzak projede yazım uzak sürücüyle
+    (`_export_remote`). Aynı projenin dışa aktarımları sırayla koşar."""
+    with _EXPORT_LOCKS_GUARD:
+        lock = _EXPORT_LOCKS.setdefault(str(project or "").strip(), threading.RLock())
+    with lock:
+        return _export_findings(cfg, project, fname, now, by, states, only, note)
+
+
+def _export_findings(cfg: Any, project: str, fname: str, now: Optional[float], by: str, states: Sequence[str],
+                     only: Optional[Callable[[Dict[str, Any]], bool]], note: str) -> Dict[str, Any]:
     t = time.time() if now is None else now
     project = str(project or "").strip()
     if not project or not sw.valid_name(project):
@@ -3778,17 +3837,7 @@ def export_findings(cfg: Any, project: str, fname: str, now: Optional[float] = N
                 warn = (f"{warn}; " if warn else "") + f"{os.path.join(root, fname)} beklenmeyen bir sembolik bağ, yazılmadı"
                 unresolved += [r["id"] for r in grp]
                 continue
-            try:
-                with open(target, encoding="utf-8") as f:
-                    text = f.read()
-            except FileNotFoundError:
-                text = ""
-            new, w = rv.appended_export(text, grp, p.reviews, stamp)
-            if new is not None:
-                tmp = _uniq_tmp(target)
-                with open(tmp, "w", encoding="utf-8") as f:
-                    f.write(new)
-                os.replace(tmp, target)
+            w = _append_export(target, grp, p.reviews, stamp)
             targets.append(target)
             written += w
             for r in grp:       # dosyada zaten olan onaylı bulgu da `exported` sayılır (yeniden yazılmaz)

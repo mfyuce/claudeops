@@ -62,13 +62,13 @@ from .. import extensions, read_ticket, term_dedup, tunnel_proto, usage_poll, ws
 from ..discovery import find_sessions, duplicates
 from ..guard import guard_lock
 from ..handover import (HANDOVER_MSG_DEFAULT, HANDOVER_MSG_DEFAULT_EN, HandoverDowngrade, apply_handover_downgrades,
-                        open_dialog_reason)
+                        _defers_first_prompt, _send_first_prompt, open_dialog_reason)
 from ..hosts import LOCAL_HOST_NAME, get_host, save_host, remove_host, list_hosts_public
 from .. import build_info
 from .. import authz
 from .. import host_probe
 from ..io_providers import IO_PROVIDERS, IoProviderError, get_io_provider
-from ..kill import kill_session, kill_session_and_parent, KILL_GRACE_SECONDS
+from ..kill import kill_session, kill_session_and_parent, scanned_at, KILL_GRACE_SECONDS
 from ..needs_ho import needs_ho
 from .. import ucli_cost
 from .. import graphical_session
@@ -160,6 +160,10 @@ ERR = {
                               "en": "{new_name}: recorded as an instance but failed to start "
                                     "(could be a gnome-terminal/DISPLAY issue) — retry with 'Resume' in the History "
                                     "tab — kind={kind}"},
+    "diag_question_not_sent": {"tr": "{name}: oturum açıldı ama soru gitmedi ({reason}) — terminalini açıp ekrandaki "
+                                     "diyaloğu geçin, soruyu elle yazın",
+                               "en": "{name}: the session is open but the question was not sent ({reason}) — open its "
+                                     "terminal, clear any dialog and type the question by hand"},
     "unknown_instance": {"tr": "{name}: instance kaydında yok", "en": "{name}: not in the instance registry"},
     "forget_running": {"tr": "{name}: çalışıyor — önce durdurun, sonra unutun",
                         "en": "{name}: running — stop it first, then forget it"},
@@ -1333,11 +1337,17 @@ def _diag_restart_gt(lang: str = "tr") -> dict:
     return {"ok": True, "result": result, "pid": pid}
 
 
+_DIAG_PROMPT_READY_SECONDS = 30.0       # sorunun yazılacağı boş giriş kutusunu bekleme sınırı (istek bu kadar uzayabilir)
+
+
 def _diag_ask(cli: str, extra_question: str = "", lang: str = "tr") -> dict:
     """Diag bulgusunu, kullanıcının seçtiği desteklenen CLI ile YENİ bir fleet
     session'ında sor — blueprint'siz bir instance olarak kaydedilir, "Terminal"
     view'ından takip edilir (2026-08-27 kullanıcı isteği: kayıt-dışı bir sohbet
-    kutusu DEĞİL, gerçek bir CLI/terminal)."""
+    kutusu DEĞİL, gerçek bir CLI/terminal).
+
+    claude'da soru komut satırına girmez (C5): oturum promptsuz açılır, kilit bırakıldıktan sonra hazır giriş kutusuna
+    yazılır; yazılamazsa oturum açık kalır ve `diag_question_not_sent` döner."""
     chosen_cli = cli.strip() if cli.strip() in PROVIDERS else DEFAULT_CLI
     provider = get_provider(chosen_cli)
     new_name = _generate_new_chat_name("diag")
@@ -1362,6 +1372,7 @@ def _diag_ask(cli: str, extra_question: str = "", lang: str = "tr") -> dict:
                   else "Kullanıcı ek bir soru yazmadı — genel bir teşhis/özet yeterli.")
     prompt = "\n".join(lines)
 
+    deferred = _defers_first_prompt(chosen_cli)
     mode, effort = provider.permission_modes()[0], default_effort_for(provider)
     inst_mod.record_instance(new_name, blueprint=None, cwd=REPO_DIR, cli=chosen_cli, model=model,
                              permission_mode=mode, effort=effort, origin="diag")
@@ -1371,7 +1382,7 @@ def _diag_ask(cli: str, extra_question: str = "", lang: str = "tr") -> dict:
                 name=new_name, cwd=REPO_DIR, model=model, display=detect_display(),
                 permission_mode=mode,
                 effort=effort,
-                force_new=True, prompt=prompt, cli=chosen_cli,
+                force_new=True, prompt=None if deferred else prompt, cli=chosen_cli,
             )
             opened = _wait_stable(new_name, timeout=HANDOVER_PROC_WAIT_SECONDS)
     except TimeoutError as e:
@@ -1381,6 +1392,10 @@ def _diag_ask(cli: str, extra_question: str = "", lang: str = "tr") -> dict:
         return ucli_cost.refusal(e)
     if not opened:
         return _err(lang, "newchat_start_failed", new_name=new_name, kind=kind)
+    if deferred:
+        reason = _send_first_prompt(new_name, chosen_cli, prompt, _DIAG_PROMPT_READY_SECONDS)
+        if reason:
+            return _err(lang, "diag_question_not_sent", name=new_name, reason=reason)
     diag_log("ask", name=new_name, cli=chosen_cli)
     return {"ok": True, "name": new_name, "kind": kind}
 
@@ -2334,7 +2349,7 @@ def _stop(name: str, lang: str = "tr", exact: bool = False) -> dict:
             if procs_now is None:
                 return _err(lang, "ambiguous_name", name=name, candidates=", ".join(s.name for s in procs))
             procs = procs_now
-            results = [kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name) for s in procs]
+            results = [kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name, create_time=scanned_at(s)) for s in procs]
     except TimeoutError as e:
         return {"ok": False, "error": str(e)}
     diag_log("stop_end", name=name, results=results)
@@ -2401,19 +2416,22 @@ def _stop_with_handover(name: str, lang: str = "tr", timeout: float = HO_STOP_TI
     baseline = provider.last_exchange(s.cwd, s.sid)
     if baseline is None:
         return _ho_stop_fail(lang, "", "handover_unreadable")
+    baseline_marker = turns.reply_marker(provider, s.cwd, s.sid)
+    live_snapshot = provider.snapshot_for_live_sid(s.cwd) if s.sid is None else None    # gönderimden ÖNCE
     res = _handover(s.name, lang=lang, exact=True)
     if not res.get("ok"):
         return _ho_stop_fail(lang, str(res.get("error") or ""), "handover_failed")
-    live_snapshot = provider.snapshot_for_live_sid(s.cwd) if s.sid is None else None
     first = timeout * HO_STOP_REASK_FRACTION
     reply = turns.wait_for_reply(s, provider, baseline, live_snapshot, timeout=first, poll=HO_STOP_POLL_SECONDS,
-                                 stable_polls=2, require_marker="READY FOR HANDOVER", cancel=None)
+                                 stable_polls=2, require_marker="READY FOR HANDOVER", cancel=None,
+                                 baseline_marker=baseline_marker)
     if reply is None:
         diag_log("ho_stop_reask", name=s.name)
         res2 = _handover(s.name, lang=lang, exact=True)
         if res2.get("ok"):
             reply = turns.wait_for_reply(s, provider, baseline, live_snapshot, timeout=max(timeout - first, 1.0), poll=HO_STOP_POLL_SECONDS,
-                                         stable_polls=2, require_marker="READY FOR HANDOVER", cancel=None)
+                                         stable_polls=2, require_marker="READY FOR HANDOVER", cancel=None,
+                                         baseline_marker=baseline_marker)
     if reply is None:
         diag_log("ho_stop_timeout", name=s.name)
         return _ho_stop_fail(lang, "", "handover_timeout")
@@ -2644,6 +2662,7 @@ def _term_resolve_for_output(name: str, lang: str = "tr"):
 
 _MAX_VALIDATE_CANDIDATES = 20  # bir terminal-metni taramasından gelen aday listesini sınırla — her aday bir stat() çağrısı, sınırsız liste kabul etmeye gerek yok
 _UPLOAD_CHUNK = 1024 * 1024  # _handle_files_upload'ın yerel yazma döngüsü bunun katları halinde okur/yazar — tüm dosya tek seferde belleğe alınmasın diye
+_DOWNLOAD_CHUNK = 1024 * 1024  # indirme de aynı: dosya parça parça akar
 
 
 def _files_resolve(name: str, lang: str = "tr"):
@@ -2953,6 +2972,8 @@ def _term_loop_seconds(host: str, interval: Optional[float]) -> Optional[float]:
 def _term_input(name: str, text: str, lang: str = "tr", exact: bool = False, auto: bool = False) -> dict:
     """`auto`: metni insan değil motor yolluyor (değnekçi, orkestrasyon, ajan): parola durumu "gizli girdi yok" diye
     KESİN değilse gönderilmez (TBD#367). `auto` yoksa insanın panelden yazdığı girdidir (parola yazmak meşru)."""
+    if len(text or "") > MAX_TERM_INPUT_CHARS:     # /api/term/raw gibi sınır: dev gövde tmux çağrısını ve istek thread'ini dakikalarca tutmasın
+        return {"ok": False, "error": f"text too long (max {MAX_TERM_INPUT_CHARS} chars)", "code": "too_long"}
     s, err = _term_resolve(name, lang, exact=True) if exact else _term_resolve(name, lang)
     if err:
         return err
@@ -2962,7 +2983,8 @@ def _term_input(name: str, text: str, lang: str = "tr", exact: bool = False, aut
         if masked is not False:
             diag_log("send_refused_mask", name=s.name, state="masked" if masked else "unknown", via="term_input")
             return dict(_err(lang, "term_mask_blocked", name=name), code="mask_blocked")
-        blocked = open_dialog_reason(s.cli, getattr(s, "cwd", ""), getattr(s, "sid", None), getattr(s, "pid", None))
+        blocked = open_dialog_reason(s.cli, getattr(s, "cwd", ""), getattr(s, "sid", None), getattr(s, "pid", None),
+                                     strict=True)      # okunamıyorsa KAPALI (F9-10)
         if blocked:      # motor metni açık diyaloğa cevap olurdu
             diag_log("send_refused_dialog", name=s.name, reason=blocked, via="term_input")
             return dict(_err(lang, "question_open", name=name), code="question_open")
@@ -3013,6 +3035,7 @@ def _term_key(name: str, key: str, lang: str = "tr") -> dict:
 # da gönderilebilirdi), kazara/hatalı bir istemcinin megabaytlık bir gövdeyi
 # tmux tamponuna ve pane'e akıtmasını engellemek.
 MAX_TERM_RAW_CHARS = 8192
+MAX_TERM_INPUT_CHARS = 262144   # 256 KiB: büyük yapıştırmalar serbest, MB'lık gövde değil
 
 
 def _term_raw(name: str, data: str, lang: str = "tr") -> dict:
@@ -3342,9 +3365,11 @@ def _stop_instance(name: str, lang: str = "tr") -> dict:
                     return _err(lang, "ambiguous_name", name=name, candidates=", ".join(s.name for s in procs))
                 procs = procs_now
                 for s in procs:
-                    kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name)
+                    kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name, create_time=scanned_at(s))
         except TimeoutError as e:
             return {"ok": False, "error": str(e)}
+        for s in procs:     # kilit dışında: çocuk durdurma aynı kilidi alır
+            web_agents.parent_closed(s.name, _AGENT_OPS)
     return {"ok": True, "instance": True}
 
 
@@ -3368,7 +3393,7 @@ def _retire(name: str, lang: str = "tr") -> dict:
                     return _err(lang, "ambiguous_name", name=name, candidates=", ".join(s.name for s in procs))
                 procs = procs_now
                 for s in procs:
-                    kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name)
+                    kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name, create_time=scanned_at(s))
         except TimeoutError as e:
             return {"ok": False, "error": str(e)}
         for s in procs:
@@ -3411,7 +3436,7 @@ def _close_project(name: str, lang: str = "tr") -> dict:
                     return _err(lang, "ambiguous_name", name=name, candidates=", ".join(s.name for s in procs))
                 procs = procs_now
                 for s in procs:
-                    kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name)
+                    kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name, create_time=scanned_at(s))
         except TimeoutError as e:
             return {"ok": False, "error": str(e)}
         for s in procs:
@@ -3490,7 +3515,7 @@ def _handover(name: str, lang: str = "tr", exact: bool = False, extra: str = "")
     message = HANDOVER_MSG_DEFAULT_EN if lang == "en" else HANDOVER_MSG_DEFAULT
     if extra:      # değnekçi: oturumun açık soruları (`steward.handover_questions_note`)
         message = message + "\n\n" + extra
-    blocked = open_dialog_reason(procs[0].cli, procs[0].cwd, procs[0].sid, procs[0].pid)
+    blocked = open_dialog_reason(procs[0].cli, procs[0].cwd, procs[0].sid, procs[0].pid, strict=True)
     if blocked:    # tuşlar diyaloğa yazılırdı (27 Kas)
         diag_log("handover_refused_dialog", name=name, reason=blocked)
         return _err(lang, "question_open", name=name)
@@ -4174,6 +4199,8 @@ def _adopt(old_name: str, new_name: str = "", model: str = "",
     # 2026-09-01: "wireguard-mayaos-61" adopt'ta invalid_name ile reddediliyordu.
     if new_name != old_name and not _NAME_VALID_RE.match(new_name):
         return _err(lang, "invalid_name")
+    if _tsv_unsafe(model or ""):        # spawn'dan ÖNCE: roster.tsv/models.tsv'ye sahte satır yazdırmasın (TBD#374 S3, register/edit ile aynı denetim)
+        return _err(lang, "model_bad_chars")
     kind, procs = _find_running_for_action(old_name)
     if kind == "none":
         return _err(lang, "not_running", name=old_name)
@@ -4230,7 +4257,7 @@ def _adopt(old_name: str, new_name: str = "", model: str = "",
             if not procs_now:
                 return _err(lang, "not_running", name=old_name)
             procs = procs_now
-            kill_results = [kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name) for s in procs]
+            kill_results = [kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name, create_time=scanned_at(s)) for s in procs]
             if HANDOVER_KILL_SETTLE_SECONDS > 0 and any(r != "already_dead" for r in kill_results):
                 time.sleep(HANDOVER_KILL_SETTLE_SECONDS)
             kind = spawn_session(
@@ -4781,17 +4808,26 @@ def _v1_chat_completion(data) -> tuple:
         # canlı bulundu: agy'nin cwd→id cache'i tam olarak bu durumda session
         # ölene kadar boş kalıyor, `baseline` yukarıda YİNE de boş bir dict olarak
         # geldiği için 404 DEĞİL sessiz bir 504'e düşüyordu) mesajı göndermeden
-        # ÖNCE ucuz bir "durum" yakala — provider desteklemiyorsa (claude/codex)
+        # ÖNCE ucuz bir "durum" yakala — provider desteklemiyorsa (claude)
         # None, davranış değişmez. `discover_live_sid()` ile eşleşen çift, bkz.
         # `_v1_wait_for_reply` docstring'i.
         live_snapshot = provider.snapshot_for_live_sid(s.cwd) if s.sid is None else None
 
+        # Açık onay/soru diyaloğuna metin+Enter basmak vurgulu seçeneği KABUL edebilir; denetlenemiyorsa da basma.
+        blocked = open_dialog_reason(s.cli, getattr(s, "cwd", ""), getattr(s, "sid", None),
+                                     getattr(s, "pid", None), strict=True)
+        if blocked:
+            diag_log("send_refused_dialog", name=s.name, reason=blocked, via="v1")
+            return _v1_error(f"session '{s.name}' is waiting on an open dialog (or it could not be checked: "
+                              f"{blocked}); the message was NOT sent", "conflict_error"), 409
+
+        baseline_marker = turns.reply_marker(provider, s.cwd, s.sid)    # gönderimden ÖNCE
         diag_log("v1_chat_start", name=s.name, chars=len(user_text))
         if not tmux_send_keys(s.name, provider.prepare_input(user_text), settle_delay=provider.input_settle_delay()):
             diag_log("v1_chat_send_failed", name=s.name)
             return _v1_error(f"failed to deliver the message to session '{s.name}'", "server_error"), 500
 
-        reply = turns.wait_for_reply(s, provider, baseline, live_snapshot)
+        reply = turns.wait_for_reply(s, provider, baseline, live_snapshot, baseline_marker=baseline_marker)
         if reply is None:
             diag_log("v1_chat_timeout", name=s.name)
             return _v1_error(
@@ -4936,7 +4972,7 @@ def _proxy_desktop_ws(handler: "_Handler") -> None:
     try:
         request_lines = [f"{handler.command} {remote_desktop.rewrite_path_with_token(handler.path, token)} HTTP/1.1\r\n"]
         for k, v in handler.headers.items():
-            if k.lower() in ("authorization", "cookie", "origin", "host"):
+            if k.lower() in ("authorization", "cookie", "origin", "host", "x-cops-front"):
                 continue    # panel kimlik bilgisi daemon'a ulaşmasın; Origin düşer, Host aşağıda yeniden yazılır (daemon Origin/Host denetimi)
             request_lines.append(f"{k}: {v}\r\n")
         request_lines.append(f"Host: 127.0.0.1:{port}\r\n")
@@ -5450,9 +5486,9 @@ class _Handler(BaseHTTPRequestHandler):
         auth zaten `do_GET`'in başında geçildi) hem `Content-Disposition:
         attachment` taşıyor (tarayıcı sekmede AÇMAK yerine İNDİRSİN diye —
         `_serve_static`'in webui bundle'ı içindir, burada dosya adı/tipi
-        keyfi). `_serve_static` gibi `read_bytes()` — büyük-dosya reddi
-        `files_mod.resolve_download`'ın `MAX_DOWNLOAD_BYTES` kontrolüyle zaten
-        `read_bytes()`'TEN ÖNCE yapılıyor."""
+        keyfi). Yerel dosya `_DOWNLOAD_CHUNK`'lık parçalarla akar (tamamı belleğe
+        alınmaz); büyük-dosya reddi `files_mod.resolve_download`'ın
+        `MAX_DOWNLOAD_BYTES` kontrolünde, açmadan ÖNCE."""
         # `params` (bilet kipi, `/readfile/`): yetki bilette; yanıt İNLİNE + güvenli tür (html/svg düz metin), `sandbox` CSP
         # (panelin kendi kökeninde proje dosyası betik çalıştıramaz), uzak yanıtın başlıkları yerine kendi başlıklarımız.
         ticket_mode = params is not None
@@ -5500,7 +5536,7 @@ class _Handler(BaseHTTPRequestHandler):
             self._json(_err(lang, f"files_{code}", name=name, limit_mb=limit_mb), status=status)
             return
         try:
-            body = Path(real).read_bytes()
+            src = open(real, "rb")
         except OSError as e:
             diag_log("files_download_read_failed", path=real, error=str(e))
             self._json(_err(lang, "files_not_found", name=name), status=404)
@@ -5513,6 +5549,7 @@ class _Handler(BaseHTTPRequestHandler):
         # ŞART — salt ASCII filename= onları ya kırpardı ya bozardı).
         disposition = _content_disposition(filename)
         try:
+            size = os.fstat(src.fileno()).st_size
             self.send_response(200)
             if ticket_mode:
                 for hk, hv in _ticket_file_headers(filename, image_ok=(qs.get("img") or [""])[0] == "1").items():
@@ -5520,13 +5557,23 @@ class _Handler(BaseHTTPRequestHandler):
             else:
                 self.send_header("Content-Type", ctype)
                 self.send_header("Content-Disposition", disposition)
-            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Content-Length", str(size))
             self._ext_own_csp = ticket_mode
             self.end_headers()
-            self.wfile.write(body)
+            left = size                      # ilan edilen uzunluktan FAZLA yazma: keep-alive'da sonraki yanıtı bozar
+            while left > 0:
+                chunk = src.read(min(_DOWNLOAD_CHUNK, left))
+                if not chunk:                # dosya akarken kısaldı: istemci eksik gövdeyi ancak kapanışla anlar
+                    self.close_connection = True
+                    diag_log("files_download_truncated", path=real, missing=left)
+                    break
+                self.wfile.write(chunk)
+                left -= len(chunk)
         except (BrokenPipeError, ConnectionResetError, OSError) as e:
+            self.close_connection = True     # yarım yanıt: bağlantı yeniden kullanılamaz
             diag_log("response_write_failed", path=urlparse(self.path).path, error=str(e))
         finally:
+            src.close()
             self._ext_own_csp = False
 
     def _session_lock(self, action: str, data: dict) -> None:
@@ -5590,7 +5637,10 @@ class _Handler(BaseHTTPRequestHandler):
                 limit_mb = files_mod.MAX_DOWNLOAD_BYTES / (1024 * 1024)
                 self._json(_err(lang, f"files_{code}", name=name, limit_mb=limit_mb), status=403 if code == "forbidden" else 404)
                 return
-        tk = read_ticket.issue(self.token, name, fpath, host)
+        from .. import authz as _az
+        pr = getattr(self, "_cur_principal", None)
+        tk = read_ticket.issue(self.token, name, fpath, host,
+                               principal=pr if _az.has_authorizer() or _az.has_outbound_signer() else None)
         body = json.dumps({"ok": True, "url": f"/readfile/{tk}/{quote(os.path.basename(fpath), safe='')}",
                            "ttl": read_ticket.TTL_SECONDS}).encode("utf-8")
         try:
@@ -5598,8 +5648,6 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
-            from .. import authz as _az
-            pr = getattr(self, "_cur_principal", None)
             if not _az.has_authenticator() or (pr is not None and pr.has_role("admin")):
                 self.send_header("Set-Cookie", extensions.set_cookie_header(self.token, self.headers))
             self.end_headers()
@@ -5755,6 +5803,14 @@ class _Handler(BaseHTTPRequestHandler):
             if target is None:
                 self._json({"error": "not found"}, status=404)
                 return
+            pr = tk.pop("principal", None)
+            if pr is not None:      # çok kullanıcılı kip: bileti alanın yetkisi yeniden sorulur, uzak istek onun kimliğiyle imzalanır
+                from .. import authz as _az_r
+                self._cur_principal = pr
+                _az_r.bind_principal(pr)      # `do_GET` sonunda çözülür
+                if not self._gate("GET", web_hosts.FILE_DOWNLOAD_PATH, {
+                        "name": tk["name"], "host": "" if tk["host"] == LOCAL_HOST_NAME else tk["host"]}):
+                    return
             self._handle_files_download(params=dict(tk, path=target, **({"img": "1"} if target != tk["path"] else {})))
             return
         if path.startswith("/api/agents/"):
@@ -5926,7 +5982,8 @@ class _Handler(BaseHTTPRequestHandler):
         elif path == "/api/diag/log":
             self._json({"lines": diag_log_tail(30)})
         elif path == "/api/periodic":
-            self._json(periodic.overview())
+            ov = periodic.overview()
+            self._json(ov, status=200 if ov["ok"] else 500)     # ayar bozuk: panel boş liste değil hata gösterir
         elif path == "/api/ucli/service-models":
             from .. import ucli_session_opts as _uso
             from ..settings import byok_env_for as _byok
@@ -7196,6 +7253,10 @@ def run(args) -> int:
         if tunnel_proc is not None:
             _terminate_tunnel()      # bind hatasında tünel yetim kalıp başka süreci dışarı açmasın
         return 1
+    try:
+        web_orch.recover_at_boot()       # port bizim olduktan sonra: başka canlı panelin koşusu ezilmesin
+    except Exception as _e:      # noqa: BLE001
+        diag_log("orch_recover_failed", error=repr(_e)[:200])
     print(f"claudeops web  →  {_shown_url(f'http://{args.host}:{args.port}', token)}")
     print(f"  token dosyası: {TOKEN_FILE} (chmod 600)")
     print("  ⚠ Bu token'ı KİMSEYLE paylaşma — panele/API'ye erişen herkes senin CLI")

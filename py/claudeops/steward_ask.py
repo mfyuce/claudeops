@@ -15,8 +15,10 @@ SEEN_MAX_TOURS = 2                 # aynı soru en çok bu kadar turda beyne gö
 SEEN_GAP_SECONDS = 30 * 60
 DECISIONS_FILE = "owner_decisions.md"
 DECISIONS_MAX_CHARS = 8000
-# Sahibe kalan kaynaklar: uzak review yeri, üst model onayı, ölçüm raporu, gönderilemeyen iş isteği
-OWNER_SOURCES = frozenset({"reviewer-where", "upper_model", "dry-report", "job-red"})
+# Sahibe kalan kaynaklar: uzak review yeri, üst model onayı, ölçüm raporu, gönderilemeyen iş isteği, elle açılan oturumu benimseme
+OWNER_SOURCES = sw.ENGINE_ASK_SOURCES
+# "gerçekten bitti mi" sorusu: `source` oturum adıdır (cevap oraya iletilir), `done_conflict_answer` gibi metinden tanınır
+DONE_CONFLICT_MARK = "STEWARD-DONE-CONFIRMED"
 
 _CLASSES = (
     ("credentials", r"parola|şifre|password|credential|kimlik|api[\s_-]*(?:key|anahtar)|\banahtar|secret|\btoken|"
@@ -37,7 +39,7 @@ def owner_class(q: "sw.Question", owner_projects: str = "", note: str = "", now:
     """SAF. Soru HER ZAMAN sahibe kalıyorsa sınıf adı, beyne gidebiliyorsa ""."""
     if not q.project:
         return "no_project"
-    if q.source in OWNER_SOURCES:
+    if q.source in OWNER_SOURCES or DONE_CONFLICT_MARK in (q.text or ""):
         return "source"
     if (q.text or "").startswith(sw.JOB_REQUEST_PREFIX):
         return "job_request"
@@ -96,10 +98,14 @@ def decisions_section(lang: str = "tr") -> str:
     """Sahibin elle düzenlediği kalıcı kararlar dosyası beyin CLAUDE.md'sine eklenecek bölüm olarak; dosya yoksa ""."""
     try:
         with open(decisions_path(), encoding="utf-8", errors="replace") as f:
-            body = f.read(DECISIONS_MAX_CHARS).strip()
+            body = f.read().strip()
     except OSError:
         return ""
     if not body:
         return ""
+    if len(body) > DECISIONS_MAX_CHARS:      # yeni kararlar sona eklenir: başı kesilir, kesildiği söylenir (P5-14)
+        body = body[-DECISIONS_MAX_CHARS:].partition("\n")[2].strip() or body[-DECISIONS_MAX_CHARS:]
+        body = (f"(older part cut, full file: {decisions_path()})\n" if lang == "en" else
+                f"(eski kısım kesildi, tamamı: {decisions_path()})\n") + body
     title = "## Owner's standing decisions" if lang == "en" else "## Sahibin güncel kalıcı kararları (owner_decisions.md)"
     return f"\n{title}\n{body}\n"

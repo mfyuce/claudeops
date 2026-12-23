@@ -10,6 +10,7 @@ Kullanım:
 """
 from __future__ import annotations
 from ..discovery import find_sessions
+from ..guard import PROC_WAIT_SECONDS, _NOT_OPENED, _wait_opened, guard_lock
 from ..stuck import find_stuck, recover_stuck, STUCK_CPU_THRESHOLD
 from ..spawn import detect_display
 
@@ -27,6 +28,28 @@ def register(sub):
     p.add_argument("--display", default=None)
     p.add_argument("--grace", type=float, default=8.0, metavar="SEC")
     p.set_defaults(func=run)
+
+
+def _recover_fresh(info, display, args) -> str:
+    """Tek oturumu `guard_lock` altında, TAZE kararla kurtarır. Liste taraması toplu kurtarmada dakikalar öncesinden
+    kalabilir: oturum bu arada cevap vermiş, kapanmış ya da başka pid'le yeniden açılmış olabilir (panelin
+    `_recheck_targets` deseni). Kilit guard/panel ile aynı anda öldürme-açmayı önler; oturum başına alınır."""
+    old = info.session
+    try:
+        with guard_lock(timeout=5.0):
+            now = [s for s in find_sessions(measure_cpu=not args.no_cpu) if s.name == old.name]
+            if not now:
+                return "skipped: oturum artık çalışmıyor"
+            if len(now) > 1:
+                return "skipped: aynı adla birden fazla oturum çalışıyor"
+            if now[0].pid != old.pid:
+                return "skipped: oturum bu arada yeniden açılmış"
+            fresh = find_stuck(now)
+            if not fresh:
+                return "skipped: oturum artık takılı değil"
+            return recover_stuck(fresh[0], display=display, grace=args.grace)
+    except TimeoutError as e:
+        return f"skipped: {e}"
 
 
 def run(args) -> int:
@@ -57,13 +80,30 @@ def run(args) -> int:
     display = args.display or detect_display()
     print()
     errors = 0
+    pending = []
     for info in stuck_list:
         prefix = "[dry-run] " if args.dry_run else ""
         print(f"  {prefix}{info.session.name} pid={info.session.pid}...",
               end="", flush=True)
-        result = recover_stuck(info, display=display, grace=args.grace, dry_run=args.dry_run)
+        try:
+            if args.dry_run:        # kuru koşu öldürmez/açmaz: kilit alınmaz
+                result = recover_stuck(info, display=display, grace=args.grace, dry_run=True)
+            else:
+                result = _recover_fresh(info, display, args)
+        except Exception as e:      # noqa: BLE001  ör. AccessDenied: sıradaki oturumlar kurtarılsın
+            result = f"error: {type(e).__name__}"
         print(f" {result}")
-        if not (result == "dry-run" or result.startswith("recovered")):
+        if result.startswith("recovered"):
+            pending.append(info.session.name)
+        elif result != "dry-run":
             errors += 1     # yalnız "recovered (...)" | "dry-run" başarı; "skipped: ..." (dokunulmadı) ve her başka değer hata
+
+    # `spawn_session` pencereyi isteyip hemen döner, dönüşü "açıldı" demek değildir: hepsi birlikte süreçten doğrulanır.
+    if pending:
+        opened = _wait_opened(pending, PROC_WAIT_SECONDS)
+        for name in pending:
+            if name not in opened:
+                print(f"  ✗ {name} açılmadı: {_NOT_OPENED}")
+                errors += 1
 
     return errors

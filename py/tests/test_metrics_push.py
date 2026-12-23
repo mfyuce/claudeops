@@ -24,6 +24,18 @@ class Build(unittest.TestCase):
         self.assertEqual(len(pts), 2 + 12)
 
 
+class Loopback(unittest.TestCase):
+    def test_secret_only_goes_to_loopback(self):
+        with mock.patch.object(mp.front, "read_secret", return_value="s"), mock.patch.object(mp.http.client, "HTTPConnection") as conn:
+            for addr in ("10.0.0.5:8765", "example.org:80", "127.0.0.1:x"):
+                with mock.patch.object(mp, "ADDR", addr):
+                    mp._post([])
+            conn.assert_not_called()
+        for addr, want in (("[::1]:9", ("::1", 9)), ("::1", ("::1", 8765)), ("localhost:8765", ("127.0.0.1", 8765)),
+                           ("127.0.0.1", ("127.0.0.1", 8765)), ("0.0.0.0:8765", None)):
+            self.assertEqual(mp.front.loopback_addr(addr), want, addr)
+
+
 class Post(unittest.TestCase):
     def test_posts_with_front_secret_and_swallows_errors(self):
         got = {}

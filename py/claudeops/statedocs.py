@@ -1,8 +1,10 @@
 """Dosya-tabanlı JSON state'ten SQLite deposuna GEÇİŞ adaptörü (K5): `store_backend` = files | dual | db.
 
   files (varsayılan, bugünkü davranış): yalnız dosya. DB'ye dokunulmaz.
-  dual : yaz = DB + dosya; oku = DB, belge DB'de yoksa dosyadan okunur ve DB'ye alınır (tembel içe aktarma).
-  db   : yaz = yalnız DB; oku = DB (yoksa dosyadan tek seferlik içe aktarma). Dosya artık güncellenmez.
+  dual : yaz = DB + dosya; oku = DOSYA (doğruluk kaynağı; DB gölge kopya, fark `drift` diye loglanıp DB dosyaya uydurulur);
+         dosya yoksa DB'den okunur, DB'de yoksa dosyadan alınır (tembel içe aktarma).
+  db   : (yalnız `DB_READY` belgeler) oku = DB (yoksa dosyadan tek seferlik içe aktarma); yaz = DB + dosya AYNASI
+         (mtime/listdir tabanlı kod için; ayna hatası yalnız loglanır). Elle düzenleme okunmaz.
 Kip seçimi: ortam `CLAUDEOPS_STORE_BACKEND`, yoksa settings.json `store_backend` (ham okunur: settings.py de ileride
 bu modülü kullanabilsin diye döngüsel içe aktarma YOK), yoksa `files`. DB hatası (kilit/bozuk) dosya yoluna düşer ve
 diag.log'a yazılır: geçiş hiçbir zaman okumayı/yazmayı kırmasın. Geri dönüş = kipi `files` yapmak.
@@ -72,7 +74,69 @@ def db_ready(name: str) -> bool:
     return name in DB_READY or name.startswith(DB_READY_PREFIXES) or (bool(_EXT_PREFIXES) and name.startswith(tuple(_EXT_PREFIXES)))
 
 
-_DIRTY: set = set()   # `db` kipinde DB yazımı başarısız olan belgeler: dosya daha yeni, sonraki okuma dosyadan geri alır
+_DIRTY: set = set()   # `db` kipinde DB yazımı başarısız olan belgeler: dosya daha yeni, sonraki okuma dosyadan geri alır.
+# Yalnız kalıcı iz (`<belge>.json.dirty`) da YAZILAMAZSA kullanılır; iz varken doğruluk izdedir (öteki süreçler de görür, F10-2)
+
+
+def _mark_path(path: str) -> str:
+    return path + ".dirty"
+
+
+def _mark_dirty(name: str, path: str) -> None:
+    """Dosya DB'den yeni: izi (yazım anı) bırak. Dosya yazıldıktan SONRA çağrılır (okuyan eski dosyayı almasın)."""
+    try:
+        atomic_json.atomic_write_text(_mark_path(path), repr(time.time()), mode=0o600)
+    except OSError as e:
+        _log(f"dirty mark {name}: {e!r}")
+        _DIRTY.add(name)
+
+
+def _dirty_since(path: str) -> Optional[float]:
+    """İzin anı; iz yoksa None. Okunamayan/bozuk iz 'şimdi' sayılır (dosya yeni kabul edilir, veri kaybolmasın)."""
+    try:
+        with open(_mark_path(path), encoding="utf-8") as f:
+            return float(f.read())
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        return time.time()
+
+
+def is_dirty(name: str, path: str) -> bool:
+    return name in _DIRTY or os.path.lexists(_mark_path(path))
+
+
+def clear_dirty(name: str, path: str) -> None:
+    _DIRTY.discard(name)
+    try:
+        os.unlink(_mark_path(path))
+    except OSError:
+        pass
+
+
+def _recover(st: Any, name: str, path: str, on_corrupt: Any) -> Any:
+    """Kirli belgeyi dosyadan DB'ye al; değer ya da `_MISSING` (dosya okunamadı ya da DB izden sonra yazılmış: DB geçerli).
+    Karşılaştırma ve yazım tek DB işleminde: arada başka sürecin yazdığı yeni değer ezilmez."""
+    since = _dirty_since(path)
+    got = [_MISSING]
+    stale = []
+
+    def fn(_cur: Any) -> Any:
+        row = st._doc_stamp(name)
+        if since is not None and row is not None and row[1] > since:
+            stale.append(True)
+            return None
+        got[0] = _file_read(path, _MISSING, on_corrupt)
+        return None if got[0] is _MISSING else got[0]
+
+    st.update_doc(name, fn)
+    if got[0] is _MISSING and not stale and os.path.exists(path):
+        return _MISSING                          # bozuk dosya: iz kalır
+    if _dirty_since(path) == since:              # bu arada yeni bir başarısız yazım olduysa onun izi kalsın
+        clear_dirty(name, path)
+    if got[0] is not _MISSING:
+        _log(f"recover {name}: DB dosyadan yeniden yazıldı")
+    return got[0]
 
 
 def name_for(path: str) -> str:
@@ -141,7 +205,7 @@ _FALLBACKS: dict = {}   # ad -> db okuması hata verip dosyaya düşme sayısı 
 def _db_stamp(name: str, path: str) -> Optional[tuple]:
     """db kipinde okuyucu önbelleğinin damgası (DB satır sürümü + yazım anı). None = önbelleğe ALMA: kip db değil, yol
     durum dizini dışında, son DB yazımı başarısız (dosya daha yeni), satır yok ya da DB okunamıyor."""
-    if _effective(name) != "db" or not _db_ok(path) or name in _DIRTY:
+    if _effective(name) != "db" or not _db_ok(path) or is_dirty(name, path):
         return None
     try:
         from .store import default_store
@@ -155,7 +219,7 @@ def _db_stamp(name: str, path: str) -> Optional[tuple]:
 def db_truth(name: str, path: str) -> Any:
     """AYNA dosya bozukken kullanılacak DB değeri. None = DB doğruluğu kesin değil (kip db değil, yol durum dizini
     dışında, son DB yazımı başarısız, satır yok ya da DB okunamıyor): çağıran bozuk dosyayı reddetsin."""
-    if _effective(name) != "db" or not _db_ok(path) or name in _DIRTY:
+    if _effective(name) != "db" or not _db_ok(path) or is_dirty(name, path):
         return None
     try:
         from .store import default_store
@@ -176,9 +240,10 @@ def read_json(name: str, path: str, default: Any = None, *, file_truth: bool = T
         from .store import default_store
         st = default_store()
         if mode == "dual" and file_truth:
+            sg0 = _sig(path)                       # imza OKUMADAN ÖNCE: okuma ile imza arasında başka yazar araya girerse eski değer v2 imzasıyla eşitlenmiş sayılmasın
             v = _file_read(path, _MISSING, on_corrupt)
             if v is not _MISSING:
-                sg = _sig(path)
+                sg = sg0
                 if _SYNCED.get(name) != sg:
                     have = st.get_doc(name, _MISSING)
                     if have != v:
@@ -186,16 +251,14 @@ def read_json(name: str, path: str, default: Any = None, *, file_truth: bool = T
                         # "drift" yalnız iki kopya ayrıştığında loglanır (cutover'ın 48 sa temiz-drift ölçütü bunu sayar)
                         _log(f"import {name}: DB'de yoktu, dosyadan alındı" if have is _MISSING else f"drift {name}: DB dosyaya uyduruldu")
                         st.set_doc(name, v)
-                    _SYNCED[name] = sg
+                    if _sig(path) == sg0:          # okurken değişmediyse işaretle; değiştiyse sonraki okuma yeniden karşılaştırır
+                        _SYNCED[name] = sg
                 return v
             v = st.get_doc(name, _MISSING)
             return default if v is _MISSING else v
-        if name in _DIRTY:                                  # son DB yazımı başarısızdı: dosya daha yeni
-            v = _file_read(path, _MISSING, on_corrupt)
+        if is_dirty(name, path):                            # son DB yazımı başarısızdı (bu ya da başka süreç): dosya daha yeni
+            v = _recover(st, name, path, on_corrupt)
             if v is not _MISSING:
-                st.set_doc(name, v)
-                _DIRTY.discard(name)
-                _log(f"recover {name}: DB dosyadan yeniden yazıldı")
                 return v
         v = st.get_doc(name, _MISSING)
         if v is not _MISSING:
@@ -229,10 +292,10 @@ def write_json(name: str, path: str, obj: Any, *, mode: Optional[int] = None, wr
             _log(f"write {name}: {e!r}")
             if be == "db":
                 wr(path, obj, mode=mode)   # DB yazılamadıysa veri kaybolmasın
-                _DIRTY.add(name)           # sonraki okuma dosyadan alır ve DB'ye yeniden yazmayı dener
+                _mark_dirty(name, path)    # sonraki okuma (hangi süreçte olursa) dosyadan alır ve DB'ye yeniden yazar
                 return
         else:
-            _DIRTY.discard(name)
+            clear_dirty(name, path)
     if be == "db":
         # Dosya AYNA olarak yazılmaya devam eder (doğruluk kaynağı DB): mtime/varlık tabanlı kod (sahiplik önbelleği,
         # kimlik/kart keşfi `listdir`) ve geri dönüş (`store_backend=dual`) için. Okuyucu dosyaya BAKMAZ.

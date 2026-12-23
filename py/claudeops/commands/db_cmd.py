@@ -6,14 +6,16 @@
   py/cops db status --drift              # her DB belgesini dosyasıyla JSON-eşitlik karşılaştırır (fark varsa çıkış 1)
   py/cops db migrate-to-pg --url postgresql://... [--notes notes.db] [--apply]   # SQLite -> Postgres; KURU varsayılan, sayım+sha doğrulaması, hedef doluysa reddeder
   py/cops db materialize [AD...] [--apply]   # DB belgesini kendi dosyasına (AD.json) yazar; varsayılan KURU, --apply atomik 0600
-İçe aktarma belge ve tsv'yi DEĞİŞTİRİR, günlük akışını yalnız akış boşsa ekler. Servis çalışırken yazma: dual modda dosya doğruluk
-kaynağıdır, DB gölgedir; içe aktarma sonrası `cops db status` ve diag.log "statedocs drift" sayacına bak.
+İçe aktarma belge ve tsv'yi DEĞİŞTİRİR, günlük akışını yalnız akış boşsa ekler. dual/db kipinde belge ve tsv DOSYALARI da yazılır
+(ayarlar ve roster'ın doğruluk kaynağı dosyadır; yalnız DB'ye yazılsa ilk okuma eskiye döndürürdü), ezilen dosyanın kopyası
+`backups/files.before-import-<tarih>/` altına alınır. Servis çalışırken yazma; içe aktarma sonrası `cops db status` ve diag.log "statedocs drift" sayacına bak.
 """
 from __future__ import annotations
 
 import datetime
 import json
 import os
+import shutil
 
 from .. import store as _store
 from ..paths import CLAUDEOPS_DIR
@@ -96,6 +98,58 @@ def materialize(st, names, apply: bool, base: str = ""):
         else:
             res.append((name, path, "yazılacak"))
     return res
+
+
+def import_files(data: dict, base: str, bak_dir: str):
+    """İçe aktarılan belge ve tsv'leri dosyalarına yazar (`base/AD.json`, `base/roster.tsv`). Değişecek dosyanın eskisi önce
+    `bak_dir`e kopyalanır. ([yazılan adlar], [(ad, hata)])."""
+    from ..atomic_json import atomic_write_json, atomic_write_text
+    from ..statedocs import _TSV_FILES
+    done, bad = [], []
+
+    def put(name, path, same, write):
+        try:
+            if os.path.lexists(path):
+                if same(path):
+                    return
+                dst = os.path.join(bak_dir, os.path.relpath(path, os.path.realpath(base)))
+                os.makedirs(os.path.dirname(dst), mode=0o700, exist_ok=True)
+                shutil.copy2(path, dst)
+            write(path)
+            done.append(name)
+        except OSError as e:
+            bad.append((name, str(e)))
+
+    def same_json(obj):
+        def f(path):
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    return json.load(fh) == obj
+            except ValueError:
+                return False
+        return f
+
+    def same_text(text):
+        def f(path):
+            with open(path, "rb") as fh:
+                return fh.read() == text.encode("utf-8")
+        return f
+
+    for name, obj in (data.get("docs") or {}).items():
+        try:
+            path = doc_path(name, base)
+        except ValueError as e:
+            bad.append((name, str(e)))
+            continue
+        put(name, path, same_json(obj), lambda p, o=obj: atomic_write_json(p, o, mode=0o600))
+    for name, text in (data.get("tsv") or {}).items():
+        if text is None:
+            continue
+        if name not in _TSV_FILES:
+            bad.append((name, "bilinmeyen tsv dosyası"))
+            continue
+        put(name, os.path.join(os.path.realpath(base), name), same_text(text), lambda p, t=text: atomic_write_text(p, t))
+    return done, bad
 
 
 def _store_obj():
@@ -193,7 +247,8 @@ def run(args) -> int:
         if not args.apply:
             print(f"KURU: belge={len(data.get('docs') or {})} tsv={len(data.get('tsv') or {})} akış={len(data.get('logs') or {})} içe alınacak; --apply ile yaz")
             return 0
-        bak = os.path.join(CLAUDEOPS_DIR, "backups", "claudeops.db.before-import-" + datetime.datetime.now().strftime("%Y%m%d_%H%M%S"))
+        stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        bak = os.path.join(CLAUDEOPS_DIR, "backups", "claudeops.db.before-import-" + stamp)
         os.makedirs(os.path.dirname(bak), exist_ok=True)
         st.backup(bak)
         try:
@@ -202,5 +257,14 @@ def run(args) -> int:
             print(f"hata: {e}")
             return 1
         print(f"içe alındı {n}; önceki db yedeği: {bak}")
-        return 0
+        from .. import statedocs
+        if statedocs.backend() == "files":
+            print("not: store_backend=files, DB okunmuyor; belgeleri dosyalara yazmak için: cops db materialize --apply")
+            return 0
+        files_bak = os.path.join(CLAUDEOPS_DIR, "backups", "files.before-import-" + stamp)
+        done, bad = import_files(data, CLAUDEOPS_DIR, files_bak)
+        print(f"dosyaya yazıldı: {len(done)}" + (f"; eskileri: {files_bak}" if os.path.isdir(files_bak) else ""))
+        for name, why in bad:
+            print(f"  dosyaya YAZILAMADI (içe alınan değer etkisiz kalabilir): {name}: {why}")
+        return 1 if bad else 0
     return 1

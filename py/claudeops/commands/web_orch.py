@@ -28,6 +28,8 @@ from .. import orch_store
 from .. import turns
 from ..diaglog import diag_log
 from ..discovery import find_sessions
+from ..handover import open_dialog_reason
+from ..paths import proc_stat_fields
 from ..providers import get_provider
 from ..tmux_backend import is_tmux_backed, strip_ansi, tmux_send_keys
 from . import web_hosts
@@ -197,6 +199,30 @@ def _write_private(path: str, text: str) -> None:
             os.close(fd)
 
 
+class _Dispatch(str):
+    """Yerel pane'e gidecek (dosya işaretçili) istem; `.full` tam metin (uzak katılımcı yerel dosyayı okuyamaz)."""
+    full: str
+
+    def __new__(cls, text: str, full: str) -> "_Dispatch":
+        obj = super().__new__(cls, text)
+        obj.full = full
+        return obj
+
+
+def _deliverable(host: str, cli: str, prompt: str) -> Optional[str]:
+    """`host`taki katılımcıya gönderilecek metin. Uzakta tam metin satır içi gider; sınırı aşıyorsa yalnız claude'a
+    (uzun yapıştırmayı kaldırdığı biliniyor), diğerlerine None (codex ~4150 karakterde çöküyor)."""
+    if host == "local":
+        return prompt
+    full = getattr(prompt, "full", prompt)
+    if len(full) > INLINE_LIMIT_CHARS and cli != "claude":
+        return None
+    return full
+
+
+_TOO_LONG_REMOTE = "prompt too long for a remote participant with this CLI (it cannot read the local run file); not sent"
+
+
 def _inline_or_file(run_id: str, full_prompt: str, head_source: str, contract_tail: str, filename: str) -> str:
     """`full_prompt` boyu `INLINE_LIMIT_CHARS`'ı aşarsa TAMAMI run dizinine
     dosya olarak yazılır + `head_source`'un kısaltılmış başı + İŞARETÇİ +
@@ -212,10 +238,11 @@ def _inline_or_file(run_id: str, full_prompt: str, head_source: str, contract_ta
     fpath = os.path.join(d, filename)
     _write_private(fpath, full_prompt)
     head = head_source.strip()[:INLINE_HEAD_CHARS]
-    return (
+    return _Dispatch(
         f"{head}\n\n[... truncated for delivery size (a large paste has been observed to crash "
         f"one of this fleet's CLIs) — the complete text is at {fpath}, read it if you need the rest "
-        f"before answering ...]\n\n{contract_tail}"
+        f"before answering ...]\n\n{contract_tail}",
+        full_prompt,
     )
 
 
@@ -241,11 +268,14 @@ def _build_decider_dispatch(run_id: str, task: str, verdict_hint: str, bundle: s
     fpath = os.path.join(d, "decider_bundle.md")
     _write_private(fpath, bundle)
     hint = f"\n\nVerdict format hint: {verdict_hint.strip()}" if verdict_hint.strip() else ""
-    return (
+    out = (
         f"You are the decider for a team task. Task:\n{task.strip()}{hint}\n\n"
         f"[... worker answers too large to inline (a large paste has been observed to crash one of "
         f"this fleet's CLIs) — read them from {fpath} before answering ...]\n\n{orch.verdict_contract()}"
     )
+    if len(out) > INLINE_LIMIT_CHARS:      # görev metninin kendisi uzun: tamamı tek dosyada
+        return _inline_or_file(run_id, full, task, orch.verdict_contract(), "decider_prompt.md")
+    return _Dispatch(out, full)
 
 
 def _push_result(run_id: str, name: str, verdict: str, text: str, host: Optional[str] = None) -> bool:
@@ -274,7 +304,7 @@ def _push_result(run_id: str, name: str, verdict: str, text: str, host: Optional
     return True
 
 
-def _send_prompt(host: str, name: str, cli: str, prompt: str) -> bool:
+def _send_prompt(host: str, name: str, cli: str, prompt: str, session: Any = None) -> bool:
     """Bir katılımcıya (worker/controller/decider fark etmez) tek bir mesaj
     gönder — local ise doğrudan tmux, uzak ise `web_hosts` proxy'si
     (`/api/term/input`, Terminal view'ın zaten kullandığı AYNI yol, TODO.md
@@ -282,6 +312,13 @@ def _send_prompt(host: str, name: str, cli: str, prompt: str) -> bool:
     controller-handoff'u bu TEK fonksiyonu paylaşır — ikisi de aynı işlem
     (birine bir metin yolla), host dalı tekrarlanmasın diye."""
     if host == "local":
+        # açık diyaloğa tuş gitmesin (uzak yol `/api/term/input` `auto` ile aynı kural); oturum yoksa denetlenemez
+        blocked = "unknown" if session is None else open_dialog_reason(
+            cli, getattr(session, "cwd", ""), getattr(session, "sid", None), getattr(session, "pid", None),
+            strict=True)
+        if blocked:
+            diag_log("send_refused_dialog", name=name, reason=blocked, via="orch")
+            return False
         _prov = get_provider(cli)
         return tmux_send_keys(name, _prov.prepare_input(prompt), settle_delay=_prov.input_settle_delay())
     result, _status = web_hosts.proxy_action("/api/term/input", host, {"name": name, "text": prompt, "auto": True})
@@ -332,6 +369,16 @@ def _remote_busy_now(host: str, name: str, pattern: str) -> bool:
     return bool(re.search(pattern, strip_ansi(text)))
 
 
+def _remote_dialog_open(host: str, name: str) -> bool:
+    """Uzak oturum izin/soru kutusunda mı (`turns._dialog_open`ın uzak eşdeğeri). Host'a ulaşılamazsa `True` (sonraki
+    yoklamayı bekle, `_remote_busy_now` gibi); ucu tanımayan eski host'ta bilinmez, `False`."""
+    result, _status = web_hosts.proxy_get("/api/session/facts", host, {"names": name}, dedup=False)
+    if not result.get("ok"):
+        return result.get("code") == "host_unreachable"
+    facts = (result.get("sessions") or {}).get(name) or {}
+    return bool(facts.get("question_open") or facts.get("waiting_for"))
+
+
 def _wait_for_reply_remote(host: str, name: str, provider, baseline: dict, *, timeout: float, poll: float,
                             stable_polls: int, require_marker: Optional[str], cancel: threading.Event,
                             push_check) -> Optional[str]:
@@ -369,6 +416,8 @@ def _wait_for_reply_remote(host: str, name: str, provider, baseline: dict, *, ti
             if pushed is not None:
                 return pushed
 
+        # Meşguliyet okumanın iki yanında, diyalog arada: gerekçe `turns.wait_for_reply`.
+        idle_before = bool(pattern) and not _remote_busy_now(host, name, pattern)
         exchange, fatal = _remote_exchange(host, name)
         if exchange is None:
             fetch_fail_streak += 1
@@ -380,9 +429,11 @@ def _wait_for_reply_remote(host: str, name: str, provider, baseline: dict, *, ti
         changed = exchange != baseline
         assistant_text = exchange.get("assistant", "")
         marker_ok = (require_marker is None) or (require_marker in assistant_text)
+        changed = changed and bool(assistant_text)     # boş yanıt "bitti" sayılmaz (bkz. turns.wait_for_reply)
 
         if pattern:
-            if not _remote_busy_now(host, name, pattern) and changed and marker_ok:
+            if idle_before and changed and marker_ok and not _remote_dialog_open(host, name) \
+                    and not _remote_busy_now(host, name, pattern):
                 return assistant_text
         else:
             if changed and exchange == previous:
@@ -390,7 +441,7 @@ def _wait_for_reply_remote(host: str, name: str, provider, baseline: dict, *, ti
             else:
                 stable_count = 1 if changed else 0
             previous = exchange
-            if changed and marker_ok and stable_count >= stable_polls:
+            if changed and marker_ok and stable_count >= stable_polls and not _remote_dialog_open(host, name):
                 return assistant_text
     return None
 
@@ -426,6 +477,7 @@ def _run_turn(p: orch.Participant, seq: int, kind: str, index: Dict[Tuple[str, s
     # ile AYNI fallback (bkz. `turns.wait_for_reply` docstring'i). Uzak
     # katılımcılar için ASLA (yukarıdaki `_RemoteRef.sid` hep None).
     live_snapshot = provider.snapshot_for_live_sid(s.cwd) if (p.host == "local" and s.sid is None) else None
+    baseline_marker = turns.reply_marker(provider, s.cwd, s.sid) if p.host == "local" else None
 
     # `_WAITING`'e send_keys'ten ÖNCE eklenir (send başarısız da olsa `finally`
     # temizler) — aradaki pencerede (mesaj gitti ama henüz kayıtlı değildik)
@@ -439,8 +491,13 @@ def _run_turn(p: orch.Participant, seq: int, kind: str, index: Dict[Tuple[str, s
         if cancel_event.is_set():     # 860: iptal edilmiş run'a yeni prompt ENJEKTE edilmez
             return orch.RunResult(seq=seq, kind=kind, role=p.role, host=p.host, name=p.name,
                                    cli=p.cli, created_at=created_at, status="cancelled")
-        diag_log("orch_turn_dispatch", name=s.name, host=p.host, seq=seq, kind=kind, chars=len(prompt))
-        if not _send_prompt(p.host, s.name, s.cli, prompt):
+        text = _deliverable(p.host, s.cli, prompt)
+        if text is None:
+            diag_log("orch_turn_too_long_remote", name=s.name, host=p.host, seq=seq, kind=kind)
+            return orch.RunResult(seq=seq, kind=kind, role=p.role, host=p.host, name=p.name,
+                                   cli=p.cli, created_at=created_at, status="send_failed", text=_TOO_LONG_REMOTE)
+        diag_log("orch_turn_dispatch", name=s.name, host=p.host, seq=seq, kind=kind, chars=len(text))
+        if not _send_prompt(p.host, s.name, s.cli, text, session=s):
             return orch.RunResult(seq=seq, kind=kind, role=p.role, host=p.host, name=p.name,
                                    cli=p.cli, created_at=created_at, status="send_failed")
 
@@ -453,7 +510,7 @@ def _run_turn(p: orch.Participant, seq: int, kind: str, index: Dict[Tuple[str, s
                 s, provider, baseline, live_snapshot,
                 timeout=timeout, poll=1.0, stable_polls=3,
                 require_marker=require_marker, cancel=cancel_event,
-                push_check=_push_check,
+                push_check=_push_check, baseline_marker=baseline_marker,
             )
         else:
             reply = _wait_for_reply_remote(
@@ -632,7 +689,10 @@ def _run_thread(run_id: str, workers: List[orch.Participant], controller: Option
 
         if controller is not None and not cancel_event.is_set():
             handoff_msg = orch.build_handoff_message(task, outcome)
-            sent = _send_prompt(controller.host, controller.name, controller.cli, handoff_msg)
+            wire = _deliverable(controller.host, controller.cli,
+                                _inline_or_file(run_id, handoff_msg, handoff_msg, "", "handoff.md"))
+            sent = wire is not None and _send_prompt(controller.host, controller.name, controller.cli, wire,
+                                                     session=index.get((controller.host, controller.name)))
             results.append(orch.RunResult(
                 seq=next(seq_counter), kind="final", role="controller", host=controller.host,
                 name=controller.name, cli=controller.cli, created_at=time.time(),
@@ -652,6 +712,60 @@ def _run_thread(run_id: str, workers: List[orch.Participant], controller: Option
             if _ACTIVE_RUN_ID == run_id:
                 _ACTIVE_RUN_ID = None
             _CANCEL_EVENTS.pop(run_id, None)
+
+
+_OPEN_STATUSES = ("briefing", "working", "deciding")
+_COPSD_SILENCE_MARGIN = 300.0      # Rust `guards::SILENCE_MARGIN`
+
+
+def _copsd_owner(run_id: Any) -> str:
+    """Koşunun iş parçacığı copsd'de mi: `""` değil, `"live"` evet, `"dead"` başlatan copsd süreci artık yok.
+    Rust başlattığı koşunun dizinine `copsd.owner` koyar (`<pid> <starttime>`, `cops-ep-orch::recover::OWNER_FILE`);
+    içerik anlaşılmaz ya da /proc okunamazsa canlı sayılır (koşusu elinden alınmasın)."""
+    try:
+        with open(os.path.join(orch_store.run_dir(run_id), "copsd.owner"), "rb") as f:
+            tag = f.read(64).split()
+    except (TypeError, ValueError, FileNotFoundError, NotADirectoryError):
+        return ""
+    except OSError:
+        return "live"
+    if len(tag) != 2 or not tag[0].isdigit():
+        return "live"
+    try:
+        start = proc_stat_fields(int(tag[0]))[19]
+    except (FileNotFoundError, ProcessLookupError):
+        return "dead"
+    except (OSError, ValueError, IndexError):
+        return "live"
+    return "live" if start.encode() == tag[1] else "dead"
+
+
+def _copsd_live_run() -> Optional[str]:
+    """copsd'de süren koşu (`front_force_proxy` `/api/orch`u buraya çevirse de koşu orada sürer). Rust `guards::live_run`
+    gibi: son kaydı `worker_timeout` + paydan eski olan artık sayılır, `start`ı kapatmaz."""
+    for run in orch_store.list_runs(100):
+        rid, updated, quiet = run.get("id"), run.get("updated_at"), run.get("worker_timeout")
+        if run.get("status") not in _OPEN_STATUSES or not isinstance(updated, (int, float)):
+            continue
+        if not isinstance(quiet, (int, float)):
+            quiet = DEFAULT_WORKER_TIMEOUT_SECONDS
+        if time.time() - updated <= quiet + _COPSD_SILENCE_MARGIN and _copsd_owner(rid) == "live":
+            return rid
+    return None
+
+
+def recover_at_boot() -> None:
+    """Önceki süreçte yarım kalan koşular (iş parçacığı restart'la öldü) `failed` olur; aksi halde sonsuza `working`.
+    copsd'nin koşusu bu sürecin restart'ıyla ölmez: copsd yaşıyorsa dokunulmaz; öldüyse (ön kapı tümden kapatılmış olabilir,
+    bir daha açılmaz) burada kapatılır."""
+    for run in orch_store.list_runs(100):
+        if run.get("status") in _OPEN_STATUSES and run.get("id") != _ACTIVE_RUN_ID \
+                and _copsd_owner(run.get("id")) != "live":
+            run["status"] = "failed"
+            run["outcome"] = dataclasses.asdict(orch.Outcome(method="none", note="interrupted by restart"))
+            run["updated_at"] = time.time()
+            orch_store.save_run(run)
+            diag_log("orch_run_interrupted", run_id=run.get("id"))
 
 
 def start_run(participants: List[dict], task: str, verdict_hint: str = "",
@@ -674,6 +788,9 @@ def start_run(participants: List[dict], task: str, verdict_hint: str = "",
             pending = active is None and _ACTIVE_RUN_ID in _CANCEL_EVENTS
             if pending or (active and active.get("status") in ("briefing", "working", "deciding")):
                 return None, f"a run is already active ({_ACTIVE_RUN_ID}) — cancel it or wait for it to finish"
+        elsewhere = _copsd_live_run()
+        if elsewhere is not None:
+            return None, f"a run is already active ({elsewhere}) — cancel it or wait for it to finish"
         run_id = _new_run_id()
         _ACTIVE_RUN_ID = run_id
         cancel_event = threading.Event()
@@ -726,6 +843,14 @@ def start_run(participants: List[dict], task: str, verdict_hint: str = "",
 def cancel_run(run_id: str) -> Tuple[bool, Optional[str]]:
     ev = _CANCEL_EVENTS.get(run_id)
     if ev is None:
+        run = orch_store.load_run(run_id)
+        if run is not None and run.get("status") in _OPEN_STATUSES and _copsd_owner(run_id) == "live":
+            # iş parçacığı copsd'de: koşucusu bu dosyayı saniyede bir yoklar (`cops-ep-orch::recover::CANCEL_FILE`)
+            try:
+                _write_private(os.path.join(orch_store.run_dir(run_id), "copsd.cancel"), "")
+            except OSError as e:
+                return False, f"cancel request could not be written: {e}"
+            return True, None
         return False, "no active run with that id (already finished, or never started)"
     ev.set()
     return True, None

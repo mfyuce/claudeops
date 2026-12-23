@@ -34,6 +34,8 @@ class Fake:
             return (0, self.top + "\n") if self.top else (128, "")
         if a[:3] == ["git", "remote", "-v"]:
             return 0, "".join(f"{n}\t{u} (fetch)\n{n}\t{u} (push)\n" for n, u in self.remotes.items())
+        if a[:3] == ["git", "remote", "get-url"]:
+            return 0, self.remotes[a[-1]] + "\n"
         if a[0] in ("gh", "glab"):
             path = a[3]
             return 0, json.dumps({"visibility": self.vis.get(path, "public")})
@@ -126,6 +128,19 @@ class Tests(Base):
         self.assertFalse(any(c[:2] in (["git", "add"], ["git", "commit"], ["git", "push"]) for c in f.calls))
         self.assertIn("DRY-RUN", mm.render(ents, False))
 
+    def test_visibility_rechecked_right_before_push(self):
+        self.proj()
+        f = Fake(self.repo, self.GH, vis={"me/wifi": "private"})
+
+        def run(argv, cwd=None, timeout=60):
+            if argv[:2] == ["git", "commit"]:                 # plan private gördü, itmeden önce repo açıldı
+                f.vis["me/wifi"] = "public"
+            return f(argv, cwd, timeout)
+        ents, failed = self.run_bk(run, apply=True)
+        self.assertEqual(failed, 1)
+        self.assertIn("private doğrulanamadı", ents[0]["result"])
+        self.assertFalse(any(c[:2] == ["git", "push"] for c in f.calls))
+
     def test_apply_copies_commits_pushes_verifies(self):
         self.proj(files={"MEMORY.md": "a", "x.md": "b", "notes.txt": "no"})
         f = Fake(self.repo, self.GH, vis={"me/wifi": "private"})
@@ -139,6 +154,27 @@ class Tests(Base):
         self.assertNotIn("-A", add)
         self.assertTrue(any(c[:2] == ["git", "push"] for c in f.calls))
         self.assertTrue(any(c[:2] == ["git", "ls-remote"] for c in f.calls))
+
+    def test_commit_failure_rolls_back_copies_so_next_run_retries(self):
+        self.proj(files={"MEMORY.md": "a"})
+
+        class FailCommit(Fake):
+            def __call__(self, argv, cwd=None, timeout=60):
+                if argv[:2] == ["git", "commit"]:
+                    self.calls.append(list(argv))
+                    return 1, ""
+                if argv[:2] == ["git", "checkout"]:      # takipsiz yol: gerçek git de rc!=0 verir
+                    self.calls.append(list(argv))
+                    return 1, ""
+                return super().__call__(argv, cwd, timeout)
+
+        ents, failed = self.run_bk(FailCommit(self.repo, self.GH, vis={"me/wifi": "private"}), apply=True)
+        self.assertEqual(failed, 1)
+        self.assertFalse(os.path.exists(os.path.join(self.repo, "memory", "MEMORY.md")))   # geri alındı
+        f2 = Fake(self.repo, self.GH, vis={"me/wifi": "private"})
+        ents, failed = self.run_bk(f2, apply=True)                                          # sonraki koşu yeniden dener
+        self.assertEqual(failed, 0, ents)
+        self.assertTrue(any(c[:2] == ["git", "commit"] for c in f2.calls))
 
     def test_only_unchanged_files_and_second_run_noop(self):
         self.proj(files={"MEMORY.md": "a"})

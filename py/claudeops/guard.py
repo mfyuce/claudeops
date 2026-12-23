@@ -24,6 +24,12 @@ from .spawn import spawn_session, detect_display
 from .paths import GUARD_LOCK
 
 
+# Panelin `HANDOVER_PROC_WAIT_SECONDS`ı ile aynı: `spawn._fallback_watchdog`un 3x4 sn denemesi + yedeği içine sığmalı.
+PROC_WAIT_SECONDS = 25.0
+_NOT_OPENED = "süreç görünmedi ya da hemen kapandı"
+_STABLE_SECONDS = 5.0       # panelin `STABLE_SECONDS`ı: görünüp saniyeler içinde ölen süreç "açıldı" sayılmaz
+
+
 @contextmanager
 def guard_lock(timeout: float = 10.0):
     """guard.lock'u exclusive flock ile tut."""
@@ -64,6 +70,26 @@ def guard_lock(timeout: float = 10.0):
             pass
 
 
+def _wait_opened(names, timeout: float) -> set:
+    """`names`ten hangileri gerçekten açıldı: `_STABLE_SECONDS` kesintisiz görünen, ya da süre dolduğunda ayakta olan.
+    Tarama hepsi için ortaktır: toplu açılışta bekleme ad sayısıyla çarpılmaz."""
+    deadline = time.monotonic() + timeout
+    first_seen, opened = {}, set()
+    while True:
+        now = time.monotonic()
+        live = {s.name for s in find_sessions(measure_cpu=False)}
+        for n in names:
+            if n not in live:
+                first_seen.pop(n, None)
+            elif now - first_seen.setdefault(n, now) >= _STABLE_SECONDS:
+                opened.add(n)
+        if opened.issuperset(names):
+            return opened
+        if now >= deadline:
+            return opened | set(first_seen)
+        time.sleep(1.0)
+
+
 @dataclass
 class GuardResult:
     missing: List[RosterEntry]
@@ -77,12 +103,16 @@ def guard_once(
     display: Optional[str] = None,
     dry_run: bool = False,
     spawn_delay: float = 1.0,
+    proc_wait: float = PROC_WAIT_SECONDS,
 ) -> GuardResult:
     """Bir guard pass'ı: eksik session'ları bul ve aç.
 
     Base-name bazlı eşleme: çalışan session adı base'e indirgenir (hc58→hc,
     geçiş savunması) → hc çalışıyorsa guard yeni hc açmaz. İsimler artık
     suffix'siz (base-name); spawn adı = roster entry.name.
+
+    `spawn_session` pencereyi isteyip hemen döner: açılış süreçten doğrulanır (hepsi birlikte, en çok `proc_wait` sn;
+    <= 0 = denetleme), görünmeyen oturumun sonucu `error:...` olur.
     """
     if display is None:
         display = detect_display()
@@ -92,7 +122,9 @@ def guard_once(
     models = read_models()
 
     # Base-name bazlı çalışan session seti (s.base: hc58→hc, hc→hc)
-    running_bases = {s.base for s in running}
+    # Bir oturumun adı kendisi roster kaydıysa (hc2) base'e (hc) indirgenmez: yoksa eksik `hc` "çalışıyor" sayılırdı.
+    roster_names = {e.name for e in roster}
+    running_bases = {s.base for s in running if s.name not in roster_names}
     # Adı rakam/`_N` ile biten roster kaydı (`ysf2`): `Session.base` sondaki rakamları atar (`ysf`), kayıt adıyla hiç eşleşmez
     # ve guard her geçişte "eksik" sayıp yeniden açardı (review cliops 17 Kas). Tam ad eşleşmesi de "çalışıyor" sayılır.
     running_bases |= {s.name for s in running if s.name}
@@ -127,5 +159,11 @@ def guard_once(
         spawned.append((name, kind))
         if not dry_run and spawn_delay > 0 and entry is not missing[-1]:
             time.sleep(spawn_delay)
+
+    asked = {name for name, kind in spawned if not str(kind).startswith("error:")}
+    if asked and not dry_run and proc_wait > 0:
+        opened = _wait_opened(asked, proc_wait)
+        spawned = [(name, kind if name in opened or name not in asked else f"error:açılmadı ({kind}): {_NOT_OPENED}")
+                   for name, kind in spawned]
 
     return GuardResult(missing=missing, spawned=spawned, dups=dups, closed=closed)

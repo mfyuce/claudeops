@@ -340,7 +340,7 @@ class LessonContext(_Tmp):
         paths = sw.paths_for(c.sid)
         sw.save_state(dict(sw.load_state(paths), **state), paths)
         lesson = (ws.sl.line_hash(self.LINE), self.LINE)
-        with mock.patch.object(ws, "_lessons", lambda _c: [lesson]):
+        with mock.patch.object(ws, "_lessons", lambda _c, **_k: [lesson]):
             out = ws._close_ctx(c, paths)
         self.assertEqual(out["errors"], [])
         return out
@@ -363,7 +363,7 @@ class LessonContext(_Tmp):
 
 
 class ChainStopIsExact(unittest.TestCase):
-    """keepwarm/iş-yok zinciri durdurması TAM oturum adıyla (exact=True); sıradan stop eski imzayla (review cops 2 Kas)."""
+    """keepwarm/iş-yok zinciri ve sıradan durdurma TAM oturum adıyla (exact=True; review cops 2 Kas, P1-07 22 Ara)."""
     def test_pause_payload_stop_passes_exact(self):
         from unittest import mock
         from claudeops.commands import web_steward as ws
@@ -375,5 +375,4 @@ class ChainStopIsExact(unittest.TestCase):
             ws._apply(sw_.Action("stop", "cli", "t", {"pause": {"project": "cli", "reason": "iş yok"}}), cfg, {})
             ws._apply(sw_.Action("stop", "cli", "t"), cfg, {})
         stops = [c for c in calls if c[0] == "stop"]
-        self.assertEqual(stops[0][2].get("exact"), True)
-        self.assertNotIn("exact", stops[1][2])
+        self.assertEqual([s[2].get("exact") for s in stops], [True, True])

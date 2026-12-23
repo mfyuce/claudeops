@@ -207,6 +207,7 @@ def reset() -> None:
         _STATUS_EXTRAS.clear()
         _EVENT_SINKS.clear()
         _EXT_ACTIONS.clear()
+        _CHILD_SINKS.clear()
 
 
 def has_authenticator() -> bool:
@@ -395,7 +396,17 @@ def resources_from(path: str, qs: Mapping[str, Any], data: Optional[dict]) -> Li
         rec = ucli_approval.get(str(src.get("run_key") or _q("run_key"))) or {}
         sess = str(rec.get("session") or "")
         return [Resource(kind="session", host="", name=sess)] if sess else [Resource(kind="global", host="")]
-    host = str(src.get("host") or _q("host") or "")
+    # Gövde ve sorgudaki `host` FARKLIYSA ikisi de kaynaktır: POST işleyicileri `host`u yalnız gövdeden okur (`web._host_from_body`),
+    # GET'ler yalnız sorgudan; kapı yalnız birini sınarsa `POST ?host=rem` gövdesiz-host ile rem/x sahipliğini onaylayıp YEREL x'e
+    # yazdırabilirdi (rsremote bulgusu, 22 Ara). Birleşim güvenli yön: her ad, görünen her host için ayrı ayrı yetkilendirilir.
+    host_body = str(src.get("host") or "")
+    host_qs = _q("host")
+    hosts = [host_body or host_qs]
+    if host_qs and host_body and host_qs != host_body:
+        hosts.append(host_qs)
+    elif host_qs and not host_body and data is not None:
+        hosts.append("")        # gövdede host yok: POST işleyicisi YEREL host'a yazar
+    host = hosts[0]
     out: List[Resource] = []
     seen = set()
 
@@ -405,9 +416,16 @@ def resources_from(path: str, qs: Mapping[str, Any], data: Optional[dict]) -> Li
             seen.add((h, n))
             out.append(Resource(kind="session", host=h, name=n))
     if path == "/api/new-chat":                  # handler gövdedeki `base`ten türetir, `name`i okumaz: kaynak `base`
-        add(host, src.get("base"))
+        for h in hosts:
+            add(h, src.get("base"))
+    elif path == "/api/agents/start" and str(src.get("parent") or "").strip():
+        # işleyici (`web_agents._start`) `name`i okumaz, ajanı `parent` ucli oturumunun cwd'sinde açar: kaynak `parent`
+        # (rsproc bulgusu, 22 Ara: {name: kendi oturumum, parent: başkasının} ile başkasının cwd'sinde ajan açılabiliyordu)
+        for h in hosts:
+            add(h, src.get("parent"))
     else:
-        add(host, src.get("name") or _q("name"))
+        for h in hosts:
+            add(h, src.get("name") or _q("name"))
     if path.startswith("/v1/"):
         add("", src.get("model"))
     parts = src.get("participants")

@@ -43,6 +43,7 @@ class _Base(unittest.TestCase):
         self.addCleanup(d.cleanup)
         self.root = Path(d.name)
         self.cwd = str(self.root / "proje")
+        os.mkdir(self.cwd)
         self.held = frozenset()
         self.argv = [self.cli]
         self.patch(stuck, "is_tmux_backed", return_value=False)
@@ -255,7 +256,8 @@ class UcliUnchangedTest(_Base):
                                    permission_modes=lambda: ["read"])
         s = self.session()
         s.sid = "vc1"
-        with mock.patch.object(stuck, "get_provider", return_value=provider):
+        with mock.patch.object(stuck, "get_provider", return_value=provider), \
+                mock.patch("claudeops.ucli_cost.release"):
             found = stuck.find_stuck([s])
             _, kp, sp = self.recover(found[0])
         self.assertEqual(asked, [(self.cwd, "vc1")])

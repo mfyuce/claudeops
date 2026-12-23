@@ -71,18 +71,31 @@ def claude_guidance_path() -> Optional[str]:
 
 
 def _with_block(existing: str, block_body: Optional[str]) -> str:
-    """`existing` içindeki işaretli bloğu `block_body` ile değiştir (None = bloğu kaldır); blok yoksa sona ekle."""
-    end = existing.find(BLOCK_END)
-    # BEGIN'i END'e en YAKIN olandan seç: yetim (END'siz) bir BEGIN varsa ilk BEGIN'den END'e kadar silmek kullanıcı metnini de götürürdü
-    begin = existing.rfind(BLOCK_BEGIN, 0, end) if end != -1 else -1
+    """`existing` içindeki işaretli bloğu `block_body` ile değiştir (None = bloğu kaldır); blok yoksa sona ekle. Dosyanın satır sonu
+    (CRLF) korunur."""
+    eol = "\r\n" if "\r\n" in existing else "\n"
+    # BEGIN'i END'e en YAKIN olandan seç: yetim (END'siz) bir BEGIN varsa ilk BEGIN'den END'e kadar silmek kullanıcı metnini de götürürdü.
+    # Yetim (BEGIN'siz) bir END bloğumuzdan önce durabilir: ilk END'e takılma, BEGIN'i olan ilk END'i al (yoksa blok her kayıtta yeniden eklenirdi, M8-5).
+    end, begin, pos = -1, -1, 0
+    while True:
+        e = existing.find(BLOCK_END, pos)
+        if e == -1:
+            break
+        b = existing.rfind(BLOCK_BEGIN, pos, e)
+        if b != -1:
+            end, begin = e, b
+            break
+        pos = e + len(BLOCK_END)
     if begin != -1 and end > begin:
-        head, tail = existing[:begin].rstrip("\n"), existing[end + len(BLOCK_END):].lstrip("\n")
-        rest = (head + ("\n\n" if head and tail else "") + tail) if (head or tail) else ""
+        head, tail = existing[:begin].rstrip("\r\n"), existing[end + len(BLOCK_END):].lstrip("\r\n")
+        rest = (head + (eol * 2 if head and tail else "") + tail) if (head or tail) else ""
         existing = rest
     if block_body is None:
-        return existing if not existing or existing.endswith("\n") else existing + "\n"
-    block = f"{BLOCK_BEGIN}\n{block_body.rstrip()}\n{BLOCK_END}\n"
-    return (existing.rstrip("\n") + "\n\n" if existing.strip() else "") + block
+        return existing if not existing or existing.endswith("\n") else existing + eol
+    # gövdedeki işaretler atılır (dosyadan kopyalanıp Ayarlar'a yapıştırılmış metin): yoksa her eşitleme bloğu yanlış yerden keser, artık bırakırdı
+    body = block_body.replace(BLOCK_BEGIN, "").replace(BLOCK_END, "").strip("\r\n").rstrip()
+    block = f"{BLOCK_BEGIN}\n{body}\n{BLOCK_END}\n".replace("\r\n", "\n").replace("\n", eol)
+    return (existing.rstrip("\r\n") + eol * 2 if existing.strip() else "") + block
 
 
 def _sync_one(path: str, create: bool) -> str:
@@ -95,12 +108,15 @@ def _sync_one(path: str, create: bool) -> str:
     try:
         current = ""
         if exists:
-            with open(path, encoding="utf-8") as f:
+            with open(path, encoding="utf-8", newline="") as f:
                 current = f.read()
         body = routing_text() if routing_guidance_enabled() else ""
         new = _with_block(current, body if body.strip() else None)
         if new == current:
             return "unchanged"
+        if exists and new.strip() == "" and create and os.path.islink(path):
+            atomic_write_text(os.path.realpath(path), "")      # kullanıcının bağı (dotfiles) durur, hedefi boşalır
+            return "removed"
         if exists and new.strip() == "" and create:
             os.remove(path)   # biz oluşturduk ve içinde başka bir şey kalmadı
             return "removed"

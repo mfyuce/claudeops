@@ -644,6 +644,19 @@ class TestDeliver(_Jobs):
         self.assertIn("#100", got.answer)
         self.assertIn("job_auto_submit", [e["event"] for e in sw.tail_log(50)])
 
+    def test_fast_path_repeat_of_a_closed_job_says_nothing_will_come(self):
+        """P5-01: iletilmiş/iptal edilmiş eski kayıt dönünce oturuma "gönderildi, iletilecek" denmez."""
+        body, key = "sql_readonly SELECT count(*) FROM eser;", ("varaka", "100")
+        for upd, sent in (({}, True), ({"state": "done"}, True), ({"state": "done", "delivered": True}, False),
+                          ({"state": "cancelled", "delivered": True}, False), ({"state": "done", "delivered": False, "attempts": 99}, False)):
+            if upd:
+                sj.update_records({key: upd}, "default")
+            q, res = self._fast(body)
+            self.assertEqual((res["auto_job"], len(self.srv.posted)), (100, 1))
+            got = next(x for x in sw.load_questions(None) if x.id == q.id).answer
+            self.assertEqual(("GÖNDERİLDİ" in got, "otomatik iletilir" in got, "GELMEYECEK" in got), (sent, sent, not sent), (upd, got))
+            self.assertIn("#100", got)
+
     def test_fast_path_defers_to_brain_when_ambiguous_or_not_auto_or_observe(self):
         for body, mode in (("sql_readonly kac eser var?", "act"),           # SELECT/WITH değil: serbest metin
                            ("llm_script betik.py", "act"),                  # otomatik tür değil

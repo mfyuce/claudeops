@@ -181,9 +181,15 @@ class Store:
 
     # -- tsv (roster.tsv / models.tsv) -------------------------------------------------------------------------
     def replace_tsv(self, file: str, text: str) -> int:
-        """Dosyanın TÜM satırlarını tek işlemde değiştirir. Ayrıştırma `web._read_tsv_raw` ile aynı kural (`#isim\t...` = kapalı
+        """Dosyanın TÜM satırlarını tek işlemde değiştirir. Satır sayısını döndürür."""
+        with self._tx() as c:
+            return self._put_tsv(c, file, text)
+
+    @staticmethod
+    def _put_tsv(c: dbapi.Conn, file: str, text: str) -> int:
+        """`replace_tsv`nin açık işlem içindeki gövdesi. Ayrıştırma `web._read_tsv_raw` ile aynı kural (`#isim\t...` = kapalı
         satır); ham satır (`raw`, satır sonuyla) saklanır, `tsv_text` birebir geri üretir. Satır sayısını döndürür."""
-        rows = []
+        rows: List[tuple] = []
         for seq, line in enumerate(text.splitlines(keepends=True)):
             stripped = line.strip()
             if not stripped:
@@ -195,15 +201,14 @@ class Store:
                 rows.append((file, seq, "comment", None, None, None, None, None, None, None, line))
                 continue
             rest = parts[1:]
-            c = (rest + [None] * 4)[:4]
-            rows.append((file, seq, "row", 1 if active else 0, parts[0], c[0], c[1], c[2], c[3], json.dumps(rest, ensure_ascii=False), line))
+            col = (rest + [None] * 4)[:4]
+            rows.append((file, seq, "row", 1 if active else 0, parts[0], col[0], col[1], col[2], col[3], json.dumps(rest, ensure_ascii=False), line))
         n_rows = len(rows)
         if not rows:
             # boş dosya "yok" ile karışmasın: tsv_text "" döner (None = hiç eşitlenmemiş); `tsv_rows` yalnız kind='row' okur
             rows.append((file, 0, "empty", None, None, None, None, None, None, None, ""))
-        with self._tx() as c:
-            c.execute("DELETE FROM tsv_rows WHERE file=?", (file,))
-            c.executemany("INSERT INTO tsv_rows(file,seq,kind,active,name,c1,c2,c3,c4,cols,raw) VALUES(?,?,?,?,?,?,?,?,?,?,?)", rows)
+        c.execute("DELETE FROM tsv_rows WHERE file=?", (file,))
+        c.executemany("INSERT INTO tsv_rows(file,seq,kind,active,name,c1,c2,c3,c4,cols,raw) VALUES(?,?,?,?,?,?,?,?,?,?,?)", rows)
         return n_rows
 
     def delete_tsv(self, file: str) -> None:
@@ -270,25 +275,25 @@ class Store:
 
     def import_all(self, data: Dict[str, Any]) -> Dict[str, int]:
         """`export_all` çıktısını içe alır: belgeler ve tsv TAMAMEN değişir; günlük akışı YALNIZ bu akış boşsa eklenir
-        (çift kayıt olmasın). Sayıları döndürür."""
+        (çift kayıt olmasın). Tümü TEK işlemde: ortada hata yarım içe aktarma bırakmaz. Sayıları döndürür."""
         if int(data.get("format") or 0) != 1:
             raise StoreError("desteklenmeyen dışa aktarım biçimi")
         n = {"docs": 0, "tsv": 0, "logs": 0, "logs_skipped": 0}
-        for name, obj in (data.get("docs") or {}).items():
-            self.set_doc(name, obj)
-            n["docs"] += 1
-        for f, text in (data.get("tsv") or {}).items():
-            if text is not None:
-                self.replace_tsv(f, text)
-                n["tsv"] += 1
-        for st, rows in (data.get("logs") or {}).items():
-            if self._conn().execute("SELECT 1 FROM log WHERE stream=? LIMIT 1", (st,)).fetchone():
-                n["logs_skipped"] += 1
-                continue
-            with self._tx() as c:
+        with self._tx() as c:
+            for name, obj in (data.get("docs") or {}).items():
+                self._put(c, name, json.dumps(obj, ensure_ascii=False))
+                n["docs"] += 1
+            for f, text in (data.get("tsv") or {}).items():
+                if text is not None:
+                    self._put_tsv(c, f, text)
+                    n["tsv"] += 1
+            for st, rows in (data.get("logs") or {}).items():
+                if c.execute("SELECT 1 FROM log WHERE stream=? LIMIT 1", (st,)).fetchone():
+                    n["logs_skipped"] += 1
+                    continue
                 c.executemany("INSERT INTO log(stream, ts, body) VALUES(?,?,?)",
                               [(st, float(t), json.dumps(b, ensure_ascii=False)) for t, b in rows])
-            n["logs"] += len(rows)
+                n["logs"] += len(rows)
         return n
 
     def export_docs(self) -> Dict[str, Any]:
