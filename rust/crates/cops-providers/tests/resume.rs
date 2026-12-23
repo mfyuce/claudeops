@@ -136,13 +136,15 @@ impl LiveProbe for Mem {
     }
     fn list_dir(&self, path: &str) -> Option<Vec<String>> {
         let prefix = format!("{path}/");
-        let names: Vec<String> = self
+        // alt dizin adları da girdi (codex arşivi `yıl/ay/gün` altında)
+        let names: BTreeSet<String> = self
             .files
             .keys()
             .filter_map(|k| k.strip_prefix(&prefix))
-            .filter(|n| !n.contains('/'))
+            .filter_map(|n| n.split('/').next())
             .map(String::from)
             .collect();
+        let names: Vec<String> = names.into_iter().collect();
         (!names.is_empty()).then_some(names)
     }
     fn stat(&self, path: &str) -> Option<FileStat> {
@@ -354,6 +356,77 @@ fn truncated_and_mutated_input_never_panics() {
             }
         });
     }
+}
+
+// ------------------------------------------------------------------------------------------------------ codex kaynağı
+
+const MINE: &str = "11111111-1111-1111-1111-111111111111";
+const OTHER: &str = "22222222-2222-2222-2222-222222222222";
+
+fn rollout(mem: &mut Mem, sid: &str, mtime: i64, extra: &str) -> String {
+    let path = format!("/h/.codex/sessions/2026/12/22/rollout-2026-12-22T10-00-00-{sid}.jsonl");
+    let line = format!(
+        "{{\"type\":\"session_meta\",\"payload\":{{\"id\":\"{sid}\",\"cwd\":\"/w\"{extra}}}}}\n"
+    );
+    mem.put(&path, mtime * 1_000_000_000, line.into_bytes());
+    path
+}
+
+/// cwd'den seçilen (konuşma kimliği, transkript dosyası).
+fn picked(mem: &Mem) -> (Option<String>, Option<String>) {
+    with(mem, |l| {
+        (
+            l.resolve_resume_id(Cli::Codex, "/w", &BTreeSet::new(), ""),
+            l.codex_rollout_path("/w", None),
+        )
+    })
+}
+
+#[test]
+fn newer_non_interactive_rollout_is_skipped() {
+    for extra in [
+        r#","source":"exec""#,
+        r#","source":"mcp""#,
+        r#","source":{"subagent":"review"}"#,
+        r#","source":{"subagent":{"thread_spawn":{"parent_thread_id":"p","depth":1}}}"#,
+        r#","source":{"internal":"memory_consolidation"}"#,
+        r#","source":"cli","thread_source":"subagent""#,
+    ] {
+        let mut mem = Mem::default();
+        let mine = rollout(&mut mem, MINE, 1000, r#","source":"cli""#);
+        rollout(&mut mem, OTHER, 2000, extra);
+        assert_eq!(picked(&mem), (Some(MINE.into()), Some(mine)), "{extra}");
+    }
+}
+
+#[test]
+fn only_non_interactive_rollouts_resume_nothing() {
+    let mut mem = Mem::default();
+    rollout(&mut mem, OTHER, 2000, r#","source":"exec""#);
+    assert_eq!(picked(&mem), (None, None));
+}
+
+#[test]
+fn interactive_sources_are_accepted() {
+    for extra in [
+        r#","source":"cli""#,
+        r#","source":"vscode""#,
+        r#","source":{"custom":"atlas"}"#,
+        "",
+    ] {
+        let mut mem = Mem::default();
+        rollout(&mut mem, MINE, 1000, r#","source":"cli""#);
+        let other = rollout(&mut mem, OTHER, 2000, extra);
+        assert_eq!(picked(&mem), (Some(OTHER.into()), Some(other)), "{extra}");
+    }
+}
+
+#[test]
+fn exact_sid_is_read_whatever_its_source() {
+    let mut mem = Mem::default();
+    let path = rollout(&mut mem, OTHER, 2000, r#","source":"exec""#);
+    let got = with(&mem, |l| l.codex_rollout_path("/w", Some(OTHER)));
+    assert_eq!(got, Some(path));
 }
 
 // ------------------------------------------------------------------------------------------------------- agy yazımı

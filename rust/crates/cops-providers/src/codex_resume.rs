@@ -1,4 +1,4 @@
-//! codex rollout arşivinde konuşma bulma (`codex_provider.py`: `_session_meta`, `resolve_resume_id`, `_rollout_path`).
+//! codex rollout arşivinde konuşma bulma (`codex_provider.py`: `_session_meta`, `resolve_resume_id`, `_rollout_path`, `_resumable`).
 //! Arşiv cwd'ye göre bölünmez: `sessions/*/*/*/*.jsonl`, cwd dosyanın ilk satırından okunur.
 
 use crate::chat::{codex_message, object_line, raw_lines};
@@ -23,6 +23,20 @@ pub(crate) fn codex_file_sid(path: &str) -> Option<String> {
         .captures(basename(path))
         .and_then(|c| c.get(1))
         .map(|m| m.as_str().to_string())
+}
+
+/// Rollout bir oturumun kendi (etkileşimli) konuşması olabilir mi: `codex exec`, MCP ve alt ajan / iç koşular olamaz.
+/// Tanınmayan ve kaynaksız kayıt elenmez (`cli`, `vscode`, `custom`, eski sürümler).
+fn resumable(meta: &Py) -> bool {
+    match meta.get("source") {
+        Some(source @ Py::Object(_)) => {
+            source.get("subagent").is_none() && source.get("internal").is_none()
+        }
+        source => {
+            !matches!(source.and_then(Py::as_str), Some("exec" | "mcp"))
+                && meta.get("thread_source").and_then(Py::as_str) != Some("subagent")
+        }
+    }
 }
 
 impl Live<'_> {
@@ -102,13 +116,13 @@ impl Live<'_> {
             .cloned()
     }
 
-    /// cwd'si `cwd` olan rollout'lar, yeniden eskiye (tembel: ilk satırlar gerektikçe okunur).
+    /// cwd'si `cwd` olan, [`resumable`] rollout'lar, yeniden eskiye (tembel: ilk satırlar gerektikçe okunur).
     fn rollouts_for<'a>(&'a self, cwd: &'a str) -> impl Iterator<Item = (String, Py)> + 'a {
         self.newest_first(self.rollout_files(".jsonl"))
             .into_iter()
             .take(MAX_ROLLOUT_SCAN)
             .filter_map(move |path| {
-                let payload = self.session_meta(&path)?;
+                let payload = self.session_meta(&path).filter(resumable)?;
                 let raw = payload.get("cwd").filter(|c| c.truthy())?;
                 self.same_path(&raw.py_str(), cwd)
                     .then_some((path, payload))
