@@ -4221,7 +4221,7 @@ def handover_defer_decision(v: "SessionView", cfg: "Config", now: float, since: 
 
 SHUTDOWN_QUIET_SECONDS = 60.0          # ana transkript + alt ajanlar bu kadar sessizse "iş bitti"
 SHUTDOWN_WAIT_MAX_SECONDS = 45 * 60    # iş bitmezse bu süreden sonra oturum AÇIK bırakılır (zorlanmaz)
-SHUTDOWN_HO_MAX_SECONDS = 10 * 60      # devir cevabı gelmezse oturum AÇIK bırakılır
+SHUTDOWN_HO_MAX_SECONDS = 10 * 60      # devir cevabı gelmezse oturum AÇIK bırakılır (hâlâ yazan oturum için sınır SHUTDOWN_WAIT_MAX_SECONDS)
 SHUTDOWN_ACTION_FAIL_MAX = 5            # art arda bu kadar başarısız devir/durdurma eylemi: oturum AÇIK bırakılır (`ho_failed`)
 WAIT_NOTICE_SECONDS = 600               # onay/girdi kutusunda bu kadar bekleyen yönetilen oturum sahibe bölüm başına BİR kez bildirilir
 _SD_TERMINAL = ("closed", "kept", "gone", "busy_left", "ho_timeout", "ho_failed")
@@ -4316,8 +4316,13 @@ def plan_shutdown(views: List[SessionView], projects: Dict[str, Project], sd: Di
                     actions.append(Action("stop", name, "shutdown"))
                     it["ho_at"] = it["at"]
                     it["stage"], it["at"] = "closed", now
-            elif now - float(it["at"]) >= SHUTDOWN_HO_MAX_SECONDS:
-                it["stage"], it["at"] = "ho_timeout", now
+            else:
+                # Hâlâ çalışan (meşgul, alt ajanlı ya da az önce yazmış) oturum notu bitirebilsin: vrk/anomaly notu 10. dakikadan
+                # sonra yazdı ve açık kaldı (30 Eki). Kutuda bekleyen çalışıyor sayılmaz.
+                working = not v.question_open and not v.waiting_for and (
+                    v.busy is True or v.subagent_active or now - v.last_activity < SHUTDOWN_QUIET_SECONDS)
+                if now - float(it["at"]) >= (SHUTDOWN_WAIT_MAX_SECONDS if working else SHUTDOWN_HO_MAX_SECONDS):
+                    it["stage"], it["at"] = "ho_timeout", now
 
     for name in list(items):
         if name != cfg.brain_name:
