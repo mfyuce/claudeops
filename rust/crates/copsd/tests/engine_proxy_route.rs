@@ -192,6 +192,10 @@ async fn rust_identity_goes_to_engine_without_token() {
     let sent = r#"{"steward":"iso","id":"q1"}"#;
     let (_, body) = call(&w, "POST", "/api/steward/answer", sent, true).await;
     assert_eq!(body, "ENGINE");
+    // bu uçta `host` projenin makinesidir, yönlendirme değil
+    let project = r#"{"steward":"iso","name":"p","host":"yuhem"}"#;
+    let (_, body) = call(&w, "POST", "/api/steward/project", project, true).await;
+    assert_eq!(body, "ENGINE");
     let seen = w.engine.lock().unwrap().clone();
     assert!(
         seen[0].starts_with("GET /api/steward/state?steward=iso HTTP/1.1"),

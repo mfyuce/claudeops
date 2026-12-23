@@ -7,11 +7,12 @@ use serde_json::Value;
 /// Yönlendirme anahtarı (durum dizininde bu adlı dosya = açık; içerik: adres ve gizli dosya yolu).
 pub const ACTIVATION_FILE: &str = "front_steward_engine";
 
-/// Kimliğe bağlı OLMAYAN (makine geneli ya da reviewer) `/api/steward/*` uçları: her zaman Python.
-const MACHINE_WIDE: [&str; 4] = [
+/// Kimliğe bağlı OLMAYAN (makine geneli ya da reviewer) `/api/steward/*` uçları: her zaman Python. Python kapısı bunlarda `rust`
+/// kimliği reddetmez (GET'ler kapısız, `panic` istisna). `quota` burada DEĞİL: ayar makine geneli ama Python yazımı isteğin
+/// kimliğine göre reddeder (`engine_rust`), okuma da yazma da yalnız belgeye dayanır.
+const MACHINE_WIDE: [&str; 3] = [
     "/api/steward/list",
     "/api/steward/services",
-    "/api/steward/quota",
     "/api/steward/panic",
 ];
 
@@ -141,7 +142,6 @@ mod tests {
         for p in [
             "/api/steward/list",
             "/api/steward/services",
-            "/api/steward/quota",
             "/api/steward/panic",
             "/api/steward/review/run",
             "/api/status",
@@ -149,6 +149,14 @@ mod tests {
             assert_eq!(r(p, "steward=iso", None), Ok(Route::Python), "{p}");
             assert_eq!(r(p, "", Some("{}")), Ok(Route::Python), "{p}");
         }
+    }
+
+    /// Python `quota` yazımını isteğin kimliğine göre reddeder: Rust kimliğininki motora gider.
+    #[test]
+    fn quota_follows_the_request_identity() {
+        let p = "/api/steward/quota";
+        assert_eq!(r(p, "", Some("{}")), Ok(Route::Stewardd));
+        assert_eq!(r(p, "", Some(r#"{"steward":"other"}"#)), Ok(Route::Python));
     }
 
     #[test]
