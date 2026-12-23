@@ -128,7 +128,7 @@ def _tmux(pid):
 w.is_tmux_backed = _tmux
 
 
-def _od(cli, cwd, sid, pid):
+def _od(cli, cwd, sid, pid, strict=False):
     log.append(f"open_dialog|{pid}")
     return spec["open_dialog"]
 
