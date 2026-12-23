@@ -220,7 +220,7 @@ pub fn context(docs: &StateDocs, ports: &dyn GetPorts, raw_query: &str) -> Optio
     };
     out.insert("git".into(), Json::from(git));
     let qpath = store::root(docs, &sid).join("questions.json");
-    let qs = crate::lists::records(store::load(docs, &qpath)?, crate::lists::QUESTION)?;
+    let qs = crate::lists::question_views(store::load(docs, &qpath)?)?;
     let open = qs
         .into_iter()
         .filter(|q| {

@@ -7,8 +7,8 @@ use cops_state::Backend;
 const SETTINGS: &str = r#"{"stewards": {"iso": {}, "rev": {"role": "reviewer"}}}"#;
 
 const QUESTIONS: &str = r#"[
- {"id": "q1", "project": "a", "text": "ç😀 soru", "created_at": 1700000000.5, "status": "open", "options": ["x", "y"], "routine": true, "zzz": 1},
- {"id": "q2", "project": "", "text": "t", "created_at": 5, "status": "answered", "answer": "ok", "answered_at": 9.0, "answered_by": "brain", "prev_texts": ["e"]},
+ {"id": "q1", "project": "a", "text": "ç😀 soru", "created_at": 1700000000.5, "status": "open", "options": ["x", "y"], "key": "gizli-k1", "routine": true, "zzz": 1},
+ {"id": "q2", "project": "", "text": "t", "created_at": 5, "status": "answered", "key": "gizli-k2", "answer": "ok", "answered_at": 9.0, "answered_by": "brain", "prev_texts": ["e"]},
  {"id": "q3", "project": "b", "text": "t3", "created_at": 6, "status": "weird", "detail": "d"},
  {"id": "q6", "project": "b", "text": "oturum sorusu", "created_at": 8, "source": "owned_adopt", "extra_texts": ["sizin açtığınız 'x'"]},
  {"id": "q7", "project": "b", "text": "projede sizin açtığınız 'x' çalışıyor", "created_at": 8, "source": "owned_adopt"},
@@ -47,6 +47,9 @@ fn questions_parity() {
                 "status=answered&status=open",
             ],
         );
+        for o in &out {
+            assert!(!o.contains("\"key\"") && !o.contains("gizli-k"), "{o}"); // WS-1
+        }
         assert!(
             out[0].contains("q1") && !out[0].contains("q2"),
             "{}",

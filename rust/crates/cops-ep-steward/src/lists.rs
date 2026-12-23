@@ -120,6 +120,16 @@ pub(crate) fn records(raw: Option<Json>, fields: &[Field]) -> Option<Vec<Map>> {
     Some(out)
 }
 
+/// `load_questions` + `_question_public`: panele/beyne giden soru kayıtları, `/q/<id>?k=` anahtarı (`key`) OLMADAN. Anahtar token'sız
+/// sahip-cevabı kapısıdır; yanıtta görünürse beyin sahip adına cevap verebilirdi (WS-1). Saklanan kaydı yazanlar `records` kullanır.
+pub(crate) fn question_views(raw: Option<Json>) -> Option<Vec<Map>> {
+    let mut rows = records(raw, QUESTION)?;
+    for r in &mut rows {
+        r.shift_remove("key");
+    }
+    Some(rows)
+}
+
 fn wrap(key: &str, rows: Vec<Map>) -> Json {
     store::object([
         ("ok", Json::Bool(true)),
@@ -139,7 +149,7 @@ pub fn questions(docs: &StateDocs, raw_query: &str) -> Option<Json> {
     let sid = store::sid(docs, raw_query)?;
     let status = store::param(raw_query, "status").unwrap_or_else(|| "open".into());
     let path = store::root(docs, &sid).join("questions.json");
-    let mut rows = records(store::load(docs, &path)?, QUESTION)?;
+    let mut rows = question_views(store::load(docs, &path)?)?;
     if status == "open" || status == "answered" {
         rows.retain(|r| status_is(r, &status));
     }
