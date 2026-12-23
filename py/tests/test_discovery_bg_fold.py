@@ -75,7 +75,7 @@ class KillBgTests(unittest.TestCase):
     def _run(self, found):
         calls = []
         with mock.patch.object(d, "find_sessions", lambda measure_cpu=True: found), \
-                mock.patch.object(kill, "_kill_front_and_parent", lambda pid, grace=1, name=None: calls.append(("front", pid)) or "clean"), \
+                mock.patch.object(kill, "_kill_front_and_parent", lambda pid, grace=1, name=None, create_time=None: calls.append(("front", pid)) or "clean"), \
                 mock.patch.object(kill, "kill_session", lambda pid, grace=1, name=None, create_time=None: calls.append(("bg", pid)) or "clean"), \
                 mock.patch.object(kill.psutil, "Process", lambda pid: mock.Mock(create_time=lambda: 5.0)):
             res = kill.kill_session_and_parent(707010, grace=1, name="hof")

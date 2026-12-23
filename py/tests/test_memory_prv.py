@@ -1,6 +1,7 @@
 """memory-backup -prv kipi: hafıza ana repoya girmez, kişisel <ad>-prv'ye (yeni gitdir + iki remote) gider. Gerçek git, sahte gh/glab + yerel bare remote'lar."""
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -16,12 +17,14 @@ def git(*a, cwd=None):
 class Env(unittest.TestCase):
     def setUp(self):
         self.t = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.t, ignore_errors=True)
         self.home = os.path.join(self.t, "home")
         self.remotes = os.path.join(self.t, "remotes")
         os.makedirs(self.remotes)
         self.proj_root = os.path.join(self.home, ".claude", "projects")
         self.created = []
         self.existing = set()
+        self.vis = {}                    # tür -> görünürlük; None = okunamaz
         p = mock.patch.object(mb, "_run", self.fake_run)
         p.start(); self.addCleanup(p.stop)
         p = mock.patch.object(mb, "CREATED_LOG", os.path.join(self.t, "created.log"))
@@ -36,10 +39,11 @@ class Env(unittest.TestCase):
         return d
 
     def fake_run(self, argv, cwd=None, timeout=60):
-        if argv[0] == "gh" and argv[1:3] == ["repo", "view"]:
-            return (0, "{}") if argv[3] in self.existing else (1, "")
-        if argv[0] == "glab" and argv[1:3] == ["repo", "view"]:
-            return (0, "{}") if argv[3] in self.existing else (1, "")
+        if argv[0] in ("gh", "glab") and argv[1:3] == ["repo", "view"]:
+            kind = "github" if argv[0] == "gh" else "gitlab"
+            known = argv[3] in self.existing or os.path.isdir(os.path.join(self.remotes, kind, argv[3].split("/")[-1] + ".git"))
+            vis = self.vis.get(kind, "PRIVATE" if kind == "github" else "private")
+            return (0, json.dumps({"name": "x", **({"visibility": vis} if vis else {})})) if known else (1, "")
         if argv[0] in ("gh", "glab") and argv[1] == "api":
             return 0, "mfyuce"
         if argv[0] in ("gh", "glab") and argv[1:3] == ["repo", "create"]:
@@ -53,7 +57,11 @@ class Env(unittest.TestCase):
         try:
             p = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, timeout=timeout,
                                env={**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
-            return p.returncode, p.stdout or ""
+            out = p.stdout or ""
+            if "get-url" in argv:
+                for kind, host in (("github", "github.com"), ("gitlab", "gitlab.com")):
+                    out = out.replace("file://" + os.path.join(self.remotes, kind) + "/", f"git@{host}:mfyuce/")
+            return p.returncode, out
         except (OSError, subprocess.SubprocessError):
             return 127, ""
 
@@ -65,8 +73,10 @@ class Env(unittest.TestCase):
             git("remote", "add", "origin", remote, cwd=cwd)
         if tracked_memory:
             os.makedirs(os.path.join(cwd, "memory"))
-            open(os.path.join(cwd, "memory", "old.md"), "w").write("old")
-            git("add", "memory/old.md", cwd=cwd)
+            for f, text in (tracked_memory if isinstance(tracked_memory, dict) else {"a.md": "old"}).items():
+                os.makedirs(os.path.dirname(os.path.join(cwd, "memory", f)), exist_ok=True)
+                open(os.path.join(cwd, "memory", f), "w").write(text)
+            git("add", "memory", cwd=cwd)
             subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "old"], cwd=cwd, check=True)
         enc = cwd.replace("/", "-")
         pd = os.path.join(self.proj_root, enc)
@@ -138,7 +148,8 @@ class Visibility(Env):
         base = self.fake_run
 
         def run(argv, cwd=None, timeout=60):
-            if argv[0] == "gh" and argv[1:3] == ["repo", "view"] and "--json" in argv and "visibility" in argv:
+            if argv[0] == "gh" and argv[1:3] == ["repo", "view"] and "--json" in argv and "visibility" in argv \
+                    and not argv[3].endswith("-prv"):
                 return (0, json.dumps({"visibility": vis})) if vis else (1, "")
             return base(argv, cwd, timeout)
         return mock.patch.object(mb, "_run", run)
@@ -149,7 +160,7 @@ class Visibility(Env):
             ents, _ = mb.run_prv(self.proj_root, True, [], self.roster(cwd), {})
         self.assertEqual(ents[0]["status"], "private")
         self.assertEqual(self.created, [])
-        self.assertEqual(git("ls-files", "memory", cwd=cwd).strip(), "memory/old.md")        # git rm --cached YAPILMADI
+        self.assertEqual(git("ls-files", "memory", cwd=cwd).strip(), "memory/a.md")        # git rm --cached YAPILMADI
         self.assertFalse(os.path.exists(mb.gitdir_of("priv")))
 
     def test_public_remote_gets_prv(self):
@@ -201,7 +212,7 @@ class Apply(Env):
         self.assertEqual(git("ls-files", "memory", cwd=cwd).strip(), "")
         self.assertIn("/memory/", open(os.path.join(cwd, ".git", "info", "exclude")).read())
         self.assertEqual(git("status", "--porcelain", cwd=cwd).strip(), "")
-        # -prv: iki remote'ta a.md + README var, old.md yok
+        # -prv: iki remote'ta a.md + README var
         for kind in ("github", "gitlab"):
             files = git("--git-dir", os.path.join(self.remotes, kind, "alpha-prv.git"), "ls-tree", "-r", "--name-only", "main").split()
             self.assertIn("memory/a.md", files)
@@ -238,6 +249,26 @@ class Apply(Env):
         self.assertIn("keep.txt", files)                      # eski geçmiş korundu
         self.assertIn("memory/a.md", files)
 
+    def test_existing_prv_not_private_is_never_pushed(self):
+        cwd, _ = self.project("acik")
+        for kind in ("github", "gitlab"):
+            self.bare(kind, "acik-prv")
+        self.existing = {"mfyuce/acik-prv"}
+        head = lambda kind: subprocess.run(["git", "--git-dir", os.path.join(self.remotes, kind, "acik-prv.git"), "rev-parse", "-q", "--verify",
+                                            "main"], capture_output=True, text=True).stdout.strip()
+        for vis in ({"github": "PUBLIC", "gitlab": "public"}, {"github": "INTERNAL", "gitlab": "internal"}, {"github": None, "gitlab": None}):
+            self.vis = vis                                    # ilk tur yeni gitdir, sonrakiler var olan gitdir
+            ents, failed = mb.run_prv(self.proj_root, True, [], self.roster(cwd), self.marks(cwd))
+            self.assertEqual(failed, 1, ents[0])
+            self.assertIn("private doğrulanamadı", ents[0]["result"])
+            self.assertEqual((head("github"), head("gitlab")), ("", ""))
+        self.vis = {"github": "PUBLIC"}                       # yalnız biri private: ona gider, sonuç yine HATA
+        ents, failed = mb.run_prv(self.proj_root, True, [], self.roster(cwd), self.marks(cwd))
+        self.assertEqual((failed, head("github"), bool(head("gitlab"))), (1, "", True))
+        self.vis = {}
+        ents, failed = mb.run_prv(self.proj_root, True, [], self.roster(cwd), self.marks(cwd))
+        self.assertEqual((failed, bool(head("github"))), (0, True), ents[0])
+
     def test_company_repo_untrack_not_pushed(self):
         corp = os.path.join(self.t, "corp_remote.git")
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", corp], check=True)
@@ -253,6 +284,275 @@ class Apply(Env):
         self.assertEqual(failed, 0, ents[0].get("result"))
         self.assertEqual([k for k, _, _ in self.created], ["gitlab"])
         self.assertNotIn("origin", git("--git-dir", mb.gitdir_of("iggy"), "remote").split())
+
+
+class RealSourceDir(Env):
+    """Projenin KENDİ `memory/` kaynak klasörü hafıza kopyası sanılıp ana repodan çıkarılıyor ve itiliyordu."""
+
+    def untouched(self, tracked):
+        cwd, _ = self.project("src", tracked_memory=tracked)
+        head = git("rev-parse", "HEAD", cwd=cwd)
+        ents, failed = mb.run_prv(self.proj_root, True, [], self.roster(cwd), self.marks(cwd))
+        self.assertEqual((ents[0]["status"], failed), ("skip", 0))
+        self.assertIn("sahibe bildir", ents[0]["reason"])
+        self.assertEqual(git("rev-parse", "HEAD", cwd=cwd), head)
+        self.assertEqual(git("status", "--porcelain", cwd=cwd), "")
+        self.assertEqual(set(git("ls-files", "-z", "memory", cwd=cwd).split("\0")) - {""}, {"memory/" + f for f in tracked})
+        self.assertNotIn("memory", open(os.path.join(cwd, ".git", "info", "exclude")).read())
+        self.assertEqual(self.created, [])
+        self.assertFalse(os.path.exists(mb.gitdir_of("src")))
+        return ents[0]["reason"]
+
+    def test_source_code_dir_untouched(self):
+        self.assertIn("memory/pool.py", self.untouched({"pool.py": "x = 1", "a.md": "old"}))
+
+    def test_unknown_md_subdir_or_foreign_readme_untouched(self):
+        for t in ({"tasarım.md": "belge"}, {"a.md": "old", "sub/a.md": "x"}, {"README.md": "# Bellek modülü"}):
+            with self.subTest(t=t):
+                self.setUp()
+                self.untouched(t)
+
+    def test_copy_with_our_readme_is_still_moved(self):
+        for text in (mb.README_TEXT.format(src="/x"), mb.PRV_README.format(name="copy", src="/x")):
+            with self.subTest(text=text[:30]):
+                self.setUp()
+                cwd, _ = self.project("copy", tracked_memory={"a.md": "old", "README.md": text})
+                ents, failed = mb.run_prv(self.proj_root, True, [], self.roster(cwd), self.marks(cwd))
+                self.assertEqual(failed, 0, ents[0].get("result") or ents[0]["reason"])
+                self.assertEqual(git("ls-files", "memory", cwd=cwd), "")
+
+    def test_periodic_summary_names_the_project(self):
+        from claudeops import periodic as P
+        ents = [{"status": "skip", "proj": "-x", "roster_name": "src", "reason": "…, sahibe bildir", "foreign": ["memory/pool.py"]}]
+        with mock.patch.object(mb, "run_prv", return_value=(ents, 0)):
+            self.assertIn("(yedeklenmedi): src", P.run_memory_prv({}, True, {})["msg"])
+
+
+class PrvRetry(Env):
+    """-prv commit/push düşünce sonraki koşu, dosyalar kaynakla aynı diye "değişiklik yok, ok" diyordu."""
+
+    def setUp(self):
+        super().setUp()
+        self.broken = lambda argv: False
+        base = self.fake_run
+
+        def run(argv, cwd=None, timeout=60):
+            return (1, "") if self.broken(argv) else base(argv, cwd, timeout)
+        p = mock.patch.object(mb, "_run", run)
+        p.start(); self.addCleanup(p.stop)
+        self.cwd, _ = self.project("alpha")
+
+    def go(self, apply=True):
+        ents, failed = mb.run_prv(self.proj_root, apply, [], self.roster(self.cwd), self.marks(self.cwd))
+        return ents[0], failed
+
+    def edit(self, text):
+        open(os.path.join(self.proj_root, self.cwd.replace("/", "-"), "memory", "a.md"), "w").write(text)
+
+    def remote_text(self, kind):
+        return git("--git-dir", os.path.join(self.remotes, kind, "alpha-prv.git"), "show", "main:memory/a.md")
+
+    def step_fails_then_recovers(self, step, first_run=False):
+        if not first_run:
+            self.go()
+        self.edit("yeni bilgi")
+        self.broken = lambda argv: argv[0] == "git" and argv[1].startswith("--git-dir") and step(argv)
+        for _ in range(2):                                   # ikinci koşu da hatayı söyler
+            ent, failed = self.go()
+            self.assertEqual(failed, 1, ent["result"])
+        self.broken = lambda argv: False
+        ent, _ = self.go(apply=False)
+        self.assertTrue(any("önceki koşudan" in a for a in ent["actions"]), ent["actions"])
+        ent, failed = self.go()
+        self.assertEqual(failed, 0, ent["result"])
+        self.assertIn("yedeklendi", ent["result"])
+        for kind in ("github", "gitlab"):
+            self.assertEqual(self.remote_text(kind), "yeni bilgi")
+        self.assertEqual(self.go()[0]["result"], "değişiklik yok")
+
+    def test_push_failure_retried(self):
+        self.step_fails_then_recovers(lambda a: a[2] == "push")
+
+    def test_push_failure_on_one_remote_retried(self):
+        self.step_fails_then_recovers(lambda a: a[2:4] == ["push", "gitlab"])
+
+    def test_commit_and_add_failure_retried(self):
+        self.step_fails_then_recovers(lambda a: a[2] == "commit")
+
+    def test_add_failure_on_first_run_retried(self):
+        self.step_fails_then_recovers(lambda a: a[2] == "add", first_run=True)
+
+    def test_remote_ahead_is_not_an_error(self):
+        self.go()
+        seed = os.path.join(self.t, "other")
+        for kind in ("github", "gitlab"):
+            git("clone", "-q", os.path.join(self.remotes, kind, "alpha-prv.git"), seed + kind)
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"], cwd=seed + kind, check=True)
+            git("push", "-q", "origin", "HEAD:main", cwd=seed + kind)
+        ent, failed = self.go()
+        self.assertEqual((failed, ent["result"]), (0, "değişiklik yok"))
+
+    def test_other_files_in_shared_gitdir_are_not_committed(self):
+        self.go()
+        gd = mb.gitdir_of("alpha")
+        open(os.path.join(self.cwd, "TODO.md"), "w").write("not")
+        open(os.path.join(self.cwd, "memory", "arac.py"), "w").write("x")
+        git("--git-dir", gd, "add", "TODO.md", cwd=self.cwd)
+        self.assertEqual(self.go()[0]["result"], "değişiklik yok")
+        self.assertEqual(git("--git-dir", gd, "ls-tree", "-r", "--name-only", "HEAD", cwd=self.cwd).split(), ["memory/README.md", "memory/a.md"])
+
+
+class UntrackPush(Env):
+    """Hafızayı public repodan kaldıran push'un sonucu yok sayılıyor, düşerse bir daha denenmiyordu."""
+
+    def setUp(self):
+        super().setUp()
+        self.broken = lambda argv: False
+        self.cwd, _ = self.project("pub", tracked_memory=True)
+        for rn in ("origin", "gl"):
+            d = self.bare("main", rn)
+            git("remote", "add", rn, d, cwd=self.cwd)
+            git("push", "-q", rn, "main", cwd=self.cwd)
+        base = self.fake_run
+
+        def run(argv, cwd=None, timeout=60):
+            if self.broken(argv):
+                return 1, ""
+            if argv == ["git", "remote", "-v"]:              # yerel yol uzaklar şirket içi sayılmasın
+                return 0, "".join(f"{n}\tgit@github.com:mfyuce/pub.git (push)\n" for n in ("origin", "gl"))
+            return base(argv, cwd, timeout)
+        p = mock.patch.object(mb, "_run", run)
+        p.start(); self.addCleanup(p.stop)
+
+    def go(self, apply=True):
+        ents, failed = mb.run_prv(self.proj_root, apply, [], self.roster(self.cwd), self.marks(self.cwd))
+        return ents[0], failed
+
+    def public_files(self, rn):
+        return git("--git-dir", os.path.join(self.remotes, "main", rn + ".git"), "ls-tree", "-r", "--name-only", "main").split()
+
+    def commit(self, name):
+        open(os.path.join(self.cwd, name), "w").write("x")
+        git("add", name, cwd=self.cwd)
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", name, cwd=self.cwd)
+
+    def test_failed_push_reported_every_run_then_retried(self):
+        self.broken = lambda a: a[:3] == ["git", "push", "gl"]
+        for _ in range(2):
+            ent, failed = self.go()
+            self.assertEqual(failed, 1, ent["result"])
+            self.assertIn("gl: push", ent["result"])
+        self.assertEqual(self.public_files("origin"), [])
+        self.assertEqual(self.public_files("gl"), ["memory/a.md"])
+        self.assertIn("a.md", git("--git-dir", mb.gitdir_of("pub"), "ls-tree", "-r", "--name-only", "HEAD"))    # yedek yine alındı
+        self.commit("yerel.txt")                             # sahibin itmediği işi bu araç yayımlamaz
+        self.broken = lambda a: False
+        self.assertTrue(any("itilememiş untrack" in x for x in self.go(apply=False)[0]["actions"]))
+        ent, failed = self.go()
+        self.assertEqual(failed, 0, ent["result"])
+        self.assertEqual(self.public_files("gl"), [])
+        ent, failed = self.go()
+        self.assertEqual((failed, ent["result"], ent["actions"]), (0, "değişiklik yok", []))
+
+    def test_diverged_remote_stays_an_error(self):
+        seed = os.path.join(self.t, "seed")
+        git("clone", "-q", os.path.join(self.remotes, "main", "gl.git"), seed)
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "baska", cwd=seed)
+        git("push", "-q", "origin", "main", cwd=seed)
+        for _ in range(2):
+            ent, failed = self.go()
+            self.assertEqual(failed, 1, ent["result"])
+            self.assertIn("uzakta hâlâ görünüyor (gl: push)", ent["result"])
+
+    def test_failed_untrack_commit_is_retried(self):
+        self.broken = lambda a: a[:2] == ["git", "commit"]
+        for _ in range(2):
+            self.assertEqual(self.go()[0]["result"], "HATA: untrack commit")
+            self.assertEqual(git("status", "--porcelain", "--untracked-files=no", cwd=self.cwd), "")
+        self.broken = lambda a: False
+        ent, failed = self.go()
+        self.assertEqual(failed, 0, ent["result"])
+        self.assertEqual(self.public_files("origin") + self.public_files("gl"), [])
+
+    def test_unpublished_branch_and_detached_head(self):
+        git("checkout", "-q", "-b", "yerel-dal", cwd=self.cwd)
+        self.assertEqual(self.go()[1], 0)
+        self.assertEqual(git("--git-dir", os.path.join(self.remotes, "main", "gl.git"), "branch", "--format=%(refname:short)").split(), ["main"])
+        git("checkout", "-q", "main", cwd=self.cwd)
+        git("checkout", "-q", "--detach", cwd=self.cwd)
+        ent, failed = self.go()
+        self.assertEqual(failed, 1)
+        self.assertIn("detached HEAD", ent["result"])
+        self.assertEqual(git("ls-files", "memory", cwd=self.cwd).strip(), "memory/a.md")
+
+
+class RemoteAhead(Env):
+    """R4-5: başka makine aynı -prv'ye ittiyse yalnız memory/ değişikliği birleştirilir; force/ezme yok."""
+
+    def go(self, cwd):
+        ents, failed = mb.run_prv(self.proj_root, True, [], self.roster(cwd), self.marks(cwd))
+        return ents[0].get("result", ""), failed
+
+    def tip(self, kind, name):
+        return git("--git-dir", os.path.join(self.remotes, kind, name + "-prv.git"), "rev-parse", "main").strip()
+
+    def head(self, name):
+        return git("--git-dir", mb.gitdir_of(name), "rev-parse", "HEAD").strip()
+
+    def memfile(self, cwd, f, text):
+        with open(os.path.join(self.proj_root, cwd.replace("/", "-"), "memory", f), "w") as fh:
+            fh.write(text)
+
+    def other_clone_commit(self, name, rel, text):
+        """Başka makine: aynı -prv'ye iki uzakta da aynı commit'i iter."""
+        d = tempfile.mkdtemp(dir=self.t)
+        git("clone", "-q", os.path.join(self.remotes, "github", name + "-prv.git"), d)
+        os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
+        with open(os.path.join(d, rel), "w") as fh:
+            fh.write(text)
+        git("add", rel, cwd=d)
+        git("-c", "user.name=o", "-c", "user.email=o@o", "commit", "-qm", "other", cwd=d)
+        git("push", "-q", "origin", "HEAD:main", cwd=d)
+        git("push", "-q", os.path.join(self.remotes, "gitlab", name + "-prv.git"), "HEAD:main", cwd=d)
+        return git("rev-parse", "HEAD", cwd=d).strip()
+
+    def test_remote_ahead_in_memory_is_merged(self):
+        cwd, _ = self.project("alpha")
+        self.go(cwd)
+        other = self.other_clone_commit("alpha", "memory/z.md", "baska makine")
+        self.memfile(cwd, "b.md", "fact b")
+        res, failed = self.go(cwd)
+        self.assertEqual(failed, 0, res)
+        for kind in ("github", "gitlab"):
+            self.assertEqual(self.tip(kind, "alpha"), self.head("alpha"))
+        git("--git-dir", mb.gitdir_of("alpha"), "merge-base", "--is-ancestor", other, "HEAD")
+        self.assertTrue(os.path.isfile(os.path.join(cwd, "memory", "z.md")))
+        self.assertTrue(os.path.isfile(os.path.join(cwd, "memory", "b.md")))
+
+    def test_remote_ahead_outside_memory_is_left_to_owner(self):
+        cwd, _ = self.project("alpha")
+        self.go(cwd)
+        other = self.other_clone_commit("alpha", "TODO.md", "uzak not")
+        with open(os.path.join(cwd, "TODO.md"), "w") as fh:
+            fh.write("canli not")
+        self.memfile(cwd, "b.md", "fact b")
+        res, failed = self.go(cwd)
+        self.assertEqual(failed, 1)
+        self.assertIn("memory/ dışında", res)
+        self.assertEqual(self.tip("github", "alpha"), other)                    # uzak ezilmedi
+        self.assertEqual(open(os.path.join(cwd, "TODO.md")).read(), "canli not")
+
+    def test_conflicting_remote_aborts_cleanly(self):
+        cwd, _ = self.project("alpha")
+        self.go(cwd)
+        other = self.other_clone_commit("alpha", "memory/a.md", "uzak surum")
+        self.memfile(cwd, "a.md", "yerel surum")
+        res, failed = self.go(cwd)
+        self.assertEqual(failed, 1)
+        self.assertIn("elle birleştir", res)
+        self.assertEqual(self.tip("github", "alpha"), other)
+        self.assertEqual(open(os.path.join(cwd, "memory", "a.md")).read(), "yerel surum")
+        self.assertFalse(os.path.exists(os.path.join(mb.gitdir_of("alpha"), "MERGE_HEAD")))
 
 
 class Cli(Env):

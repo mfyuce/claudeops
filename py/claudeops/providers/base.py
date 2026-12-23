@@ -48,6 +48,21 @@ def _path_part_ok(s: Any) -> bool:
     return isinstance(s, str) and bool(s) and "/" not in s and "\0" not in s
 
 
+def _live_pids_in(cli: str, cwd: str) -> Optional[FrozenSet[int]]:
+    """Bu cwd'de çalışan `cli` oturumlarının süreçleri; tarama yapılamazsa None (bilinmiyor)."""
+    from ..discovery import find_sessions
+    try:
+        return frozenset(s.pid for s in find_sessions(measure_cpu=False)
+                         if s.cli == cli and os.path.normpath(s.cwd) == os.path.normpath(cwd))
+    except Exception:
+        return None
+
+
+def _only_session(cli: str, cwd: str, before: Optional[FrozenSet[int]]) -> bool:
+    """Tur boyunca cwd'deki tek `cli` oturumu aynı süreç miydi: değilse yeni yazılan konuşma kardeşinki olabilir."""
+    return before is not None and len(before) == 1 and _live_pids_in(cli, cwd) == before
+
+
 class OneshotError(RuntimeError):
     """`CliProvider.oneshot` çalıştırılamadı/başarısız (ikili yok, zaman aşımı, sıfır olmayan çıkış, boş yanıt)."""
 
@@ -166,6 +181,12 @@ class CliProvider(ABC):
         canlı yaşanan raporlar]] tamamen bypass eder). None = bu CLI için desteklenmiyor
         (panel "henüz yok" gösterir, hata değil) — varsayılan budur, sadece jsonl/DB gibi
         okunabilir bir transcript'i olan provider'lar (claude) override eder."""
+        return None
+
+    def reply_marker(self, cwd: str, sid: Optional[str]) -> Optional[object]:
+        """`last_exchange`teki SON asistan mesajının kimliği (opak, yalnız `!=` ile karşılaştırılır). YALNIZ yeni asistan
+        mesajı yazılınca ilerler (kullanıcı mesajı eklenince DEĞİL); aynı cevabın ikinci kez gelmesi böyle tanınır.
+        Transkriptin tamamı ayrıştırılmaz. None = desteklenmiyor/henüz asistan mesajı yok."""
         return None
 
     def full_history(self, cwd: str, sid: Optional[str]) -> Optional[List[Dict[str, str]]]:
@@ -665,6 +686,9 @@ class CliProvider(ABC):
         o, session BAŞLATIRKEN verilebilecek tüm modlar."""
         return []
 
+    def remember_live_sid(self, session_name: str, sid: str) -> None:
+        """`discover_live_sid` ile bulunup yanıtı okunan konuşmayı ada kaydeder. Varsayılan: kayıt yok."""
+
     def snapshot_for_live_sid(self, cwd: str) -> object:
         """`resolve_resume_id()`/`last_exchange(cwd, sid=None)` bir konuşmayı
         SADECE provider'ın kendi cache/index'i (varsa) onu zaten biliyorsa
@@ -681,9 +705,9 @@ class CliProvider(ABC):
         "durum" yakalama imkanı verir — dönen değer OPAQUE, sadece aşağıdaki
         `discover_live_sid()`'e geri verilmek için. None (VARSAYILAN) = bu
         provider'da cache-BAĞIMSIZ bir canlı-keşif yolu yok/gerekmiyor
-        (claude/codex kendi sid'lerini zaten cmdline'dan ya da jsonl/rollout
-        dosyasından anında okuyabiliyor — agy'nin bu belirli açığı onlarda
-        yok, `resolve_resume_id`/`last_exchange` zaten çalışıyor)."""
+        (claude kendi sid'ini süreç kaydından okur). None dışı bir değer
+        aynı zamanda "kimlik bulunana kadar cwd'nin en yenisini okuma" demektir
+        (`turns.wait_for_reply`): o konuşma kardeş oturumunki olabilir."""
         return None
 
     def discover_live_sid(self, cwd: str, snapshot: object) -> Optional[str]:

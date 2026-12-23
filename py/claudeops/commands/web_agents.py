@@ -39,6 +39,9 @@ _RECENT_INPUT_SECONDS = 4.0                 # girdi gönderdikten hemen sonra du
 _MAX_ANSWER_CHARS = 256 * 1024
 _MISSES: Dict[str, int] = {}                # üst oturum -> art arda "çalışmıyor" gözlemi (reap geçici keşif hatasına dayanıklı)
 _REAP_MISSES = 2
+_TOKEN_MISS_COUNT: Dict[str, int] = {}      # üst oturum -> art arda "çalışmıyor" gözlemi (`_sweep_tokens`)
+_TOKEN_MISSES = 4                           # bu kadar ardışık gözlem + `_TOKEN_MIN_AGE_SECONDS` yaş dolmadan token silinmez
+_TOKEN_MIN_AGE_SECONDS = 600.0              # yük altında açılan oturum taramada geç görünür
 
 
 def _err(msg: str, status: int = 400) -> Reply:
@@ -203,7 +206,8 @@ def handle_get(path: str, query: Dict[str, List[str]], caller: Optional[Caller],
 
 
 def handle_post(path: str, data: Dict[str, Any], caller: Optional[Caller], ops) -> Reply:
-    if not ag.enabled():
+    # `stop` yalnız daraltır: ayar kapatılınca çalışan çocuk kendi üstünce durdurulabilmeli (kimlik + `_child_for` aynen geçerli)
+    if path != "/api/agents/stop" and not ag.enabled():
         return _err("agents are disabled (settings ucli_agents=off)", 403)
     if path == "/api/agents/start":
         return _start(data, caller, ops)
@@ -228,12 +232,26 @@ def handle_post(path: str, data: Dict[str, Any], caller: Optional[Caller], ops) 
             return bad
         name = str(data["name"]).strip()
         if name in _running(ops):
-            res = ops.stop(name)
-            if not res.get("ok") and res.get("error") != "not_running":
-                return _err(str(res.get("error") or "stop failed"), 502)
+            why = _stop_child(name, ops)
+            if why:
+                return _err(why, 502)
         ag.mark_stopped(name, "stopped_by_request")
         return {"ok": True}, 200
     return _err("not found", 404)
+
+
+def _stop_child(name: str, ops) -> str:
+    """`ops.stop` + sonucun yorumu: "" = çocuk gitti (işaretlenebilir), aksi halde hata metni (işaretlenirse canlı süreç
+    "stopped" görünüp tavan/sınır/üst kapanışı dışında kalır). İstisna çağırana yayılır."""
+    res = ops.stop(name)
+    if not isinstance(res, dict) or res.get("ok") is not False:
+        return ""
+    if "not_running" in (res.get("error"), res.get("code")):
+        return ""
+    # tam adla durdurma, süreç kendiliğinden çıkmışsa `no_exact_match` der; kilit içi belirsizlikten taramayla ayrılır
+    if res.get("error") == "no_exact_match" and name not in _running(ops):
+        return ""
+    return str(res.get("error") or "stop failed")
 
 
 def _start(data: Dict[str, Any], caller: Optional[Caller], ops) -> Reply:
@@ -281,7 +299,10 @@ def _start(data: Dict[str, Any], caller: Optional[Caller], ops) -> Reply:
     cli_opts: Dict[str, Any] = {"service": entry["service"]}
     if ag.ask_enabled():
         cli_opts["ask_dir"] = True      # çocuğun soruları terminalde takılmaz: panelde sahibe düşer (S5)
-    if mode == "edit" and ag.ask_edit_enabled():
+    parent_argv = ag.read_cmdline(getattr(psess, "pid", None))
+    # üst `--ask-edit` ile açıldıysa çocuk da onaysız düzenleyemez (genel ayar kapalı olsa bile)
+    if mode == "edit" and (ag.ask_edit_enabled() or "--ask-edit" in parent_argv):
+        cli_opts["ask_dir"] = True
         cli_opts["ask_edit"] = True     # her düzenleme onay bekler; onay `ask_dir` kanalından gelir
         cli_opts["permission_mode"] = "allow-edit"      # TBD#527 (b): doğrulayıcıya ipucu (exec_write istemesin); çıktıya girmez
     if cap > 0:
@@ -289,7 +310,7 @@ def _start(data: Dict[str, Any], caller: Optional[Caller], ops) -> Reply:
     name, why = ag.reserve_child(parent, set(running), ops.name_taken,
                                  {"cwd": cwd, "model": model, "service": entry["service"], "effort": effort,
                                   "mode": mode, "max_cost_usd": cap,
-                                  "parent_caps": ag.parent_caps(ag.read_cmdline(getattr(psess, "pid", None)))})
+                                  "parent_caps": ag.parent_caps(parent_argv)})
     if name is None:
         return _err(why, 429)
     try:
@@ -306,10 +327,13 @@ def _start(data: Dict[str, Any], caller: Optional[Caller], ops) -> Reply:
     sent = ops.send(name, task)
     if not sent.get("ok"):
         try:
-            ops.stop(name)
-        except Exception:
-            pass
-        ag.mark_stopped(name, "task_not_delivered")
+            why = _stop_child(name, ops)
+        except Exception as e:
+            why = e.__class__.__name__
+        if why:      # çocuk hâlâ canlı olabilir: "running" kalsın ki sınır, tavan ve üst kapanışı onu görsün
+            diag_log("ucli_agent_stop_failed", name=name, error=why[:80])
+        else:
+            ag.mark_stopped(name, "task_not_delivered")
         return _err("agent started but the task could not be delivered", 502)
     diag_log("ucli_agent_started", name=name, parent=parent, model=model, mode=mode)
     return {"ok": True, "name": name, **notice}, 200
@@ -335,28 +359,27 @@ def _stop_children(parent: str, ops, reason: str) -> List[str]:
             continue
         if name in running:
             try:
-                res = ops.stop(name)
+                why = _stop_child(name, ops)
             except Exception as e:
-                diag_log("ucli_agent_stop_failed", name=name, error=e.__class__.__name__)
-                continue
-            # TBD#528 (a)(1): `{ok:false, error}` de başarısızlıktır (yalnız "not_running" = zaten yok, işaretlenir); işaretlenirse
-            # canlı çocuk "stopped" görünüp yetim kalırdı. İşaretlenmeyen sonraki reap'te yeniden denenir.
-            if isinstance(res, dict) and res.get("ok") is False and res.get("error") != "not_running":
-                diag_log("ucli_agent_stop_failed", name=name, error=str(res.get("error") or "stop failed")[:80])
+                why = e.__class__.__name__
+            # TBD#528 (a)(1): başarısız durdurma işaretlenmez; sonraki reap yeniden dener.
+            if why:
+                diag_log("ucli_agent_stop_failed", name=name, error=why[:80])
                 continue
         ag.mark_stopped(name, reason)
         stopped.append(name)
     return stopped
 
 
-def parent_closed(name: str, ops) -> List[str]:
-    """Üst oturum KAPATILDI (panel Durdur / kapat): çocuklarını tam adla durdur, token'ı geçersiz kıl. Asla fırlatmaz."""
+def parent_closed(name: str, ops, *, issued_before: Optional[float] = None) -> List[str]:
+    """Üst oturum KAPATILDI (panel Durdur / kapat): çocuklarını tam adla durdur, token'ı geçersiz kıl. Asla fırlatmaz.
+    `issued_before` (yalnız `reap`, kapanış gözlemden çıkarılmış): daha yeni token kalır, `_sweep_tokens` ele alır."""
     try:
         if ag.is_child_name(name):
             ag.mark_stopped(name, "stopped")
             return []
         stopped = _stop_children(name, ops, "parent_closed")
-        ag.revoke_parent(name)
+        ag.revoke_parent(name, issued_before)
         _MISSES.pop(name, None)
         if stopped:
             diag_log("ucli_agents_parent_closed", parent=name, children=stopped)
@@ -366,18 +389,40 @@ def parent_closed(name: str, ops) -> List[str]:
         return []
 
 
+def _sweep_tokens(running: Dict[str, Any], now: float) -> None:
+    """Çalışmayan üstün token'ını iptal eder; çocuğu hiç olmamış üst de dahil (`reap`in çocuk döngüsü onu görmez). Yalnız
+    BAŞARILI taramadan sonra çağrılır; `_TOKEN_MISSES` ardışık gözlem VE en az `_TOKEN_MIN_AGE_SECONDS` yaş ister: iptal geri
+    alınamaz, yük altında geç görünen oturum ajansız kalırdı. Asla fırlatmaz."""
+    try:
+        names = ag.parents()
+        for gone in set(_TOKEN_MISS_COUNT) - set(names):
+            _TOKEN_MISS_COUNT.pop(gone, None)
+        for name in names:
+            if name in running:
+                _TOKEN_MISS_COUNT.pop(name, None)
+                continue
+            _TOKEN_MISS_COUNT[name] = _TOKEN_MISS_COUNT.get(name, 0) + 1
+            if _TOKEN_MISS_COUNT[name] >= _TOKEN_MISSES and ag.revoke_parent(name, now - _TOKEN_MIN_AGE_SECONDS):
+                _TOKEN_MISS_COUNT.pop(name, None)
+                diag_log("ucli_agent_token_revoked", parent=name)
+    except Exception as e:      # noqa: BLE001
+        diag_log("ucli_agent_token_sweep_failed", error=e.__class__.__name__)
+
+
 def reap(ops) -> List[str]:
     """Periyodik süpürme: (1) çalışmayan (art arda `_REAP_MISSES` gözlem) üstün çocukları kapatılır; (2) süresi dolmuş "running"
-    kaydı olan ama oturumu kaybolan çocuk "stopped" işaretlenir; (3) USD tavanını aşan çocuk durdurulur. Asla fırlatmaz."""
+    kaydı olan ama oturumu kaybolan çocuk "stopped" işaretlenir; (3) USD tavanını aşan çocuk durdurulur; (4) çalışmayan
+    üstün token'ı iptal edilir (`_sweep_tokens`). Asla fırlatmaz."""
     closed: List[str] = []
     try:
         try:
             running = {s.name: s for s in ops.sessions()}
         except Exception:
-            return closed           # keşif başarısız: "üst çalışmıyor" sanıp çocukları kapatma
+            return closed           # keşif başarısız: "üst çalışmıyor" sanıp çocukları kapatma, token silme
+        now = time.time()
+        _sweep_tokens(running, now)
         if not running and not ag.all_children():
             return closed
-        now = time.time()
         by_parent: Dict[str, Dict[str, Dict[str, Any]]] = {}
         for n, r in ag.all_children().items():
             if r.get("status") != "stopped":
@@ -388,7 +433,7 @@ def reap(ops) -> List[str]:
             else:
                 _MISSES[parent] = _MISSES.get(parent, 0) + 1
                 if _MISSES[parent] >= _REAP_MISSES:
-                    closed += parent_closed(parent, ops)
+                    closed += parent_closed(parent, ops, issued_before=now - _TOKEN_MIN_AGE_SECONDS)
                     continue
             for n, r in kids.items():
                 if not ag.is_live(r, set(running), n, now):
@@ -397,8 +442,11 @@ def reap(ops) -> List[str]:
                 cap = float(r.get("max_cost_usd") or 0)
                 if cap > 0 and _cost_usd(n) >= cap:
                     try:
-                        ops.stop(n)
-                    except Exception:
+                        why = _stop_child(n, ops)
+                    except Exception as e:
+                        why = e.__class__.__name__
+                    if why:
+                        diag_log("ucli_agent_stop_failed", name=n, error=why[:80])
                         continue
                     ag.mark_stopped(n, "cost_cap")
                     diag_log("ucli_agent_cost_cap", name=n, cap=cap)
@@ -408,13 +456,23 @@ def reap(ops) -> List[str]:
     return closed
 
 
+def _reap_tick(ops) -> None:
+    """Ayar kapalıyken de canlı çocuk kaydı ya da geçerli token varsa süpür: yoksa USD tavanı ve üst kapanışı uygulanmaz,
+    kapanan üstün token'ı ayar yeniden açılınca geçerli olurdu."""
+    try:
+        if not ag.enabled() and not ag.parents() and all(r.get("status") == "stopped" for r in ag.all_children().values()):
+            return
+        reap(ops)
+    except Exception as e:
+        diag_log("ucli_agents_reap_failed", error=e.__class__.__name__)
+
+
 def start_reaper(ops, interval: float = 30.0) -> threading.Thread:
     """Arka plan süpürücüsü (daemon thread): `reap(ops)` her `interval` sn'de."""
     def loop() -> None:
         while True:
             time.sleep(interval)
-            if ag.enabled():
-                reap(ops)
+            _reap_tick(ops)
     t = threading.Thread(target=loop, name="ucli-agents-reaper", daemon=True)
     t.start()
     return t

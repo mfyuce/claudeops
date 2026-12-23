@@ -317,7 +317,8 @@ def spawn_session(
     conversations-cache), yoksa fresh.
     resume_id → verilirse arama YAPILMAZ, o konuşma sürdürülür (çağıran hangi konuşma olduğunu ve başkasının
     tutmadığını kendisi doğrular; ör. takılan oturumu kurtarma). `force_new` bunu da ezer.
-    prompt → fresh açılışta opsiyonel ilk mesaj (verilmezse boş/idle başlar).
+    prompt → fresh açılışta opsiyonel ilk mesaj (verilmezse boş/idle başlar). METİN ARGV'YE GİRER (başka hesaplar okur):
+    `handover._defers_first_prompt(cli)` doğruysa çağıran burada None verip `_send_first_prompt` ile gönderir (C5).
     mcp_server (Phase 3, TOBEDECIDED#15) → verilirse `provider.mcp_launch_args()`
     üzerinden bu CLI'ya bağlanır (claude/codex: çağrı-başına; agy: hiçbir etkisi
     yok, `mcp_launch_args()` boş döner — bkz. `mcp_setup_command()`). VARSAYILAN
@@ -502,6 +503,30 @@ def spawn_session(
         threading.Thread(target=_fallback_watchdog, args=(name, cwd, inner, env, window_cmd, env_record),
                           daemon=False).start()
     return kind
+
+
+def _reopen_refusal(spawn, **kwargs) -> str:
+    """Çalışan oturum ÖLDÜRÜLMEDEN önceki yan etkisiz ön denetim: aynı argümanlarla yeniden açılabilir mi. "" = açılabilir,
+    dolu = neden (çağıran öldürmez). Panelin `_adopt` ön denetiminin CLI karşılığı: `spawn` (çağıranın `spawn_session`ı)
+    kuru koşar; kuru koşunun görmediği iki engel (olmayan klasör, tmux'ta hedeflenemeyen ad) ayrıca bakılır.
+    Beklenmeyen hata da reddir: gerçek açılış büyük olasılıkla aynı yerde düşerdi."""
+    name, cwd = kwargs["name"], kwargs["cwd"]
+    if not os.path.isdir(cwd):
+        return f"klasör yok: {cwd}"
+    try:
+        with preview.preview_only():
+            if tmux_available():
+                tmux_new_session_shell_fragment(name, cwd, "true")
+            spawn(**{**kwargs, "dry_run": True})
+    except ValueError as e:         # ör. hizmet anahtarı yok, günlük tavan, SpawnRefused
+        return str(e)[:200] or type(e).__name__
+    except Exception as e:          # noqa: BLE001  metin sır taşıyabilir: yalnız sınıf adı
+        return type(e).__name__
+    finally:
+        if kwargs.get("cli") == "ucli":
+            from . import ucli_cost
+            ucli_cost.release(name)     # kuru koşuda ayrılan günlük tavan payı (asıl açılış yeniden ayırır)
+    return ""
 
 
 def _launch_gnome_terminal(name: str, cwd: str, window_cmd: str, env: dict) -> bool:

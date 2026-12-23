@@ -267,7 +267,7 @@ class DecisionsAndSummaryTest(_Gate):
         before = Path(ws.ensure_workspace(cfg)).read_text(encoding="utf-8")
         self.assertNotIn("Sahibin güncel kalıcı kararları", before)
         with open(sa.decisions_path(), "w", encoding="utf-8") as f:
-            f.write("- Kurum verisi kullanılabilir.\n" + "x" * 9000)
+            f.write("x" * 9000 + "\n- Kurum verisi kullanılabilir.\n")
         after = Path(ws.ensure_workspace(cfg)).read_text(encoding="utf-8")
         self.assertTrue(after.startswith(before.rstrip()))
         self.assertIn("Sahibin güncel kalıcı kararları", after)

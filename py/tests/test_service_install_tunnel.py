@@ -57,6 +57,14 @@ class InstallTunnelRestartTest(unittest.TestCase):
         units = [a for c in self.calls if "restart" in c for a in c[c.index("restart") + 1:]]
         return units
 
+    def test_unit_env_values_reject_space_percent_quote_backslash(self):
+        """`Environment=K=v` boşlukta bölünür ve `%` belirtici açar: bu karakterler enjeksiyon olur, reddedilir."""
+        for bad in ("a b", "a%h", 'a"b', "a\\b", "a\tb", "a\nb"):
+            for field in ("tunnel_name", "label", "cloudflared_protocol"):
+                with self.assertRaises(SystemExit, msg=(field, bad)):
+                    self._install(**{field: bad})
+        self.assertFalse(service.TUNNEL_UNIT.exists())
+
     def test_fresh_install_restarts_both(self):
         self.assertEqual(self._install(), 0)
         self.assertEqual(self._restarted(), [WEB, TUNNEL])

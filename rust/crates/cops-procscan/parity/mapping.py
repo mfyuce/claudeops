@@ -92,6 +92,7 @@ DEFS["discovery.py"] = [
     ok("fold_background", "session.rs::fold_background",
        "U:session.rs::background_folds_into_single_front U:session.rs::background_fold_edge_cases_like_python "
        "I:fake_proc.rs::background_session_folds"),
+    ok("_create_time", "procfs.rs::OwnProc::id", "I:fake_proc.rs::sessions_carry_proc_id_and_verify_detects_reuse"),
     ok("_ancestors", "discovery.rs::ancestors", "I:real_proc.rs::real_background_subshell_is_one_session",
        "sapma 2 (başka kullanıcının sürecinde durur)"),
     ok("fold_subshells", "session.rs::fold_subshells",
@@ -140,6 +141,7 @@ DEFS["session.py"] = [
     ok("Session.job_id", "session.rs::Session.job_id", "P:scan_sessions I:fake_proc.rs::background_session_folds"),
     ok("Session.parked_job_id", "session.rs::Session.parked_job_id",
        "P:scan_sessions I:fake_proc.rs::background_session_folds"),
+    ok("Session.create_time", "session.rs::Session.proc_id", "I:fake_proc.rs::sessions_carry_proc_id_and_verify_detects_reuse"),
     ok("Session.bg_pid", "session.rs::Session.bg_pid", "P:scan_sessions I:fake_proc.rs::background_session_folds"),
     ok("Session.is_fresh", "session.rs::Session::is_fresh",
        "P:scan_sessions I:fake_proc.rs::json_source_merges_with_proc_scan "
@@ -272,6 +274,8 @@ DEFS["providers/__init__.py"] = [
 ]
 
 DEFS["providers/base.py"] = [
+    oos("CliProvider.reply_marker", "son asistan mesajının kimliği", CHAT),
+    oos("CliProvider.remember_live_sid", "tur sırasında bulunan kimliği ada yazma", T4),
     ok("cmd_arg", "providers.rs::arg", f"{G_INFO} U:providers.rs::claude_info"),
     oos("_open_private_target", "sır/damga dosyasını 0600 ve bloklamadan yazma (açılış ortamı)", SAG),
     oos("_path_part_ok", "oturum adı/kimlik dosya yoluna tek parça olarak eklenebilir mi (sağlayıcı dosya yolları)", SAG),
@@ -312,10 +316,13 @@ DEFS["providers/base.py"] = [
     oos("_Switch " + " ".join("_Switch." + n for n in
                               "DONE BUSY DRAFT DIALOG UNREADABLE SEND_FAILED UNCONFIRMED".split()),
         "canlı model/effort geçişinin sonucu", f"{SAG}; {T4}"),
+    oos("_live_pids_in _only_session", "canlı kimlik keşfinde cwd'deki tek oturum denetimi (codex/copilot). "
+        "Rust karşılığı yok", CHAT),
 ]
 
 C = "ClaudeProvider."
 DEFS["providers/claude_provider.py"] = [
+    oos("ClaudeProvider.reply_marker", "son asistan mesajının kimliği", CHAT),
     ok("_encode_cwd _encode_cwd::re1", "transcript.rs::encode_cwd",
        "U:transcript.rs::encodes_non_ascii_per_char G:names_paths_and_token_format"),
     ok("jsonl_path_for", "transcript.rs::jsonl_path_for", "I:fake_proc.rs::transcript_requires_exact_sid "
@@ -330,7 +337,7 @@ DEFS["providers/claude_provider.py"] = [
     ok(C + "matches_proc", "providers.rs::Cli::detect", DISC),
     ok(C + "extract_name", "providers.rs::Cli::extract_name", "I:fake_proc.rs::discovers_each_cli_and_names"),
     ok(C + "extract_info", "providers.rs::Cli::extract_info", f"{G_INFO} U:providers.rs::claude_info"),
-    oos("MODEL_CHOICES PERMISSION_MODES EFFORT_LEVELS _SONNET_PIN_RE _sonnet_version _EFFORT_BUSTS_CACHE_RE "
+    oos("MODEL_CHOICES PERMISSION_MODES EFFORT_LEVELS _SONNET_PIN_RE _sonnet_version _OPUS_PIN_RE _opus_version _EFFORT_BUSTS_CACHE_RE "
         "MCP_CONFIG_PATH _mcp_config_path _write_mcp_config_file _HELP_CACHE _HELP_UNREADABLE _HELP_TIMEOUT_SECONDS claude_help_text "
         "claude_supports_flag claude_supports_flag::re1 "
         + " ".join(C + n for n in
@@ -377,6 +384,7 @@ DEFS["providers/claude_provider.py"] = [
 
 X = "CodexProvider."
 DEFS["providers/codex_provider.py"] = [
+    oos("CodexProvider.reply_marker", "son asistan mesajının kimliği", CHAT),
     ok("_NON_SESSION_SUBCOMMANDS", "providers.rs::CODEX_NON_SESSION", f"{G_INFO} U:providers.rs::detect",
        "iki liste 25 öğeyle eşit (elle karşılaştırıldı); testler yalnız birkaç öğeyi sınar"),
     ok("_PERMISSION_FLAGS", "providers.rs::codex_mode", f"{G_INFO} U:providers.rs::codex_info",
@@ -401,10 +409,14 @@ DEFS["providers/codex_provider.py"] = [
     oos("BUSY_STATUS_PATTERN " + X + "busy_status_pattern " + X + "input_settle_delay " + X + "background_work",
         "tmux ekranı okuma ve tuş gönderme", f"{T2}; {W0B}"),
     oos(X + "live_context", "`/api/status` bağlam alanı", T1),
+    oos("_rollout_sizes _answered_since CodexProvider.snapshot_for_live_sid CodexProvider.discover_live_sid",
+        "tur sırasında canlı konuşma kimliği keşfi. Rust karşılığı yok: `resume.rs` `Live::discover_live_sid` "
+        "codex için her zaman None döner", CHAT),
 ]
 
 P_ = "CopilotProvider."
 DEFS["providers/copilot_provider.py"] = [
+    oos("CopilotProvider.reply_marker", "son asistan mesajının kimliği", CHAT),
     ok("CopilotProvider", "providers.rs::Cli", DISC, "yalnız tanıma/ayrıştırma"),
     ok(P_ + "name", "providers.rs::Cli::as_str", G_INFO),
     ok(P_ + "matches_proc", "providers.rs::Cli::detect", f"{G_INFO} U:providers.rs::detect"),
@@ -425,6 +437,9 @@ DEFS["providers/copilot_provider.py"] = [
         + " ".join(P_ + n for n in "usage_command parse_usage_text usage_fresh_tui_argv".split()),
         "kota okuma ve ayrıştırma", T7),
     oos(P_ + "live_context", "`/api/status` bağlam alanı", T1),
+    oos(" ".join(P_ + n for n in "_answered_turns snapshot_for_live_sid discover_live_sid".split()),
+        "tur sırasında canlı konuşma kimliği keşfi. Rust karşılığı yok: `resume.rs` `Live::discover_live_sid` "
+        "copilot için her zaman None döner", CHAT),
 ]
 
 A = "AgyProvider."
@@ -447,13 +462,18 @@ DEFS["providers/agy_provider.py"] = [
     oos("_conversation_db_exists", "agy konuşma veritabanı duruyor mu (devam ve durmuş oturum)", RESUME),
     ok("AgyProvider", "providers.rs::Cli", DISC, "yalnız tanıma/ayrıştırma"),
     ok(A + "name", "providers.rs::Cli::as_str", G_INFO),
-    ok(A + "matches_proc", "providers.rs::Cli::detect", DISC),
+    gap("_NON_SESSION_SUBCOMMANDS _PRINT_FLAGS _VALUE_FLAGS " + A + "matches_proc",
+        "Rust adı `agy` olan her süreci oturum sayar: `agy --print` ve alt komutlar (`agy models`) elenmez",
+        "providers.rs::Cli::detect"),
     ok(A + "extract_name", "providers.rs::Cli::extract_name", "I:fake_proc.rs::discovers_each_cli_and_names"),
-    ok(A + "extract_info", "providers.rs::Cli::extract_info providers.rs::AgyState::resolve",
-       f"{G_INFO} U:providers.rs::agy_sid_rules I:fake_proc.rs::broken_agy_files"),
-    oos("PERMISSION_MODES EFFORT_LEVELS _PERMISSION_FLAGS _MODELS_TTL "
+    gap("_written_since " + A + "needs_process_start " + A + "extract_info",
+        "Rust süreç açılışından önce yazılmış önbellek kimliğini de alır, adın kendi kaydına bakmaz, argv'de `--resume`/`-r` tanımaz",
+        "providers.rs::Cli::extract_info providers.rs::AgyState::resolve", "U:providers.rs::agy_sid_rules"),
+    oos(A + "remember_live_sid", "tur sırasında bulunan kimliği ada yazma", T4),
+    oos(A + "reply_marker", "son asistan mesajının kimliği", CHAT),
+    oos("PERMISSION_MODES EFFORT_LEVELS _PERMISSION_FLAGS _MODELS_TTL _MODELS_FETCH_TIMEOUT "
         + " ".join(A + n for n in "__init__ build_inner_command env_overrides mcp_setup_command _fetch_models "
-                   "model_choices permission_modes effort_levels model_effort_levels".split()),
+                   "model_choices model_choices._bg permission_modes effort_levels model_effort_levels".split()),
         "açılış argv/env, model/effort/izin kuralları", SAG),
     oos(" ".join(A + n for n in "resolve_resume_id snapshot_for_live_sid discover_live_sid".split()),
         "devam kimliği ve canlı sid keşfi", T4),
@@ -662,6 +682,7 @@ CASES["test_discovery_sid.py"] = [
          "I:fake_proc.rs::is_fresh_without_json_entry_for_every_cli"),
     t_ok(cls(k, "test_a_non_claude_cli_keeps_its_cmdline_sid_and_its_old_is_fresh"),
          "I:fake_proc.rs::is_fresh_without_json_entry_for_every_cli", "sahte sağlayıcı yerine ucli ve codex"),
+    t_ok(cls(k, "test_the_scanned_identity_is_carried"), "I:fake_proc.rs::sessions_carry_proc_id_and_verify_detects_reuse"),
     t_ok("CpuSampleTests.test_an_idle_process_is_not_sampled_again_over_a_near_zero_interval",
          "I:fake_proc.rs::cpu_from_two_samples", "Rust'ta süreç başına tek ölçüm var, ikinci okuma yolu yok"),
     t_ok("IsFreshTests.test_flag_unknown_falls_back_to_the_sid "
@@ -995,13 +1016,32 @@ _BUILD = "açılış argv/env/model kuralları"
 _HIST = "sohbet geçmişi"
 _STEW = "değnekçi mantığı (crate işlevleri yalnız sahte/fikstür)"
 _PATHS = "durum dosyası/DB deposu ve durum dizini"
+CASES["test_agy_live_sid.py"] = [
+    t_gap(cls("ExtractInfoTest", "test_conversation_older_than_process_is_not_adopted test_own_fresh_sid_wins_over_cache "
+              "test_own_stale_sid_is_not_given_to_fresh_process test_resume_aliases_in_argv"),
+          "Rust `AgyState::resolve` süreç açılış anına, adın kendi kaydına ve `--resume`/`-r` bayrağına bakmaz"),
+    t_ok("ExtractInfoTest.test_conversation_written_after_start_is_adopted", "U:providers.rs::agy_sid_rules"),
+    t_gap("MatchesProcTest.test_one_shot_and_subcommands_are_not_sessions", "Rust `Cli::detect` bunları oturum sayar"),
+    t_ok("MatchesProcTest.test_interactive_session_still_matches", "I:fake_proc.rs::discovers_each_cli_and_names"),
+    t_oos(cls("TurnRemembersSidTest", "test_sid_discovered_during_turn_is_saved_for_name "
+              "test_sid_of_another_name_is_not_taken"), "tur sırasında bulunan kimliği ada yazma", T4),
+]
+CASES["test_review2212_fixes.py"] = [
+    t_oos(cls("KillParentTests", "test_spawn_wrapper_bash_c_is_killed test_interactive_bash_is_not_killed "
+              "test_current_window_tail_is_killed test_someone_elses_bash_c_is_not_killed"),
+          "sarmalayıcı bash'i kapatma", T4),
+    t_oos("CopyModeQuoteTests.test_target_with_semicolon_is_quoted TermInputLimitTests."
+          "test_oversized_text_refused_before_any_tmux_call", "tmux'a yazma", T2),
+    t_oos("DedupKeyTests.test_key_differs_per_principal_when_signing", "uzak istek önbelleği", T5),
+]
+
 FILES = {
     "status_corrupt_data": ("bozuk durum verisi `/api/status`u düşürmez (Rust eşi `cops-ep-status` parite testleri)", T7),
     "agy_binary_resolution": ("agy ikili yolu ve alıntılama", SAG),
     "agy_compaction_view": (_HIST, CHAT),
     "agy_last_exchange": (_HIST, CHAT),
     "guidance_bad_utf8": ("model yönergesi dosyasında bozuk UTF-8", SAG),
-    "agy_models_swr": ("agy model listesi önbelleği", SAG),
+    "agy_models_swr": ("agy model listesi önbelleği: çekim hep arka planda (Rust eşi cops-providers `agy.rs`)", SAG),
     "base_name_authz": ("çok kullanıcıda taban ad geri düşüşü yok (yetki; Rust eşi `cops-ep-term` `resolve.rs`)", T2),
     "bg_work": ("arka plan işi tespiti (ekran + transkript)", f"{T2}; {T1}"),
     "brain_permission_ucli": ("değnekçi beyninin ucli izinleri", f"{T10}; {SAG}"),
@@ -1018,10 +1058,15 @@ FILES = {
     "extensions_mcp": ("eklenti MCP kaydı", f"{SAG}; {T9}"),
     "files_resolve_exact_first": ("dosya uçlarında oturum adı çözümü", T3),
     "guard_lock_safety": ("guard kilidi", T4),
+    "disk_clean": ("periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`)", T7),
+    "turns_same_answer": ("aynı cevabın ikinci kez gelmesini tanıma (`reply_marker`)", CHAT),
     "handover_session_wait": ("diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript)", f"{T4}; {T10}"),
     "handover_cache_policy": ("devirde model/effort düşürme ve önbellek yaşı", f"{T4}; {T1}"),
     "input_box_typed": ("giriş kutusu ekran okuma", T2),
     "kill_access_denied": ("kill yolu", T4),
+    "kill_scanned_identity": ("kill yolu: taramadaki kimlik öldürmeye taşınır (Rust eşi `cops-ep-session` `kill.rs`)", T4),
+    "self_protect_background": ("`rc`/`handover` kendini koruma, katlanmış arka plan süreci dahil (Rust karşılığı yok: "
+                                "`rc` komutu Rust'ta yazılmadı)", T4),
     "live_model_effort": ("transkriptten canlı model/effort", T1),
     "model_usage": ("son 60 dakika model kullanım taraması", T7),
     "needs_ho_transcript": ("web/toplu devirde transkript seçimi (en yeni dosyaya düşüş Rust'ta yok, sapma 1; sid var "
@@ -1033,6 +1078,15 @@ FILES = {
     "proc08_model_switch_no_blind_enter": ("canlı model değiştirme tuşları", T4),
     "provider_live_context": ("`live_context` satır alanı", T1),
     "provider_wants_split": ("devir/kurtarma bayrakları", T4),
+    "refresh_stored_opus": ("saklı sonnet/opus model pinini ailenin en yenisine taşıma (Rust eşi cops-providers "
+                            "`claude::refresh_stored_model`)", SAG),
+    "rsproc_base_fallback_registered": ("`rc --kill-first`/`close` taban ad yedeği kayıtlı başka oturumu öldürmez "
+                                        "(Rust karşılığı yok: `rc`/`close` komutları Rust'ta yazılmadı)", T4),
+    "rsproc_rc_verifies_open": ("`rc` açılışı süreçten doğrular (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı)", T4),
+    "rsproc_reopen_preflight": ("`rc --kill-first` ve takılma kurtarması yeniden açılamayacak oturumu öldürmez "
+                                "(Rust karşılığı yok: `rc` ve `stuck --recover` Rust'ta yazılmadı)", T4),
+    "rsproc_stuck_fresh_decision": ("`stuck --recover` kilit altında taze tarama ve kararla kurtarır (Rust karşılığı "
+                                    "yok: `cops-cli` `stuck` yalnız listeler)", T4),
     "review_self_verify": ("reviewer doğrulaması", T8),
     "routing_guidance": ("model yönergesi ve varsayılanlar", SAG),
     "rsprov_cap_settings": ("bozuk ayar / geçersiz günlük USD tavanı (açılış kapısı)", SAG),
@@ -1148,6 +1202,15 @@ FILES = {
     "usage_state": ("kota durum kaydı", T7),
     "web_hosts_rust_owner": ("uzak host önbelleğini copsd iç ucundan okuma (B3b-2); süreç/tmux taraması yok", T5),
     "web_review_runner": ("reviewer koşucusu", T8),
+    "anthropic_prices": ("Claude model fiyat tablosu; bu crate'te yok. Rust tablosu (cops-review-core `targets.rs` "
+                         "`ANTHROPIC_PRICES`) GERİDE: fable-5-2/opus-5-6/sonnet-5-6 yok ve bilinmeyen model opus-5-5 "
+                         "fiyatına düşer (Python: her sütunda en pahalısı)", f"{T8}; {SAG}"),
+    "codex_copilot_live_sid": ("codex/copilot turunun yalnız kendi konuşmasından okunması. Rust karşılığı yok: "
+                               "`Live::discover_live_sid` bu iki CLI için None döner; yanıtın okunmadığı durumlar "
+                               "böyle tutar, okunması beklenen durumlar TUTMAZ", CHAT),
+    "steward_review_p1": (_STEW, T10),
+    "steward_review_p2": (_STEW, T10),
+    "steward_review_p3": (_STEW, T10),
 }
 
 # dosya -> (adet, ad özeti). Dosya değişince betik yeni değeri basar; gözden geçirmeden GÜNCELLEME.
@@ -1534,7 +1597,7 @@ agy_binary_resolution:2:aa240fa19e
 base_name_authz:5:0ea2b237ac
 agy_compaction_view:1:704b29a853
 agy_last_exchange:4:04faca6617
-agy_models_swr:1:9166783f75
+agy_models_swr:1:3c79264f02
 bg_work:32:0536422c4d
 brain_permission_ucli:2:d5d3096328
 cache_info:12:9f2b8b4e3c
@@ -1552,7 +1615,7 @@ files_resolve_exact_first:5:c3607abfa1
 guard_lock_safety:4:60456de9ae
 guidance_bad_utf8:3:c29b28cce3
 handover_cache_policy:53:a50c7e2062
-handover_session_wait:13:5a3e9ebf0d
+handover_session_wait:16:e5fbf064a5
 input_box_typed:13:ae087dd291
 kill_access_denied:1:916993d907
 live_model_effort:17:c5a05da63a
@@ -1587,7 +1650,7 @@ rsprov_stuck_own_conversation:14:225ac9d5f2
 rsprov_stuck_other_providers:14:fbf75c7b90
 rsprov_s2_effort_model:7:a9e1100892
 rsprov_g5_fixes:9:5e8c310c26
-rsprov_g7_fixes:11:787c25c89f
+rsprov_g7_fixes:11:f5fd875e07
 rsprov_g8_spawn_helpers:6:4aee24f4a0
 rsprov_live_readers:12:70167decbb
 rsprov_model_reader:6:fbceb023ec
@@ -1608,11 +1671,11 @@ steward_api_recovery:17:f79402b74c
 steward_audit_p9:24:36a9eb8914
 steward_brain:34:b4c732deb9
 steward_core_a:125:f6cca5470e
-steward_core_b:79:bddb30a0f7
+steward_core_b:80:be18ceaa9e
 steward_ctx:21:12df78f872
 steward_generic:25:f4969150e9
 steward_ho_on_open:9:d3f0301c62
-steward_http:55:d144bd3c53
+steward_http:55:07869b25bf
 steward_job_gate_and_qcap:17:3a0173c206
 steward_main_model:18:294486bc99
 steward_manual_adopt:52:bfb9a2bb7f
@@ -1675,7 +1738,21 @@ usage_fresh_tui:15:e2d8e36d86
 usage_state:7:3bd573887b
 transcript_tail_read:9:dd5422f2cd
 web_hosts_rust_owner:9:4319bb60c9
-web_review_runner:55:f8e1922a1d
+web_review_runner:57:c49984653e
+refresh_stored_opus:3:0f1e19bb9c
+rsproc_base_fallback_registered:8:411e0ec3d3
+rsproc_rc_verifies_open:6:2a95aea23e
+rsproc_reopen_preflight:10:87acd079d3
+rsproc_stuck_fresh_decision:7:e5f0281705
+disk_clean:23:0d47f6317c
+turns_same_answer:11:1fb1880755
+kill_scanned_identity:9:7bf8478aaa
+self_protect_background:6:8ccd7542fe
+anthropic_prices:2:8984cba024
+codex_copilot_live_sid:12:9170fe4067
+steward_review_p1:11:901065ddf5
+steward_review_p2:34:b1a7f15247
+steward_review_p3:51:19d2349a78
 """
 
 

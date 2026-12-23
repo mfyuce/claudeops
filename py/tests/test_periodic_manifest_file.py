@@ -79,14 +79,14 @@ class ManifestFileTests(unittest.TestCase):
 
     def test_unwritable_manifest_file_keeps_manifest_in_state(self):
         self.add = {"/a": "1:2"}
-        real = P.atomic_write_json
+        real = P.atomic_write_text
 
-        def failing(path, obj, **kw):
+        def failing(path, text, **kw):
             if path == self.manifest:
                 raise OSError("disk dolu")
-            return real(path, obj, **kw)
+            return real(path, text, **kw)
 
-        with mock.patch.object(P, "atomic_write_json", failing):
+        with mock.patch.object(P, "atomic_write_text", failing):
             P.run_job("chat_backup")
         self.assertEqual(self._read(self.state)["chat_backup"]["manifest"], {"/a": "1:2"})
         self.assertFalse(os.path.exists(self.manifest))

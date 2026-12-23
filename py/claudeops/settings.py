@@ -421,6 +421,7 @@ def _save_settings_locked(patch: Dict[str, Any]) -> Dict[str, Any]:
     current, readable = _load_settings_uncached()
     if not readable:        # varsayılanların üstüne yazmak ayarları/anahtarları silerdi (TBD#383)
         raise SettingsReadError(f"{SETTINGS_JSON} okunamadı: ayar kaydedilmedi")
+    old_services = {d["id"] for d in normalize_ucli_services(current.get("ucli_services"))} if "ucli_services" in patch else set()
     for k, v in patch.items():
         if k not in DEFAULT_SETTINGS:
             continue
@@ -507,7 +508,28 @@ def _save_settings_locked(patch: Dict[str, Any]) -> Dict[str, Any]:
     # izniyle değiştirdiği için elle chmod GEREKMEDİ, tek satır yeterli).
     from . import statedocs
     statedocs.write_json("settings", SETTINGS_JSON, current, mode=0o600, writer=atomic_write_json)
+    if old_services:
+        _drop_service_keys(old_services - {d["id"] for d in normalize_ucli_services(current.get("ucli_services"))})
     return current
+
+
+def _drop_service_keys(removed: set) -> None:
+    """Ayardan kaldırılan ucli hizmetinin `ucli_key_<hizmet>` dosyasını sil (sahip q20261128_174309_32e6 (a): sır diskte
+    kalmasın; hizmet geri eklenirse anahtar `byok`tan yeniden yazılır). Yalnız bu `settings.json`un dizinindeki dosya;
+    ortak kök yalnız bu örnek oraya yazabiliyorsa (TBD#412 b) ve ayar dosyası canlı dizindeyse."""
+    from .paths import shared_write_allowed, ucli_key_file
+    own = os.path.dirname(os.path.abspath(SETTINGS_JSON))
+    for sid in sorted(removed):
+        path = ucli_key_file(sid)
+        if os.path.dirname(path) != own or not shared_write_allowed(path):
+            path = os.path.join(own, os.path.basename(path))
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            from .diaglog import diag_log
+            diag_log("ucli_service_key_remove_failed", service=sid, error=e.__class__.__name__)
 
 
 def resolved_binary(cli_name: str) -> str:

@@ -24,6 +24,7 @@ import time
 from typing import Callable, Optional
 
 from .diaglog import diag_log
+from .handover import open_dialog_reason
 from .tmux_backend import strip_ansi, tmux_capture
 
 # `timeout`/`poll`'un varsayılanları — bugün bunları OVERRIDE ETMEDEN
@@ -58,25 +59,51 @@ def is_busy_now(name: str, pattern: str) -> bool:
     return bool(re.search(pattern, strip_ansi(text)))
 
 
+def _dialog_open(s, sid: Optional[str]) -> bool:
+    """Oturum cevap bekleyen bir izin/soru kutusunda mı (tur bitmedi, yalnız durdu)."""
+    return bool(open_dialog_reason(getattr(s, "cli", ""), s.cwd, sid, getattr(s, "pid", None)))
+
+
+def _remember(provider, s, sid) -> None:
+    """Tur sırasında keşfedilen (oturumun bilmediği) kimlik, yanıtı oradan okununca ada kaydedilir."""
+    remember = getattr(provider, "remember_live_sid", None)
+    if sid and s.sid is None and remember is not None:
+        remember(s.name, sid)
+
+
+def reply_marker(provider, cwd: str, sid: Optional[str]) -> object:
+    """Son asistan mesajının işareti (`CliProvider.reply_marker`); yöntemi olmayan provider'da None. Taban işareti mesaj
+    GÖNDERİLMEDEN ÖNCE alınmalı."""
+    get = getattr(provider, "reply_marker", None)
+    return get(cwd, sid) if get is not None else None
+
+
 def wait_for_reply(
     s, provider, baseline: dict, live_snapshot: object = None, *,
     timeout: float = TIMEOUT_SECONDS, poll: float = POLL_INTERVAL_SECONDS,
     stable_polls: int = 2, require_marker: Optional[str] = None,
     cancel: Optional[threading.Event] = None,
     push_check: Optional[Callable[[], Optional[str]]] = None,
+    baseline_marker: object = None,
 ) -> Optional[str]:
     """Enjekte edilen mesajın turu BİTENE kadar bekle, yeni asistan metnini
     döndür (timeout/cancel → None).
 
     İki strateji, ikisi de provider arayüzünden (dallanma YOK):
     1. `busy_status_pattern()` VARSA (claude): desen taze capture'da
-       KAYBOLMUŞ olmalı VE `last_exchange()` baseline'dan FARKLI olmalı.
+       KAYBOLMUŞ olmalı VE `last_exchange()` baseline'dan FARKLI olmalı. Desen metin okumasının İKİ yanında aranır:
+       yalnız sonra bakılırsa arada biten turun ARA mesajı, yalnız önce bakılırsa henüz başlamamış turunki yanıt sanılır.
     2. Yoksa (codex/agy): `last_exchange()` `stable_polls` ARDIŞIK poll
        boyunca AYNI kalmalı (debounce). `/v1/*` (varsayılan 2, ~1s'lik
        belirsizlik hızlı bir sohbet yanıtı için yeterli) İLE orkestrasyon
        worker'ları (çağıran genelde 3, ~3s — dakikalarca süren bir işin
        sonunda biraz daha kesinlik karşılığında birkaç saniye fazladan
        bekleyebilir) arasındaki fark BU parametre.
+
+    İkisinde de açık izin/soru diyaloğu varken tur bitmiş sayılmaz (desen o sırada da kaybolur).
+
+    `baseline_marker` — gönderimden önceki `reply_marker()`: aynı soruya aynı cevap gelince metin değişmez, işaretin
+    ilerlemesi "değişti" sayılır. None = yalnız metin karşılaştırılır.
 
     `require_marker` — VARSA (ör. `orchestration.END_MARKER`), "bitti" kararı
     yeni metnin bu marker'ı İÇERMESİNİ de şart koşar: zamanlama sezgisini bir
@@ -95,8 +122,8 @@ def wait_for_reply(
     `live_snapshot` — `s.sid` BİLİNMİYORSA (fresh/hiç resume edilmemiş bir
     session — agy, 2026-09-09 commit `1356edc`) her poll'da
     `discover_live_sid()`'e verilir; bulunduğu anda `last_exchange`'in KENDİ
-    sid'i olarak benimsenir. `live_snapshot=None` (varsayılan) = provider
-    desteklemiyor (claude/codex) → davranış eskisiyle TAMAMEN AYNI.
+    sid'i olarak benimsenir; bulunana kadar transkript OKUNMAZ (`live_sid_unknown`
+    günlüğü + None). `live_snapshot=None` (varsayılan) = provider desteklemiyor.
 
     `push_check` (Phase 3, TOBEDECIDED#15 MCP server) — HER poll turunda,
     pane/transcript okumadan ÖNCE çağrılır; metin dönerse (bir katılımcının
@@ -105,7 +132,7 @@ def wait_for_reply(
     sezgisine hiç bakılmaz. None (VARSAYILAN) = bu yeteneği kullanmayan HER
     çağıran (`/v1/*` dahil) için no-op, davranış eskisiyle TAMAMEN AYNI."""
     pattern = provider.busy_status_pattern()
-    previous: Optional[dict] = None
+    previous: Optional[tuple] = None
     stable_count = 0
     none_streak = 0
     sid = s.sid
@@ -127,8 +154,15 @@ def wait_for_reply(
             if discovered:
                 sid = discovered
                 diag_log("live_sid_discovered", name=s.name, sid=discovered)
+            else:
+                continue    # kimlik bilinmeden okunan "cwd'nin en yenisi" kardeş oturumun cevabı olabilir
 
+        idle_before = bool(pattern) and not is_busy_now(s.name, pattern)
+        # İşaret okumanın iki yanında alınır: arada ilerlediyse eldeki metin ona ait olmayabilir, bu yoklamada kullanılmaz.
+        marker = None if baseline_marker is None else reply_marker(provider, s.cwd, sid)
         exchange = provider.last_exchange(s.cwd, sid)
+        if marker is not None and reply_marker(provider, s.cwd, sid) != marker:
+            marker = None
         if exchange is None:
             # Transkript bir an okunamayabilir (yarım yazım, dönen dosya): art arda 5 yoklama boşsa vazgeç, tek kayıp tur beklemeyi bitirmesin.
             none_streak += 1
@@ -136,19 +170,26 @@ def wait_for_reply(
                 return None
             continue
         none_streak = 0
-        changed = exchange != baseline
+        changed = exchange != baseline or (marker is not None and marker != baseline_marker)
         assistant_text = exchange.get("assistant", "")
         marker_ok = (require_marker is None) or (require_marker in assistant_text)
+        # Boş yanıt "bitti" sayılmaz: yeni oturumun satırı turundan önce görünür (`{"", ""}` taban çizgisinden farklıdır).
+        changed = changed and bool(assistant_text)
 
         if pattern:
-            if not is_busy_now(s.name, pattern) and changed and marker_ok:
+            # Diyalog son meşguliyet denetiminden ÖNCE: arada kapandıysa süren tur orada görünür.
+            if idle_before and changed and marker_ok and not _dialog_open(s, sid) and not is_busy_now(s.name, pattern):
+                _remember(provider, s, sid)
                 return assistant_text
         else:
-            if changed and exchange == previous:
+            if changed and (exchange, marker) == previous:
                 stable_count += 1
             else:
                 stable_count = 1 if changed else 0
-            previous = exchange
-            if changed and marker_ok and stable_count >= stable_polls:
+            previous = (exchange, marker)
+            if changed and marker_ok and stable_count >= stable_polls and not _dialog_open(s, sid):
+                _remember(provider, s, sid)
                 return assistant_text
+    if sid is None and live_snapshot is not None:
+        diag_log("live_sid_unknown", name=s.name, cli=getattr(s, "cli", ""))
     return None

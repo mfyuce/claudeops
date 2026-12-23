@@ -160,7 +160,7 @@ class ProbeTest(unittest.TestCase):
 
     def test_probe_records_success_and_is_rate_limited(self):
         with mock.patch.object(wh.hosts_mod, "load_hosts", lambda: [HOST]), \
-                mock.patch.object(wh, "fetch_remote_status", lambda h: dict(OK)):
+                mock.patch.object(wh, "fetch_remote_status", lambda h, **_k: dict(OK)):
             self.assertTrue(wh.probe_host("ulak31", now=1000.0))
             self.assertGreater(wh.last_ok_at("ulak31"), 0)            # poller ile aynı kayıt yolu: host taze olur
             self.assertGreater(wh.last_try_at("ulak31"), 0)
@@ -169,7 +169,7 @@ class ProbeTest(unittest.TestCase):
 
     def test_probe_failure_and_unknown_host(self):
         with mock.patch.object(wh.hosts_mod, "load_hosts", lambda: [HOST]), \
-                mock.patch.object(wh, "fetch_remote_status", lambda h: {"ok": False, "error": "timeout"}):
+                mock.patch.object(wh, "fetch_remote_status", lambda h, **_k: {"ok": False, "error": "timeout"}):
             self.assertFalse(wh.probe_host("ulak31", now=1.0))
             self.assertEqual(wh.last_ok_at("ulak31"), 0.0)
             self.assertIsNone(wh.probe_host("yok", now=1.0))

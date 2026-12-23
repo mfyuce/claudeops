@@ -110,7 +110,9 @@ class ReadFailure(Base):
     def test_unreadable_transcript_fails_closed(self):
         self.record("busy")
         with mock.patch.object(handover.bg_work, "tail_lines", side_effect=OSError("x")):
-            self.assertEqual(handover.open_dialog_reason("claude", "/w", "s", PID), "transcript:error")
+            self.assertEqual(handover.open_dialog_reason("claude", "/w", "s", PID, strict=True), "unreadable")
+            # toplu devir (`handover_faz1`) strict çağırır: okunamayan transkript diyalog sayılır, tuş basılmaz (F9-10)
+            self.assertEqual(BatchHandover.run_faz1(self), (["skipped-dialog"], []))
 
     def test_missing_transcript_is_not_a_dialog(self):
         self.record("busy")

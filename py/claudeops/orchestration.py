@@ -219,8 +219,8 @@ def resolve_outcome(results: List[RunResult], has_decider: bool = False) -> Outc
         return Outcome(method="decider", note="decider path not implemented in Phase 1", abstained=abstained)
 
     responders = [r for r in results if r.status == "ok" and r.verdict_key]
-    responder_names = {r.name for r in responders}
-    abstained = [{"name": r.name, "status": r.status} for r in results if r.name not in responder_names]
+    answered = {(r.host, r.name) for r in responders}      # aynı ad başka host'ta ayrı katılımcı
+    abstained = [{"name": r.name, "status": r.status} for r in results if (r.host, r.name) not in answered]
 
     if not responders:
         return Outcome(method="none", abstained=abstained, note="no worker produced a parseable verdict")

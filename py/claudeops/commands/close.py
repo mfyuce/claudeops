@@ -16,7 +16,7 @@ from ..atomic_json import atomic_write_text, roster_lock
 from ..discovery import find_sessions
 from ..instances import DERIVED_NAME_RE, get_instance
 from ..textutil import split_names
-from ..kill import kill_session, kill_session_and_parent
+from ..kill import kill_session_and_background, kill_session_and_parent, scanned_at
 from ..paths import MODELS_TSV
 
 from ..session import _NAME_RE as _BASE_RE     # TEK kaynak (review R-1: kopya regex ayrışmıştı, `cli_2`/`cops20260824_1` close'da base'e inmiyordu)
@@ -129,7 +129,8 @@ def uncomment_models(base: str, dry_run: bool = False) -> str:
     return _rewrite_models(tf)
 
 
-def _kill_with_parent(pid: int, grace: float, keep_terminal: bool, name: Optional[str] = None) -> str:
+def _kill_with_parent(pid: int, grace: float, keep_terminal: bool, name: Optional[str] = None,
+                      create_time: Optional[float] = None) -> str:
     """claude proc'u öldür; keep_terminal=False ise parent terminali de.
 
     `kill.py`'nin `kill_session_and_parent()`'ına delege eder — eskiden burada
@@ -141,8 +142,9 @@ def _kill_with_parent(pid: int, grace: float, keep_terminal: bool, name: Optiona
     zaten bu ayrımı yapıyor (tmux-backed ise ad-bazlı `tmux kill-session`,
     değilse eski PID-ancestry yolu)."""
     if keep_terminal:
-        return kill_session(pid, grace=grace)
-    return kill_session_and_parent(pid, grace=grace, name=name)
+        # Katlanmış arka plan süreci de kapanır: asıl konuşma orada, yoksa "kapatılan" oturum çalışmayı sürdürürdü.
+        return kill_session_and_background(pid, grace=grace, name=name, create_time=create_time)
+    return kill_session_and_parent(pid, grace=grace, name=name, create_time=create_time)
 
 
 def _models_names() -> set:
@@ -178,7 +180,10 @@ def run(args) -> int:
         if exact or known:
             matched = exact
         else:
-            base_matches = [s for s in sessions if s.base == base]
+            # Kendi adıyla kayıtlı oturum (instances.json ya da models.tsv) ayrı bir kimliktir: başka bir adın taban
+            # yedeğiyle öldürülmez (K-03, web.py `_find_running_for_action` ile aynı süzgeç).
+            base_matches = [s for s in sessions if s.base == base and (
+                s.name == base or (get_instance(s.name) is None and s.name not in models_names))]
             if len(base_matches) > 1:
                 names = ", ".join(s.name for s in base_matches)
                 print(f"  {name}: birden fazla çalışan session bu base'e ({base}) indirgeniyor "
@@ -201,7 +206,8 @@ def run(args) -> int:
             print(f"  {s.name} pid={s.pid} → kapatılıyor "
                   f"({'proc+terminal' if not args.keep_terminal else 'sadece proc'})...",
                   end="", flush=True)
-            r = _kill_with_parent(s.pid, args.grace, args.keep_terminal, name=s.name)
+            r = _kill_with_parent(s.pid, args.grace, args.keep_terminal, name=s.name,
+                                  create_time=scanned_at(s))
             print(f" {r}")
         if is_instance:
             print(f"  {name}: instance — {'durduruldu' if matched else 'zaten çalışmıyor'}; "

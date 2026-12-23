@@ -74,6 +74,7 @@ class WaBase(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         wa._MISSES.clear()
+        wa._TOKEN_MISS_COUNT.clear()
 
     AGENT = ("agent", "p")
 
@@ -232,6 +233,19 @@ class StartTests(WaBase):
             self.assertEqual(self.start()[1], 403)
             self.assertEqual(wa.handle_get("/api/agents/models", {}, self.AGENT, self.ops)[1], 403)
 
+    def test_disabled_still_lets_the_parent_stop_its_own_child(self):
+        """Ayar kapatıldığında çalışan çocuk durdurulabilmeli (daraltıcı eylem); sahiplik kapısı ve öteki uçlar aynı kalır."""
+        self.start()
+        stop = lambda name, caller: wa.handle_post("/api/agents/stop", {"name": name}, caller, self.ops)     # noqa: E731
+        with mock.patch.object(ag, "enabled", lambda: False):
+            self.assertEqual(stop("p_aj1", ("agent", "other"))[1], 404)
+            self.assertEqual(stop("p", self.AGENT)[1], 404, "kayıtlı çocuk olmayan oturum durdurulamaz")
+            self.assertIn("p_aj1", self.ops.live)
+            self.assertEqual(wa.handle_post("/api/agents/send", {"name": "p_aj1", "text": "x"}, self.AGENT, self.ops)[1], 403)
+            self.assertEqual(stop("p_aj1", self.AGENT), ({"ok": True}, 200))
+        self.assertNotIn("p_aj1", self.ops.live)
+        self.assertEqual(ag.get_child("p_aj1")["status"], "stopped")
+
 
 class QueryTests(WaBase):
     def setUp(self):
@@ -349,12 +363,160 @@ class LifecycleTests(WaBase):
             wa.reap(self.ops)
         self.assertEqual(ag.get_child("p_aj1")["status"], "running")
 
+    def _issue(self, name="p", age=3600.0):
+        """`age` saniye önce verilmiş token; token metnini döndürür."""
+        with open(ag.issue_token(name)) as f:
+            tok = f.read()
+        data = ag._load()
+        data["parents"][name]["issued"] = time.time() - age
+        ag._save(data)
+        return tok
+
+    def _reaps(self, n):
+        for _ in range(n):
+            wa.reap(self.ops)
+
+    def test_reap_revokes_token_of_childless_closed_parent(self):
+        """Çocuk açmadan kapanan üstün (CLI kendi çıktı, cops dışı kill) token'ı geçerli kalmaz."""
+        tok = self._issue()
+        self.ops.live = {"q": NS(name="q", cli="ucli", cwd="/proj")}
+        self._reaps(wa._TOKEN_MISSES - 1)
+        self.assertEqual(ag.parent_for_token(tok), "p", "ardışık gözlem dolmadan silinmez")
+        self._reaps(1)
+        self.assertIsNone(ag.parent_for_token(tok))
+        self.assertFalse(os.path.exists(ag.token_file("p")))
+
+    def test_reap_revokes_token_when_no_session_is_left(self):
+        tok = self._issue()
+        self.ops.live = {}
+        self._reaps(wa._TOKEN_MISSES)
+        self.assertIsNone(ag.parent_for_token(tok))
+
+    def test_reap_keeps_token_of_running_parent(self):
+        tok = self._issue()
+        self._reaps(wa._TOKEN_MISSES * 3)
+        self.assertEqual(ag.parent_for_token(tok), "p")
+
+    def test_reap_keeps_fresh_token_of_session_not_yet_visible(self):
+        """Yük altında açılan oturum taramada geç görünür: taze token kaç gözlem kaçırılırsa kaçırılsın silinmez."""
+        tok = self._issue(age=30.0)
+        self.ops.live = {}
+        self._reaps(wa._TOKEN_MISSES * 3)
+        self.assertEqual(ag.parent_for_token(tok), "p")
+        self.assertTrue(os.path.exists(ag.token_file("p")))
+
+    def test_reap_needs_consecutive_misses(self):
+        tok = self._issue()
+        live = self.ops.live
+        for _ in range(3):
+            self.ops.live = {}
+            self._reaps(wa._TOKEN_MISSES - 1)
+            self.ops.live = live
+            self._reaps(1)
+        self.assertEqual(ag.parent_for_token(tok), "p")
+
+    def test_reap_discovery_failure_neither_revokes_nor_counts(self):
+        tok = self._issue()
+        self.ops.live = {}
+        self._reaps(wa._TOKEN_MISSES - 1)
+        good = self.ops.sessions
+        self.ops.sessions = mock.Mock(side_effect=RuntimeError("boom"))
+        self._reaps(wa._TOKEN_MISSES * 2)
+        self.assertEqual(ag.parent_for_token(tok), "p")
+        self.ops.sessions = good
+        self._reaps(1)
+        self.assertIsNone(ag.parent_for_token(tok))
+
+    def test_reap_keeps_token_reissued_between_scan_and_revoke(self):
+        """Aynı adla yeniden açılış tarama ile iptal arasına girerse yeni token yaşar."""
+        self._issue()
+        self.ops.live = {}
+        self._reaps(wa._TOKEN_MISSES - 1)
+        fresh = []
+
+        def scan():
+            with open(ag.issue_token("p")) as f:
+                fresh.append(f.read())
+            return []
+
+        self.ops.sessions = scan
+        self._reaps(1)
+        self.assertEqual(ag.parent_for_token(fresh[0]), "p")
+
+    def test_reap_closing_orphans_keeps_a_fresh_token(self):
+        """Eski çocukları olan ad yeniden açılıyor: çocuklar kapanır, taze token kalır; eskiyince ayrıca süpürülür."""
+        tok = self._issue(age=30.0)
+        self.start()
+        del self.ops.live["p"]
+        self._reaps(wa._REAP_MISSES)
+        self.assertEqual(ag.get_child("p_aj1")["status"], "stopped")
+        self.assertEqual(ag.parent_for_token(tok), "p")
+
+    def test_reap_tick_runs_when_disabled_while_a_token_is_valid(self):
+        """Ayar kapalıyken kapanan üstün token'ı, ayar yeniden açılınca dirilmesin."""
+        tok = self._issue()
+        self.ops.live = {}
+        with mock.patch.object(ag, "enabled", lambda: False):
+            for _ in range(wa._TOKEN_MISSES):
+                wa._reap_tick(self.ops)
+        self.assertIsNone(ag.parent_for_token(tok))
+
     def test_reap_enforces_cost_cap(self):
         self.start()
         with mock.patch.object(wa, "_cost_usd", lambda n: 2.5):
             self.assertEqual(wa.reap(self.ops), ["p_aj1"])
         self.assertEqual(ag.get_child("p_aj1")["reason"], "cost_cap")
         self.assertIn(("stop", "p_aj1"), self.ops.calls)
+
+    def test_reap_does_not_mark_a_child_whose_cost_cap_stop_failed(self):
+        self.start()
+        self.ops.stop = lambda name: {"ok": False, "error": "kill failed"}
+        with mock.patch.object(wa, "_cost_usd", lambda n: 2.5):
+            self.assertEqual(wa.reap(self.ops), [])
+        self.assertEqual(ag.get_child("p_aj1")["status"], "running")
+
+    def test_child_gone_with_no_exact_match_is_marked(self):
+        self.start()
+
+        def gone(name):
+            self.ops.live.pop(name, None)
+            return {"ok": False, "error": "no_exact_match"}
+
+        self.ops.stop = gone
+        self.assertEqual(wa.parent_closed("p", self.ops), ["p_aj1"])
+
+    def test_no_exact_match_for_a_still_listed_child_is_a_failure(self):
+        self.start()
+        self.ops.stop = lambda name: {"ok": False, "error": "no_exact_match"}
+        self.assertEqual(wa.parent_closed("p", self.ops), [])
+        self.assertEqual(ag.get_child("p_aj1")["status"], "running")
+
+    def test_undelivered_task_with_failed_stop_stays_running(self):
+        self.ops.send_result = {"ok": False, "error": "question_open"}
+        self.ops.stop = lambda name: {"ok": False, "error": "kill failed"}
+        self.assertEqual(self.start()[1], 502)
+        self.assertEqual(ag.get_child("p_aj1")["status"], "running")
+
+    def test_reap_tick_runs_when_disabled_only_while_children_live(self):
+        with mock.patch.object(wa, "reap") as reap:
+            with mock.patch.object(ag, "enabled", lambda: False):
+                wa._reap_tick(self.ops)
+                reap.assert_not_called()
+                with mock.patch.object(ag, "enabled", lambda: True):
+                    self.start()
+                wa._reap_tick(self.ops)
+                reap.assert_called_once_with(self.ops)
+
+    def test_parent_started_with_ask_edit_passes_it_to_edit_child(self):
+        self.ops.live["p"].permission_mode = "allow-edit"
+        argv = ["ucli", "code", "--allow-edit", "--ask-edit"]
+        with mock.patch.object(ag, "read_cmdline", lambda pid: argv), \
+                mock.patch.object(ag, "ask_edit_enabled", lambda: False):
+            self.assertTrue(self.start(mode="edit")[0]["ok"])
+            self.assertTrue(self.start(mode="read")[0]["ok"])
+        edit, read = [c[5] for c in self.ops.calls if c[0] == "start"]
+        self.assertTrue(edit["ask_edit"] and edit["ask_dir"])
+        self.assertNotIn("ask_edit", read)
 
 
 if __name__ == "__main__":

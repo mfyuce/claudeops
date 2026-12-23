@@ -102,7 +102,7 @@ import sqlite3
 from typing import Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 from ..sqlite_uri import ro_sqlite_uri
-from .base import CliProvider, McpServerSpec, cmd_arg as _arg, _open_private_target
+from .base import CliProvider, McpServerSpec, cmd_arg as _arg, _live_pids_in, _only_session, _open_private_target
 from ..diaglog import diag_log
 from ..paths import shared_write_allowed
 from ..settings import byok_env_for, resolved_binary
@@ -425,6 +425,37 @@ class CopilotProvider(CliProvider):
         """Oturumsuz okuma (19 Kas, canlı doğrulandı): etkileşimli `copilot` + `/usage` AI kredisi YAKMAZ (`copilot -p /usage` yakar: KULLANMA)."""
         return [resolved_binary("copilot")]
 
+    def _answered_turns(self, cwd: str) -> Optional[Dict[str, int]]:
+        """cwd'deki konuşma → yanıtı dolu son `turn_index`; depo okunamıyorsa None, henüz yoksa boş."""
+        if not os.path.exists(SESSION_STORE_DB):
+            return {}
+        target = os.path.normpath(os.path.abspath(cwd))
+        try:
+            conn = _connect_ro()
+            try:
+                rows = conn.execute(
+                    "SELECT s.id, s.cwd, MAX(t.turn_index) FROM sessions s JOIN turns t ON t.session_id = s.id "
+                    "WHERE t.assistant_response IS NOT NULL AND t.assistant_response != '' GROUP BY s.id").fetchall()
+            finally:
+                conn.close()
+        except sqlite3.Error:
+            return None
+        return {sid: last for sid, raw_cwd, last in rows if isinstance(sid, str) and sid and raw_cwd
+                and os.path.normpath(os.path.abspath(str(raw_cwd))) == target}
+
+    def snapshot_for_live_sid(self, cwd: str) -> object:
+        return _live_pids_in(self.name, cwd), self._answered_turns(cwd)
+
+    def discover_live_sid(self, cwd: str, snapshot: object) -> Optional[str]:
+        """Anlık görüntüden sonra cevap yazılmış TEK konuşma; aynı cwd'de başka copilot oturumu varsa ya da aday tek
+        değilse None (depo konuşmanın hangi sürecin olduğunu yazmaz)."""
+        pids, before = snapshot      # type: ignore[misc]
+        now = self._answered_turns(cwd)
+        if before is None or now is None:
+            return None
+        found = [sid for sid, last in now.items() if sid not in before or last > before[sid]]
+        return found[0] if len(found) == 1 and _only_session(self.name, cwd, pids) else None
+
     def _turns(self, cwd: str, sid: Optional[str]) -> List[Tuple[str, str]]:
         """`last_exchange`/`full_history`'nin PAYLAŞTIĞI adım — claude/codex'in
         `_transcript_lines`/agy'nin `_transcript_steps`'iyle AYNI sözleşme:
@@ -479,6 +510,23 @@ class CopilotProvider(CliProvider):
             return {"user": "", "assistant": ""}
         user, assistant = turns[-1]
         return {"user": user, "assistant": assistant}
+
+    def reply_marker(self, cwd: str, sid: Optional[str]) -> Optional[object]:
+        # (oturum, `turn_index`): yanıtı dolu son tur; yalnız istemi yazılmış tur işareti ilerletmez.
+        session_id = sid or self.resolve_resume_id(cwd)
+        if not session_id:
+            return None
+        try:
+            conn = _connect_ro()
+            try:
+                row = conn.execute(
+                    "SELECT turn_index FROM turns WHERE session_id = ? AND assistant_response IS NOT NULL "
+                    "AND assistant_response != '' ORDER BY turn_index DESC LIMIT 1", (session_id,)).fetchone()
+            finally:
+                conn.close()
+        except sqlite3.Error:
+            return None
+        return (session_id, row[0]) if row else None
 
     def full_history(self, cwd: str, sid: Optional[str]) -> Optional[List[Dict[str, str]]]:
         # last_exchange'in tek-son-çift filtreleriyle AYNI kurallar (boş metin

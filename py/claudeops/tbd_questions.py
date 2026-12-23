@@ -23,7 +23,7 @@ _STARTS = (
     (re.compile(r"^(\d+)\. (?=.*\*\*)"), "madde {}"),
     (re.compile(r"^## #(\d+) "), "TBD#{}"),
 )
-_CLOSED_RE = re.compile(r"~~|✅|[Ss]oru yok|SORU YOK|CEVAPLAN|[Cc]evaplandı|\bCevap(?: \(|:)|KAPANDI|Kapandı|\bKARAR\b|DECIDED|\b[Aa]nswered\b|ANSWERED|CLOSED|"
+_CLOSED_RE = re.compile(r"~~|✅|[Ss]oru yok|SORU YOK|CEVAPLAN|[Cc]evaplandı|\bCevap(?: \(|:)|KAPANDI|Kapandı|\bKARAR\b(?!\s+(?:BEKL|GEREK(?!Ç)))|DECIDED|\b[Aa]nswered\b|ANSWERED|CLOSED|"
                         r"Sahip cevabı|ONAYLI|[Oo]naylı|ONAYLANDI|[Oo]naylandı|YAZIM BEKL|[Aa]pproved")
 _ASKS_RE = re.compile(r"Öneri|Recommend")         # öneri yazılmamış madde belirsiz sayılır; sahip onayı işaretli madde (ÖNERİ ONAYLI, YAZIM BEKLİYOR) cevaplanmıştır
 
@@ -92,13 +92,16 @@ def engine_view(questions: Iterable[Any]) -> list:
 def sync(projects: Iterable[str], read: Callable[[str], str], paths: Any = None) -> int:
     """Her projenin dosyasını oku: yeni açık maddeler için soru aç, dosyada kapanan maddenin açık sorusunu kapat. Okunamayan
     (boş metin) projeye dokunulmaz. Dönen: açılan soru sayısı."""
-    docs, seen = {}, set()
+    docs, seen, shared = {}, set(), set()
     mine_first = {q.project for q in sw.load_questions(paths) if is_tbd_file(q)}
     for name in sorted(projects, key=lambda n: (n not in mine_first, n)):
         text = read(name)
-        if text and text not in seen:      # aynı dosyayı paylaşan iki proje (worktree): soru bir kez
-            seen.add(text)
-            docs[name] = text
+        if not text:
+            continue
+        if text in seen and name not in docs:      # aynı dosyayı paylaşan iki proje (worktree): yeni soru bir kez; önceden açılmış sorusu yine kapanabilir
+            shared.add(name)
+        seen.add(text)
+        docs[name] = text
     if not docs:
         return 0
     added = 0
@@ -120,7 +123,7 @@ def sync(projects: Iterable[str], read: Callable[[str], str], paths: Any = None)
                 q.status, q.answer, q.answered_by = "answered", CLOSED_ANSWER, "motor"
                 q.answered_at = q.delivered_at = now      # iletilecek bir şey yok
                 changed = True
-            fresh = sorted((it for ref, it in items.items() if ref not in known), key=lambda it: -it.number)
+            fresh = [] if name in shared else sorted((it for ref, it in items.items() if ref not in known), key=lambda it: -it.number)
             for it in fresh[:max(0, PER_PROJECT_OPEN - n_open)]:
                 questions.append(sw.Question(
                     id=sw._new_id("q"), project=name, source=SOURCE_PREFIX + it.ref, created_at=now, notified_at=now,
