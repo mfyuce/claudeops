@@ -12,11 +12,11 @@ use cops_steward_core::tickctx::{close_ctx, CloseIo};
 use cops_steward_core::types::{Config, Question};
 use serde_json::{Map, Value};
 
-/// (ders satırları, kimlik durumları, ilerletme adayları)
+/// (ders satırları, kimlik durumları, ilerletme adayları ya da okuma hatası)
 pub type CloseInputs<'a> = (
     &'a [Lesson],
     &'a [Map<String, Value>],
-    &'a [Map<String, Value>],
+    &'a Result<Vec<Map<String, Value>>, String>,
 );
 
 pub struct FileCloseIo<'a> {
@@ -25,7 +25,7 @@ pub struct FileCloseIo<'a> {
     pub reviewers: Vec<String>,
     pub lessons: Vec<Lesson>,
     pub states: Vec<Map<String, Value>>,
-    pub advance: Vec<Map<String, Value>>,
+    pub advance: Result<Vec<Map<String, Value>>, String>,
 }
 
 impl CloseIo for FileCloseIo<'_> {
@@ -45,7 +45,7 @@ impl CloseIo for FileCloseIo<'_> {
         self.reader.findings(rsid)
     }
     fn advance_candidates(&mut self) -> Result<Vec<Map<String, Value>>, String> {
-        Ok(self.advance.clone())
+        self.advance.clone()
     }
     fn running_keys(&mut self) -> Result<Vec<String>, String> {
         Ok(Vec::new())
@@ -71,7 +71,7 @@ pub fn read_close_ctx(
         reviewers,
         lessons: inputs.0.to_vec(),
         states: inputs.1.to_vec(),
-        advance: inputs.2.to_vec(),
+        advance: inputs.2.clone(),
     };
     let ctx = close_ctx(cfg.review_auto_approve, &cfg.lessons_project, now, &mut io);
     let nw = serde_json::from_value::<NoWorkCtx>(ctx.to_doc()).unwrap_or_default();

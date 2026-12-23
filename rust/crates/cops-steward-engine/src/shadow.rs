@@ -256,8 +256,12 @@ pub fn shadow_tick_prep(
             .into_iter()
             .collect();
         let lessons = crate::extras::lessons(reader, &cfg, &reviewers);
-        let advance =
+        let advance_read =
             crate::extras::advance_candidates(reader, &cfg, &reviewers, world, &cwd_of, None);
+        if let Err(e) = &advance_read {
+            eprintln!("cops-stewardd: steward_advance_candidates_failed: {sid}: {e}");
+        }
+        let advance = advance_read.clone().unwrap_or_default();
         let states = reader.all_states(&settings);
         let close = || {
             read_close_ctx(
@@ -266,7 +270,7 @@ pub fn shadow_tick_prep(
                 &cfg,
                 &settings,
                 now,
-                (&lessons, &states, &advance),
+                (&lessons, &states, &advance_read),
             )
         };
         let empty = Doc::new();

@@ -61,7 +61,8 @@ pub fn todo_status(path: &str, cwd: &str, fid: &str) -> String {
 /// `remote_todo_of(proje, kimlik)`: uzak TODO satır durumu ("" = okunamadı).
 pub type RemoteTodoFn<'a> = &'a dyn Fn(&str, &str) -> String;
 
-/// py: `_advance_candidates`: yalnız `advance_findings` açık kimlikte.
+/// py: `_advance_candidates`: yalnız `advance_findings` açık kimlikte. `Err` = reviewer bulguları okunamadı: tick'in ilerletme adımı
+/// boş sayar, kapatma planı (`closectx`) "bekleyen yok" ile karıştırmaz (py `strict=True`).
 pub fn advance_candidates(
     reader: &Reader,
     cfg: &Config,
@@ -69,26 +70,23 @@ pub fn advance_candidates(
     world: &World,
     cwd_of: CwdOf<'_>,
     remote_todo: Option<RemoteTodoFn<'_>>,
-) -> Vec<Doc> {
+) -> Result<Vec<Doc>, String> {
     if !cfg.advance_findings {
-        return Vec::new();
+        return Ok(Vec::new());
     }
     let mut data = Vec::new();
     for r in reviewers {
-        match reader.findings_map(r) {
-            Ok(m) => data.push(Value::Object(m)),
-            Err(_) => return Vec::new(), // Python `except Exception` -> []
-        }
+        data.push(Value::Object(reader.findings_map(r)?));
     }
     let host_of = |n: &str| world.hosts.get(n).cloned().unwrap_or_default();
     let no_remote_todo = |_: &str, _: &str| String::new();
     let remote_todo: RemoteTodoFn<'_> = remote_todo.unwrap_or(&no_remote_todo);
     let local_todo = |path: &str, cwd: &str, fid: &str| todo_status(path, cwd, fid);
-    candidates(
+    Ok(candidates(
         &data,
         cwd_of,
         Some(&host_of),
         Some(remote_todo),
         &local_todo,
-    )
+    ))
 }

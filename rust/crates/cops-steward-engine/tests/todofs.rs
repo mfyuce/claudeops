@@ -243,8 +243,12 @@ fn close_ctx_reads_questions_jobs_findings() {
     let r = Reader::new(d.path());
     let settings = r.settings().unwrap();
     let cfg = r.config(&settings, "default").unwrap();
-    let (ctx, errs) = read_close_ctx(&r, "default", &cfg, &settings, 100.0, (&[], &[], &[]));
+    let (ctx, errs) = read_close_ctx(&r, "default", &cfg, &settings, 100.0, (&[], &[], &Ok(vec![])));
     assert!(errs.is_empty(), "{errs:?}");
+    // F11-6: okunamayan ilerletme adayı "bekleyen yok" sayılmaz
+    let bad = Err("findings".to_string());
+    let (_, errs) = read_close_ctx(&r, "default", &cfg, &settings, 100.0, (&[], &[], &bad));
+    assert_eq!(errs, ["review:findings"]);
     assert!(ctx.open_q.contains("alfa"));
     assert_eq!(ctx.open_q_since.get("alfa"), Some(&5.0));
     assert_eq!(
@@ -294,13 +298,31 @@ fn lessons_and_advance_from_reviewer_dirs() {
         }
     };
     let world = cops_steward_core::types::World::default();
-    let adv = advance_candidates(&r, &cfg, &rv, &world, &cwd_of, None);
+    let adv = advance_candidates(&r, &cfg, &rv, &world, &cwd_of, None).unwrap();
     assert_eq!(adv.len(), 1, "{adv:?}");
     assert_eq!(adv[0].get("todo").and_then(|v| v.as_str()), Some("open"));
     assert_eq!(
         todo_status(proj.join("TODO.md").to_str().unwrap(), "", "f1"),
         "missing"
     );
+}
+
+/// F11-6: reviewer bulguları okunamazsa aday listesi boş DEĞİL, hatadır.
+#[test]
+fn unreadable_findings_are_an_error() {
+    use cops_steward_engine::extras::advance_candidates;
+    use cops_steward_engine::reader::Reader;
+    let d = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(d.path().join("steward/stewards/rev/findings.json")).unwrap();
+    let r = Reader::new(d.path());
+    let rv = vec!["rev".to_string()];
+    let world = cops_steward_core::types::World::default();
+    let mut cfg = cops_steward_core::types::Config::default();
+    let read = |cfg: &_| advance_candidates(&r, cfg, &rv, &world, &|_| String::new(), None);
+    cfg.advance_findings = false;
+    assert_eq!(read(&cfg), Ok(vec![]));
+    cfg.advance_findings = true;
+    assert!(read(&cfg).is_err());
 }
 
 /// P3-06/P3-08: symlink belge bağın ARKASINA yazılır; kök dışına çıkan bağ ve kırık bağ yazılmaz; yoksa klasörde yeni yol.
