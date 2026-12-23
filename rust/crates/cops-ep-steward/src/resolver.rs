@@ -108,11 +108,33 @@ impl World {
                 best = p;
             }
         }
-        if best.is_empty() {
-            (Kind::None, String::new())
+        let key = if best.is_empty() {
+            self.registered_project(name)
         } else {
-            (Kind::Project, best.to_string())
+            best.to_string()
+        };
+        if key.is_empty() {
+            (Kind::None, key)
+        } else {
+            (Kind::Project, key)
         }
+    }
+
+    /// `World.registered_project(name)`: adı hiçbir projeden türemeyen ama `owned`da kayıtlı oturumun (bu kimliğin) projesi,
+    /// yoksa `""`.
+    fn registered_project(&self, name: &str) -> String {
+        let derives = |p: &String| derived_of(name, p);
+        if name.is_empty() || self.owners.keys().any(derives) || self.conflicts.iter().any(derives)
+        {
+            return String::new();
+        }
+        self.owned
+            .iter()
+            .filter(|(p, o)| o.as_str() == name && self.owns(p))
+            .map(|(p, _)| p.as_str())
+            .min()
+            .unwrap_or_default()
+            .to_string()
     }
 
     fn class_of(&self, kind: &Kind, key: &str) -> &'static str {
@@ -473,7 +495,10 @@ impl Ctx {
         } else if let Some(b) = bp.as_ref().filter(|b| self.projects.contains(b)) {
             Some(b.clone())
         } else {
-            self.project_key(name).cloned()
+            self.project_key(name).cloned().or_else(|| {
+                let key = self.world.registered_project(name);
+                self.projects.contains(&key).then_some(key)
+            })
         };
         let Some(p) = p else { return Some(None) };
         let cls = self.world.session_class(name, bp.as_deref());

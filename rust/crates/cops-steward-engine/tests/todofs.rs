@@ -86,6 +86,15 @@ fn shared_todo_counts_only_tagged_lines_and_worktree_doc() {
     assert_eq!(fs.doc_text("rsstew", "TODO.md"), "");
     assert_eq!(fs.todo_sha("rsstew"), "");
     assert_eq!(fs.open_work("cops", false), Some(2));
+    // "en eski açık madde" de yalnız projeye etiketli satırdan gelir
+    put(
+        &main.join("TODO.md"),
+        "- [ ] (cops) onun\n- [ ] (rsstew, x) benim\n",
+    );
+    assert_eq!(fs.oldest_open("rsstew"), "(rsstew, x) benim");
+    assert_eq!(fs.oldest_open("cops"), "(cops) onun");
+    put(&main.join("TODO.md"), "- [ ] (cops) onun\n");
+    assert_eq!(fs.oldest_open("rsstew"), "");
 }
 
 /// P5-03: "iş yok" kapatması yalnız var ama okunamayan TODO.md'de durur (`None`); dosya yoksa 0.

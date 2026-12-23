@@ -113,12 +113,15 @@ pub fn scan_todo_text(text: &str, proj: &str, shared: bool, skip_cila: bool) -> 
 }
 
 /// `_oldest_open_of`: dosyada ilk açık sahipsiz kutulu madde metni; `Fable cila` maddeleri en sona (yalnız onlar kaldıysa
-/// ilki); yok = "".
+/// ilki); yok = "". `shared`: ortak dosya, başka projenin maddesi bu projeden istenmez (`scan_todo_text` ile aynı kural).
 ///
 /// py: web_steward._oldest_open_of
-pub fn oldest_open_text(text: &str) -> String {
+pub fn oldest_open_text(text: &str, proj: &str, shared: bool) -> String {
     let mut cila = String::new();
     for ln in pyc::readlines(text) {
+        if shared && !todo_line_tagged(&ln, proj) {
+            continue;
+        }
         if is_open_box(&ln) && !ci_search(&OWNER_WAIT, &ln) {
             let rest =
                 ITEM_PREFIX.as_ref().and_then(|r| r.find(&ln).ok().flatten()).map_or(ln.as_str(), |m| &ln[m.end()..]);

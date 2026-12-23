@@ -82,7 +82,12 @@ pub fn project_for_session<'a>(env: &'a GateEnv<'_>, name: &str) -> Option<&'a P
     } else {
         let key =
             cops_steward_core::identity::project_key(name, env.projects.keys().map(String::as_str));
-        (!key.is_empty()).then(|| &env.projects[key])
+        if key.is_empty() {
+            // adı projeden türemeyen ama `owned`da kayıtlı oturum
+            env.projects.get(&env.world.registered_project(name, None))
+        } else {
+            env.projects.get(key)
+        }
     };
     let p = p?;
     let cls = env.world.session_class(name, rec_bp.as_deref());
