@@ -165,10 +165,15 @@ fn usage_totals_two_calls() {
             }
         }
     }
-    let (known, bad): (Vec<_>, Vec<_>) = bad.into_iter().partition(|b| KNOWN_USAGE.iter().any(|k| b.starts_with(&format!("{k} "))));
+    let (known, bad): (Vec<_>, Vec<_>) = bad
+        .into_iter()
+        .partition(|b| KNOWN_USAGE.iter().any(|k| b.starts_with(&format!("{k} "))));
     assert!(bad.is_empty(), "usage: {} uyuşmazlık:\n{}", bad.len(), bad.join("\n"));
     for k in KNOWN_USAGE {
-        assert!(known.iter().any(|b| b.starts_with(&format!("{k} "))), "bilinen sapma bayat (artık aynı): {k}");
+        assert!(
+            known.iter().any(|b| b.starts_with(&format!("{k} "))),
+            "bilinen sapma bayat (artık aynı): {k}"
+        );
     }
 }
 
@@ -194,9 +199,20 @@ fn replay(steps: &[Value], strip: bool) -> Vec<Value> {
         } else if let Some(f) = st.get("a").and_then(Value::as_str) {
             let p = path(f);
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-            std::fs::OpenOptions::new().create(true).append(true).open(&p).unwrap().write_all(&b64(s(&st["b"]))).unwrap();
+            std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&p)
+                .unwrap()
+                .write_all(&b64(s(&st["b"])))
+                .unwrap();
         } else if let Some(f) = st.get("t").and_then(Value::as_str) {
-            std::fs::OpenOptions::new().write(true).open(path(f)).unwrap().set_len(st["n"].as_u64().unwrap()).unwrap();
+            std::fs::OpenOptions::new()
+                .write(true)
+                .open(path(f))
+                .unwrap()
+                .set_len(st["n"].as_u64().unwrap())
+                .unwrap();
         } else if let Some(f) = st.get("rm").and_then(Value::as_str) {
             std::fs::remove_file(path(f)).unwrap();
         } else if st.get("call").is_some() {

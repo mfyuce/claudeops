@@ -151,10 +151,7 @@ fn commit_rebuilds_when_target_changed_meanwhile() {
         prepared.commit(&mut append_line),
         Commit::Done(vec!["f1".to_string()])
     );
-    assert_eq!(
-        std::fs::read_to_string(&p).unwrap(),
-        "a\nbaskasi\nbulgu\n"
-    );
+    assert_eq!(std::fs::read_to_string(&p).unwrap(), "a\nbaskasi\nbulgu\n");
 }
 
 #[test]

@@ -197,7 +197,8 @@ impl SpecIo {
             return;
         }
         let file = spec["path"].as_str().unwrap();
-        let mut data: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+        let mut data: Value =
+            serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
         for fid in spec["ids"].as_array().unwrap() {
             data[fid.as_str().unwrap()]["state"] = json!("rejected");
         }

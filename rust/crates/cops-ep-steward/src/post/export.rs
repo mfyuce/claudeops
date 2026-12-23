@@ -395,7 +395,10 @@ impl Cx<'_> {
             if !seen.insert((parent, py::basename(&target).to_string())) {
                 return None;
             }
-            if ids.iter().any(|id| !data.get(id).is_some_and(|r| r.is_object())) {
+            if ids
+                .iter()
+                .any(|id| !data.get(id).is_some_and(|r| r.as_object().is_some()))
+            {
                 return None;
             }
             let prepared = exportio::prepare(&target, &mut |text| build(&grp, text))?;

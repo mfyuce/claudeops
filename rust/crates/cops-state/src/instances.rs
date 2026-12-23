@@ -450,7 +450,9 @@ impl<'a> Instances<'a> {
             let mut n = 0;
             for rec in items.values_mut() {
                 // Python (2cd42218): nesne olmayan kayıt atlanır
-                let Some(rec) = rec.as_object_mut() else { continue };
+                let Some(rec) = rec.as_object_mut() else {
+                    continue;
+                };
                 let models = match rec.get("cli") {
                     Some(Json::Str(c)) => live.get(c.as_str()),
                     Some(v) if v.truthy() => None,
@@ -510,7 +512,9 @@ impl<'a> Instances<'a> {
         self.try_mutate(|items| {
             let mut n = 0;
             for rec in items.values_mut() {
-                let Some(rec) = rec.as_object_mut() else { continue }; // Python (2cd42218): nesne olmayan kayıt atlanır
+                let Some(rec) = rec.as_object_mut() else {
+                    continue;
+                }; // Python (2cd42218): nesne olmayan kayıt atlanır
                 if rec.get("blueprint").and_then(Json::as_str) == Some(old) {
                     rec.insert("blueprint".into(), new.into());
                     n += 1;

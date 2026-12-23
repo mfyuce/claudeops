@@ -263,7 +263,10 @@ impl NeedsHo {
             }
         }
         if !branch.is_empty() {
-            for r in py::splitlines(&git(cwd, &["remote"])).map(py::strip).filter(|r| !r.is_empty()) {
+            for r in py::splitlines(&git(cwd, &["remote"]))
+                .map(py::strip)
+                .filter(|r| !r.is_empty())
+            {
                 let range = format!("{r}/{branch}...HEAD");
                 let counts = git(cwd, &["rev-list", "--left-right", "--count", &range]);
                 if counts.split_whitespace().filter_map(py::int).any(|n| n > 0) {

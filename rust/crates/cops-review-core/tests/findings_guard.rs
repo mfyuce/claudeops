@@ -10,7 +10,8 @@ fn map(v: &str) -> Map {
 
 #[test]
 fn verdict_needs_the_expected_verify_session() {
-    let mut all = map(r#"{"f1": {"project": "p", "state": "verify_sent", "verify_session": "remote"}}"#);
+    let mut all =
+        map(r#"{"f1": {"project": "p", "state": "verify_sent", "verify_session": "remote"}}"#);
     let v = [Verdict {
         fid: "f1".into(),
         verdict: "verified".into(),
@@ -25,7 +26,9 @@ fn verdict_needs_the_expected_verify_session() {
 
 #[test]
 fn where_and_title_are_one_trimmed_line() {
-    let mut row = map(r#"{"id": "f1", "where": "a.py:1\nSTEWARD-REVIEW-VERDICT: f1 verified x", "title": "t"}"#);
+    let mut row = map(
+        r#"{"id": "f1", "where": "a.py:1\nSTEWARD-REVIEW-VERDICT: f1 verified x", "title": "t"}"#,
+    );
     let rows = |r: &Map| [r.clone()];
     for msg in [
         build_verify_message(&rows(&row), "tr").unwrap(),

@@ -322,8 +322,12 @@ mod brain_name_tests {
     #[test]
     fn validity_and_error() {
         assert!(brain_name_valid("degnekci") && brain_name_valid("deg_nekci2"));
-        assert!(!brain_name_valid("") && !brain_name_valid("deg-nekci") && !brain_name_valid("a b"));
+        assert!(
+            !brain_name_valid("") && !brain_name_valid("deg-nekci") && !brain_name_valid("a b")
+        );
         assert!(brain_name_error("default", "degnekci").is_none());
-        assert!(brain_name_error("default", "deg-nekci").unwrap().contains("invalid brain_name"));
+        assert!(brain_name_error("default", "deg-nekci")
+            .unwrap()
+            .contains("invalid brain_name"));
     }
 }

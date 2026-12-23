@@ -16972,10 +16972,16 @@ null,
 ],
 "/api/term/chat": [
 {
-"by_time": [
+"seq": [
+[
 {
-"from": 0,
-"resp": [
+"ok": true,
+"supported": true,
+"assistant": "önceki yanıt"
+},
+200
+],
+[
 {
 "ok": true,
 "supported": true,
@@ -16983,7 +16989,6 @@ null,
 },
 200
 ]
-}
 ]
 }
 ]
@@ -17147,6 +17152,16 @@ null,
 "timeout": 90
 },
 {
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
 "m": "post",
 "host": "h1",
 "path": "/api/term/input",
@@ -17257,10 +17272,16 @@ null,
 ],
 "/api/term/chat": [
 {
-"by_time": [
+"seq": [
+[
 {
-"from": 0,
-"resp": [
+"ok": true,
+"supported": true,
+"assistant": "önceki yanıt"
+},
+200
+],
+[
 {
 "ok": true,
 "supported": true,
@@ -17268,7 +17289,6 @@ null,
 },
 200
 ]
-}
 ]
 }
 ]
@@ -17451,6 +17471,16 @@ null,
 "timeout": 90
 },
 {
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
 "m": "post",
 "host": "h1",
 "path": "/api/term/input",
@@ -17564,10 +17594,16 @@ null,
 ],
 "/api/term/chat": [
 {
-"by_time": [
+"seq": [
+[
 {
-"from": 0,
-"resp": [
+"ok": true,
+"supported": true,
+"assistant": "önceki yanıt"
+},
+200
+],
+[
 {
 "ok": true,
 "supported": true,
@@ -17575,7 +17611,6 @@ null,
 },
 200
 ]
-}
 ]
 }
 ]
@@ -17740,6 +17775,16 @@ null,
 "timeout": 90
 },
 {
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
 "m": "post",
 "host": "h1",
 "path": "/api/term/input",
@@ -17836,21 +17881,32 @@ null,
 ],
 "/api/term/chat": [
 {
-"by_time": [
+"seq": [
+[
 {
-"from": 0,
-"resp": [
+"ok": true,
+"supported": true,
+"assistant": "önceki yanıt"
+},
+200
+],
+[
 {
 "ok": true,
 "supported": true,
 "assistant": "Bakıyorum.\nSTEWARD-REVIEW-VERDICT: {0} verified var\nSTEWARD-REVIEW-VERDICT: {2} bilinmez x\n"
 },
 200
-]
-},
+],
+[
 {
-"from": 100,
-"resp": [
+"ok": true,
+"supported": true,
+"assistant": "Bakıyorum.\nSTEWARD-REVIEW-VERDICT: {0} verified var\nSTEWARD-REVIEW-VERDICT: {2} bilinmez x\n"
+},
+200
+],
+[
 {
 "ok": true,
 "supported": true,
@@ -17858,7 +17914,6 @@ null,
 },
 200
 ]
-}
 ]
 }
 ]
@@ -18018,6 +18073,16 @@ null,
 "host": "h1",
 "path": "/api/status",
 "args": {},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
 "timeout": 90
 },
 {
@@ -18645,10 +18710,16 @@ null,
 ],
 "/api/term/chat": [
 {
-"by_time": [
+"seq": [
+[
 {
-"from": 0,
-"resp": [
+"ok": true,
+"supported": true,
+"assistant": "önceki yanıt"
+},
+200
+],
+[
 {
 "ok": true,
 "supported": true,
@@ -18656,7 +18727,6 @@ null,
 },
 200
 ]
-}
 ]
 }
 ]
@@ -18814,6 +18884,16 @@ null,
 "host": "h1",
 "path": "/api/status",
 "args": {},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
 "timeout": 90
 },
 {
@@ -19592,6 +19672,242 @@ null,
 "timeout": 90
 },
 {
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+}
+],
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "remote",
+"host": "h1",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "remote"
+}
+],
+[
+"review_remote_verify_failed",
+{
+"project": "proj",
+"host": "h1",
+"error": "RuntimeError('baseline unreadable: verification not sent')"
+}
+]
+],
+"t": 0.0
+}
+},
+{
+"name": "doğrulama: sohbet alanı supported yok",
+"kind": "verify",
+"in": {
+"get": {
+"/api/status": [
+{
+"resp": [
+{
+"sessions": [
+{
+"name": "proj",
+"running": true,
+"busy": false
+}
+]
+},
+200
+]
+}
+],
+"/api/term/chat": [
+{
+"resp": [
+{
+"ok": true,
+"assistant": "Bakıyorum.\nSTEWARD-REVIEW-VERDICT: {0} verified kodda var\nSTEWARD-REVIEW-VERDICT: {1} refuted koda aykırı\nSTEWARD-REVIEW-VERDICT: {2} unclear emin değilim\n"
+},
+200
+]
+}
+]
+},
+"ops": []
+},
+"py": {
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+],
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"host": "h1",
+"session": "remote",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"sessions": null
+},
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "remote",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "remote",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "remote",
+"verify_baseline": "",
+"verify_tries": 1
+}
+},
+"calls": [
+{
+"m": "get",
+"host": "h1",
+"path": "/api/status",
+"args": {},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/status",
+"args": {},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
 "m": "post",
 "host": "h1",
 "path": "/api/term/input",
@@ -20175,271 +20491,6 @@ null,
 ]
 ],
 "t": 2430.0
-}
-},
-{
-"name": "doğrulama: sohbet alanı supported yok",
-"kind": "verify",
-"in": {
-"get": {
-"/api/status": [
-{
-"resp": [
-{
-"sessions": [
-{
-"name": "proj",
-"running": true,
-"busy": false
-}
-]
-},
-200
-]
-}
-],
-"/api/term/chat": [
-{
-"resp": [
-{
-"ok": true,
-"assistant": "Bakıyorum.\nSTEWARD-REVIEW-VERDICT: {0} verified kodda var\nSTEWARD-REVIEW-VERDICT: {1} refuted koda aykırı\nSTEWARD-REVIEW-VERDICT: {2} unclear emin değilim\n"
-},
-200
-]
-}
-]
-},
-"ops": []
-},
-"py": {
-"ids": [
-"proj:projevrenglm53default2026121114400020261211144000md:R-1",
-"proj:projevrenglm53default2026121114400020261211144000md:R-2",
-"proj:projevrenglm53default2026121114400020261211144000md:R-3"
-],
-"pre": {
-"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
-"project": "proj",
-"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
-"ref": "R-1",
-"severity": "P2",
-"title": "Başlık bir",
-"where": "a.py:3",
-"body": "Gövde metni var.",
-"state": "new",
-"verdict": "",
-"verdict_at": null,
-"decided_by": "",
-"decided_at": null,
-"exported_to": "",
-"created_at": 0,
-"key": "acb6e45a07d42942"
-},
-"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
-"project": "proj",
-"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
-"ref": "R-2",
-"severity": "P3",
-"title": "İkinci bulgu",
-"where": "b.py",
-"body": "İkinci gövde ğüşiöç.",
-"state": "new",
-"verdict": "",
-"verdict_at": null,
-"decided_by": "",
-"decided_at": null,
-"exported_to": "",
-"created_at": 0,
-"key": "aa5d03a941cdcd29"
-},
-"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
-"project": "proj",
-"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
-"ref": "R-3",
-"severity": "P1",
-"title": "Üçüncü bulgu",
-"where": "c.py:9",
-"body": "Üçüncü gövde.",
-"state": "new",
-"verdict": "",
-"verdict_at": null,
-"decided_by": "",
-"decided_at": null,
-"exported_to": "",
-"created_at": 0,
-"key": "f4bfc588ba05b278"
-}
-},
-"ret": {
-"ok": true,
-"code": null,
-"error": null,
-"project": "proj",
-"host": "h1",
-"session": "remote",
-"findings": [
-"proj:projevrenglm53default2026121114400020261211144000md:R-3",
-"proj:projevrenglm53default2026121114400020261211144000md:R-1",
-"proj:projevrenglm53default2026121114400020261211144000md:R-2"
-],
-"sessions": null
-},
-"findings": {
-"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
-"project": "proj",
-"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
-"ref": "R-1",
-"severity": "P2",
-"title": "Başlık bir",
-"where": "a.py:3",
-"body": "Gövde metni var.",
-"state": "verified",
-"verdict": "kodda var",
-"verdict_at": 0,
-"decided_by": "",
-"decided_at": null,
-"exported_to": "",
-"created_at": 0,
-"key": "acb6e45a07d42942",
-"verify_sent_at": 0,
-"verify_session": "remote",
-"verify_baseline": "",
-"verdict_session": "proj",
-"verdict_src": "1915569b2f1e784f49719e7172cf91abfc44cca4"
-},
-"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
-"project": "proj",
-"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
-"ref": "R-2",
-"severity": "P3",
-"title": "İkinci bulgu",
-"where": "b.py",
-"body": "İkinci gövde ğüşiöç.",
-"state": "refuted",
-"verdict": "koda aykırı",
-"verdict_at": 0,
-"decided_by": "",
-"decided_at": null,
-"exported_to": "",
-"created_at": 0,
-"key": "aa5d03a941cdcd29",
-"verify_sent_at": 0,
-"verify_session": "remote",
-"verify_baseline": "",
-"verdict_session": "proj",
-"verdict_src": "1915569b2f1e784f49719e7172cf91abfc44cca4"
-},
-"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
-"project": "proj",
-"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
-"ref": "R-3",
-"severity": "P1",
-"title": "Üçüncü bulgu",
-"where": "c.py:9",
-"body": "Üçüncü gövde.",
-"state": "unclear",
-"verdict": "emin değilim",
-"verdict_at": 0,
-"decided_by": "",
-"decided_at": null,
-"exported_to": "",
-"created_at": 0,
-"key": "f4bfc588ba05b278",
-"verify_sent_at": 0,
-"verify_session": "remote",
-"verify_baseline": "",
-"verdict_session": "proj",
-"verdict_src": "1915569b2f1e784f49719e7172cf91abfc44cca4"
-}
-},
-"calls": [
-{
-"m": "get",
-"host": "h1",
-"path": "/api/status",
-"args": {},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/status",
-"args": {},
-"timeout": 90
-},
-{
-"m": "post",
-"host": "h1",
-"path": "/api/term/input",
-"args": {
-"name": "proj",
-"text": "Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. Bir Sonnet alt ajanı (model: sonnet) başlat ve HER bulguyu güncel koda karşı doğrulat. Düzeltme YAPMA, dosya değiştirme, commit etme.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nCevabının SONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>",
-"exact": true,
-"auto": true
-},
-"timeout": 60
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-}
-],
-"events": [
-[
-"review_verify",
-{
-"project": "proj",
-"session": "remote",
-"host": "h1",
-"findings": [
-"proj:projevrenglm53default2026121114400020261211144000md:R-3",
-"proj:projevrenglm53default2026121114400020261211144000md:R-1",
-"proj:projevrenglm53default2026121114400020261211144000md:R-2"
-],
-"source": "remote"
-}
-],
-[
-"review_remote_verify_sent",
-{
-"project": "proj",
-"host": "h1",
-"session": "proj",
-"opened": false,
-"findings": [
-"proj:projevrenglm53default2026121114400020261211144000md:R-3",
-"proj:projevrenglm53default2026121114400020261211144000md:R-1",
-"proj:projevrenglm53default2026121114400020261211144000md:R-2"
-]
-}
-],
-[
-"review_verdicts",
-{
-"project": "proj",
-"session": "proj",
-"host": "h1",
-"findings": [
-"proj:projevrenglm53default2026121114400020261211144000md:R-1",
-"proj:projevrenglm53default2026121114400020261211144000md:R-2",
-"proj:projevrenglm53default2026121114400020261211144000md:R-3"
-],
-"verdicts": {
-"proj:projevrenglm53default2026121114400020261211144000md:R-1": "verified",
-"proj:projevrenglm53default2026121114400020261211144000md:R-2": "refuted",
-"proj:projevrenglm53default2026121114400020261211144000md:R-3": "unclear"
-}
-}
-]
-],
-"t": 45.0
 }
 },
 {
@@ -20631,548 +20682,6 @@ null,
 "timeout": 90
 },
 {
-"m": "post",
-"host": "h1",
-"path": "/api/term/input",
-"args": {
-"name": "proj",
-"text": "Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. Bir Sonnet alt ajanı (model: sonnet) başlat ve HER bulguyu güncel koda karşı doğrulat. Düzeltme YAPMA, dosya değiştirme, commit etme.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nCevabının SONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>",
-"exact": true,
-"auto": true
-},
-"timeout": 60
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
-"m": "get",
-"host": "h1",
-"path": "/api/term/chat",
-"args": {
-"name": "proj",
-"mode": "last"
-},
-"timeout": 90
-},
-{
 "m": "get",
 "host": "h1",
 "path": "/api/term/chat",
@@ -21199,21 +20708,15 @@ null,
 }
 ],
 [
-"review_remote_verify_sent",
+"review_remote_verify_failed",
 {
 "project": "proj",
 "host": "h1",
-"session": "proj",
-"opened": false,
-"findings": [
-"proj:projevrenglm53default2026121114400020261211144000md:R-3",
-"proj:projevrenglm53default2026121114400020261211144000md:R-1",
-"proj:projevrenglm53default2026121114400020261211144000md:R-2"
-]
+"error": "RuntimeError('baseline unreadable: verification not sent')"
 }
 ]
 ],
-"t": 2430.0
+"t": 0.0
 }
 },
 {
@@ -21572,10 +21075,16 @@ null,
 ],
 "/api/term/chat": [
 {
-"by_time": [
+"seq": [
+[
 {
-"from": 0,
-"resp": [
+"ok": true,
+"supported": true,
+"assistant": "önceki yanıt"
+},
+200
+],
+[
 {
 "ok": true,
 "supported": true,
@@ -21583,7 +21092,6 @@ null,
 },
 200
 ]
-}
 ]
 }
 ]
@@ -21744,6 +21252,16 @@ null,
 "host": "h1",
 "path": "/api/status",
 "args": {},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj_2",
+"mode": "last"
+},
 "timeout": 90
 },
 {
@@ -22681,16 +22199,14 @@ null,
 "timeout": 90
 },
 {
-"m": "post",
+"m": "get",
 "host": "h1",
-"path": "/api/term/input",
+"path": "/api/term/chat",
 "args": {
 "name": "proj",
-"text": "Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. Bir Sonnet alt ajanı (model: sonnet) başlat ve HER bulguyu güncel koda karşı doğrulat. Düzeltme YAPMA, dosya değiştirme, commit etme.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nCevabının SONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>",
-"exact": true,
-"auto": true
+"mode": "last"
 },
-"timeout": 60
+"timeout": 90
 }
 ],
 "events": [
@@ -22713,7 +22229,7 @@ null,
 {
 "project": "proj",
 "host": "h1",
-"error": "RuntimeError('send failed: tmux')"
+"error": "RuntimeError('baseline unreadable: verification not sent')"
 }
 ]
 ],
@@ -23111,6 +22627,16 @@ null,
 "host": "h1",
 "path": "/api/status",
 "args": {},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
 "timeout": 90
 },
 {
@@ -23754,10 +23280,16 @@ null,
 ],
 "/api/term/chat": [
 {
-"by_time": [
+"seq": [
+[
 {
-"from": 0,
-"resp": [
+"ok": true,
+"supported": true,
+"assistant": "önceki yanıt"
+},
+200
+],
+[
 {
 "ok": true,
 "supported": true,
@@ -23765,7 +23297,6 @@ null,
 },
 200
 ]
-}
 ]
 }
 ]
@@ -23945,6 +23476,16 @@ null,
 "host": "h1",
 "path": "/api/status",
 "args": {},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
 "timeout": 90
 },
 {
@@ -24054,10 +23595,16 @@ null,
 ],
 "/api/term/chat": [
 {
-"by_time": [
+"seq": [
+[
 {
-"from": 0,
-"resp": [
+"ok": true,
+"supported": true,
+"assistant": "önceki yanıt"
+},
+200
+],
+[
 {
 "ok": true,
 "supported": true,
@@ -24065,7 +23612,6 @@ null,
 },
 200
 ]
-}
 ]
 }
 ]
@@ -24448,6 +23994,16 @@ null,
 "host": "h1",
 "path": "/api/status",
 "args": {},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
 "timeout": 90
 },
 {
@@ -24578,10 +24134,16 @@ null,
 ],
 "/api/term/chat": [
 {
-"by_time": [
+"seq": [
+[
 {
-"from": 0,
-"resp": [
+"ok": true,
+"supported": true,
+"assistant": "önceki yanıt"
+},
+200
+],
+[
 {
 "ok": true,
 "supported": true,
@@ -24589,7 +24151,6 @@ null,
 },
 200
 ]
-}
 ]
 }
 ]
@@ -24779,6 +24340,1137 @@ null,
 "host": "h1",
 "path": "/api/status",
 "args": {},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "post",
+"host": "h1",
+"path": "/api/term/input",
+"args": {
+"name": "proj",
+"text": "Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. Bir Sonnet alt ajanı (model: sonnet) başlat ve HER bulguyu güncel koda karşı doğrulat. Düzeltme YAPMA, dosya değiştirme, commit etme.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nCevabının SONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>",
+"exact": true,
+"auto": true
+},
+"timeout": 60
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/status",
+"args": {},
+"timeout": 90
+},
+{
+"m": "post",
+"host": "h1",
+"path": "/api/stop",
+"args": {
+"name": "proj",
+"exact": true
+},
+"timeout": 120
+}
+],
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "remote",
+"host": "h1",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "remote"
+}
+],
+[
+"review_remote_verify_sent",
+{
+"project": "proj",
+"host": "h1",
+"session": "proj",
+"opened": true,
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+}
+],
+[
+"review_verdicts",
+{
+"project": "proj",
+"session": "proj",
+"host": "h1",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+],
+"verdicts": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": "verified",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": "refuted",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": "unclear"
+}
+}
+]
+],
+"t": 75.0
+}
+},
+{
+"name": "doğrulama: gönderimden önceki yanıt sayılmaz",
+"kind": "verify",
+"in": {
+"get": {
+"/api/status": [
+{
+"resp": [
+{
+"sessions": [
+{
+"name": "proj",
+"running": true,
+"busy": false
+}
+]
+},
+200
+]
+}
+],
+"/api/term/chat": [
+{
+"resp": [
+{
+"ok": true,
+"supported": true,
+"assistant": "Bakıyorum.\nSTEWARD-REVIEW-VERDICT: {0} verified kodda var\nSTEWARD-REVIEW-VERDICT: {1} refuted koda aykırı\nSTEWARD-REVIEW-VERDICT: {2} unclear emin değilim\n"
+},
+200
+]
+}
+]
+},
+"ops": []
+},
+"py": {
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+],
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"host": "h1",
+"session": "remote",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"sessions": null
+},
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "remote",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "remote",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "remote",
+"verify_baseline": "",
+"verify_tries": 1
+}
+},
+"calls": [
+{
+"m": "get",
+"host": "h1",
+"path": "/api/status",
+"args": {},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/status",
+"args": {},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "post",
+"host": "h1",
+"path": "/api/term/input",
+"args": {
+"name": "proj",
+"text": "Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. Bir Sonnet alt ajanı (model: sonnet) başlat ve HER bulguyu güncel koda karşı doğrulat. Düzeltme YAPMA, dosya değiştirme, commit etme.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nCevabının SONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>",
+"exact": true,
+"auto": true
+},
+"timeout": 60
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+}
+],
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "remote",
+"host": "h1",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "remote"
+}
+],
+[
+"review_remote_verify_sent",
+{
+"project": "proj",
+"host": "h1",
+"session": "proj",
+"opened": false,
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+}
+]
+],
+"t": 2430.0
+}
+},
+{
+"name": "doğrulama: açılan oturumda henüz sohbet yok",
+"kind": "verify",
+"in": {
+"get": {
+"/api/status": [
+{
+"by_time": [
+{
+"from": 0,
+"resp": [
+{
+"sessions": []
+},
+200
+]
+},
+{
+"from": 10,
+"resp": [
+{
+"sessions": [
+{
+"name": "proj",
+"running": true,
+"busy": false
+}
+]
+},
+200
+]
+}
+]
+}
+],
+"/api/term/chat": [
+{
+"seq": [
+[
+{
+"ok": true,
+"supported": false,
+"assistant": ""
+},
+200
+],
+[
+{
+"ok": true,
+"supported": true,
+"assistant": "Bakıyorum.\nSTEWARD-REVIEW-VERDICT: {0} verified kodda var\nSTEWARD-REVIEW-VERDICT: {1} refuted koda aykırı\nSTEWARD-REVIEW-VERDICT: {2} unclear emin değilim\n"
+},
+200
+]
+]
+}
+]
+},
+"ops": []
+},
+"py": {
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+],
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"host": "h1",
+"session": "remote",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"sessions": null
+},
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "verified",
+"verdict": "kodda var",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "remote",
+"verify_baseline": "",
+"verdict_session": "proj",
+"verdict_src": "1915569b2f1e784f49719e7172cf91abfc44cca4"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "refuted",
+"verdict": "koda aykırı",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "remote",
+"verify_baseline": "",
+"verdict_session": "proj",
+"verdict_src": "1915569b2f1e784f49719e7172cf91abfc44cca4"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "unclear",
+"verdict": "emin değilim",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "remote",
+"verify_baseline": "",
+"verdict_session": "proj",
+"verdict_src": "1915569b2f1e784f49719e7172cf91abfc44cca4"
+}
+},
+"calls": [
+{
+"m": "get",
+"host": "h1",
+"path": "/api/status",
+"args": {},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/status",
+"args": {},
+"timeout": 90
+},
+{
+"m": "post",
+"host": "h1",
+"path": "/api/start",
+"args": {
+"name": "proj",
+"model": "claude-sonnet-5-5",
+"effort": "medium",
+"fresh": true
+},
+"timeout": 120
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/status",
+"args": {},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
 "timeout": 90
 },
 {
@@ -25181,10 +25873,16 @@ null,
 ],
 "/api/term/chat": [
 {
-"by_time": [
+"seq": [
+[
 {
-"from": 0,
-"resp": [
+"ok": true,
+"supported": true,
+"assistant": "önceki yanıt"
+},
+200
+],
+[
 {
 "ok": true,
 "supported": true,
@@ -25192,7 +25890,6 @@ null,
 },
 200
 ]
-}
 ]
 }
 ]
@@ -25355,6 +26052,16 @@ null,
 "host": "h1",
 "path": "/api/status",
 "args": {},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
 "timeout": 90
 },
 {
@@ -25610,10 +26317,16 @@ null,
 ],
 "/api/term/chat": [
 {
-"by_time": [
+"seq": [
+[
 {
-"from": 0,
-"resp": [
+"ok": true,
+"supported": true,
+"assistant": "önceki yanıt"
+},
+200
+],
+[
 {
 "ok": true,
 "supported": true,
@@ -25621,7 +26334,6 @@ null,
 },
 200
 ]
-}
 ]
 }
 ]
@@ -25777,6 +26489,16 @@ null,
 "timeout": 90
 },
 {
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
 "m": "post",
 "host": "h1",
 "path": "/api/term/input",
@@ -25865,10 +26587,16 @@ null,
 ],
 "/api/term/chat": [
 {
-"by_time": [
+"seq": [
+[
 {
-"from": 0,
-"resp": [
+"ok": true,
+"supported": true,
+"assistant": "önceki yanıt"
+},
+200
+],
+[
 {
 "ok": true,
 "supported": true,
@@ -25876,7 +26604,6 @@ null,
 },
 200
 ]
-}
 ]
 }
 ]
@@ -26041,6 +26768,16 @@ null,
 "timeout": 90
 },
 {
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
 "m": "post",
 "host": "h1",
 "path": "/api/term/input",
@@ -26137,21 +26874,48 @@ null,
 ],
 "/api/term/chat": [
 {
-"by_time": [
+"seq": [
+[
 {
-"from": 0,
-"resp": [
+"ok": true,
+"supported": true,
+"assistant": "önceki yanıt"
+},
+200
+],
+[
 {
 "ok": true,
 "supported": true,
 "assistant": "henüz yok"
 },
 200
-]
-},
+],
+[
 {
-"from": 200,
-"resp": [
+"ok": true,
+"supported": true,
+"assistant": "henüz yok"
+},
+200
+],
+[
+{
+"ok": true,
+"supported": true,
+"assistant": "henüz yok"
+},
+200
+],
+[
+{
+"ok": true,
+"supported": true,
+"assistant": "henüz yok"
+},
+200
+],
+[
 {
 "ok": true,
 "supported": true,
@@ -26159,7 +26923,6 @@ null,
 },
 200
 ]
-}
 ]
 }
 ]
@@ -26320,6 +27083,16 @@ null,
 "host": "h1",
 "path": "/api/status",
 "args": {},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
 "timeout": 90
 },
 {

@@ -7,13 +7,11 @@
 //!
 //! TEK SÜREÇ şartı (docs/rs-c9.md D8 notu 5): koşucu uçları ile reviewer tick'i aynı süreçte olmalı; bu nesne tick'i de verir
 //! (`WireHttpHost::reviewer`).
+use crate::verdict::WireVerdictReader;
 use crate::{StewardOwnership, StewardQuestions, WireCore, WireSettings, WireTickHost};
+use cops_ep_steward::post::{export_findings_local, AutoRules};
 use cops_review_core::store::{ReviewPaths, ReviewStore};
 use cops_review_core::targets::ReviewConfig;
-use cops_review_run::slots::SlotTable;
-use crate::verdict::WireVerdictReader;
-use cops_ep_steward::post::{export_findings_local, AutoRules};
-use cops_steward_engine::ntfy;
 use cops_review_run::env::{RealPaths, RealReviewEnv, ReviewSettings};
 use cops_review_run::front::{ExportOutcome, ReviewFront};
 use cops_review_run::gitrun::{Exec, RealExec};
@@ -25,11 +23,13 @@ use cops_review_run::remote::ops::{RemoteOps, RemoteQuestion};
 use cops_review_run::remote::RemoteReviewIo;
 use cops_review_run::runner::{RunCfg, Runner};
 use cops_review_run::side::{self, Side, SideCfg, SideHost, VerdictReader};
+use cops_review_run::slots::SlotTable;
 use cops_review_run::tick::{RunnerOps, Tick, TickCfg, TickHost};
 use cops_review_run::verify::VerifyCfg;
 use cops_state::json::{Json, Map};
 use cops_state::StateDocs;
 use cops_steward_core::types::Config;
+use cops_steward_engine::ntfy;
 use cops_steward_engine::reader::Reader;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -182,7 +182,8 @@ impl SideHost for WireSideHost {
         let mut clock =
             cops_ep_steward::posthook::clock_now().ok_or("clock unavailable".to_string())?;
         clock.now = now;
-        clock.stamp = cops_state::pytime::local_isoformat_seconds(now).ok_or("bad time".to_string())?;
+        clock.stamp =
+            cops_state::pytime::local_isoformat_seconds(now).ok_or("bad time".to_string())?;
         let rules = AutoRules {
             export_sensitive: &|m: &cops_state::json::Map| side::export_sensitive(m),
             body_sensitive: &|m: &cops_state::json::Map| side::body_sensitive(m),
@@ -198,7 +199,9 @@ impl SideHost for WireSideHost {
             by,
             Some(&rules),
         )
-        .ok_or_else(|| "export deferred (project folder unresolved or redaction not provable)".to_string())
+        .ok_or_else(|| {
+            "export deferred (project folder unresolved or redaction not provable)".to_string()
+        })
     }
 
     fn mask_chat(&self, text: &str) -> Option<String> {
@@ -361,10 +364,7 @@ impl WireHttpHost {
                 local_export: self.local_export.clone(),
                 docs: self.docs.clone(),
                 sid: sid.to_string(),
-                scan: cops_procscan::Config::for_dirs(
-                    std::path::Path::new(&self.paths.home),
-                    &dir,
-                ),
+                scan: cops_procscan::Config::for_dirs(std::path::Path::new(&self.paths.home), &dir),
             }),
         ));
         let mut th = WireTickHost::new(self.core.clone(), ops.clone(), sid);
@@ -697,7 +697,11 @@ mod tests {
             }),
             verdicts: None,
             local_export: None,
-            docs: Arc::new(StateDocs::isolated(StateDir::at(dir), Some(Backend::Files), "")),
+            docs: Arc::new(StateDocs::isolated(
+                StateDir::at(dir),
+                Some(Backend::Files),
+                "",
+            )),
             sid: "rev".into(),
             scan: cops_procscan::Config::for_dirs(dir, dir),
         }
@@ -716,11 +720,17 @@ mod tests {
         assert_eq!(h.notify_phone("x", None), Ok(false));
         assert!(sent.lock().unwrap().is_empty());
         std::fs::write(d.path().join("ntfy_topic.txt"), "tp-1\n").unwrap();
-        assert_eq!(h.notify_phone("gövde", Some("claudeops reviewer")), Ok(true));
+        assert_eq!(
+            h.notify_phone("gövde", Some("claudeops reviewer")),
+            Ok(true)
+        );
         assert_eq!(h.notify_phone("b2", None), Ok(true));
         let s = sent.lock().unwrap();
         assert_eq!(s[0].url, "https://ntfy.sh/tp-1");
-        assert_eq!((s[0].title.as_str(), s[0].body.as_str()), ("claudeops reviewer", "gövde"));
+        assert_eq!(
+            (s[0].title.as_str(), s[0].body.as_str()),
+            ("claudeops reviewer", "gövde")
+        );
         assert_eq!(s[1].title, "claudeops degnekci");
         drop(s);
         // gönderici başarısız: Ok(false)
@@ -734,27 +744,54 @@ mod tests {
         let mut h = side(d.path(), Arc::default(), true);
         assert!(h.verdict_reader().is_none());
         // gerçek yol (kanca yok): bilinmeyen proje klasörü = Python gibi `ok:false`, diske yazmaz
-        let r = h.export_local("p", "TODO.md", 1.0, "auto", &["approved"]).unwrap();
+        let r = h
+            .export_local("p", "TODO.md", 1.0, "auto", &["approved"])
+            .unwrap();
         assert_eq!(r.get("ok").and_then(Json::as_bool), Some(false), "{r:?}");
         h.local_export = Some(Arc::new(|p, f, _n, by, st| {
-            Ok(Json::parse(&format!(r#"{{"p":"{p}","f":"{f}","by":"{by}","n":{}}}"#, st.len())).unwrap())
+            Ok(Json::parse(&format!(
+                r#"{{"p":"{p}","f":"{f}","by":"{by}","n":{}}}"#,
+                st.len()
+            ))
+            .unwrap())
         }));
-        let r = h.export_local("p", "TODO.md", 1.0, "auto", &["approved"]).unwrap();
-        assert_eq!(r.to_compact().replace(": ", ":").replace(", ", ","), r#"{"p":"p","f":"TODO.md","by":"auto","n":1}"#);
+        let r = h
+            .export_local("p", "TODO.md", 1.0, "auto", &["approved"])
+            .unwrap();
+        assert_eq!(
+            r.to_compact().replace(": ", ":").replace(", ", ","),
+            r#"{"p":"p","f":"TODO.md","by":"auto","n":1}"#
+        );
         struct V;
         impl VerdictReader for V {
             fn read(&self, project: &str) -> Option<(String, String)> {
-                Some((format!("{project}20261215"), "STEWARD-REVIEW-VERDICT".into()))
+                Some((
+                    format!("{project}20261215"),
+                    "STEWARD-REVIEW-VERDICT".into(),
+                ))
             }
         }
         h.verdicts = Some(Arc::new(V));
-        assert_eq!(h.verdict_reader().unwrap().read("p"), Some(("p20261215".into(), "STEWARD-REVIEW-VERDICT".into())));
+        assert_eq!(
+            h.verdict_reader().unwrap().read("p"),
+            Some(("p20261215".into(), "STEWARD-REVIEW-VERDICT".into()))
+        );
     }
 
     fn git(dir: &std::path::Path, args: &[&str]) {
         let o = std::process::Command::new("git")
-            .arg("-C").arg(dir)
-            .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main"])
+            .arg("-C")
+            .arg(dir)
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "init.defaultBranch=main",
+            ])
             .args(args)
             .env_clear()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
@@ -762,7 +799,8 @@ mod tests {
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_COMMITTER_DATE", "2023-01-01T00:00:00Z")
             .env("GIT_AUTHOR_DATE", "2023-01-01T00:00:00Z")
-            .output().unwrap();
+            .output()
+            .unwrap();
         assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     }
 
@@ -783,14 +821,23 @@ mod tests {
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
             std::fs::write(p, body).unwrap();
         };
-        w("settings.json", r#"{"stewards": {"rev": {"role": "reviewer"}}}"#);
+        w(
+            "settings.json",
+            r#"{"stewards": {"rev": {"role": "reviewer"}}}"#,
+        );
         w("steward/projects.json", "{}");
         w(
             "instances.json",
-            &format!(r#"{{"version":1,"instances":{{"loc":{{"cwd":"{}"}}}}}}"#, proj.display()),
+            &format!(
+                r#"{{"version":1,"instances":{{"loc":{{"cwd":"{}"}}}}}}"#,
+                proj.display()
+            ),
         );
         let rf = root.join("steward/stewards/rev/reviews/loc/ucli/m1/20261201_000000.md");
-        w("steward/stewards/rev/reviews/loc/ucli/m1/20261201_000000.md", "# rapor\n");
+        w(
+            "steward/stewards/rev/reviews/loc/ucli/m1/20261201_000000.md",
+            "# rapor\n",
+        );
         let row = |title: &str, body: &str| {
             format!(
                 r#"{{"project":"loc","state":"approved","severity":"high","where":"a.py:1","title":"{title}","body":"{body}","review_file":"{}"}}"#,
@@ -807,19 +854,31 @@ mod tests {
             ),
         );
         let h = side(d.path(), Arc::default(), true);
-        let r = h.export_local("loc", "TODO.md", 1_800_000_000.0, "auto", &["approved"]).unwrap();
+        let r = h
+            .export_local("loc", "TODO.md", 1_800_000_000.0, "auto", &["approved"])
+            .unwrap();
         assert_eq!(r.get("ok").and_then(Json::as_bool), Some(true), "{r:?}");
         let todo = std::fs::read_to_string(proj.join("TODO.md")).unwrap();
-        assert!(todo.contains("`alpha` temiz") && todo.contains("`alpha` ucuncu"), "{todo}");
+        assert!(
+            todo.contains("`alpha` temiz") && todo.contains("`alpha` ucuncu"),
+            "{todo}"
+        );
         assert!(!todo.contains("hunter2"), "gizli deger yazildi: {todo}");
         assert!(!todo.contains("burada"), "gizli gövde yazildi: {todo}");
-        let f: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(root.join("steward/stewards/rev/findings.json")).unwrap()).unwrap();
+        let f: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(root.join("steward/stewards/rev/findings.json")).unwrap(),
+        )
+        .unwrap();
         assert_eq!(f["F1"]["state"], "exported");
         assert_eq!(f["F1"]["exported_by"], "auto");
-        assert_eq!(f["F2"]["state"], "approved", "gizli degerli bulgu atlanmali");
+        assert_eq!(
+            f["F2"]["state"], "approved",
+            "gizli degerli bulgu atlanmali"
+        );
         // ikinci çağrı: yalnız F2 kaldı ve o hâlâ atlanır
-        let r2 = h.export_local("loc", "TODO.md", 1_800_000_001.0, "auto", &["approved"]).unwrap();
+        let r2 = h
+            .export_local("loc", "TODO.md", 1_800_000_001.0, "auto", &["approved"])
+            .unwrap();
         assert_eq!(r2.get("ok").and_then(Json::as_bool), Some(false), "{r2:?}");
     }
 }

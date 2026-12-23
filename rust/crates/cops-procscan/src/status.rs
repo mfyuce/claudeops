@@ -65,7 +65,9 @@ impl Probe {
 
     /// Atalarda `tmux -L cops` var mı. Belirsizlik (okunamayan ya da başkasına ait halka) = hayır.
     pub fn is_tmux_backed(&self, pid: u32) -> bool {
-        let Some(memo) = &self.tmux_memo else { return self.walk_tmux_backed(pid) };
+        let Some(memo) = &self.tmux_memo else {
+            return self.walk_tmux_backed(pid);
+        };
         if let Some(v) = memo.lock().ok().and_then(|m| m.get(&pid).copied()) {
             return v;
         }

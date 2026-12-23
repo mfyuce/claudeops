@@ -204,7 +204,11 @@ async fn download_matches_python() {
             hdr(w, "Content-Disposition"),
             "#{i} {q} disposition"
         );
-        assert_eq!(get("Content-Length"), hdr(w, "Content-Length"), "#{i} {q} uzunluk");
+        assert_eq!(
+            get("Content-Length"),
+            hdr(w, "Content-Length"),
+            "#{i} {q} uzunluk"
+        );
         let body = r.body.collect().await.unwrap().to_bytes();
         let b: String = body.iter().map(|x| format!("{x:02x}")).collect();
         assert_eq!(w["body"].as_str().unwrap(), b, "#{i} {q} gövde");

@@ -407,9 +407,15 @@ fn remote_ref_world_arm_resolves_project_to_dated_session() {
         ("cpy20261215".to_string(), "/r/cpy".to_string())
     );
     // `far` yuhem'de: ulak host'unda çözülmez
-    assert_eq!(r.io.remote_ref("ulak", "far"), (String::new(), String::new()));
+    assert_eq!(
+        r.io.remote_ref("ulak", "far"),
+        (String::new(), String::new())
+    );
     // kayıtsız ad
-    assert_eq!(r.io.remote_ref("ulak", "nobody"), (String::new(), String::new()));
+    assert_eq!(
+        r.io.remote_ref("ulak", "nobody"),
+        (String::new(), String::new())
+    );
     // başka proje önekine karışmaz: `rem` tam adlı satır kazanır, `cpy` satırı `rem`e sızmaz
     assert_eq!(
         r.io.remote_ref("ulak", "rem"),
