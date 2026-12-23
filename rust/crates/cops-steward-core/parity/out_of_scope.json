@@ -75,5 +75,9 @@
  ],
  "iç yardımcı: `markers::first_mark`; `scan_markers` el vakalarıyla sınanır (`parity/hand_cases.py` 22 Ara Parça 4)": [
   "_first_mark"
+ ],
+ "beyin adı denetimi: `cops-state/src/steward_settings.rs::{brain_name_valid, brain_name_error}` (birim testi aynı dosyada; açma/kapama/yeniden açma reddi `cops-steward-engine/tests/brain_name_invalid.rs`)": [
+  "brain_name_valid",
+  "brain_name_error"
  ]
 }

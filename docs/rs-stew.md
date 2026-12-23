@@ -77,7 +77,8 @@ Sıra, "motor gerçek tick'i tek başına koşabilsin" hedefine göre: önce tic
 
 Hiçbiri canlıda DEĞİL; anahtarlar KAPALI. Sıra önerisi: B1 -> B2 -> B3 -> B4 -> B5 (her biri geri alınabilir).
 - **B1: tek süreç + uygulama.** `cops-stewardd` `--own-engine --apply` + `cops-proxy::engine_route` forwarder (`front_steward_engine`; `/api/steward/*` ve tick AYNI süreçte; makine geneli/`review/*` Python'da kalır). `RealEffects` bağları: `with_gate`, `with_local`, `with_directive`, `with_tour`, `with_sleeper` (varsayılan gerçek uyku), ayrı hızlı iş iş parçacığı (`jobs_fast_step` eşi). Anahtar: kimlikte `engine=rust` (+ `.engine.lock`).
-- **B2: yerel oturum kapıları (rs/prov `SpawnRuntime` + `cops-tmux`).** `DirectivePorts` (`live_sessions`, `running`, `session_waiting`, `live_ho_done`, `stop_exact_and_wait`, `main_model_effort`, `ensure_running` + `--resume`/hazır bekleme/bağlam kararları, `proc_born`), `Local` (`session`, `tmux_backed`, `capture_plain|ansi`, `send_text`, `send_raw`, `recover_trust`, `open_dialog_reason`), `SessOps`/`TourPorts`. Öldürme YALNIZ `cops-ep-session` kill kuralı (`killpg` istisnası gözden geçirilmeli). Gönderim `tmux` yığın tamponu, argv'de metin yok. **B2 GERÇEK UYGULAMA (rs/tmux, `realports_sess.rs`, anahtar KAPALI, bağ copsdev'de):** `Local` zaten `LiveFacts`ta (`recover_trust` hariç, varsayılan geçme). `RealDirectivePorts` (`DirectivePorts`) + `RealSessOps` (`SessOps`) + `HookTour` (`TourPorts`); açma/durdurma YENİ KOPYA DEĞİL: `cops-session-svc::SessionSvc` (copsd `session_hook`un taşınan çekirdeği: `Kind::Start`/`Kind::Stop`, öldürme `cops-ep-session` kill kuralı). Gerçek: `running`/`live_sessions`/`session_waiting`/`proc_born` (starttime/clk_tck+btime, 2 hane)/`live_ho_done`/`stop_exact_and_wait` (15 sn)/`ensure_running` (canlıysa dokunmaz, değilse `Kind::Start` + tmux ekranından hazır bekleme). KANCA (`SessHooks`/`TourHooks`, motor `World`/ayar/instances ister): `same_project` (`_project_for_session` + blueprint/taban ad), `jsonl_of`, `main_model_effort`, `resume_policy` (`_resume_lacks_ho`/`_resume_ho_done`/`_oversized_resume`), `start_body` (`_launch_kwargs`), `act_handover`, `mark_card_stale`, `has_periodic_label`, `brain_start_fresh`; Tour: `brain_start`/`notools_recover`/`enrich`/`attach_backlog`/`waiting_refusal`/`stop_brain` (beyin = `BrainControl`). Rust'ta karşılanmayan kol (`Kind::*` `None`: ucli, dolu `cli_opts`, ucli alt ajan ilişkisi, düz `/api/stop`) AÇIK hata `start_python_only`/`stop_python_only` döner. L2 `manual`/`api_blocked`/backoff kapıları ENGİNE ait (çağıran denetler). Kapalı kalan: `act_handover` Rust'ta yok (kanca).
+- **B2: yerel oturum kapıları (rs/prov `SpawnRuntime` + `cops-tmux`).** `DirectivePorts` (`live_sessions`, `running`, `session_waiting`, `live_ho_done`, `stop_exact_and_wait`, `main_model_effort`, `ensure_running` + `--resume`/hazır bekleme/bağlam kararları, `proc_born`), `Local` (`session`, `tmux_backed`, `capture_plain|ansi`, `send_text`, `send_raw`, `recover_trust`, `open_dialog_reason`), `SessOps`/`TourPorts`. Öldürme YALNIZ `cops-ep-session` kill kuralı (`killpg` istisnası gözden geçirilmeli). Gönderim `tmux` yığın tamponu, argv'de metin yok. **B2 GERÇEK UYGULAMA (rs/tmux, `realports_sess.rs`, anahtar KAPALI, bağ copsdev'de):** `Local` zaten `LiveFacts`ta (`recover_trust` hariç, varsayılan geçme). `RealDirectivePorts` (`DirectivePorts`) + `RealSessOps` (`SessOps`) + `HookTour` (`TourPorts`); açma/durdurma YENİ KOPYA DEĞİL: `cops-session-svc::SessionSvc` (copsd `session_hook`un taşınan çekirdeği: `Kind::Start`/`Kind::Stop`, öldürme `cops-ep-session` kill kuralı). Gerçek: `running`/`live_sessions`/`session_waiting`/`proc_born` (starttime/clk_tck+btime, 2 hane)/`live_ho_done`/`stop_exact_and_wait` (15 sn)/`ensure_running` (canlıysa dokunmaz, değilse `Kind::Start` + tmux ekranından hazır bekleme). KANCA (`SessHooks`/`TourHooks`, motor `World`/ayar/instances ister): `same_project` (`_project_for_session` + blueprint/taban ad), `jsonl_of`, `main_model_effort`, `resume_policy` (`_resume_lacks_ho`/`_resume_ho_done`/`_oversized_resume`), `start_body` (`_launch_kwargs`), `act_handover`, `mark_card_stale`, `has_periodic_label`, `brain_start_fresh`; Tour: `brain_start`/`notools_recover`/`enrich`/`attach_backlog`/`waiting_refusal`/`stop_brain` (beyin = `BrainControl`). Rust'ta karşılanmayan kol (`Kind::*` `None`: ucli, dolu `cli_opts`, ucli alt ajan ilişkisi, düz `/api/stop`) AÇIK hata `start_python_only`/`stop_python_only` döner. L2 `manual`/`api_blocked`/geri çekilme kapıları `start_refusal`/`note_start` kancalarında (`realports_wire::start_refusal`; kayıt süreç geneli `START_FAILS`). Kapalı kalan: `act_handover` Rust'ta yok (kanca).
+  - **F11-1..7 eşleri (23 Ara, Python `d80e17bf`; DERLENMEDİ):** F11-1/2 `live_ho_done` konuşmayı yalnız sürecin kendi `idle` kaydından alır (`LiveFacts::idle_own_sid`) ve arka plan işi varsa false (`LiveFacts::background_active`); F11-3 `DirectivePorts::start_refusal` durdurmadan önce sorulur; F11-4 `todofs::doc_lookup` (`Found`/`Missing`/`Unknown`; git süreci açılmaz, git'in "dubious ownership" reddi görülmez) + `todoscan::gated_open_work` (`all` okunamadı = `None`); F11-5 `HostHealth::tick_done`/`cops_hosts::Breaker::settle` `read_ok`, `EnrichedViews::read_ok` (okuma kümeleri canlı devre kesiciye HENÜZ bağlı değil: `RemoteEnricher::last_failed/last_ok`); F11-6 `extras::advance_candidates` `Result` (`_lessons`ın Rust'ta hata yolu yok: okunamayan ders dosyası Python'da da atlanır); F11-7 beyin durdurma `exact` + `brainlife::brain_stop_result`.
 - **B3: dış dünya portları.** **GERÇEK UYGULAMA `cops-steward-engine/src/realports*.rs` (kütüphane TAMAM, bağ copsdev'de, anahtar KAPALI).** Engine `Cargo.toml`a iç bağımlılık `cops-hosts` + `tokio.workspace` (Cargo.lock'ta yeni PAKET yok; engine normal bağımlılık ağacı 100 -> 135 paket: tonic/prost/h2/tungstenite/tower; `serde_json` özellikleri `preserve_order` + `float_roundtrip` birleşir: engine'de ayrıştırma artık tam gidiş-dönüş; `cops-ep-status`e BAĞLANMADI, aşağıda). Dört dosya (`lib.rs`te yalnız `pub mod`):
   - **`realports.rs` `RealRemoteIo`** (`RemoteIo`): `RealRemoteIo::new(fed: Arc<cops_hosts::Federation>, rt: tokio::runtime::Handle, breaker: Arc<cops_hosts::health::Breaker>)` + `.with_clock(Arc<dyn Fn() -> f64 + Send + Sync>)`. Önbellek = `fed.book` (poller/push; stewardd kendi `Federation`ını `start()` eder, copsd kendininkini verir), vekil = `fed.client.proxy_get/proxy_action` (`Caller::Unbound`, dedup AÇIK, `host:"local"` zorlaması; loopback'e token giden her bağlantı `cops_hosts::net::Connector` -> `cops_proxy::upstream_guard::Guard::connect`: AYRI bağlantı kurucu YOK), host kayıtları `fed.source.load()` (her çağrıda taze), yoklama `Federation::probe_host` (15 sn hız sınırı), devre kesici `Breaker` (py `_HOST_HEALTH`, kimlikler arası ORTAK). Eşleme: `rows` = `_remote_rows(host, rt)` (tick görüntüsü varsa onun taze satırı, yoksa şimdi taze+geri çekilmede değil), `status_fresh` = `_host_fresh(st) and not _backing_off` (dosya kapısı, `_remote_ref`, `_remote_running_listing` hepsi bunu ister), `status_any` = ham `_remote.status`, `get_raw`/`post_raw` = `_remote.get/post`, `blocked`/`note_transport` = `rt.blocked/failed/succeeded` (tick DIŞINDA hiçbiri: py `rt is None`). Tick yaşam döngüsü (çağıran `tick_once`): `begin_tick(hosts, now)` (= `_remote_snapshot`), `probe_stale_hosts()` (= `_probe_stale_hosts`, en çok 2 yoklama; `take_recovered_down()` = `_RECOVERED_DOWN` boşaltma), `refresh(host)` (= `rt.refresh`), `end_tick() -> Vec<Change>` (= `_remote_tick_done`; olay alanları `change_fields(&Change)`: `remote_unreachable` `host/state/backoff_seconds/ticks`). `Sources::host_status()` kaynağı: `host_rows(hosts, now)` (`{name, ok (= taze VE geri çekilmede değil), polled_ok, error, last_ok_at, backoff}`; `remote::fresh_hosts` bunu doğrudan tüketir ve `remote.rs` başlığındaki fark (1) taze = ham `ok` + (2) geri çekilme görülemez KAPANIR). Tokio çalışma zamanı İÇİNDEN çağrı `block_in_place` kullanır (çok iş parçacıklı çalışma zamanı); en güvenlisi `spawn_blocking`/ayrı iş parçacığı. Bilinçli farklar: taşıma hatası ayrıntısı Rust/hyper iletisi (`<host> unreachable:` öneki aynı); Python `_remote_post`un `diag_log("remote_transport_error")` satırı YOK (`note_transport` yol taşımaz: çağıran `remote_post` dönüşünden yazar); durum belgesi `cops_hosts::HostStatus` alanları + `last_ok_at`; başarısız yoklamada `error` metni `http 500` (Python: `unexpected response shape`, cops-hosts durum kodunu önce denetler); negatif/sonsuz zaman aşımı 1 ms. Parite: `parity/realports_golden.py` -> `fixtures/realports_golden.json` (71 adım, 35 istek: GERÇEK `web_hosts` vekili + sahte HTTP sunucu 127.0.0.1; dönüş değerleri VE sunucu istek günlüğü bayt bayt), `tests/realports_parity.rs`.
   - **`realports_quota.rs` `RealQuotaPorts`** (`QuotaPorts`): `RealQuotaPorts::new(state_dir, Box<dyn QuotaHost>)` + `.with_runner/.with_zones/.with_path_env/.with_env/.with_notifier/.with_clock`; hatalar `take_errors()` (py `diag_log(steward_quota_*_failed)`). `read_usage` = `quota_read_usage()`: `usage_state.json` (`claude` girdisi `available` ve bayat değil -> `usage_from_entries`; BÜTÜN sağlayıcıların `ok_at`i `float` olmalı, biri bozuksa çağrının tamamı istisna = komuta düşer), yoksa `claude -p /usage --no-session-persistence` (`UsageRunner`; gerçek `CommandRunner` zaman sınırını işletim sistemi `timeout` aracına bırakır: Rust'ta sinyal/kill kodu YOK, çıkış 124 = `None`; `CLAUDE*` ortamı süzülür, cwd `<durum>/steward/oneshot`, PATH araması `shutil.which`). Dilim: `realports_tz.rs` (`TzifZone`/`ZoneRoots`: TZif v2+ + POSIX TZ altbilgisi, `zoneinfo` ile 13 572 ofset ve 15 dilimde tüm geçiş anlarının ±1 sn'si birebir). `config` = `settings.steward_quota`; `stewards` = `steward_ids()` + `steward_config` (`enabled`, `role == reviewer`, `brain_cli == ucli`); **`shutdown_start` = `cops_ep_steward::post::handle_ctl("/api/steward/shutdown")`** (`NoCtl` kapıları: `shutdown` portlara dokunmaz) ve DÖNÜŞÜ `ShutdownOutcome` (dilim 51; `quotaguard.rs`): `Done` (Python sözlük döndürdü) / `Raised` (Python İSTİSNA verirdi: `_quota_stop`un `try/except Exception`ı o kimliği ATLAR, yani geri açma listesi + `closed_at` + sert durdurma YOK, `diag_log("steward_quota_stop_failed")`, sıradaki kimlik sürer, sondaki günlük + telefon bildirimi yine gider) / `Unanswered` (`handle_ctl` `None` ama Python başarılı olurdu: akış Python'daki gibi sürer, kapatma YAZILMADI, hata `steward_quota_stop_unanswered`; copsdev kapatmayı Python'a/yeniden denemeye devredebilir). `None` nedeninin sınıflandırması gerçek Python'la denendi (`parity/quota_fail_golden.py`, 19 senaryo, `tests/quota_fail_parity.rs`): İSTİSNA = geçersiz kimlik biçimi (`ValueError`), kimlik klasörü dosya/`.lock` açılamıyor (`FileExistsError`), `state["shutdown"]` doğru değerli sözlük olmayan (`AttributeError`), `settings.json` var ama okunamıyor (`SettingsReadError`), durum klasörü yazılamıyor (`PermissionError`); BAŞARI = bozuk/boş/sözlük olmayan `state.json`, bozuk `settings.json` METNİ (yedeklenip yeniden yazılır), ayardan düşmüş kimlik. FARKLAR: istisna kolunda Python durumu o ana dek (örn. `state.shutdown`) yazmış olabilir, Rust HİÇBİR şey yazmaz; `Unanswered`da Python durumu kendisi kurup yazardı. Ayrıca `hard_candidates` bozuk `state.json`da Python gibi BOŞ durumla sürer (`_owned_of`; önceden o kimliğin sert durdurması sessizce atlanıyordu). `QuotaGuard::stop` artık `pub`. Python'daki tek bilinen fark: `_quota_stop` her kimliğin ayarını DÖNGÜ İÇİNDE yeniden okur (`steward_config(sid)`), `QuotaPorts::stewards()` başta TEK görüntü alır (ayar döngü ortasında bozulursa Python sonraki kimlikleri atlar, Rust işler); `enable_steward` = `setwrite::save(Patch{enabled:"on"})` (yapılandırması okunamayan kimlik Python gibi atlanır); `notify_phone` = `ntfy::plan(<durum>, "default", "", metin, "")` + `ntfy::send` (testte `with_notifier`); `idle_inputs` = açık değnekçi sayısı (settings) + `QuotaHost::running_sessions` + `TodoFs::scan_todo` (`CwdResolver::snapshot`); `hard_candidates` = saf `select_hard_candidates(scoped, brain_name, views, world)` (`World::session_class == "own"`) + `QuotaHost::views`. **Portta KALAN (`QuotaHost`, copsd/engine bağı verir):** `views(sid)` = `_collect_views(cfg)` (yerel+uzak görünüm kurma: `views.rs`/`remote.rs`/`LiveFacts` zinciri tick bağıyla), `running_sessions()` = `find_sessions(measure_cpu=False)` sayımı (`claude/ucli/codex/agy`), `stop_session(sid, name)` = `apply::apply(&Action{kind:"stop", name, reason:"quota-hard"}, &ApplyCfg, &mut RealEffects)` (süreç durdurma YALNIZ `kill.py` yolu; burada kod yok). Parite: `parity/realports_quota_golden.py` -> `fixtures/realports_quota_golden.json` (20 kullanım okuma durumu + 12 adımlık `_quota_poll` zinciri: GERÇEK `steward_ids/steward_config/_world/shutdown_start/save_settings/_scan_todo`; yalnız `_collect_views/_apply/find_sessions/notify_phone/_cwd_resolver` + saat taklit; `quota.json`, her kimliğin `state.json`/`log.jsonl`, `settings.json`, bildirim/durdurma çağrı sırası), `tests/realports_quota_parity.rs`.
@@ -1518,7 +1519,7 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
 
 <!-- MAP:BEGIN (parity/map.py üretir) -->
 
-### Python öğeleri (653 satır)
+### Python öğeleri (654 satır)
 
 | Python adı (dosya:satır) | Rust karşılığı | parite testi | durum |
 |---|---|---|---|
@@ -1595,8 +1596,8 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
 | `reviewer_ids` (steward.py:456) | `identity::reviewer_ids` | identity::reviewers_from_settings | tamam |
 | `is_reviewer` (steward.py:468) | `identity::is_reviewer` | identity::reviewers_from_settings | tamam |
 | `brain_name_for` (steward.py:474) | `identity::brain_name_for` | identity::brain_name_for_vectors | tamam |
-| `brain_name_valid` (steward.py:479) | - | - | EKSİK |
-| `brain_name_error` (steward.py:484) | - | - | EKSİK |
+| `brain_name_valid` (steward.py:479) | - | - | kapsam dışı: beyin adı denetimi: `cops-state/src/steward_settings.rs::{brain_name_valid, brain_name_error}` (birim testi aynı dosyada; açma/kapama/yeniden açma reddi `cops-steward-engine/tests/brain_name_invalid.rs`) |
+| `brain_name_error` (steward.py:484) | - | - | kapsam dışı: beyin adı denetimi: `cops-state/src/steward_settings.rs::{brain_name_valid, brain_name_error}` (birim testi aynı dosyada; açma/kapama/yeniden açma reddi `cops-steward-engine/tests/brain_name_invalid.rs`) |
 | `steward_title` (steward.py:491) | `identity::steward_title` | identity::steward_title_vectors | tamam |
 | `steward_badge` (steward.py:499) | `identity::steward_badge` | identity::badge_edges, identity::steward_badge_vectors | tamam |
 | `_now` (steward.py:519) | - | - | kapsam dışı: G/Ç (saat/rastgele kimlik): crate saat ve kimliği parametre alır; T10 uygulama katmanı |
@@ -1882,303 +1883,304 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
 | `World.own_projects` (steward.py:3711) | `world::World::own_projects` | world::world_own_projects | tamam |
 | `World._owner_tag` (steward.py:3715) | `world::World::owner_tag` | world::world_p_owner_tag | tamam |
 | `World.resolve` (steward.py:3718) | `world::World::resolve` | world::world_resolve | tamam |
-| `World._class` (steward.py:3737) | `world::World::class` | world::world_p_class | tamam |
-| `World.name_class` (steward.py:3749) | `world::World::name_class` | world::world_name_class | tamam |
-| `World.session_class` (steward.py:3753) | `world::World::session_class` | world::world_session_class | tamam |
-| `World.owned_key` (steward.py:3775) | `world::World::owned_key` | world::world_owned_key | tamam |
-| `World.is_manual` (steward.py:3781) | `world::World::is_manual` | world::world_is_manual | tamam |
-| `World.project_key` (steward.py:3787) | `world::World::project_key` | world::world_project_key | tamam |
-| `world_for` (steward.py:3793) | `world::world_for` | world::world_for_vectors | tamam |
-| `OWNED_EVIDENCE_EVENTS` (steward.py:3807) | `consts_gen::OWNED_EVIDENCE_EVENTS` | generated::generated_files_are_current | tamam |
-| `_OWNED_EVIDENCE_KINDS` (steward.py:3808) | `consts_gen::P_OWNED_EVIDENCE_KINDS` | generated::generated_files_are_current | tamam |
-| `owned_evidence` (steward.py:3811) | `world::owned_evidence` | world::owned_evidence_vectors | tamam |
-| `update_owned` (steward.py:3836) | `world::update_owned` | world::update_owned_vectors | tamam |
-| `OWNED_ADOPT_SOURCE` (steward.py:3870) | `consts_gen::OWNED_ADOPT_SOURCE` | generated::generated_files_are_current | tamam |
-| `MANUAL_HOLD_ASK_SECONDS` (steward.py:3871) | `consts_gen::MANUAL_HOLD_ASK_SECONDS` | generated::generated_files_are_current | tamam |
-| `MANUAL_ASK_MARKS` (steward.py:3872) | `consts_gen::MANUAL_ASK_MARKS` | generated::generated_files_are_current | tamam |
-| `OWNED_AUTO_ADOPT_ANSWER` (steward.py:3873) | `consts_gen::OWNED_AUTO_ADOPT_ANSWER` | generated::generated_files_are_current | tamam |
-| `MANUAL_BLOCK_KEEP` (steward.py:3874) | `consts_gen::MANUAL_BLOCK_KEEP` | generated::generated_files_are_current | tamam |
-| `manual_hold_step` (steward.py:3877) | `world::manual_hold_step` | world::manual_hold_step_vectors | tamam |
-| `_manual_refusal` (steward.py:3931) | `world::manual_refusal` | world::p_manual_refusal | tamam |
-| `manual_adopt_blocked` (steward.py:3945) | `world::manual_adopt_blocked` | world::manual_adopt_blocked_vectors | tamam |
-| `_block_manual` (steward.py:3958) | `world::block_manual` | world::p_block_manual | tamam |
-| `owned_override` (steward.py:3967) | `world::owned_override` | world::owned_override_vectors | tamam |
-| `manual_adopt_notice` (steward.py:3990) | `world::manual_adopt_notice` | world::manual_adopt_notice_vectors | tamam |
-| `_manual_adopt_candidate` (steward.py:4001) | `world::manual_adopt_candidate` | world::p_manual_adopt_candidate | tamam |
-| `manual_adopt_step` (steward.py:4061) | `world::manual_adopt_step` | world::manual_adopt_step_vectors | tamam |
-| `select_rows` (steward.py:4111) | `world::select_rows` | world::select_rows_vectors | tamam |
-| `_sibling_running` (steward.py:4136) | `world::sibling_running` | world::p_sibling_running | tamam |
-| `plan_deliveries` (steward.py:4150) | `world::plan_deliveries` | world::plan_deliveries_vectors | tamam |
-| `pick_delivery_view` (steward.py:4176) | `world::pick_delivery_view` | world::pick_delivery_view_vectors | tamam |
-| `context_threshold` (steward.py:4188) | `closing::context_threshold` | closing::context_threshold_vectors | tamam |
-| `handover_defer_decision` (steward.py:4195) | `closing::handover_defer_decision` | closing::handover_defer_decision_vectors | tamam |
-| `SHUTDOWN_QUIET_SECONDS` (steward.py:4222) | `consts_gen::SHUTDOWN_QUIET_SECONDS` | generated::generated_files_are_current | tamam |
-| `SHUTDOWN_WAIT_MAX_SECONDS` (steward.py:4223) | `consts_gen::SHUTDOWN_WAIT_MAX_SECONDS` | generated::generated_files_are_current | tamam |
-| `SHUTDOWN_HO_MAX_SECONDS` (steward.py:4224) | `consts_gen::SHUTDOWN_HO_MAX_SECONDS` | generated::generated_files_are_current | tamam |
-| `SHUTDOWN_ACTION_FAIL_MAX` (steward.py:4225) | `consts_gen::SHUTDOWN_ACTION_FAIL_MAX` | generated::generated_files_are_current | tamam |
-| `WAIT_NOTICE_SECONDS` (steward.py:4226) | `consts_gen::WAIT_NOTICE_SECONDS` | generated::generated_files_are_current | tamam |
-| `_SD_TERMINAL` (steward.py:4227) | `consts_gen::P_SD_TERMINAL` | generated::generated_files_are_current | tamam |
-| `shutdown_note_result` (steward.py:4230) | `closing::shutdown_note_result` | closing::bad_state_types_are_errors, closing::shutdown_note_result_vectors | tamam |
-| `plan_shutdown` (steward.py:4252) | `closing::plan_shutdown` | closing::bad_state_types_are_errors, closing::plan_shutdown_vectors | tamam |
-| `plan_shutdown._is_own` (steward.py:4269) | `closing::plan_shutdown (içinde)` | closing::bad_state_types_are_errors, closing::plan_shutdown_vectors | tamam |
-| `plan_shutdown._step` (steward.py:4286) | `closing::plan_shutdown (içinde)` | closing::bad_state_types_are_errors, closing::plan_shutdown_vectors | tamam |
-| `_CTX_Q_SESSION_RE` (steward.py:4335) | `consts_gen::P_CTX_Q_SESSION_RE` | generated::generated_files_are_current | tamam |
-| `_CTX_Q_HANDOVER_RE` (steward.py:4336) | `consts_gen::P_CTX_Q_HANDOVER_RE` | generated::generated_files_are_current | tamam |
-| `_CTX_Q_EXCLUDE_RE` (steward.py:4337) | `consts_gen::P_CTX_Q_EXCLUDE_RE` | generated::generated_files_are_current | tamam |
-| `_CTX_NUM` (steward.py:4340) | `consts_gen::P_CTX_NUM` | generated::generated_files_are_current | tamam |
-| `_CTX_TOKEN_MEASURE_RE` (steward.py:4341) | `consts_gen::P_CTX_TOKEN_MEASURE_RE` | generated::generated_files_are_current | tamam |
-| `_CTX_OWNER_EXTRA_RE` (steward.py:4348) | `consts_gen::P_CTX_OWNER_EXTRA_RE` | generated::generated_files_are_current | tamam |
-| `_context_owner_topic` (steward.py:4354) | `closing::context_owner_topic` | closing::p_context_owner_topic | tamam |
-| `is_context_question` (steward.py:4361) | `closing::is_context_question` | closing::is_context_question_vectors, gates::long_texts_stay_within_regex_limits | tamam |
-| `context_answer` (steward.py:4368) | `closing::context_answer` | closing::context_answer_vectors | tamam |
-| `tour_delivery` (steward.py:4382) | `tour::tour_delivery` | iocore::tour_delivery_io_cases | tamam |
-| `SLOT_RECENT_SECONDS` (steward.py:4405) | `consts_gen::SLOT_RECENT_SECONDS` | generated::generated_files_are_current | tamam |
-| `DIRECTIVE_MIN_GAP_SECONDS` (steward.py:4406) | `consts_gen::DIRECTIVE_MIN_GAP_SECONDS` | generated::generated_files_are_current | tamam |
-| `OWNER_ONLY_RE` (steward.py:4412) | `consts_gen::OWNER_ONLY_RE` | generated::generated_files_are_current | tamam |
-| `_JOB_RED_RE` (steward.py:4419) | `consts_gen::P_JOB_RED_RE` | generated::generated_files_are_current | tamam |
-| `JOB_RED_MIN_CHARS` (steward.py:4420) | `consts_gen::JOB_RED_MIN_CHARS` | generated::generated_files_are_current | tamam |
-| `panic_path` (steward.py:4423) | `gates::panic_path` | gates::panic_path_is_under_default_root | tamam |
-| `panic_active` (steward.py:4428) | - | - | kapsam dışı: G/Ç (proje/beyin dosyaları, alt süreç): T10 uygulama katmanı |
-| `set_panic` (steward.py:4432) | - | - | kapsam dışı: G/Ç (proje/beyin dosyaları, alt süreç): T10 uygulama katmanı |
-| `job_request_gate` (steward.py:4445) | `gates::job_request_gate` | gates::bad_values_are_errors, gates::job_request_gate_vectors | tamam |
-| `READONLY_JOB_KINDS` (steward.py:4464) | `consts_gen::READONLY_JOB_KINDS` | generated::generated_files_are_current | tamam |
-| `is_readonly_job_request` (steward.py:4467) | `gates::is_readonly_job_request` | gates::is_readonly_job_request_vectors | tamam |
-| `brain_may_answer` (steward.py:4475) | `gates::brain_may_answer` | gates::brain_may_answer_vectors, gates::long_texts_stay_within_regex_limits | tamam |
-| `owner_pending_block` (steward.py:4488) | `gates::owner_pending_block` | gates::owner_pending_block_vectors | tamam |
-| `directive_defer_reason` (steward.py:4500) | `gates::directive_defer_reason` | gates::directive_defer_reason_vectors | tamam |
-| `GENERIC_MODEL` (steward.py:4514) | `consts_gen::GENERIC_MODEL` | generated::generated_files_are_current | tamam |
-| `GENERIC_EFFORT` (steward.py:4515) | `consts_gen::GENERIC_EFFORT` | generated::generated_files_are_current | tamam |
-| `UPPER_MODEL_RE` (steward.py:4516) | `consts_gen::UPPER_MODEL_RE` | generated::generated_files_are_current | tamam |
-| `UPPER_EFFORTS` (steward.py:4517) | `consts_gen::UPPER_EFFORTS` | generated::generated_files_are_current | tamam |
-| `UPPER_MODEL_SOURCE` (steward.py:4518) | `consts_gen::UPPER_MODEL_SOURCE` | generated::generated_files_are_current | tamam |
-| `ENGINE_ASK_SOURCES` (steward.py:4520) | `consts_gen::ENGINE_ASK_SOURCES` | generated::generated_files_are_current | tamam |
-| `APPROVE_WORDS` (steward.py:4521) | `consts_gen::APPROVE_WORDS` | generated::generated_files_are_current | tamam |
-| `GENERIC_BACKLOG_ITEMS` (steward.py:4522) | `consts_gen::GENERIC_BACKLOG_ITEMS` | generated::generated_files_are_current | tamam |
-| `_TODO_DONE_RE` (steward.py:4523) | `consts_gen::P_TODO_DONE_RE` | generated::generated_files_are_current | tamam |
-| `_TBD_DECIDED_RE` (steward.py:4524) | `consts_gen::P_TBD_DECIDED_RE` | generated::generated_files_are_current | tamam |
-| `is_generic` (steward.py:4527) | `generic::is_generic` | gates::is_generic_vectors | tamam |
-| `is_upper_tier` (steward.py:4531) | `generic::is_upper_tier` | gates::is_upper_tier_vectors | tamam |
-| `is_claude_model` (steward.py:4536) | `generic::is_claude_model` | gates::is_claude_model_vectors | tamam |
-| `upper_main_views` (steward.py:4542) | `generic::upper_main_views` | gates::upper_main_views_vectors | tamam |
-| `upper_main_text` (steward.py:4572) | `generic::upper_main_text` | gates::upper_main_text_vectors | tamam |
-| `upper_tier_tag` (steward.py:4586) | `generic::upper_tier_tag` | gates::upper_tier_tag_vectors | tamam |
-| `upper_tier_question_text` (steward.py:4591) | `generic::upper_tier_question_text` | gates::upper_tier_question_text_vectors | tamam |
-| `upper_tier_approved` (steward.py:4600) | `generic::upper_tier_approved` | gates::upper_tier_approved_vectors | tamam |
-| `generic_backlog` (steward.py:4610) | `generic::generic_backlog` | gates::generic_backlog_vectors | tamam |
-| `generic_backlog._add` (steward.py:4618) | `generic::generic_backlog (içinde)` | gates::generic_backlog_vectors | tamam |
-| `GENERIC_RULE_TR` (steward.py:4640) | `consts_gen::GENERIC_RULE_TR` | generated::generated_files_are_current | tamam |
-| `GENERIC_RULE_EN` (steward.py:4656) | `consts_gen::GENERIC_RULE_EN` | generated::generated_files_are_current | tamam |
-| `_JOB_KIND_RE` (steward.py:4674) | `consts_gen::P_JOB_KIND_RE` | generated::generated_files_are_current | tamam |
-| `_JOB_STATUS_NOTE_RE` (steward.py:4676) | `consts_gen::P_JOB_STATUS_NOTE_RE` | generated::generated_files_are_current | tamam |
-| `JOB_NOTE_TEXT` (steward.py:4678) | `consts_gen::JOB_NOTE_TEXT` | generated::generated_files_are_current | tamam |
-| `job_marker_verdict` (steward.py:4682) | `gates::job_marker_verdict` | gates::job_marker_verdict_vectors | tamam |
-| `_ASK_STATUS_RE` (steward.py:4701) | `consts_gen::P_ASK_STATUS_RE` | generated::generated_files_are_current | tamam |
-| `_ask_is_status_line` (steward.py:4704) | `gates::ask_is_status_line` | gates::p_ask_is_status_line | tamam |
-| `_DATED_NAME_RE` (steward.py:4711) | `consts_gen::P_DATED_NAME_RE` | generated::generated_files_are_current | tamam |
-| `_ask_base` (steward.py:4715) | `tour::ask_base` | tour::p_ask_base | tamam |
-| `start_decision_event` (steward.py:4722) | `tour::start_decision_event` | tour::bad_state_types_are_errors, tour::start_decision_event_vectors | tamam |
-| `marker_record_actions` (steward.py:4738) | `tour::marker_record_actions` | tour::marker_record_actions_vectors | tamam |
-| `note_project_next` (steward.py:4769) | `tour::note_project_next` | tour::bad_state_types_are_errors, tour::note_project_next_vectors | tamam |
-| `plan_markers` (steward.py:4782) | `tour::plan_markers` | tour::bad_state_types_are_errors, tour::plan_markers_vectors | tamam |
-| `bg_blocks_message` (steward.py:4811) | `world::bg_blocks_message` | world::bg_blocks_message_vectors | tamam |
-| `holds_total_slot` (steward.py:4820) | `world::holds_total_slot` | world::holds_total_slot_vectors | tamam |
-| `DONE_CONFIRM_TEXT_TR` (steward.py:4833) | `consts_gen::DONE_CONFIRM_TEXT_TR` | generated::generated_files_are_current | tamam |
-| `DONE_CONFIRM_TEXT_EN` (steward.py:4836) | `consts_gen::DONE_CONFIRM_TEXT_EN` | generated::generated_files_are_current | tamam |
-| `BRAIN_MCP_FILE` (steward.py:4842) | `consts_gen::BRAIN_MCP_FILE` | generated::generated_files_are_current | tamam |
-| `BRAIN_MCP_RESTART_COOLDOWN` (steward.py:4843) | `consts_gen::BRAIN_MCP_RESTART_COOLDOWN` | generated::generated_files_are_current | tamam |
-| `BRAIN_NOTOOLS_MIN_AGE` (steward.py:4844) | `consts_gen::BRAIN_NOTOOLS_MIN_AGE` | generated::generated_files_are_current | tamam |
-| `_NO_TOOLS_RE` (steward.py:4845) | `consts_gen::P_NO_TOOLS_RE` | generated::generated_files_are_current | tamam |
-| `brain_mcp_path` (steward.py:4853) | `gates::brain_mcp_path` | gates::brain_mcp_path_vectors | tamam |
-| `read_brain_mcp` (steward.py:4857) | - | - | kapsam dışı: G/Ç (proje/beyin dosyaları, alt süreç): T10 uygulama katmanı |
-| `touch_brain_mcp` (steward.py:4867) | - | - | kapsam dışı: G/Ç (proje/beyin dosyaları, alt süreç): T10 uygulama katmanı |
-| `brain_tools_missing_text` (steward.py:4883) | `gates::brain_tools_missing_text` | gates::brain_tools_missing_text_vectors | tamam |
-| `brain_notools_verdict` (steward.py:4888) | `gates::brain_notools_verdict` | gates::brain_notools_verdict_vectors | tamam |
-| `DONE_ANSWER_TTL` (steward.py:4903) | `consts_gen::DONE_ANSWER_TTL` | generated::generated_files_are_current | tamam |
-| `_DONE_NO_RE` (steward.py:4904) | `consts_gen::P_DONE_NO_RE` | generated::generated_files_are_current | tamam |
-| `_DONE_HEDGE_RE` (steward.py:4906) | `consts_gen::P_DONE_HEDGE_RE` | generated::generated_files_are_current | tamam |
-| `_DONE_YES_RE` (steward.py:4908) | `consts_gen::P_DONE_YES_RE` | generated::generated_files_are_current | tamam |
-| `done_conflict_answer` (steward.py:4911) | `closing::done_conflict_answer` | closing::done_conflict_answer_vectors | tamam |
-| `_confirm_action` (steward.py:4927) | `closing::confirm_action` | closing::p_confirm_action | tamam |
-| `_WRAP_UP_RE` (steward.py:4933) | `consts_gen::P_WRAP_UP_RE` | generated::generated_files_are_current | tamam |
-| `_WRAP_UP_ACT_RE` (steward.py:4934) | `consts_gen::P_WRAP_UP_ACT_RE` | generated::generated_files_are_current | tamam |
-| `PAUSE_CLOSE_EXPIRE_SECONDS` (steward.py:4935) | `consts_gen::PAUSE_CLOSE_EXPIRE_SECONDS` | generated::generated_files_are_current | tamam |
-| `is_wrap_up_directive` (steward.py:4938) | `closing::is_wrap_up_directive` | closing::is_wrap_up_directive_vectors | tamam |
-| `directive_keeps_phase` (steward.py:4945) | `closing::directive_keeps_phase` | closing::directive_keeps_phase_vectors | tamam |
-| `request_pause_close` (steward.py:4950) | `closing::request_pause_close` | closing::bad_state_types_are_errors, closing::request_pause_close_vectors | tamam |
-| `plan_tick` (steward.py:4957) | `tick::plan_tick` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
-| `plan_tick._mine` (steward.py:4987) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
-| `plan_tick._unavail` (steward.py:5006) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
-| `plan_tick._managed` (steward.py:5011) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
-| `plan_tick._threshold_handover` (steward.py:5026) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
-| `plan_tick._halted_phase` (steward.py:5045) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
-| `plan_tick._close_done` (steward.py:5184) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
-| `plan_tick._finish_done` (steward.py:5202) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
-| `plan_tick._quiet_idle` (steward.py:5218) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
-| `plan_tick._active_busy` (steward.py:5365) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
-| `plan_tick._slots` (steward.py:5371) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
-| `_API_ERR_RE` (steward.py:5738) | `consts_gen::P_API_ERR_RE` | generated::generated_files_are_current | tamam |
-| `_API_RETRY_HEAD_RE` (steward.py:5739) | `consts_gen::P_API_RETRY_HEAD_RE` | generated::generated_files_are_current | tamam |
-| `_API_RETRY_WORD_RE` (steward.py:5744) | `consts_gen::P_API_RETRY_WORD_RE` | generated::generated_files_are_current | tamam |
-| `API_NUDGE_TEXT` (steward.py:5748) | `consts_gen::API_NUDGE_TEXT` | generated::generated_files_are_current | tamam |
-| `API_NUDGE_DELAYS` (steward.py:5749) | `consts_gen::API_NUDGE_DELAYS` | generated::generated_files_are_current | tamam |
-| `API_NUDGE_MAX` (steward.py:5750) | `consts_gen::API_NUDGE_MAX` | generated::generated_files_are_current | tamam |
-| `API_GIVEUP_AFTER` (steward.py:5751) | `consts_gen::API_GIVEUP_AFTER` | generated::generated_files_are_current | tamam |
-| `API_QUIET_SECONDS` (steward.py:5752) | `consts_gen::API_QUIET_SECONDS` | generated::generated_files_are_current | tamam |
-| `API_OUTAGE_MIN` (steward.py:5753) | `consts_gen::API_OUTAGE_MIN` | generated::generated_files_are_current | tamam |
-| `API_OUTAGE_PROBE_SECONDS` (steward.py:5754) | `consts_gen::API_OUTAGE_PROBE_SECONDS` | generated::generated_files_are_current | tamam |
-| `API_WAKE_GROUP` (steward.py:5755) | `consts_gen::API_WAKE_GROUP` | generated::generated_files_are_current | tamam |
-| `api_error_kind` (steward.py:5758) | `recovery::api_error_kind` | recovery::api_error_kind_vectors | tamam |
-| `LOOP_MAX` (steward.py:5772) | `consts_gen::LOOP_MAX` | generated::generated_files_are_current | tamam |
-| `LOOP_PAUSE_SECONDS` (steward.py:5773) | `consts_gen::LOOP_PAUSE_SECONDS` | generated::generated_files_are_current | tamam |
-| `LOOP_PAUSE_TOUR_SECONDS` (steward.py:5774) | `consts_gen::LOOP_PAUSE_TOUR_SECONDS` | generated::generated_files_are_current | tamam |
-| `LOOP_PAUSE_DELIVER_SECONDS` (steward.py:5775) | `consts_gen::LOOP_PAUSE_DELIVER_SECONDS` | generated::generated_files_are_current | tamam |
-| `LOOP_FORGET_SECONDS` (steward.py:5776) | `consts_gen::LOOP_FORGET_SECONDS` | generated::generated_files_are_current | tamam |
-| `LOOP_KINDS` (steward.py:5777) | `consts_gen::LOOP_KINDS` | generated::generated_files_are_current | tamam |
-| `_loop_sig` (steward.py:5780) | `recovery::loop_sig` | recovery::p_loop_sig | tamam |
-| `loop_guard` (steward.py:5789) | `recovery::loop_guard` | recovery::loop_guard_vectors | tamam |
-| `VERIFY_KINDS` (steward.py:5844) | `consts_gen::VERIFY_KINDS` | generated::generated_files_are_current | tamam |
-| `VERIFY_WINDOW_SECONDS` (steward.py:5845) | `consts_gen::VERIFY_WINDOW_SECONDS` | generated::generated_files_are_current | tamam |
-| `VERIFY_MAX_PENDING` (steward.py:5846) | `consts_gen::VERIFY_MAX_PENDING` | generated::generated_files_are_current | tamam |
-| `_outcome_views` (steward.py:5851) | `recovery::outcome_views` | recovery::p_outcome_views | tamam |
-| `_DATED_TAIL_RE` (steward.py:5858) | `consts_gen::P_DATED_TAIL_RE` | generated::generated_files_are_current | tamam |
-| `_outcome_project` (steward.py:5861) | `recovery::outcome_project` | recovery::p_outcome_project | tamam |
-| `outcome_baseline` (steward.py:5870) | `recovery::outcome_baseline` | recovery::outcome_baseline_vectors | tamam |
-| `_via` (steward.py:5882) | `recovery::via` | recovery::p_via | tamam |
-| `check_outcomes` (steward.py:5886) | `recovery::check_outcomes` | recovery::check_outcomes_vectors | tamam |
-| `loop_paused` (steward.py:5917) | `recovery::loop_paused` | recovery::loop_paused_vectors | tamam |
-| `api_error_brief` (steward.py:5927) | `recovery::api_error_brief` | recovery::api_error_brief_vectors | tamam |
-| `plan_api_recovery` (steward.py:5937) | `recovery::plan_api_recovery` | recovery::plan_api_recovery_vectors | tamam |
-| `plan_api_recovery._nudge` (steward.py:5963) | `recovery::plan_api_recovery (içinde)` | recovery::plan_api_recovery_vectors | tamam |
-| `plan_api_recovery._due_single` (steward.py:5969) | `recovery::plan_api_recovery (içinde)` | recovery::plan_api_recovery_vectors | tamam |
-| `plan_api_recovery._giveup` (steward.py:5977) | `recovery::plan_api_recovery (içinde)` | recovery::plan_api_recovery_vectors | tamam |
-| `_observe_cluster` (steward.py:6029) | `recovery::observe_cluster` | recovery::p_observe_cluster | tamam |
-| `_AJ_CHILD_RE` (steward.py:6041) | `consts_gen::P_AJ_CHILD_RE` | generated::generated_files_are_current | tamam |
-| `_NEXT_NOTE_RE` (steward.py:6042) | `consts_gen::P_NEXT_NOTE_RE` | generated::generated_files_are_current | tamam |
-| `_NO_WORK_VALUES` (steward.py:6043) | `consts_gen::P_NO_WORK_VALUES` | generated::generated_files_are_current | tamam |
-| `_NEXT_DONE_VALUE_RE` (steward.py:6046) | `consts_gen::P_NEXT_DONE_VALUE_RE` | generated::generated_files_are_current | tamam |
-| `_NEXT_DONE_THEN_RE` (steward.py:6049) | `consts_gen::P_NEXT_DONE_THEN_RE` | generated::generated_files_are_current | tamam |
-| `_NEXT_IDLE_REST_RE` (steward.py:6053) | `consts_gen::P_NEXT_IDLE_REST_RE` | generated::generated_files_are_current | tamam |
-| `_is_no_work_value` (steward.py:6056) | `markers::is_no_work` | markers::done_then_work_is_work, markers::p_is_no_work_value | tamam |
-| `marker_next_work` (steward.py:6069) | `markers::marker_next_work` | tour::marker_next_work_vectors | tamam |
-| `_AWAIT_DONE_RE` (steward.py:6081) | `consts_gen::P_AWAIT_DONE_RE` | generated::generated_files_are_current | tamam |
-| `_PAREN_RE` (steward.py:6082) | `consts_gen::P_PAREN_RE` | generated::generated_files_are_current | tamam |
-| `AWAITED_MARKER_NAMES` (steward.py:6083) | `consts_gen::AWAITED_MARKER_NAMES` | generated::generated_files_are_current | tamam |
-| `AWAITED_MARKER_MAX_PATHS` (steward.py:6084) | `consts_gen::AWAITED_MARKER_MAX_PATHS` | generated::generated_files_are_current | tamam |
-| `AWAITED_MARKER_MAX_CHARS` (steward.py:6085) | `consts_gen::AWAITED_MARKER_MAX_CHARS` | generated::generated_files_are_current | tamam |
-| `_is_marker_path` (steward.py:6088) | `markers::is_marker_path` | tour::p_is_marker_path | tamam |
-| `awaited_markers` (steward.py:6099) | `markers::awaited_markers` | tour::awaited_markers_vectors | tamam |
-| `_DONE_TEXT_RE` (steward.py:6116) | `consts_gen::P_DONE_TEXT_RE` | generated::generated_files_are_current | tamam |
-| `_NEGATED_TAIL_RE` (steward.py:6117) | `consts_gen::P_NEGATED_TAIL_RE` | generated::generated_files_are_current | tamam |
-| `_NEXT_NONE_LINE_RE` (steward.py:6119) | `consts_gen::P_NEXT_NONE_LINE_RE` | generated::generated_files_are_current | tamam |
-| `CLAUDE_IDLE_NUDGE_TEXT` (steward.py:6120) | `consts_gen::CLAUDE_IDLE_NUDGE_TEXT` | generated::generated_files_are_current | tamam |
-| `next_none_stated` (steward.py:6124) | `idletext::next_none_stated` | idletext::next_none_stated_vectors | tamam |
-| `_NO_WORK_PHRASES` (steward.py:6131) | `consts_gen::P_NO_WORK_PHRASES` | generated::generated_files_are_current | tamam |
-| `_GATE_WAIT_RE` (steward.py:6137) | `consts_gen::P_GATE_WAIT_RE` | generated::generated_files_are_current | tamam |
-| `IDLE_STALE_NOTE_ESCAPE` (steward.py:6143) | `consts_gen::IDLE_STALE_NOTE_ESCAPE` | generated::generated_files_are_current | tamam |
-| `_TODO_HINT_PREFIX` (steward.py:6144) | `consts_gen::P_TODO_HINT_PREFIX` | generated::generated_files_are_current | tamam |
-| `_TURN_FAILED_RE` (steward.py:6149) | `consts_gen::P_TURN_FAILED_RE` | generated::generated_files_are_current | tamam |
-| `_TURN_FAILED_STATUS_RE` (steward.py:6152) | `consts_gen::P_TURN_FAILED_STATUS_RE` | generated::generated_files_are_current | tamam |
-| `_TURN_FAILED_WORD_RE` (steward.py:6153) | `consts_gen::P_TURN_FAILED_WORD_RE` | generated::generated_files_are_current | tamam |
-| `turn_failed` (steward.py:6156) | `idletext::turn_failed` | idletext::turn_failed_vectors | tamam |
-| `waiting_for_gate` (steward.py:6164) | `idletext::waiting_for_gate` | idletext::waiting_for_gate_vectors | tamam |
-| `one_line` (steward.py:6169) | `idletext::one_line` | idletext::one_line_vectors | tamam |
-| `clip_words` (steward.py:6174) | `markers::clip_words` | tour::clip_words_vectors | tamam |
-| `notes_wait` (steward.py:6185) | `idletext::notes_wait` | idletext::notes_wait_vectors | tamam |
-| `ucli_idle_threshold` (steward.py:6190) | `idletext::ucli_idle_threshold` | idletext::ucli_idle_threshold_vectors | tamam |
-| `_COND_RE` (steward.py:6195) | `consts_gen::P_COND_RE` | generated::generated_files_are_current | tamam |
-| `_NEG_ANSWER_RE` (steward.py:6199) | `consts_gen::P_NEG_ANSWER_RE` | generated::generated_files_are_current | tamam |
-| `NEG_ANSWER_MAX_CHARS` (steward.py:6202) | `consts_gen::NEG_ANSWER_MAX_CHARS` | generated::generated_files_are_current | tamam |
-| `_bare_answer` (steward.py:6205) | `idletext::bare_answer` | idletext::p_bare_answer | tamam |
-| `is_negative_answer` (steward.py:6210) | `idletext::is_negative_answer` | idletext::is_negative_answer_vectors | tamam |
-| `_OPEN_BEGIN` (steward.py:6218) | `consts_gen::P_OPEN_BEGIN` | generated::generated_files_are_current | tamam |
-| `_OPEN_GO` (steward.py:6220) | `consts_gen::P_OPEN_GO` | generated::generated_files_are_current | tamam |
-| `_YES_BUT_HOLD` (steward.py:6221) | `consts_gen::P_YES_BUT_HOLD` | generated::generated_files_are_current | tamam |
-| `_OPEN_LEAD_RE` (steward.py:6223) | `consts_gen::P_OPEN_LEAD_RE` | generated::generated_files_are_current | tamam |
-| `_OPEN_ANY_RE` (steward.py:6225) | `consts_gen::P_OPEN_ANY_RE` | generated::generated_files_are_current | tamam |
-| `_HOLD_ANY_RE` (steward.py:6226) | `consts_gen::P_HOLD_ANY_RE` | generated::generated_files_are_current | tamam |
-| `_OPT_NUM_RE` (steward.py:6227) | `consts_gen::P_OPT_NUM_RE` | generated::generated_files_are_current | tamam |
-| `_NEG_OPEN` (steward.py:6229) | `consts_gen::P_NEG_OPEN` | generated::generated_files_are_current | tamam |
-| `_NEG_OPEN_RE` (steward.py:6232) | `consts_gen::P_NEG_OPEN_RE` | generated::generated_files_are_current | tamam |
-| `_NEG_OPEN_LEAD_RE` (steward.py:6233) | `consts_gen::P_NEG_OPEN_LEAD_RE` | generated::generated_files_are_current | tamam |
-| `is_open_answer` (steward.py:6236) | `idletext::is_open_answer` | idletext::is_open_answer_vectors | tamam |
-| `_HELD_ANSWER_PREFIX` (steward.py:6253) | `consts_gen::P_HELD_ANSWER_PREFIX` | generated::generated_files_are_current | tamam |
-| `HELD_ANSWER_SOURCE` (steward.py:6254) | `consts_gen::HELD_ANSWER_SOURCE` | generated::generated_files_are_current | tamam |
-| `_strip_engine_prefix` (steward.py:6257) | `gates::strip_engine_prefix` | gates::p_strip_engine_prefix | tamam |
-| `_held_instruction_item` (steward.py:6270) | `idletext::held_instruction_item` | idletext::p_held_instruction_item | tamam |
-| `CARD_NOTE_MAX_CHARS` (steward.py:6283) | `consts_gen::CARD_NOTE_MAX_CHARS` | generated::generated_files_are_current | tamam |
-| `expired_handover_note` (steward.py:6286) | `idletext::expired_handover_note` | idletext::expired_handover_note_vectors | tamam |
-| `is_conditional_note` (steward.py:6299) | `markers::is_conditional_note` | tour::is_conditional_note_vectors | tamam |
-| `_FABLE_POLISH_RE` (steward.py:6304) | `consts_gen::P_FABLE_POLISH_RE` | generated::generated_files_are_current | tamam |
-| `is_fable_polish` (steward.py:6307) | `idletext::is_fable_polish` | idletext::is_fable_polish_vectors | tamam |
-| `next_work_hint` (steward.py:6312) | `idletext::next_work_hint` | idletext::next_work_hint_vectors | tamam |
-| `_TODO_ITEM_RE` (steward.py:6347) | `consts_gen::P_TODO_ITEM_RE` | generated::generated_files_are_current | tamam |
-| `_NOTE_WORD_RE` (steward.py:6348) | `consts_gen::P_NOTE_WORD_RE` | generated::generated_files_are_current | tamam |
-| `_NOTE_STOPWORDS` (steward.py:6349) | `consts_gen::P_NOTE_STOPWORDS` | generated::generated_files_are_current | tamam |
-| `STALE_NOTE_MIN_WORDS` (steward.py:6350) | `consts_gen::STALE_NOTE_MIN_WORDS` | generated::generated_files_are_current | tamam |
-| `STALE_NOTE_CLOSED_MIN` (steward.py:6351) | `consts_gen::STALE_NOTE_CLOSED_MIN` | generated::generated_files_are_current | tamam |
-| `STALE_NOTE_MARGIN` (steward.py:6352) | `consts_gen::STALE_NOTE_MARGIN` | generated::generated_files_are_current | tamam |
-| `STALE_NOTE_DONE_MIN` (steward.py:6353) | `consts_gen::STALE_NOTE_DONE_MIN` | generated::generated_files_are_current | tamam |
-| `_DONE_BULLET_RE` (steward.py:6354) | `consts_gen::P_DONE_BULLET_RE` | generated::generated_files_are_current | tamam |
-| `_note_words` (steward.py:6357) | `idletext::note_words` | idletext::p_note_words | tamam |
-| `stale_next_note` (steward.py:6361) | `idletext::stale_next_note` | idletext::stale_next_note_vectors | tamam |
-| `without_stale_note` (steward.py:6393) | `idletext::without_stale_note` | idletext::without_stale_note_vectors | tamam |
-| `_OWNER_WAIT_PHRASES` (steward.py:6409) | `consts_gen::P_OWNER_WAIT_PHRASES` | generated::generated_files_are_current | tamam |
-| `_NEXT_LINE_RE` (steward.py:6412) | `consts_gen::P_NEXT_LINE_RE` | generated::generated_files_are_current | tamam |
-| `_NEXT_NONE_RE` (steward.py:6413) | `consts_gen::P_NEXT_NONE_RE` | generated::generated_files_are_current | tamam |
-| `_last_next_line` (steward.py:6416) | `idletext::last_next_line` | idletext::p_last_next_line | tamam |
-| `next_line` (steward.py:6426) | `idletext::next_line` | idletext::next_line_vectors | tamam |
-| `_STATED_NEXT_RE` (steward.py:6437) | `consts_gen::P_STATED_NEXT_RE` | generated::generated_files_are_current | tamam |
-| `stated_next_work` (steward.py:6443) | `idletext::stated_next_work` | idletext::stated_next_work_vectors | tamam |
-| `owner_wait` (steward.py:6462) | `idletext::owner_wait` | idletext::owner_wait_vectors | tamam |
-| `_done_at_line_end` (steward.py:6468) | `idletext::done_at_line_end` | idletext::p_done_at_line_end | tamam |
-| `idle_finish_marker` (steward.py:6474) | `idletext::idle_finish_marker` | idletext::idle_finish_marker_vectors | tamam |
-| `plan_ucli_idle` (steward.py:6505) | `idle::plan_ucli_idle` | idle::plan_ucli_idle_vectors | tamam |
-| `_ASK_MARKERS` (steward.py:6603) | `consts_gen::P_ASK_MARKERS` | generated::generated_files_are_current | tamam |
-| `_forced_open_nudge` (steward.py:6606) | `idle::forced_open_nudge` | idle::p_forced_open_nudge | tamam |
-| `OWNER_CLAIM_MIN_IDLE_SECS` (steward.py:6619) | `consts_gen::OWNER_CLAIM_MIN_IDLE_SECS` | generated::generated_files_are_current | tamam |
-| `OWNER_CLAIM_NUDGE_TEXT` (steward.py:6620) | `consts_gen::OWNER_CLAIM_NUDGE_TEXT` | generated::generated_files_are_current | tamam |
-| `NUDGE_WAIT_HOLD_SECONDS` (steward.py:6625) | `consts_gen::NUDGE_WAIT_HOLD_SECONDS` | generated::generated_files_are_current | tamam |
-| `NUDGE_SKIP_HOLD_SECONDS` (steward.py:6626) | `consts_gen::NUDGE_SKIP_HOLD_SECONDS` | generated::generated_files_are_current | tamam |
-| `_NEXT_ETA_RE` (steward.py:6627) | `consts_gen::P_NEXT_ETA_RE` | generated::generated_files_are_current | tamam |
-| `_NOTE_NO_NUDGE_RE` (steward.py:6628) | `consts_gen::P_NOTE_NO_NUDGE_RE` | generated::generated_files_are_current | tamam |
-| `idle_hold_reason` (steward.py:6631) | `idle::idle_hold_reason` | idle::idle_hold_reason_vectors | tamam |
-| `plan_claude_idle` (steward.py:6644) | `idle::plan_claude_idle` | idle::plan_claude_idle_vectors | tamam |
-| `_WHY_TR` (steward.py:6817) | `consts_gen::P_WHY_TR` | generated::generated_files_are_current | tamam |
-| `_WHY_EN` (steward.py:6838) | `consts_gen::P_WHY_EN` | generated::generated_files_are_current | tamam |
-| `_START_BLOCK_TR` (steward.py:6858) | `consts_gen::P_START_BLOCK_TR` | generated::generated_files_are_current | tamam |
-| `_why` (steward.py:6863) | `explain::why` | explain::p_why | tamam |
-| `explain_idle` (steward.py:6869) | `explain::explain_idle` | explain::explain_idle_vectors | tamam |
-| `explain_idle.why` (steward.py:6943) | `explain::explain_idle (içinde)` | explain::explain_idle_vectors | tamam |
-| `explain_idle_all` (steward.py:7006) | `explain::explain_idle_all` | explain::explain_idle_all_vectors | tamam |
-| `observe_filter` (steward.py:7033) | `observe::observe_filter` | observe::observe_filter_vectors | tamam |
-| `daily_path` (steward.py:7084) | `report::daily_path` | report::daily_path_vectors | tamam |
-| `log_entries_for_date` (steward.py:7088) | `report::log_entries_for_date` | iocore::log_entries_for_date_io_cases | tamam |
-| `DRY_KIPS` (steward.py:7111) | `consts_gen::DRY_KIPS` | generated::generated_files_are_current | tamam |
-| `DRY_REPORT_HOURS` (steward.py:7113) | `consts_gen::DRY_REPORT_HOURS` | generated::generated_files_are_current | tamam |
-| `_count_or_zero` (steward.py:7116) | `report::count_or_zero` | report::p_count_or_zero | tamam |
-| `dry_report` (steward.py:7124) | `report::dry_report` | iocore::dry_report_io_cases | tamam |
-| `dry_report_text` (steward.py:7158) | `report::dry_report_text` | report::dry_report_text_vectors | tamam |
-| `dry_ask_due` (steward.py:7170) | `report::dry_ask_due` | report::dry_ask_due_vectors | tamam |
-| `summary_due` (steward.py:7181) | `report::summary_due` | report::summary_due_vectors | tamam |
-| `missed_summary_dates` (steward.py:7188) | `report::missed_summary_dates` | iocore::missed_summary_dates_io_cases | tamam |
-| `_NO_LOG_DAYS` (steward.py:7212) | - | - | kapsam dışı: yol ya da çalışma zamanı nesnesi (dosya yolu, kilit, bellek içi önbellek): rs/state + T10 |
-| `_SUMMARY_TXT` (steward.py:7215) | `consts_gen::P_SUMMARY_TXT` | generated::generated_files_are_current | tamam |
-| `_names` (steward.py:7239) | `report::names_line` | report::p_names | tamam |
-| `_kind_counts` (steward.py:7244) | `report::kind_counts` | report::p_kind_counts | tamam |
-| `_ask_gate_lines` (steward.py:7249) | `report::ask_gate_lines` | report::p_ask_gate_lines | tamam |
-| `daily_summary` (steward.py:7268) | `report::daily_summary` | report::daily_summary_vectors | tamam |
-| `summary_text` (steward.py:7353) | `report::summary_text` | iocore::summary_text_io_cases | tamam |
-| `write_daily` (steward.py:7371) | - | - | kapsam dışı: G/Ç (olay günlüğü, rapor dosyaları): T10 uygulama katmanı |
-| `summarize_projects` (steward.py:7378) | `report::summarize_projects` | report::summarize_projects_vectors | tamam |
+| `World.registered_project` (steward.py:3737) | `world::World::registered_project` | world::world_registered_project | tamam |
+| `World._class` (steward.py:3746) | `world::World::class` | world::world_p_class | tamam |
+| `World.name_class` (steward.py:3758) | `world::World::name_class` | world::world_name_class | tamam |
+| `World.session_class` (steward.py:3762) | `world::World::session_class` | world::world_session_class | tamam |
+| `World.owned_key` (steward.py:3784) | `world::World::owned_key` | world::world_owned_key | tamam |
+| `World.is_manual` (steward.py:3790) | `world::World::is_manual` | world::world_is_manual | tamam |
+| `World.project_key` (steward.py:3796) | `world::World::project_key` | world::world_project_key | tamam |
+| `world_for` (steward.py:3802) | `world::world_for` | world::world_for_vectors | tamam |
+| `OWNED_EVIDENCE_EVENTS` (steward.py:3816) | `consts_gen::OWNED_EVIDENCE_EVENTS` | generated::generated_files_are_current | tamam |
+| `_OWNED_EVIDENCE_KINDS` (steward.py:3817) | `consts_gen::P_OWNED_EVIDENCE_KINDS` | generated::generated_files_are_current | tamam |
+| `owned_evidence` (steward.py:3820) | `world::owned_evidence` | world::owned_evidence_vectors | tamam |
+| `update_owned` (steward.py:3845) | `world::update_owned` | world::update_owned_vectors | tamam |
+| `OWNED_ADOPT_SOURCE` (steward.py:3879) | `consts_gen::OWNED_ADOPT_SOURCE` | generated::generated_files_are_current | tamam |
+| `MANUAL_HOLD_ASK_SECONDS` (steward.py:3880) | `consts_gen::MANUAL_HOLD_ASK_SECONDS` | generated::generated_files_are_current | tamam |
+| `MANUAL_ASK_MARKS` (steward.py:3881) | `consts_gen::MANUAL_ASK_MARKS` | generated::generated_files_are_current | tamam |
+| `OWNED_AUTO_ADOPT_ANSWER` (steward.py:3882) | `consts_gen::OWNED_AUTO_ADOPT_ANSWER` | generated::generated_files_are_current | tamam |
+| `MANUAL_BLOCK_KEEP` (steward.py:3883) | `consts_gen::MANUAL_BLOCK_KEEP` | generated::generated_files_are_current | tamam |
+| `manual_hold_step` (steward.py:3886) | `world::manual_hold_step` | world::manual_hold_step_vectors | tamam |
+| `_manual_refusal` (steward.py:3940) | `world::manual_refusal` | world::p_manual_refusal | tamam |
+| `manual_adopt_blocked` (steward.py:3954) | `world::manual_adopt_blocked` | world::manual_adopt_blocked_vectors | tamam |
+| `_block_manual` (steward.py:3967) | `world::block_manual` | world::p_block_manual | tamam |
+| `owned_override` (steward.py:3976) | `world::owned_override` | world::owned_override_vectors | tamam |
+| `manual_adopt_notice` (steward.py:3999) | `world::manual_adopt_notice` | world::manual_adopt_notice_vectors | tamam |
+| `_manual_adopt_candidate` (steward.py:4010) | `world::manual_adopt_candidate` | world::p_manual_adopt_candidate | tamam |
+| `manual_adopt_step` (steward.py:4070) | `world::manual_adopt_step` | world::manual_adopt_step_vectors | tamam |
+| `select_rows` (steward.py:4120) | `world::select_rows` | world::select_rows_vectors | tamam |
+| `_sibling_running` (steward.py:4145) | `world::sibling_running` | world::p_sibling_running | tamam |
+| `plan_deliveries` (steward.py:4159) | `world::plan_deliveries` | world::plan_deliveries_vectors | tamam |
+| `pick_delivery_view` (steward.py:4185) | `world::pick_delivery_view` | world::pick_delivery_view_vectors | tamam |
+| `context_threshold` (steward.py:4197) | `closing::context_threshold` | closing::context_threshold_vectors | tamam |
+| `handover_defer_decision` (steward.py:4204) | `closing::handover_defer_decision` | closing::handover_defer_decision_vectors | tamam |
+| `SHUTDOWN_QUIET_SECONDS` (steward.py:4231) | `consts_gen::SHUTDOWN_QUIET_SECONDS` | generated::generated_files_are_current | tamam |
+| `SHUTDOWN_WAIT_MAX_SECONDS` (steward.py:4232) | `consts_gen::SHUTDOWN_WAIT_MAX_SECONDS` | generated::generated_files_are_current | tamam |
+| `SHUTDOWN_HO_MAX_SECONDS` (steward.py:4233) | `consts_gen::SHUTDOWN_HO_MAX_SECONDS` | generated::generated_files_are_current | tamam |
+| `SHUTDOWN_ACTION_FAIL_MAX` (steward.py:4234) | `consts_gen::SHUTDOWN_ACTION_FAIL_MAX` | generated::generated_files_are_current | tamam |
+| `WAIT_NOTICE_SECONDS` (steward.py:4235) | `consts_gen::WAIT_NOTICE_SECONDS` | generated::generated_files_are_current | tamam |
+| `_SD_TERMINAL` (steward.py:4236) | `consts_gen::P_SD_TERMINAL` | generated::generated_files_are_current | tamam |
+| `shutdown_note_result` (steward.py:4239) | `closing::shutdown_note_result` | closing::bad_state_types_are_errors, closing::shutdown_note_result_vectors | tamam |
+| `plan_shutdown` (steward.py:4261) | `closing::plan_shutdown` | closing::bad_state_types_are_errors, closing::plan_shutdown_vectors | tamam |
+| `plan_shutdown._is_own` (steward.py:4278) | `closing::plan_shutdown (içinde)` | closing::bad_state_types_are_errors, closing::plan_shutdown_vectors | tamam |
+| `plan_shutdown._step` (steward.py:4295) | `closing::plan_shutdown (içinde)` | closing::bad_state_types_are_errors, closing::plan_shutdown_vectors | tamam |
+| `_CTX_Q_SESSION_RE` (steward.py:4349) | `consts_gen::P_CTX_Q_SESSION_RE` | generated::generated_files_are_current | tamam |
+| `_CTX_Q_HANDOVER_RE` (steward.py:4350) | `consts_gen::P_CTX_Q_HANDOVER_RE` | generated::generated_files_are_current | tamam |
+| `_CTX_Q_EXCLUDE_RE` (steward.py:4351) | `consts_gen::P_CTX_Q_EXCLUDE_RE` | generated::generated_files_are_current | tamam |
+| `_CTX_NUM` (steward.py:4354) | `consts_gen::P_CTX_NUM` | generated::generated_files_are_current | tamam |
+| `_CTX_TOKEN_MEASURE_RE` (steward.py:4355) | `consts_gen::P_CTX_TOKEN_MEASURE_RE` | generated::generated_files_are_current | tamam |
+| `_CTX_OWNER_EXTRA_RE` (steward.py:4362) | `consts_gen::P_CTX_OWNER_EXTRA_RE` | generated::generated_files_are_current | tamam |
+| `_context_owner_topic` (steward.py:4368) | `closing::context_owner_topic` | closing::p_context_owner_topic | tamam |
+| `is_context_question` (steward.py:4375) | `closing::is_context_question` | closing::is_context_question_vectors, gates::long_texts_stay_within_regex_limits | tamam |
+| `context_answer` (steward.py:4382) | `closing::context_answer` | closing::context_answer_vectors | tamam |
+| `tour_delivery` (steward.py:4396) | `tour::tour_delivery` | iocore::tour_delivery_io_cases | tamam |
+| `SLOT_RECENT_SECONDS` (steward.py:4419) | `consts_gen::SLOT_RECENT_SECONDS` | generated::generated_files_are_current | tamam |
+| `DIRECTIVE_MIN_GAP_SECONDS` (steward.py:4420) | `consts_gen::DIRECTIVE_MIN_GAP_SECONDS` | generated::generated_files_are_current | tamam |
+| `OWNER_ONLY_RE` (steward.py:4426) | `consts_gen::OWNER_ONLY_RE` | generated::generated_files_are_current | tamam |
+| `_JOB_RED_RE` (steward.py:4433) | `consts_gen::P_JOB_RED_RE` | generated::generated_files_are_current | tamam |
+| `JOB_RED_MIN_CHARS` (steward.py:4434) | `consts_gen::JOB_RED_MIN_CHARS` | generated::generated_files_are_current | tamam |
+| `panic_path` (steward.py:4437) | `gates::panic_path` | gates::panic_path_is_under_default_root | tamam |
+| `panic_active` (steward.py:4442) | - | - | kapsam dışı: G/Ç (proje/beyin dosyaları, alt süreç): T10 uygulama katmanı |
+| `set_panic` (steward.py:4446) | - | - | kapsam dışı: G/Ç (proje/beyin dosyaları, alt süreç): T10 uygulama katmanı |
+| `job_request_gate` (steward.py:4459) | `gates::job_request_gate` | gates::bad_values_are_errors, gates::job_request_gate_vectors | tamam |
+| `READONLY_JOB_KINDS` (steward.py:4478) | `consts_gen::READONLY_JOB_KINDS` | generated::generated_files_are_current | tamam |
+| `is_readonly_job_request` (steward.py:4481) | `gates::is_readonly_job_request` | gates::is_readonly_job_request_vectors | tamam |
+| `brain_may_answer` (steward.py:4489) | `gates::brain_may_answer` | gates::brain_may_answer_vectors, gates::long_texts_stay_within_regex_limits | tamam |
+| `owner_pending_block` (steward.py:4502) | `gates::owner_pending_block` | gates::owner_pending_block_vectors | tamam |
+| `directive_defer_reason` (steward.py:4514) | `gates::directive_defer_reason` | gates::directive_defer_reason_vectors | tamam |
+| `GENERIC_MODEL` (steward.py:4529) | `consts_gen::GENERIC_MODEL` | generated::generated_files_are_current | tamam |
+| `GENERIC_EFFORT` (steward.py:4530) | `consts_gen::GENERIC_EFFORT` | generated::generated_files_are_current | tamam |
+| `UPPER_MODEL_RE` (steward.py:4531) | `consts_gen::UPPER_MODEL_RE` | generated::generated_files_are_current | tamam |
+| `UPPER_EFFORTS` (steward.py:4532) | `consts_gen::UPPER_EFFORTS` | generated::generated_files_are_current | tamam |
+| `UPPER_MODEL_SOURCE` (steward.py:4533) | `consts_gen::UPPER_MODEL_SOURCE` | generated::generated_files_are_current | tamam |
+| `ENGINE_ASK_SOURCES` (steward.py:4535) | `consts_gen::ENGINE_ASK_SOURCES` | generated::generated_files_are_current | tamam |
+| `APPROVE_WORDS` (steward.py:4536) | `consts_gen::APPROVE_WORDS` | generated::generated_files_are_current | tamam |
+| `GENERIC_BACKLOG_ITEMS` (steward.py:4537) | `consts_gen::GENERIC_BACKLOG_ITEMS` | generated::generated_files_are_current | tamam |
+| `_TODO_DONE_RE` (steward.py:4538) | `consts_gen::P_TODO_DONE_RE` | generated::generated_files_are_current | tamam |
+| `_TBD_DECIDED_RE` (steward.py:4539) | `consts_gen::P_TBD_DECIDED_RE` | generated::generated_files_are_current | tamam |
+| `is_generic` (steward.py:4542) | `generic::is_generic` | gates::is_generic_vectors | tamam |
+| `is_upper_tier` (steward.py:4546) | `generic::is_upper_tier` | gates::is_upper_tier_vectors | tamam |
+| `is_claude_model` (steward.py:4551) | `generic::is_claude_model` | gates::is_claude_model_vectors | tamam |
+| `upper_main_views` (steward.py:4557) | `generic::upper_main_views` | gates::upper_main_views_vectors | tamam |
+| `upper_main_text` (steward.py:4587) | `generic::upper_main_text` | gates::upper_main_text_vectors | tamam |
+| `upper_tier_tag` (steward.py:4601) | `generic::upper_tier_tag` | gates::upper_tier_tag_vectors | tamam |
+| `upper_tier_question_text` (steward.py:4606) | `generic::upper_tier_question_text` | gates::upper_tier_question_text_vectors | tamam |
+| `upper_tier_approved` (steward.py:4615) | `generic::upper_tier_approved` | gates::upper_tier_approved_vectors | tamam |
+| `generic_backlog` (steward.py:4625) | `generic::generic_backlog` | gates::generic_backlog_vectors | tamam |
+| `generic_backlog._add` (steward.py:4633) | `generic::generic_backlog (içinde)` | gates::generic_backlog_vectors | tamam |
+| `GENERIC_RULE_TR` (steward.py:4655) | `consts_gen::GENERIC_RULE_TR` | generated::generated_files_are_current | tamam |
+| `GENERIC_RULE_EN` (steward.py:4671) | `consts_gen::GENERIC_RULE_EN` | generated::generated_files_are_current | tamam |
+| `_JOB_KIND_RE` (steward.py:4689) | `consts_gen::P_JOB_KIND_RE` | generated::generated_files_are_current | tamam |
+| `_JOB_STATUS_NOTE_RE` (steward.py:4691) | `consts_gen::P_JOB_STATUS_NOTE_RE` | generated::generated_files_are_current | tamam |
+| `JOB_NOTE_TEXT` (steward.py:4693) | `consts_gen::JOB_NOTE_TEXT` | generated::generated_files_are_current | tamam |
+| `job_marker_verdict` (steward.py:4697) | `gates::job_marker_verdict` | gates::job_marker_verdict_vectors | tamam |
+| `_ASK_STATUS_RE` (steward.py:4716) | `consts_gen::P_ASK_STATUS_RE` | generated::generated_files_are_current | tamam |
+| `_ask_is_status_line` (steward.py:4719) | `gates::ask_is_status_line` | gates::p_ask_is_status_line | tamam |
+| `_DATED_NAME_RE` (steward.py:4726) | `consts_gen::P_DATED_NAME_RE` | generated::generated_files_are_current | tamam |
+| `_ask_base` (steward.py:4730) | `tour::ask_base` | tour::p_ask_base | tamam |
+| `start_decision_event` (steward.py:4737) | `tour::start_decision_event` | tour::bad_state_types_are_errors, tour::start_decision_event_vectors | tamam |
+| `marker_record_actions` (steward.py:4753) | `tour::marker_record_actions` | tour::marker_record_actions_vectors | tamam |
+| `note_project_next` (steward.py:4784) | `tour::note_project_next` | tour::bad_state_types_are_errors, tour::note_project_next_vectors | tamam |
+| `plan_markers` (steward.py:4797) | `tour::plan_markers` | tour::bad_state_types_are_errors, tour::plan_markers_vectors | tamam |
+| `bg_blocks_message` (steward.py:4826) | `world::bg_blocks_message` | world::bg_blocks_message_vectors | tamam |
+| `holds_total_slot` (steward.py:4835) | `world::holds_total_slot` | world::holds_total_slot_vectors | tamam |
+| `DONE_CONFIRM_TEXT_TR` (steward.py:4848) | `consts_gen::DONE_CONFIRM_TEXT_TR` | generated::generated_files_are_current | tamam |
+| `DONE_CONFIRM_TEXT_EN` (steward.py:4851) | `consts_gen::DONE_CONFIRM_TEXT_EN` | generated::generated_files_are_current | tamam |
+| `BRAIN_MCP_FILE` (steward.py:4857) | `consts_gen::BRAIN_MCP_FILE` | generated::generated_files_are_current | tamam |
+| `BRAIN_MCP_RESTART_COOLDOWN` (steward.py:4858) | `consts_gen::BRAIN_MCP_RESTART_COOLDOWN` | generated::generated_files_are_current | tamam |
+| `BRAIN_NOTOOLS_MIN_AGE` (steward.py:4859) | `consts_gen::BRAIN_NOTOOLS_MIN_AGE` | generated::generated_files_are_current | tamam |
+| `_NO_TOOLS_RE` (steward.py:4860) | `consts_gen::P_NO_TOOLS_RE` | generated::generated_files_are_current | tamam |
+| `brain_mcp_path` (steward.py:4868) | `gates::brain_mcp_path` | gates::brain_mcp_path_vectors | tamam |
+| `read_brain_mcp` (steward.py:4872) | - | - | kapsam dışı: G/Ç (proje/beyin dosyaları, alt süreç): T10 uygulama katmanı |
+| `touch_brain_mcp` (steward.py:4882) | - | - | kapsam dışı: G/Ç (proje/beyin dosyaları, alt süreç): T10 uygulama katmanı |
+| `brain_tools_missing_text` (steward.py:4898) | `gates::brain_tools_missing_text` | gates::brain_tools_missing_text_vectors | tamam |
+| `brain_notools_verdict` (steward.py:4903) | `gates::brain_notools_verdict` | gates::brain_notools_verdict_vectors | tamam |
+| `DONE_ANSWER_TTL` (steward.py:4918) | `consts_gen::DONE_ANSWER_TTL` | generated::generated_files_are_current | tamam |
+| `_DONE_NO_RE` (steward.py:4919) | `consts_gen::P_DONE_NO_RE` | generated::generated_files_are_current | tamam |
+| `_DONE_HEDGE_RE` (steward.py:4921) | `consts_gen::P_DONE_HEDGE_RE` | generated::generated_files_are_current | tamam |
+| `_DONE_YES_RE` (steward.py:4923) | `consts_gen::P_DONE_YES_RE` | generated::generated_files_are_current | tamam |
+| `done_conflict_answer` (steward.py:4926) | `closing::done_conflict_answer` | closing::done_conflict_answer_vectors | tamam |
+| `_confirm_action` (steward.py:4942) | `closing::confirm_action` | closing::p_confirm_action | tamam |
+| `_WRAP_UP_RE` (steward.py:4948) | `consts_gen::P_WRAP_UP_RE` | generated::generated_files_are_current | tamam |
+| `_WRAP_UP_ACT_RE` (steward.py:4949) | `consts_gen::P_WRAP_UP_ACT_RE` | generated::generated_files_are_current | tamam |
+| `PAUSE_CLOSE_EXPIRE_SECONDS` (steward.py:4950) | `consts_gen::PAUSE_CLOSE_EXPIRE_SECONDS` | generated::generated_files_are_current | tamam |
+| `is_wrap_up_directive` (steward.py:4953) | `closing::is_wrap_up_directive` | closing::is_wrap_up_directive_vectors | tamam |
+| `directive_keeps_phase` (steward.py:4960) | `closing::directive_keeps_phase` | closing::directive_keeps_phase_vectors | tamam |
+| `request_pause_close` (steward.py:4965) | `closing::request_pause_close` | closing::bad_state_types_are_errors, closing::request_pause_close_vectors | tamam |
+| `plan_tick` (steward.py:4972) | `tick::plan_tick` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
+| `plan_tick._mine` (steward.py:5002) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
+| `plan_tick._unavail` (steward.py:5021) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
+| `plan_tick._managed` (steward.py:5026) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
+| `plan_tick._threshold_handover` (steward.py:5041) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
+| `plan_tick._halted_phase` (steward.py:5060) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
+| `plan_tick._close_done` (steward.py:5199) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
+| `plan_tick._finish_done` (steward.py:5217) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
+| `plan_tick._quiet_idle` (steward.py:5233) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
+| `plan_tick._active_busy` (steward.py:5380) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
+| `plan_tick._slots` (steward.py:5386) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
+| `_API_ERR_RE` (steward.py:5753) | `consts_gen::P_API_ERR_RE` | generated::generated_files_are_current | tamam |
+| `_API_RETRY_HEAD_RE` (steward.py:5754) | `consts_gen::P_API_RETRY_HEAD_RE` | generated::generated_files_are_current | tamam |
+| `_API_RETRY_WORD_RE` (steward.py:5759) | `consts_gen::P_API_RETRY_WORD_RE` | generated::generated_files_are_current | tamam |
+| `API_NUDGE_TEXT` (steward.py:5763) | `consts_gen::API_NUDGE_TEXT` | generated::generated_files_are_current | tamam |
+| `API_NUDGE_DELAYS` (steward.py:5764) | `consts_gen::API_NUDGE_DELAYS` | generated::generated_files_are_current | tamam |
+| `API_NUDGE_MAX` (steward.py:5765) | `consts_gen::API_NUDGE_MAX` | generated::generated_files_are_current | tamam |
+| `API_GIVEUP_AFTER` (steward.py:5766) | `consts_gen::API_GIVEUP_AFTER` | generated::generated_files_are_current | tamam |
+| `API_QUIET_SECONDS` (steward.py:5767) | `consts_gen::API_QUIET_SECONDS` | generated::generated_files_are_current | tamam |
+| `API_OUTAGE_MIN` (steward.py:5768) | `consts_gen::API_OUTAGE_MIN` | generated::generated_files_are_current | tamam |
+| `API_OUTAGE_PROBE_SECONDS` (steward.py:5769) | `consts_gen::API_OUTAGE_PROBE_SECONDS` | generated::generated_files_are_current | tamam |
+| `API_WAKE_GROUP` (steward.py:5770) | `consts_gen::API_WAKE_GROUP` | generated::generated_files_are_current | tamam |
+| `api_error_kind` (steward.py:5773) | `recovery::api_error_kind` | recovery::api_error_kind_vectors | tamam |
+| `LOOP_MAX` (steward.py:5787) | `consts_gen::LOOP_MAX` | generated::generated_files_are_current | tamam |
+| `LOOP_PAUSE_SECONDS` (steward.py:5788) | `consts_gen::LOOP_PAUSE_SECONDS` | generated::generated_files_are_current | tamam |
+| `LOOP_PAUSE_TOUR_SECONDS` (steward.py:5789) | `consts_gen::LOOP_PAUSE_TOUR_SECONDS` | generated::generated_files_are_current | tamam |
+| `LOOP_PAUSE_DELIVER_SECONDS` (steward.py:5790) | `consts_gen::LOOP_PAUSE_DELIVER_SECONDS` | generated::generated_files_are_current | tamam |
+| `LOOP_FORGET_SECONDS` (steward.py:5791) | `consts_gen::LOOP_FORGET_SECONDS` | generated::generated_files_are_current | tamam |
+| `LOOP_KINDS` (steward.py:5792) | `consts_gen::LOOP_KINDS` | generated::generated_files_are_current | tamam |
+| `_loop_sig` (steward.py:5795) | `recovery::loop_sig` | recovery::p_loop_sig | tamam |
+| `loop_guard` (steward.py:5804) | `recovery::loop_guard` | recovery::loop_guard_vectors | tamam |
+| `VERIFY_KINDS` (steward.py:5859) | `consts_gen::VERIFY_KINDS` | generated::generated_files_are_current | tamam |
+| `VERIFY_WINDOW_SECONDS` (steward.py:5860) | `consts_gen::VERIFY_WINDOW_SECONDS` | generated::generated_files_are_current | tamam |
+| `VERIFY_MAX_PENDING` (steward.py:5861) | `consts_gen::VERIFY_MAX_PENDING` | generated::generated_files_are_current | tamam |
+| `_outcome_views` (steward.py:5866) | `recovery::outcome_views` | recovery::p_outcome_views | tamam |
+| `_DATED_TAIL_RE` (steward.py:5873) | `consts_gen::P_DATED_TAIL_RE` | generated::generated_files_are_current | tamam |
+| `_outcome_project` (steward.py:5876) | `recovery::outcome_project` | recovery::p_outcome_project | tamam |
+| `outcome_baseline` (steward.py:5885) | `recovery::outcome_baseline` | recovery::outcome_baseline_vectors | tamam |
+| `_via` (steward.py:5897) | `recovery::via` | recovery::p_via | tamam |
+| `check_outcomes` (steward.py:5901) | `recovery::check_outcomes` | recovery::check_outcomes_vectors | tamam |
+| `loop_paused` (steward.py:5932) | `recovery::loop_paused` | recovery::loop_paused_vectors | tamam |
+| `api_error_brief` (steward.py:5942) | `recovery::api_error_brief` | recovery::api_error_brief_vectors | tamam |
+| `plan_api_recovery` (steward.py:5952) | `recovery::plan_api_recovery` | recovery::plan_api_recovery_vectors | tamam |
+| `plan_api_recovery._nudge` (steward.py:5978) | `recovery::plan_api_recovery (içinde)` | recovery::plan_api_recovery_vectors | tamam |
+| `plan_api_recovery._due_single` (steward.py:5984) | `recovery::plan_api_recovery (içinde)` | recovery::plan_api_recovery_vectors | tamam |
+| `plan_api_recovery._giveup` (steward.py:5992) | `recovery::plan_api_recovery (içinde)` | recovery::plan_api_recovery_vectors | tamam |
+| `_observe_cluster` (steward.py:6044) | `recovery::observe_cluster` | recovery::p_observe_cluster | tamam |
+| `_AJ_CHILD_RE` (steward.py:6056) | `consts_gen::P_AJ_CHILD_RE` | generated::generated_files_are_current | tamam |
+| `_NEXT_NOTE_RE` (steward.py:6057) | `consts_gen::P_NEXT_NOTE_RE` | generated::generated_files_are_current | tamam |
+| `_NO_WORK_VALUES` (steward.py:6058) | `consts_gen::P_NO_WORK_VALUES` | generated::generated_files_are_current | tamam |
+| `_NEXT_DONE_VALUE_RE` (steward.py:6061) | `consts_gen::P_NEXT_DONE_VALUE_RE` | generated::generated_files_are_current | tamam |
+| `_NEXT_DONE_THEN_RE` (steward.py:6064) | `consts_gen::P_NEXT_DONE_THEN_RE` | generated::generated_files_are_current | tamam |
+| `_NEXT_IDLE_REST_RE` (steward.py:6068) | `consts_gen::P_NEXT_IDLE_REST_RE` | generated::generated_files_are_current | tamam |
+| `_is_no_work_value` (steward.py:6071) | `markers::is_no_work` | markers::done_then_work_is_work, markers::p_is_no_work_value | tamam |
+| `marker_next_work` (steward.py:6084) | `markers::marker_next_work` | tour::marker_next_work_vectors | tamam |
+| `_AWAIT_DONE_RE` (steward.py:6096) | `consts_gen::P_AWAIT_DONE_RE` | generated::generated_files_are_current | tamam |
+| `_PAREN_RE` (steward.py:6097) | `consts_gen::P_PAREN_RE` | generated::generated_files_are_current | tamam |
+| `AWAITED_MARKER_NAMES` (steward.py:6098) | `consts_gen::AWAITED_MARKER_NAMES` | generated::generated_files_are_current | tamam |
+| `AWAITED_MARKER_MAX_PATHS` (steward.py:6099) | `consts_gen::AWAITED_MARKER_MAX_PATHS` | generated::generated_files_are_current | tamam |
+| `AWAITED_MARKER_MAX_CHARS` (steward.py:6100) | `consts_gen::AWAITED_MARKER_MAX_CHARS` | generated::generated_files_are_current | tamam |
+| `_is_marker_path` (steward.py:6103) | `markers::is_marker_path` | tour::p_is_marker_path | tamam |
+| `awaited_markers` (steward.py:6114) | `markers::awaited_markers` | tour::awaited_markers_vectors | tamam |
+| `_DONE_TEXT_RE` (steward.py:6131) | `consts_gen::P_DONE_TEXT_RE` | generated::generated_files_are_current | tamam |
+| `_NEGATED_TAIL_RE` (steward.py:6132) | `consts_gen::P_NEGATED_TAIL_RE` | generated::generated_files_are_current | tamam |
+| `_NEXT_NONE_LINE_RE` (steward.py:6134) | `consts_gen::P_NEXT_NONE_LINE_RE` | generated::generated_files_are_current | tamam |
+| `CLAUDE_IDLE_NUDGE_TEXT` (steward.py:6135) | `consts_gen::CLAUDE_IDLE_NUDGE_TEXT` | generated::generated_files_are_current | tamam |
+| `next_none_stated` (steward.py:6139) | `idletext::next_none_stated` | idletext::next_none_stated_vectors | tamam |
+| `_NO_WORK_PHRASES` (steward.py:6146) | `consts_gen::P_NO_WORK_PHRASES` | generated::generated_files_are_current | tamam |
+| `_GATE_WAIT_RE` (steward.py:6152) | `consts_gen::P_GATE_WAIT_RE` | generated::generated_files_are_current | tamam |
+| `IDLE_STALE_NOTE_ESCAPE` (steward.py:6158) | `consts_gen::IDLE_STALE_NOTE_ESCAPE` | generated::generated_files_are_current | tamam |
+| `_TODO_HINT_PREFIX` (steward.py:6159) | `consts_gen::P_TODO_HINT_PREFIX` | generated::generated_files_are_current | tamam |
+| `_TURN_FAILED_RE` (steward.py:6164) | `consts_gen::P_TURN_FAILED_RE` | generated::generated_files_are_current | tamam |
+| `_TURN_FAILED_STATUS_RE` (steward.py:6167) | `consts_gen::P_TURN_FAILED_STATUS_RE` | generated::generated_files_are_current | tamam |
+| `_TURN_FAILED_WORD_RE` (steward.py:6168) | `consts_gen::P_TURN_FAILED_WORD_RE` | generated::generated_files_are_current | tamam |
+| `turn_failed` (steward.py:6171) | `idletext::turn_failed` | idletext::turn_failed_vectors | tamam |
+| `waiting_for_gate` (steward.py:6179) | `idletext::waiting_for_gate` | idletext::waiting_for_gate_vectors | tamam |
+| `one_line` (steward.py:6184) | `idletext::one_line` | idletext::one_line_vectors | tamam |
+| `clip_words` (steward.py:6189) | `markers::clip_words` | tour::clip_words_vectors | tamam |
+| `notes_wait` (steward.py:6200) | `idletext::notes_wait` | idletext::notes_wait_vectors | tamam |
+| `ucli_idle_threshold` (steward.py:6205) | `idletext::ucli_idle_threshold` | idletext::ucli_idle_threshold_vectors | tamam |
+| `_COND_RE` (steward.py:6210) | `consts_gen::P_COND_RE` | generated::generated_files_are_current | tamam |
+| `_NEG_ANSWER_RE` (steward.py:6214) | `consts_gen::P_NEG_ANSWER_RE` | generated::generated_files_are_current | tamam |
+| `NEG_ANSWER_MAX_CHARS` (steward.py:6217) | `consts_gen::NEG_ANSWER_MAX_CHARS` | generated::generated_files_are_current | tamam |
+| `_bare_answer` (steward.py:6220) | `idletext::bare_answer` | idletext::p_bare_answer | tamam |
+| `is_negative_answer` (steward.py:6225) | `idletext::is_negative_answer` | idletext::is_negative_answer_vectors | tamam |
+| `_OPEN_BEGIN` (steward.py:6233) | `consts_gen::P_OPEN_BEGIN` | generated::generated_files_are_current | tamam |
+| `_OPEN_GO` (steward.py:6235) | `consts_gen::P_OPEN_GO` | generated::generated_files_are_current | tamam |
+| `_YES_BUT_HOLD` (steward.py:6236) | `consts_gen::P_YES_BUT_HOLD` | generated::generated_files_are_current | tamam |
+| `_OPEN_LEAD_RE` (steward.py:6238) | `consts_gen::P_OPEN_LEAD_RE` | generated::generated_files_are_current | tamam |
+| `_OPEN_ANY_RE` (steward.py:6240) | `consts_gen::P_OPEN_ANY_RE` | generated::generated_files_are_current | tamam |
+| `_HOLD_ANY_RE` (steward.py:6241) | `consts_gen::P_HOLD_ANY_RE` | generated::generated_files_are_current | tamam |
+| `_OPT_NUM_RE` (steward.py:6242) | `consts_gen::P_OPT_NUM_RE` | generated::generated_files_are_current | tamam |
+| `_NEG_OPEN` (steward.py:6244) | `consts_gen::P_NEG_OPEN` | generated::generated_files_are_current | tamam |
+| `_NEG_OPEN_RE` (steward.py:6247) | `consts_gen::P_NEG_OPEN_RE` | generated::generated_files_are_current | tamam |
+| `_NEG_OPEN_LEAD_RE` (steward.py:6248) | `consts_gen::P_NEG_OPEN_LEAD_RE` | generated::generated_files_are_current | tamam |
+| `is_open_answer` (steward.py:6251) | `idletext::is_open_answer` | idletext::is_open_answer_vectors | tamam |
+| `_HELD_ANSWER_PREFIX` (steward.py:6268) | `consts_gen::P_HELD_ANSWER_PREFIX` | generated::generated_files_are_current | tamam |
+| `HELD_ANSWER_SOURCE` (steward.py:6269) | `consts_gen::HELD_ANSWER_SOURCE` | generated::generated_files_are_current | tamam |
+| `_strip_engine_prefix` (steward.py:6272) | `gates::strip_engine_prefix` | gates::p_strip_engine_prefix | tamam |
+| `_held_instruction_item` (steward.py:6285) | `idletext::held_instruction_item` | idletext::p_held_instruction_item | tamam |
+| `CARD_NOTE_MAX_CHARS` (steward.py:6298) | `consts_gen::CARD_NOTE_MAX_CHARS` | generated::generated_files_are_current | tamam |
+| `expired_handover_note` (steward.py:6301) | `idletext::expired_handover_note` | idletext::expired_handover_note_vectors | tamam |
+| `is_conditional_note` (steward.py:6314) | `markers::is_conditional_note` | tour::is_conditional_note_vectors | tamam |
+| `_FABLE_POLISH_RE` (steward.py:6319) | `consts_gen::P_FABLE_POLISH_RE` | generated::generated_files_are_current | tamam |
+| `is_fable_polish` (steward.py:6322) | `idletext::is_fable_polish` | idletext::is_fable_polish_vectors | tamam |
+| `next_work_hint` (steward.py:6327) | `idletext::next_work_hint` | idletext::next_work_hint_vectors | tamam |
+| `_TODO_ITEM_RE` (steward.py:6362) | `consts_gen::P_TODO_ITEM_RE` | generated::generated_files_are_current | tamam |
+| `_NOTE_WORD_RE` (steward.py:6363) | `consts_gen::P_NOTE_WORD_RE` | generated::generated_files_are_current | tamam |
+| `_NOTE_STOPWORDS` (steward.py:6364) | `consts_gen::P_NOTE_STOPWORDS` | generated::generated_files_are_current | tamam |
+| `STALE_NOTE_MIN_WORDS` (steward.py:6365) | `consts_gen::STALE_NOTE_MIN_WORDS` | generated::generated_files_are_current | tamam |
+| `STALE_NOTE_CLOSED_MIN` (steward.py:6366) | `consts_gen::STALE_NOTE_CLOSED_MIN` | generated::generated_files_are_current | tamam |
+| `STALE_NOTE_MARGIN` (steward.py:6367) | `consts_gen::STALE_NOTE_MARGIN` | generated::generated_files_are_current | tamam |
+| `STALE_NOTE_DONE_MIN` (steward.py:6368) | `consts_gen::STALE_NOTE_DONE_MIN` | generated::generated_files_are_current | tamam |
+| `_DONE_BULLET_RE` (steward.py:6369) | `consts_gen::P_DONE_BULLET_RE` | generated::generated_files_are_current | tamam |
+| `_note_words` (steward.py:6372) | `idletext::note_words` | idletext::p_note_words | tamam |
+| `stale_next_note` (steward.py:6376) | `idletext::stale_next_note` | idletext::stale_next_note_vectors | tamam |
+| `without_stale_note` (steward.py:6408) | `idletext::without_stale_note` | idletext::without_stale_note_vectors | tamam |
+| `_OWNER_WAIT_PHRASES` (steward.py:6424) | `consts_gen::P_OWNER_WAIT_PHRASES` | generated::generated_files_are_current | tamam |
+| `_NEXT_LINE_RE` (steward.py:6427) | `consts_gen::P_NEXT_LINE_RE` | generated::generated_files_are_current | tamam |
+| `_NEXT_NONE_RE` (steward.py:6428) | `consts_gen::P_NEXT_NONE_RE` | generated::generated_files_are_current | tamam |
+| `_last_next_line` (steward.py:6431) | `idletext::last_next_line` | idletext::p_last_next_line | tamam |
+| `next_line` (steward.py:6441) | `idletext::next_line` | idletext::next_line_vectors | tamam |
+| `_STATED_NEXT_RE` (steward.py:6452) | `consts_gen::P_STATED_NEXT_RE` | generated::generated_files_are_current | tamam |
+| `stated_next_work` (steward.py:6458) | `idletext::stated_next_work` | idletext::stated_next_work_vectors | tamam |
+| `owner_wait` (steward.py:6477) | `idletext::owner_wait` | idletext::owner_wait_vectors | tamam |
+| `_done_at_line_end` (steward.py:6483) | `idletext::done_at_line_end` | idletext::p_done_at_line_end | tamam |
+| `idle_finish_marker` (steward.py:6489) | `idletext::idle_finish_marker` | idletext::idle_finish_marker_vectors | tamam |
+| `plan_ucli_idle` (steward.py:6520) | `idle::plan_ucli_idle` | idle::plan_ucli_idle_vectors | tamam |
+| `_ASK_MARKERS` (steward.py:6618) | `consts_gen::P_ASK_MARKERS` | generated::generated_files_are_current | tamam |
+| `_forced_open_nudge` (steward.py:6621) | `idle::forced_open_nudge` | idle::p_forced_open_nudge | tamam |
+| `OWNER_CLAIM_MIN_IDLE_SECS` (steward.py:6634) | `consts_gen::OWNER_CLAIM_MIN_IDLE_SECS` | generated::generated_files_are_current | tamam |
+| `OWNER_CLAIM_NUDGE_TEXT` (steward.py:6635) | `consts_gen::OWNER_CLAIM_NUDGE_TEXT` | generated::generated_files_are_current | tamam |
+| `NUDGE_WAIT_HOLD_SECONDS` (steward.py:6640) | `consts_gen::NUDGE_WAIT_HOLD_SECONDS` | generated::generated_files_are_current | tamam |
+| `NUDGE_SKIP_HOLD_SECONDS` (steward.py:6641) | `consts_gen::NUDGE_SKIP_HOLD_SECONDS` | generated::generated_files_are_current | tamam |
+| `_NEXT_ETA_RE` (steward.py:6642) | `consts_gen::P_NEXT_ETA_RE` | generated::generated_files_are_current | tamam |
+| `_NOTE_NO_NUDGE_RE` (steward.py:6643) | `consts_gen::P_NOTE_NO_NUDGE_RE` | generated::generated_files_are_current | tamam |
+| `idle_hold_reason` (steward.py:6646) | `idle::idle_hold_reason` | idle::idle_hold_reason_vectors | tamam |
+| `plan_claude_idle` (steward.py:6659) | `idle::plan_claude_idle` | idle::plan_claude_idle_vectors | tamam |
+| `_WHY_TR` (steward.py:6832) | `consts_gen::P_WHY_TR` | generated::generated_files_are_current | tamam |
+| `_WHY_EN` (steward.py:6853) | `consts_gen::P_WHY_EN` | generated::generated_files_are_current | tamam |
+| `_START_BLOCK_TR` (steward.py:6873) | `consts_gen::P_START_BLOCK_TR` | generated::generated_files_are_current | tamam |
+| `_why` (steward.py:6878) | `explain::why` | explain::p_why | tamam |
+| `explain_idle` (steward.py:6884) | `explain::explain_idle` | explain::explain_idle_vectors | tamam |
+| `explain_idle.why` (steward.py:6958) | `explain::explain_idle (içinde)` | explain::explain_idle_vectors | tamam |
+| `explain_idle_all` (steward.py:7021) | `explain::explain_idle_all` | explain::explain_idle_all_vectors | tamam |
+| `observe_filter` (steward.py:7048) | `observe::observe_filter` | observe::observe_filter_vectors | tamam |
+| `daily_path` (steward.py:7099) | `report::daily_path` | report::daily_path_vectors | tamam |
+| `log_entries_for_date` (steward.py:7103) | `report::log_entries_for_date` | iocore::log_entries_for_date_io_cases | tamam |
+| `DRY_KIPS` (steward.py:7126) | `consts_gen::DRY_KIPS` | generated::generated_files_are_current | tamam |
+| `DRY_REPORT_HOURS` (steward.py:7128) | `consts_gen::DRY_REPORT_HOURS` | generated::generated_files_are_current | tamam |
+| `_count_or_zero` (steward.py:7131) | `report::count_or_zero` | report::p_count_or_zero | tamam |
+| `dry_report` (steward.py:7139) | `report::dry_report` | iocore::dry_report_io_cases | tamam |
+| `dry_report_text` (steward.py:7173) | `report::dry_report_text` | report::dry_report_text_vectors | tamam |
+| `dry_ask_due` (steward.py:7185) | `report::dry_ask_due` | report::dry_ask_due_vectors | tamam |
+| `summary_due` (steward.py:7196) | `report::summary_due` | report::summary_due_vectors | tamam |
+| `missed_summary_dates` (steward.py:7203) | `report::missed_summary_dates` | iocore::missed_summary_dates_io_cases | tamam |
+| `_NO_LOG_DAYS` (steward.py:7227) | - | - | kapsam dışı: yol ya da çalışma zamanı nesnesi (dosya yolu, kilit, bellek içi önbellek): rs/state + T10 |
+| `_SUMMARY_TXT` (steward.py:7230) | `consts_gen::P_SUMMARY_TXT` | generated::generated_files_are_current | tamam |
+| `_names` (steward.py:7254) | `report::names_line` | report::p_names | tamam |
+| `_kind_counts` (steward.py:7259) | `report::kind_counts` | report::p_kind_counts | tamam |
+| `_ask_gate_lines` (steward.py:7264) | `report::ask_gate_lines` | report::p_ask_gate_lines | tamam |
+| `daily_summary` (steward.py:7283) | `report::daily_summary` | report::daily_summary_vectors | tamam |
+| `summary_text` (steward.py:7368) | `report::summary_text` | iocore::summary_text_io_cases | tamam |
+| `write_daily` (steward.py:7386) | - | - | kapsam dışı: G/Ç (olay günlüğü, rapor dosyaları): T10 uygulama katmanı |
+| `summarize_projects` (steward.py:7393) | `report::summarize_projects` | report::summarize_projects_vectors | tamam |
 | `rfh_marker_in` (needs_ho.py:164) | `markers::rfh_marker_in` | markers::rfh_marker_edges | tamam |
 | `collapse_ws` (textutil.py:7) | `pyc::collapse_ws` | markers::collapse_ws_edges | tamam |
 | `owner_class` (steward_ask.py:38) | `ask::owner_class` | gates::owner_class_vectors | tamam |
 | `blocked_reason` (steward_ask.py:63) | `ask::blocked_reason` | gates::blocked_reason_vectors | tamam |
 | `tour_eligible` (steward_ask.py:73) | `ask::tour_eligible` | gates::bad_values_are_errors, gates::tour_eligible_hand | tamam |
 
-### Python testleri (2445 satır)
+### Python testleri (2478 satır)
 
-Test satırı özeti: 2445 satır; doğrudan açık (aşağıda `AÇIK`) 222; parite ile bağlı olup crate dışı çağrısı da olan 919, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 6. Python öğesi satırında `AÇIK`: 0.
+Test satırı özeti: 2478 satır; doğrudan açık (aşağıda `AÇIK`) 220; parite ile bağlı olup crate dışı çağrısı da olan 950, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 6. Python öğesi satırında `AÇIK`: 0.
 
 | Python testi | Rust karşılığı / gerekçe |
 |---|---|
@@ -2270,12 +2272,15 @@ Test satırı özeti: 2445 satır; doğrudan açık (aşağıda `AÇIK`) 222; pa
 | `test_handover_session_wait.SteerView.test_other_waits_do_not_freeze_the_planner` | gereksiz (bu crate'te sınanacak saf çağrı yok): `owner_dialog_for` süreç kaydı okur; Rust'ta yok, iz T10 |
 | `test_handover_session_wait.BatchHandover.test_batch_skips_waiting_session` | gereksiz (bu crate'te sınanacak saf çağrı yok): CLI toplu devri diyaloglu oturumu atlar; Rust'ta yok, iz T10 |
 | `test_handover_session_wait.BatchHandover.test_batch_skips_open_question_in_transcript` | gereksiz (bu crate'te sınanacak saf çağrı yok): CLI toplu devri diyaloglu oturumu atlar; Rust'ta yok, iz T10 |
-| `test_handover_session_wait.EngineDelivery.test_directive` | gereksiz (bu crate'te sınanacak saf çağrı yok): direktif/cevap/ders/iş/dürtme/beyin turu açık diyaloğa yazmaz; motor yürütücüsü, Rust'ta yok, iz T10 |
-| `test_handover_session_wait.EngineDelivery.test_directive_goes_through_when_idle` | gereksiz (bu crate'te sınanacak saf çağrı yok): direktif/cevap/ders/iş/dürtme/beyin turu açık diyaloğa yazmaz; motor yürütücüsü, Rust'ta yok, iz T10 |
-| `test_handover_session_wait.EngineDelivery.test_nudges` | gereksiz (bu crate'te sınanacak saf çağrı yok): direktif/cevap/ders/iş/dürtme/beyin turu açık diyaloğa yazmaz; motor yürütücüsü, Rust'ta yok, iz T10 |
-| `test_handover_session_wait.EngineDelivery.test_brain_tour` | gereksiz (bu crate'te sınanacak saf çağrı yok): direktif/cevap/ders/iş/dürtme/beyin turu açık diyaloğa yazmaz; motor yürütücüsü, Rust'ta yok, iz T10 |
-| `test_handover_session_wait.EngineDelivery.test_refusal_does_not_use_up_lesson_or_job_attempts` | gereksiz (bu crate'te sınanacak saf çağrı yok): direktif/cevap/ders/iş/dürtme/beyin turu açık diyaloğa yazmaz; motor yürütücüsü, Rust'ta yok, iz T10 |
-| `test_handover_session_wait.EngineDelivery.test_unregistered_answer_is_kept_and_not_reported` | gereksiz (bu crate'te sınanacak saf çağrı yok): direktif/cevap/ders/iş/dürtme/beyin turu açık diyaloğa yazmaz; motor yürütücüsü, Rust'ta yok, iz T10 |
+| `test_handover_session_wait.ReadFailure.test_unreadable_transcript_fails_closed` | AÇIK (taşınmadı ya da kısmen): okunamayan transkript `strict` toplu devirde diyalog sayılır, tek hedefli devir filo taban damgasını oynatmaz; CLI toplu devri Rust'ta yok, iz T10 |
+| `test_handover_session_wait.ReadFailure.test_missing_transcript_is_not_a_dialog` | AÇIK (taşınmadı ya da kısmen): okunamayan transkript `strict` toplu devirde diyalog sayılır, tek hedefli devir filo taban damgasını oynatmaz; CLI toplu devri Rust'ta yok, iz T10 |
+| `test_handover_session_wait.ReadFailure.test_single_target_does_not_move_fleet_baseline` | AÇIK (taşınmadı ya da kısmen): okunamayan transkript `strict` toplu devirde diyalog sayılır, tek hedefli devir filo taban damgasını oynatmaz; CLI toplu devri Rust'ta yok, iz T10 |
+| `test_handover_session_wait.EngineDelivery.test_directive` | identity::p_pp, identity::paths_for_vectors, identity::paths_layout_and_errors, logdedup::old_subjects_are_evicted_past_the_cap (+3); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward._give_directive |
+| `test_handover_session_wait.EngineDelivery.test_directive_goes_through_when_idle` | identity::p_pp, identity::paths_for_vectors, identity::paths_layout_and_errors, logdedup::old_subjects_are_evicted_past_the_cap (+3); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward._give_directive |
+| `test_handover_session_wait.EngineDelivery.test_nudges` | identity::build_ownership_index_vectors, identity::name_rules_edges, identity::ownership_index_edges_keep_order, identity::p_pp (+11); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward._apply |
+| `test_handover_session_wait.EngineDelivery.test_brain_tour` | identity::build_ownership_index_vectors, identity::name_rules_edges, identity::ownership_index_edges_keep_order, identity::p_pp (+8); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward.run_tour |
+| `test_handover_session_wait.EngineDelivery.test_refusal_does_not_use_up_lesson_or_job_attempts` | identity::p_pp, identity::paths_for_vectors, identity::paths_layout_and_errors, logdedup::old_subjects_are_evicted_past_the_cap (+3); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.load_state, web_steward._deliver_job, web_steward._deliver_lesson |
+| `test_handover_session_wait.EngineDelivery.test_unregistered_answer_is_kept_and_not_reported` | identity::build_ownership_index_vectors, identity::from_dict_drops_unknown_and_requires, identity::name_rules_edges, identity::ownership_index_edges_keep_order (+32); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward._apply |
 | `test_handover_session_wait.TermInput.test_engine_input_is_refused_but_owner_typing_is_not` | gereksiz (bu crate'te sınanacak saf çağrı yok): `/api/term/input` motor metnini diyaloğa yazmaz; web ucu, iz T10 |
 | `test_idea_project.IdeaProject.test_idea_with_project_and_unknown_project` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::from_dict_drops_unknown_and_requires, identity::name_rules_edges (+16); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward.http_idea |
 | `test_input_box_typed.TypedBoxTest.test_empty_box_is_not_typed` | gereksiz (bu crate'te sınanacak saf çağrı yok): `tmux_backend.typed_input_in_box`, rs/tmux izinde `text::typed_input_in_box` (dal rs/tmux 6ce6a135, docs/rs-tmux.md) |
@@ -2365,10 +2370,10 @@ Test satırı özeti: 2445 satır; doğrudan açık (aşağıda `AÇIK`) 222; pa
 | `test_question_detail_gen.GenTest.test_ensure_detail_saves_on_question` | identity::from_dict_drops_unknown_and_requires, store::set_question_detail_vectors; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.load_questions, steward.save_questions |
 | `test_question_detail_gen.HookTest.test_ensure_async_skips_routine_detailed_answered` | AÇIK (taşınmadı ya da kısmen): `question_detail.ensure_async` rutin/detaylı/cevaplı soruyu atlar, `web_steward._auto_detail` hatayı yutar; iş parçacığı + atlama kararı, iz T10 |
 | `test_question_detail_gen.HookTest.test_ws_auto_detail_swallows_errors` | AÇIK (taşınmadı ya da kısmen): `question_detail.ensure_async` rutin/detaylı/cevaplı soruyu atlar, `web_steward._auto_detail` hatayı yutar; iş parçacığı + atlama kararı, iz T10 |
-| `test_question_key_not_exposed.QuestionKeyTest.test_public_dict_has_no_key` | EKSİK: saf çekirdek çağrısı yok, gerekçe yazılmadı |
-| `test_question_key_not_exposed.QuestionKeyTest.test_list_endpoints_use_the_public_form` | EKSİK: saf çekirdek çağrısı yok, gerekçe yazılmadı |
-| `test_question_key_not_exposed.FileReadGateTest.test_non_default_identity_is_gated_even_for_nonstandard_names` | EKSİK: saf çekirdek çağrısı yok, gerekçe yazılmadı |
-| `test_question_key_not_exposed.RegisterObserveTest.test_brain_register_in_observe_mode_is_dry_and_touches_nothing` | EKSİK: saf çekirdek çağrısı yok, gerekçe yazılmadı |
+| `test_question_key_not_exposed.QuestionKeyTest.test_public_dict_has_no_key` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-ep-steward/src/lists.rs::question_views` (`tests/lists.rs`: `gizli-k*` anahtarı yanıtta yok) |
+| `test_question_key_not_exposed.QuestionKeyTest.test_list_endpoints_use_the_public_form` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-ep-steward/src/lists.rs::question_views` (`tests/lists.rs`: `gizli-k*` anahtarı yanıtta yok) |
+| `test_question_key_not_exposed.FileReadGateTest.test_non_default_identity_is_gated_even_for_nonstandard_names` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-ep-steward/src/fileview.rs::file` (`read_denied` ad kalıbından önce) |
+| `test_question_key_not_exposed.RegisterObserveTest.test_brain_register_in_observe_mode_is_dry_and_touches_nothing` | gates::panic_path_is_under_default_root, identity::name_rules_edges, identity::paths_for_vectors, identity::paths_layout_and_errors (+1); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward.http_register |
 | `test_quota_manual_and_month.MonthTests.test_unknown_month_returns_none` | AÇIK (taşınmadı ya da kısmen): bilinmeyen ay adı `_parse_reset`; `steward_quota.py` saf kota kararı; bu crate yalnız steward.py, hiçbir dalda taşınmadı, iz T10 |
 | `test_quota_manual_and_month.MonthTests.test_known_month_still_parses` | AÇIK (taşınmadı ya da kısmen): bilinmeyen ay adı `_parse_reset`; `steward_quota.py` saf kota kararı; bu crate yalnız steward.py, hiçbir dalda taşınmadı, iz T10 |
 | `test_quota_manual_and_month.ManualDayCapTests.test_manual_without_limit_honours_day_cap` | AÇIK (taşınmadı ya da kısmen): manual kipte gün tavanı `decide`; `steward_quota.py` saf kota kararı; bu crate yalnız steward.py, hiçbir dalda taşınmadı, iz T10 |
@@ -2520,6 +2525,9 @@ Test satırı özeti: 2445 satır; doğrudan açık (aşağıda `AÇIK`) 222; pa
 | `test_review_findings_flow.TestVerify.test_busy_or_subagent_defers` | gates::directive_defer_reason_vectors, identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::derived_of_vectors (+31) |
 | `test_review_findings_flow.TestVerify.test_remote_routed_to_its_host_unknown_rejected` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::derived_of_vectors, identity::from_dict_drops_unknown_and_requires (+16) |
 | `test_review_findings_flow.TestVerdicts.test_verdict_from_owner_session_applied_once` | closing::directive_keeps_phase_vectors, closing::is_wrap_up_directive_vectors, gates::directive_defer_reason_vectors, identity::brain_name_for_vectors (+46) |
+| `test_review_findings_flow.TestVerdicts.test_verdict_from_another_session_is_ignored` | closing::directive_keeps_phase_vectors, gates::directive_defer_reason_vectors, identity::brain_name_for_vectors, identity::build_ownership_index_vectors (+44); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.save_findings |
+| `test_review_findings_flow.TestVerdicts.test_apply_verdicts_requires_matching_verify_session` | closing::directive_keeps_phase_vectors, gates::directive_defer_reason_vectors, identity::brain_name_for_vectors, identity::build_ownership_index_vectors (+33); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.apply_verdicts |
+| `test_review_findings_flow.TestVerdicts.test_verify_messages_collapse_and_clip_where` | closing::directive_keeps_phase_vectors, gates::directive_defer_reason_vectors, identity::brain_name_for_vectors, identity::build_ownership_index_vectors (+33); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.build_self_verify_prompt, review.build_verify_message |
 | `test_review_findings_flow.TestVerdicts.test_code_block_example_not_counted` | closing::directive_keeps_phase_vectors, closing::is_wrap_up_directive_vectors, gates::directive_defer_reason_vectors, identity::brain_name_for_vectors (+46) |
 | `test_review_findings_flow.TestVerdicts.test_other_session_source_rejected` | closing::directive_keeps_phase_vectors, closing::is_wrap_up_directive_vectors, gates::directive_defer_reason_vectors, identity::brain_name_for_vectors (+46) |
 | `test_review_findings_flow.TestVerdicts.test_baseline_text_not_reprocessed` | closing::directive_keeps_phase_vectors, closing::is_wrap_up_directive_vectors, gates::directive_defer_reason_vectors, identity::brain_name_for_vectors (+46); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.mark_verify_sent, review.save_findings, review.text_hash |
@@ -2546,6 +2554,8 @@ Test satırı özeti: 2445 satır; doğrudan açık (aşağıda `AÇIK`) 222; pa
 | `test_review_findings_flow.TestEvrenRemoteExportE2E.test_write_failure_keeps_approved_for_retry` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::from_dict_drops_unknown_and_requires, identity::name_rules_edges (+17); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.save_findings |
 | `test_review_findings_flow.TestEvrenRemoteExportE2E.test_conflict_during_export_keeps_approved` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::from_dict_drops_unknown_and_requires, identity::name_rules_edges (+17); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.save_findings |
 | `test_review_findings_flow.TestEvrenRemoteExportE2E.test_transient_conflict_retries_once_and_succeeds` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::from_dict_drops_unknown_and_requires, identity::name_rules_edges (+17); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.save_findings |
+| `test_review_findings_flow.TestRemoteExportConcurrency.test_finding_rejected_before_write_is_not_written` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::coerce_bool_vectors, identity::from_dict_drops_unknown_and_requires (+19); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.decide_finding, review.save_findings, web_review.export_findings, web_steward.steward_config |
+| `test_review_findings_flow.TestRemoteExportConcurrency.test_exports_of_one_project_do_not_overlap` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::coerce_bool_vectors, identity::from_dict_drops_unknown_and_requires (+19); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward.steward_config |
 | `test_review_findings_flow.TestAutoApprove.test_held_sensitive_finding_notifies_owner_once` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::from_dict_drops_unknown_and_requires, identity::name_rules_edges (+16); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.save_findings, web_review.auto_approve |
 | `test_review_findings_flow.TestAutoApprove.test_level_1_approves_only_verified_p3_without_secrets` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::from_dict_drops_unknown_and_requires, identity::name_rules_edges (+16); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.save_findings, web_review.auto_approve |
 | `test_review_findings_flow.TestAutoApprove.test_level_2_adds_p2_but_never_p1_unclear_or_secret` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::from_dict_drops_unknown_and_requires, identity::name_rules_edges (+16); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.save_findings, web_review.auto_approve |
@@ -2859,11 +2869,11 @@ Test satırı özeti: 2445 satır; doğrudan açık (aşağıda `AÇIK`) 222; pa
 | `test_steward_brain.TestHumanGate.test_human_in_other_context_only_own_projects_and_brain` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::derived_of_vectors, identity::from_dict_drops_unknown_and_requires (+31); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.tail_log, web_steward.http_post |
 | `test_steward_brain.TestHumanGate.test_brain_in_identity_context` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::derived_of_vectors, identity::from_dict_drops_unknown_and_requires (+30); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward.http_post |
 | `test_steward_brain.TestHumanGate.test_reads_are_limited_to_own_projects_outside_default` | cards::card_one_liner_vectors, cards::card_path_vectors, identity::brain_name_for_vectors, identity::build_ownership_index_vectors (+30); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward.http_get |
-| `test_steward_brain_name.TestBrainName.test_absent_or_empty_keeps_default_name` | EKSİK: saf çekirdek çağrısı yok, gerekçe yazılmadı |
-| `test_steward_brain_name.TestBrainName.test_invalid_does_not_fall_back` | EKSİK: saf çekirdek çağrısı yok, gerekçe yazılmadı |
-| `test_steward_brain_name.TestBrainName.test_start_stop_restart_refused_without_touching_sessions` | EKSİK: saf çekirdek çağrısı yok, gerekçe yazılmadı |
-| `test_steward_brain_name.TestBrainName.test_valid_name_still_reaches_sessions` | EKSİK: saf çekirdek çağrısı yok, gerekçe yazılmadı |
-| `test_steward_brain_name.TestBrainName.test_cli_config_rejects_invalid_write` | EKSİK: saf çekirdek çağrısı yok, gerekçe yazılmadı |
+| `test_steward_brain_name.TestBrainName.test_absent_or_empty_keeps_default_name` | identity::name_rules_edges, identity::valid_steward_id_vectors; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): settings.steward_config |
+| `test_steward_brain_name.TestBrainName.test_invalid_does_not_fall_back` | identity::name_rules_edges, identity::valid_steward_id_vectors; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): settings.steward_config |
+| `test_steward_brain_name.TestBrainName.test_start_stop_restart_refused_without_touching_sessions` | identity::name_rules_edges, identity::p_pp, identity::paths_for_vectors, identity::paths_layout_and_errors (+3); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): settings.steward_config, web_steward.brain_restart_for_stuck_input, web_steward.brain_start, web_steward.brain_stop |
+| `test_steward_brain_name.TestBrainName.test_valid_name_still_reaches_sessions` | identity::name_rules_edges, identity::valid_steward_id_vectors; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): settings.steward_config, web_steward.brain_stop |
+| `test_steward_brain_name.TestBrainName.test_cli_config_rejects_invalid_write` | identity::name_rules_edges, identity::p_pp, identity::paths_for_vectors, identity::paths_layout_and_errors (+3); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): settings.steward_config |
 | `test_steward_bridges_e2e.LessonsBridge.test_reviewer_lesson_reaches_cli_session_once` | closing::context_threshold_vectors, explain::explain_idle_all_vectors, explain::explain_idle_vectors, explain::p_why (+72); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.tail_log, web_review._write_lesson, web_steward.tick_once |
 | `test_steward_bridges_e2e.LessonsBridge.test_lesson_masks_learned_password_in_error` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::from_dict_drops_unknown_and_requires, identity::name_rules_edges (+16); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_review._write_lesson |
 | `test_steward_bridges_e2e.LessonsBridge.test_lesson_already_sent_in_state_is_not_resent` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::from_dict_drops_unknown_and_requires, identity::name_rules_edges (+17); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward_lessons.mark_sent, steward_lessons.read_lessons, web_review._write_lesson, web_steward._deliver_lesson, web_steward.steward_config |
@@ -3095,7 +3105,7 @@ Test satırı özeti: 2445 satır; doğrudan açık (aşağıda `AÇIK`) 222; pa
 | `test_steward_core_b.OneLiveSessionPerProjectTest.test_workspace_claude_md_carries_the_permanent_model_rule` | prompts::build_workspace_claude_md_vectors, prompts::identity_section_vectors |
 | `test_steward_core_b.OneLiveSessionPerProjectTest.test_fable_sessions_use_the_lower_context_threshold` | closing::context_threshold_vectors, closing::handover_defer_decision_vectors, identity::derived_of_vectors, identity::p_pp (+14) |
 | `test_steward_core_b.OneLiveSessionPerProjectTest.test_context_tokens_from_transcript_tail` | gereksiz (bu crate'te sınanacak saf çağrı yok): `web_steward.context_tokens_for` transkript kuyruğundan bağlam token'ı; dosya okuma, iz T10/T1 |
-| `test_steward_core_b.OneLiveSessionPerProjectTest.test_context_tokens_after_compact_boundary` | EKSİK: saf çekirdek çağrısı yok, gerekçe yazılmadı |
+| `test_steward_core_b.OneLiveSessionPerProjectTest.test_context_tokens_after_compact_boundary` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/facts.rs::context_tokens` (birim testi `context_after_compact_boundary`) |
 | `test_steward_core_b.StuckBrainTest.test_status_sentence_is_not_a_routine_question_and_tour_is_capped` | closing::context_threshold_vectors, identity::derived_of_vectors, identity::p_pp, identity::p_project_key (+29) |
 | `test_steward_core_b.StuckBrainTest.test_two_failed_tours_restart_the_brain` | identity::name_rules_edges, identity::p_pp, identity::paths_for_vectors, identity::paths_layout_and_errors (+3); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): settings.steward_config, steward.load_state, steward.save_state, web_steward._apply |
 | `test_steward_core_b.StuckBrainTest.test_undeliverable_adhoc_answer_is_given_up` | identity::build_ownership_index_vectors, identity::from_dict_drops_unknown_and_requires, identity::name_rules_edges, identity::ownership_index_edges_keep_order (+27); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): settings.steward_config, steward.load_questions, web_steward._apply |
@@ -3132,7 +3142,7 @@ Test satırı özeti: 2445 satır; doğrudan açık (aşağıda `AÇIK`) 222; pa
 | `test_steward_core_b.ShutdownBlockersTest.test_blocked_session_waits_and_records_reason` | closing::bad_state_types_are_errors, closing::plan_shutdown_vectors |
 | `test_steward_core_b.ShutdownBlockersTest.test_blocked_session_left_open_after_wait_max` | closing::bad_state_types_are_errors, closing::plan_shutdown_vectors |
 | `test_steward_core_b.SmartTickTest.test_count_open_tbd` | markers::count_open_tbd_edges, markers::count_open_tbd_vectors |
-| `test_steward_core_b.SmartTickTest.test_count_open_tbd_dash_suffix_heading` | Rust testi: markers::count_open_tbd_dash_suffix_heading |
+| `test_steward_core_b.SmartTickTest.test_count_open_tbd_dash_suffix_heading` | markers::count_open_tbd_edges, markers::count_open_tbd_vectors |
 | `test_steward_core_b.SmartTickTest.test_routine_question_skips_tour_interval` | closing::context_threshold_vectors, closing::is_context_question_vectors, gates::long_texts_stay_within_regex_limits, identity::derived_of_vectors (+18) |
 | `test_steward_core_b.SmartTickTest.test_done_confirmed_with_open_tbd_asks_owner` | closing::context_threshold_vectors, closing::done_conflict_answer_vectors, identity::derived_of_vectors, identity::p_pp (+28) |
 | `test_steward_core_b.SmartTickTest.test_tbd_only_question_counts_once` | identity::p_pp, identity::paths_for_vectors, identity::paths_layout_and_errors, prompts::stale_answers_vectors (+8) |
@@ -3211,6 +3221,8 @@ Test satırı özeti: 2445 satır; doğrudan açık (aşağıda `AÇIK`) 222; pa
 | `test_steward_directive_trace.DeferLogged.test_old_call_without_text_still_works` | gates::directive_defer_reason_vectors, identity::normalize_host_edges, identity::normalize_host_vectors; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward._brain_directive_defer |
 | `test_steward_engine_gate.EngineGateTest.test_default_is_python_and_takes_shared_lock` | gereksiz (bu crate'te sınanacak saf çağrı yok): Python yarısı (`steward_engine.engine_of/python_gate`) Python'da kalır; Rust yarısı (bayrak, `.engine.lock` EX/SH, devir iki yön, Rust ölünce Python devralmaz) `cops-steward-engine/tests/engine.rs`: flag_roundtrip_touches_only_engine_key, handover_both_directions_never_both_engines, rust_death_python_does_not_take_over, python_busy_blocks_rust_then_timeout_reverts_flag, exclusive_lock_alone_stops_python |
 | `test_steward_engine_gate.EngineGateTest.test_flag_rust_blocks_every_entry_even_with_free_lock` | gereksiz (bu crate'te sınanacak saf çağrı yok): Python yarısı (`steward_engine.engine_of/python_gate`) Python'da kalır; Rust yarısı (bayrak, `.engine.lock` EX/SH, devir iki yön, Rust ölünce Python devralmaz) `cops-steward-engine/tests/engine.rs`: flag_roundtrip_touches_only_engine_key, handover_both_directions_never_both_engines, rust_death_python_does_not_take_over, python_busy_blocks_rust_then_timeout_reverts_flag, exclusive_lock_alone_stops_python |
+| `test_steward_engine_gate.EngineGateTest.test_panic_switch_works_when_default_is_on_rust` | gereksiz (bu crate'te sınanacak saf çağrı yok): Python yarısı (`steward_engine.engine_of/python_gate`) Python'da kalır; Rust yarısı (bayrak, `.engine.lock` EX/SH, devir iki yön, Rust ölünce Python devralmaz) `cops-steward-engine/tests/engine.rs`: flag_roundtrip_touches_only_engine_key, handover_both_directions_never_both_engines, rust_death_python_does_not_take_over, python_busy_blocks_rust_then_timeout_reverts_flag, exclusive_lock_alone_stops_python |
+| `test_steward_engine_gate.EngineGateTest.test_question_page_answer_writes_nothing_when_identity_is_on_rust` | gereksiz (bu crate'te sınanacak saf çağrı yok): Python yarısı (`steward_engine.engine_of/python_gate`) Python'da kalır; Rust yarısı (bayrak, `.engine.lock` EX/SH, devir iki yön, Rust ölünce Python devralmaz) `cops-steward-engine/tests/engine.rs`: flag_roundtrip_touches_only_engine_key, handover_both_directions_never_both_engines, rust_death_python_does_not_take_over, python_busy_blocks_rust_then_timeout_reverts_flag, exclusive_lock_alone_stops_python |
 | `test_steward_engine_gate.EngineGateTest.test_exclusive_lock_held_blocks_python_even_if_flag_python` | gereksiz (bu crate'te sınanacak saf çağrı yok): Python yarısı (`steward_engine.engine_of/python_gate`) Python'da kalır; Rust yarısı (bayrak, `.engine.lock` EX/SH, devir iki yön, Rust ölünce Python devralmaz) `cops-steward-engine/tests/engine.rs`: flag_roundtrip_touches_only_engine_key, handover_both_directions_never_both_engines, rust_death_python_does_not_take_over, python_busy_blocks_rust_then_timeout_reverts_flag, exclusive_lock_alone_stops_python |
 | `test_steward_engine_gate.EngineGateTest.test_handover_back_to_python` | gereksiz (bu crate'te sınanacak saf çağrı yok): Python yarısı (`steward_engine.engine_of/python_gate`) Python'da kalır; Rust yarısı (bayrak, `.engine.lock` EX/SH, devir iki yön, Rust ölünce Python devralmaz) `cops-steward-engine/tests/engine.rs`: flag_roundtrip_touches_only_engine_key, handover_both_directions_never_both_engines, rust_death_python_does_not_take_over, python_busy_blocks_rust_then_timeout_reverts_flag, exclusive_lock_alone_stops_python |
 | `test_steward_engine_gate.EngineGateTest.test_broken_settings_fall_back_to_python` | gereksiz (bu crate'te sınanacak saf çağrı yok): Python yarısı (`steward_engine.engine_of/python_gate`) Python'da kalır; Rust yarısı (bayrak, `.engine.lock` EX/SH, devir iki yön, Rust ölünce Python devralmaz) `cops-steward-engine/tests/engine.rs`: flag_roundtrip_touches_only_engine_key, handover_both_directions_never_both_engines, rust_death_python_does_not_take_over, python_busy_blocks_rust_then_timeout_reverts_flag, exclusive_lock_alone_stops_python |
@@ -3848,6 +3860,7 @@ Test satırı özeti: 2445 satır; doğrudan açık (aşağıda `AÇIK`) 222; pa
 | `test_steward_remote.TestProjectHost.test_host_change_needs_a_stopped_project_or_force_and_clears_state` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::derived_of_vectors, identity::from_dict_drops_unknown_and_requires (+18); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.load_projects, steward.load_state, steward.save_state |
 | `test_steward_remote.TestProjectHost.test_ownership_lock_first` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::from_dict_drops_unknown_and_requires, identity::name_rules_edges (+16) |
 | `test_steward_remote.TestEngineRemote.test_views_come_from_cache_and_term_chat` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::derived_of_vectors, identity::from_dict_drops_unknown_and_requires (+21); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): settings.steward_config, web_steward._collect_views |
+| `test_steward_remote.TestEngineRemote.test_registered_local_session_with_another_name_belongs_to_its_project` | world::world_registered_project, world::world_resolve, world::world_session_class; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): settings.steward_config, steward.load_projects, steward.load_state, steward.save_state, web_steward._collect_views (+2) |
 | `test_steward_remote.TestEngineRemote.test_observe_records_would_with_host_and_never_posts` | closing::context_threshold_vectors, closing::handover_defer_decision_vectors, explain::explain_idle_all_vectors, explain::explain_idle_vectors (+87); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward.tick_once |
 | `test_steward_remote.TestEngineRemote.test_observe_start_and_answer_of_remote_project` | closing::context_threshold_vectors, explain::explain_idle_all_vectors, explain::explain_idle_vectors, explain::p_why (+77); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.save_state, web_steward.tick_once |
 | `test_steward_remote.TestEngineRemote.test_act_mode_denies_remote_while_remote_actions_off` | closing::context_threshold_vectors, closing::handover_defer_decision_vectors, explain::explain_idle_all_vectors, explain::explain_idle_vectors (+63); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward.tick_once |
@@ -3965,6 +3978,8 @@ Test satırı özeti: 2445 satır; doğrudan açık (aşağıda `AÇIK`) 222; pa
 | `test_steward_remote_nudge.TestRemoteNudge.test_tick_wakes_a_stuck_remote_session_after_the_first_delay` | closing::context_threshold_vectors, explain::explain_idle_all_vectors, explain::explain_idle_vectors, explain::p_why (+77); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.load_state, steward.save_state, web_steward.tick_once |
 | `test_steward_remote_session_resolve.TestDirective.test_project_name_reaches_the_single_dated_session_without_any_start` | closing::directive_keeps_phase_vectors, closing::is_wrap_up_directive_vectors, identity::brain_name_for_vectors, identity::build_ownership_index_vectors (+34); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.load_state |
 | `test_steward_remote_session_resolve.TestDirective.test_engine_counts_a_dated_session_without_blueprint_as_running` | closing::context_threshold_vectors, explain::explain_idle_all_vectors, explain::explain_idle_vectors, explain::p_why (+61); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward._collect_views, web_steward.steward_config, web_steward.tick_once |
+| `test_steward_remote_session_resolve.TestDirective.test_registered_session_with_another_name_counts_as_running` | world::select_rows_vectors, world::world_registered_project, world::world_resolve; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.load_state, steward.save_state, web_steward._collect_views, web_steward.steward_config, web_steward.tick_once |
+| `test_steward_remote_session_resolve.TestDirective.test_unregistered_foreign_name_is_still_ignored` | world::select_rows_vectors, world::world_registered_project, world::world_resolve; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward._collect_views, web_steward.steward_config |
 | `test_steward_remote_session_resolve.TestDirective.test_no_running_session_starts_with_the_project_name` | closing::directive_keeps_phase_vectors, closing::is_wrap_up_directive_vectors, identity::brain_name_for_vectors, identity::build_ownership_index_vectors (+36); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.load_projects, web_steward.steward_config |
 | `test_steward_remote_session_resolve.TestDirective.test_prefix_neighbour_session_is_not_a_second_session_of_the_project` | closing::directive_keeps_phase_vectors, closing::is_wrap_up_directive_vectors, identity::brain_name_for_vectors, identity::build_ownership_index_vectors (+34) |
 | `test_steward_remote_session_resolve.TestDirective.test_repeated_identical_failure_is_logged_once` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::from_dict_drops_unknown_and_requires, identity::name_rules_edges (+15); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward._ctx, web_steward._remember |
@@ -4050,6 +4065,18 @@ Test satırı özeti: 2445 satır; doğrudan açık (aşağıda `AÇIK`) 222; pa
 | `test_steward_review_api.TestReads.test_reads_need_reviewer` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::from_dict_drops_unknown_and_requires, identity::name_rules_edges (+15); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward.http_get |
 | `test_steward_review_api.TestCli.test_parsing_maps_to_api` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::from_dict_drops_unknown_and_requires, identity::name_rules_edges (+15) |
 | `test_steward_review_api.TestCli.test_reads_status_history_findings` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::from_dict_drops_unknown_and_requires, identity::name_rules_edges (+15) |
+| `test_steward_review_f11.LiveSessionStopTest.test_titled_old_conversation_does_not_stop_the_live_one` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::coerce_bool_vectors, identity::derived_of_vectors (+24); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): claude_provider.ClaudeProvider, claude_provider._encode_cwd, steward.load_projects, web_steward._give_directive, web_steward._live_ho_done |
+| `test_steward_review_f11.LiveSessionStopTest.test_own_finished_idle_conversation_is_still_reopened` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::coerce_bool_vectors, identity::derived_of_vectors (+29); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): claude_provider._encode_cwd, steward.load_projects, web_steward._give_directive |
+| `test_steward_review_f11.LiveSessionStopTest.test_unknown_or_working_process_is_not_stopped` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::coerce_bool_vectors, identity::from_dict_drops_unknown_and_requires (+14); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): claude_provider._encode_cwd, web_steward._live_ho_done |
+| `test_steward_review_f11.LiveSessionStopTest.test_background_work_blocks_the_stop` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::coerce_bool_vectors, identity::derived_of_vectors (+25); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): claude_provider._encode_cwd, steward.load_projects, web_steward._give_directive |
+| `test_steward_review_f11.LiveSessionStopTest.test_no_stop_when_the_session_could_not_be_reopened` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::coerce_bool_vectors, identity::derived_of_vectors (+33); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): claude_provider._encode_cwd, steward.load_projects, web_steward._ensure_running, web_steward._give_directive, web_steward._start_backoff_note (+1) |
+| `test_steward_review_f11.UncheckedTodoTest.test_timeout_and_unknown_folder_are_unknown` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/todofs.rs::{doc_lookup, open_work_close}` (`tests/todofs.rs`); ikinci okumanın düşmesi `todoscan::gated_open_work` (`parity/c8a_todoscan.py`) |
+| `test_steward_review_f11.UncheckedTodoTest.test_one_slow_call_is_not_zero` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/todofs.rs::{doc_lookup, open_work_close}` (`tests/todofs.rs`); ikinci okumanın düşmesi `todoscan::gated_open_work` (`parity/c8a_todoscan.py`) |
+| `test_steward_review_f11.UncheckedTodoTest.test_really_missing_file_is_zero` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/todofs.rs::{doc_lookup, open_work_close}` (`tests/todofs.rs`); ikinci okumanın düşmesi `todoscan::gated_open_work` (`parity/c8a_todoscan.py`) |
+| `test_steward_review_f11.RemoteReadStreakTest.test_clean_reads_reset_the_streak` | gereksiz (bu crate'te sınanacak saf çağrı yok): `hosthealth::HostHealth::tick_done` `read_ok` (`parity/c8a_hosthealth.py`), `cops-steward-engine/src/remote_facts.rs` `read_ok` (`parity/remote_facts_golden.py`), `cops-hosts/src/health.rs::Breaker::settle`; okuma kümesinin canlı devre kesiciye bağı henüz yok |
+| `test_steward_review_f11.RemoteReadStreakTest.test_consecutive_failures_still_back_off` | gereksiz (bu crate'te sınanacak saf çağrı yok): `hosthealth::HostHealth::tick_done` `read_ok` (`parity/c8a_hosthealth.py`), `cops-steward-engine/src/remote_facts.rs` `read_ok` (`parity/remote_facts_golden.py`), `cops-hosts/src/health.rs::Breaker::settle`; okuma kümesinin canlı devre kesiciye bağı henüz yok |
+| `test_steward_review_f11.CloseContextErrorTest.test_errors_reach_the_close_context` | identity::p_pp, identity::paths_for_vectors, identity::paths_layout_and_errors, identity::reviewers_from_settings (+1); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward._advance_candidates, web_steward._close_ctx, web_steward._lessons |
+| `test_steward_review_f11.BrainExactStopTest.test_similar_name_survives` | identity::name_rules_edges, identity::p_pp, identity::paths_for_vectors, identity::paths_layout_and_errors (+3); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): settings.save_settings, web_steward.brain_restart_for_stuck_input, web_steward.brain_stop, web_steward.configure, web_steward.steward_config |
 | `test_steward_review_notes.DoneThenWorkTest.test_continuation_is_work` | idletext::next_line_vectors, idletext::next_none_stated_vectors, markers::done_then_work_is_work, markers::p_is_no_work_value (+1) |
 | `test_steward_review_notes.DoneThenWorkTest.test_finished_without_work_stays_no_work` | markers::done_then_work_is_work, markers::p_is_no_work_value, tour::marker_next_work_vectors |
 | `test_steward_review_notes.ConfirmColonMentionTest.test_denial_is_not_confirmation` | markers::denial_with_colon_is_not_confirmation, markers::is_confirm_line_vectors, markers::scan_markers_corpus, markers::scan_markers_vectors |
@@ -4110,6 +4137,7 @@ Test satırı özeti: 2445 satır; doğrudan açık (aşağıda `AÇIK`) 222; pa
 | `test_steward_review_p3.RegisterExistingTest.test_omitted_fields_survive_for_brain_and_human` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-ep-steward/src/post/project.rs` (`register_fields`, `register_brain_phase`): parite `tests/setting_post.rs` kendi adı * / beyin * |
 | `test_steward_review_p3.RegisterExistingTest.test_human_explicit_fields_are_written` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-ep-steward/src/post/project.rs` (`register_fields`, `register_brain_phase`): parite `tests/setting_post.rs` kendi adı * / beyin * |
 | `test_steward_review_p3.RegisterExistingTest.test_same_register_twice_adds_the_goal_once` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-ep-steward/src/post/project.rs` (`register_fields`, `register_brain_phase`): parite `tests/setting_post.rs` kendi adı * / beyin * |
+| `test_steward_review_p3.RegisterExistingTest.test_same_named_resources_do_not_overwrite_each_other` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-ep-steward/src/post/project.rs` (`register_fields`, `register_brain_phase`): parite `tests/setting_post.rs` kendi adı * / beyin * |
 | `test_steward_review_p3.RegisterExistingTest.test_new_project_defaults_are_unchanged` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-ep-steward/src/post/project.rs` (`register_fields`, `register_brain_phase`): parite `tests/setting_post.rs` kendi adı * / beyin * |
 | `test_steward_review_p3.RegisterExistingRemoteTest.test_remote_adoption_keeps_phase_and_goal` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-ep-steward/src/post/project.rs::register_remote`: parite `tests/setting_post.rs` uzak kayıtlı alanlar kalır / uzak beyin done yapamaz |
 | `test_steward_review_p3.RegisterExistingRemoteTest.test_brain_cannot_move_a_local_project_to_a_host` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-ep-steward/src/post/project.rs::register_remote`: parite `tests/setting_post.rs` uzak kayıtlı alanlar kalır / uzak beyin done yapamaz |
@@ -4260,6 +4288,8 @@ Test satırı özeti: 2445 satır; doğrudan açık (aşağıda `AÇIK`) 222; pa
 | `test_steward_shutdown_fail.ShutdownNoteResultTests.test_failure_rolls_back_then_gives_up` | closing::bad_state_types_are_errors, closing::shutdown_note_result_vectors |
 | `test_steward_shutdown_fail.ShutdownNoteResultTests.test_stop_failure_goes_back_to_ho` | closing::bad_state_types_are_errors, closing::shutdown_note_result_vectors |
 | `test_steward_shutdown_fail.ShutdownNoteResultTests.test_failed_stop_is_retried_end_to_end` | closing::bad_state_types_are_errors, closing::plan_shutdown_vectors, closing::shutdown_note_result_vectors, markers::needs_ho_rfh_marker_in |
+| `test_steward_shutdown_fail.ShutdownNoteResultTests.test_session_still_writing_the_note_is_not_timed_out` | closing::bad_state_types_are_errors, closing::plan_shutdown_vectors |
+| `test_steward_shutdown_fail.ShutdownNoteResultTests.test_handover_wait_stays_bounded` | closing::bad_state_types_are_errors, closing::plan_shutdown_vectors |
 | `test_steward_shutdown_fail.ShutdownNoteResultTests.test_success_resets_counter` | closing::bad_state_types_are_errors, closing::shutdown_note_result_vectors |
 | `test_steward_shutdown_fail.ShutdownNoteResultTests.test_destructive_budget_defers_without_counting_failure` | closing::bad_state_types_are_errors, closing::shutdown_note_result_vectors |
 | `test_steward_shutdown_fail.ShutdownNoteResultTests.test_terminal_plan_finishes` | closing::bad_state_types_are_errors, closing::plan_shutdown_vectors |
@@ -4290,6 +4320,7 @@ Test satırı özeti: 2445 satır; doğrudan açık (aşağıda `AÇIK`) 222; pa
 | `test_steward_symlinked_todo.SymlinkedTodo.test_symlinked_worktree_without_tagged_lines_is_unknown` | AÇIK (taşınmadı ya da kısmen): `web_steward._todo_owned_by_other`: başka projenin TODO.md'sine symlink ise sayı bilinmiyor (gerçek git worktree); sahiplik kuralı, iz T10 |
 | `test_steward_symlinked_todo.SymlinkedTodo.test_owner_main_checkout_still_counts` | AÇIK (taşınmadı ya da kısmen): `web_steward._todo_owned_by_other`: başka projenin TODO.md'sine symlink ise sayı bilinmiyor (gerçek git worktree); sahiplik kuralı, iz T10 |
 | `test_steward_symlinked_todo.SymlinkedTodo.test_symlinked_worktree_counts_its_tagged_lines` | AÇIK (taşınmadı ya da kısmen): `web_steward._todo_owned_by_other`: başka projenin TODO.md'sine symlink ise sayı bilinmiyor (gerçek git worktree); sahiplik kuralı, iz T10 |
+| `test_steward_symlinked_todo.SymlinkedTodo.test_oldest_open_item_is_the_projects_own` | AÇIK (taşınmadı ya da kısmen): `web_steward._todo_owned_by_other`: başka projenin TODO.md'sine symlink ise sayı bilinmiyor (gerçek git worktree); sahiplik kuralı, iz T10 |
 | `test_steward_symlinked_todo.SymlinkedTodo.test_same_cwd_extension_project_is_shared` | AÇIK (taşınmadı ya da kısmen): `web_steward._todo_owned_by_other`: başka projenin TODO.md'sine symlink ise sayı bilinmiyor (gerçek git worktree); sahiplik kuralı, iz T10 |
 | `test_steward_symlinked_todo.SymlinkedTodo.test_same_cwd_unrelated_names_keep_counting` | AÇIK (taşınmadı ya da kısmen): `web_steward._todo_owned_by_other`: başka projenin TODO.md'sine symlink ise sayı bilinmiyor (gerçek git worktree); sahiplik kuralı, iz T10 |
 | `test_steward_symlinked_todo.SymlinkedTodo.test_symlink_to_unregistered_dir_still_counts` | AÇIK (taşınmadı ya da kısmen): `web_steward._todo_owned_by_other`: başka projenin TODO.md'sine symlink ise sayı bilinmiyor (gerçek git worktree); sahiplik kuralı, iz T10 |
@@ -4508,6 +4539,8 @@ Test satırı özeti: 2445 satır; doğrudan açık (aşağıda `AÇIK`) 222; pa
 | `test_steward_wait_hold.ApplyLayer.test_finished_conversation_is_not_restarted_while_waiting` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::coerce_bool_vectors, identity::derived_of_vectors (+20); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.load_projects, web_steward._give_directive |
 | `test_steward_wait_hold.ApplyLayer.test_waiting_brain_is_not_restarted` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::coerce_bool_vectors, identity::from_dict_drops_unknown_and_requires (+18); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.load_state, web_steward._brain_notools_recover, web_steward.brain_restart_for_stuck_input, web_steward.steward_config |
 | `test_steward_wait_hold.ApplyLayer.test_quota_hard_stop_skips_waiting_sessions` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::coerce_bool_vectors, identity::derived_of_vectors (+29); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): settings.save_settings, web_steward._quota_stop |
+| `test_steward_wait_hold.ApplyLayer.test_quota_hard_after_graceful_stops_running_sessions` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::coerce_bool_vectors, identity::derived_of_vectors (+29); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): settings.save_settings, web_steward._mark_human_off, web_steward._quota_stop |
+| `test_steward_wait_hold.ApplyLayer.test_quota_hard_leaves_identity_it_did_not_close` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::coerce_bool_vectors, identity::from_dict_drops_unknown_and_requires (+17); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): settings.save_settings, web_steward._quota_stop |
 | `test_steward_wait_hold.ApplyLayer.test_stuck_recovery_skips_waiting_sessions` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::coerce_bool_vectors, identity::from_dict_drops_unknown_and_requires (+14); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): stuck.find_stuck |
 | `test_tmux_send_raw_semicolon.RealTmux.test_literal_roundtrip` | gereksiz (bu crate'te sınanacak saf çağrı yok): gerçek tmux gidiş-dönüşü, rs/tmux izinde `real_tmux::literal_text_raw_and_special_keys_arrive_unchanged` (dal rs/tmux 6ce6a135, docs/rs-tmux.md) |
 | `test_tmux_send_raw_semicolon.JobAttemptsResetOnStateChange.test_state_change_resets_attempts` | AÇIK (taşınmadı ya da kısmen): `pending_stage/apply_remote` durum değişince deneme sayacı sıfırlanır, saf; `steward_jobs.py` (dış iş kuyruğu istemcisi), iz T10 |
@@ -4597,12 +4630,12 @@ Test satırı özeti: 2445 satır; doğrudan açık (aşağıda `AÇIK`) 222; pa
 | `test_web_review_runner.TestBodyless.test_failed_run_with_junk_body_is_error` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::name_rules_edges, identity::ownership_index_edges_keep_order (+8); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.load_findings |
 | `test_web_review_runner.TestBodyless.test_successful_exit_with_junk_body_is_error` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::name_rules_edges, identity::ownership_index_edges_keep_order (+8); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.load_findings |
 | `test_web_review_runner.TestBodyless.test_report_bodyless_rule` | identity::paths_for_vectors, identity::paths_layout_and_errors; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.report_bodyless |
-| `test_web_review_runner.TestProviderErrorNoLesson.test_provider_errors_write_no_lesson` | AÇIK (taşınmadı ya da kısmen): `web_review.run_job` sağlayıcı/ağ hatasında ucli dersi yazmaz (süreç sahte); koşucu Rust'ta yok, iz T8 (`commands/web_review.py`) |
-| `test_web_review_runner.TestProviderErrorNoLesson.test_other_failures_still_write_lesson` | AÇIK (taşınmadı ya da kısmen): `web_review.run_job` sağlayıcı/ağ hatasında ucli dersi yazmaz (süreç sahte); koşucu Rust'ta yok, iz T8 (`commands/web_review.py`) |
-| `test_web_review_runner.TestProviderErrorNoLesson.test_model_quoting_provider_error_in_long_stderr_still_writes_lesson` | AÇIK (taşınmadı ya da kısmen): `web_review.run_job` sağlayıcı/ağ hatasında ucli dersi yazmaz (süreç sahte); koşucu Rust'ta yok, iz T8 (`commands/web_review.py`) |
-| `test_web_review_runner.TestProviderErrorNoLesson.test_quote_in_long_stderr_is_not_capacity` | AÇIK (taşınmadı ya da kısmen): `web_review.run_job` sağlayıcı/ağ hatasında ucli dersi yazmaz (süreç sahte); koşucu Rust'ta yok, iz T8 (`commands/web_review.py`) |
-| `test_web_review_runner.TestProviderErrorNoLesson.test_structured_error_with_long_stderr_is_capacity` | AÇIK (taşınmadı ya da kısmen): `web_review.run_job` sağlayıcı/ağ hatasında ucli dersi yazmaz (süreç sahte); koşucu Rust'ta yok, iz T8 (`commands/web_review.py`) |
-| `test_web_review_runner.TestProviderErrorNoLesson.test_ucli_own_retry_notice_still_backs_off_scaler` | AÇIK (taşınmadı ya da kısmen): `web_review.run_job` sağlayıcı/ağ hatasında ucli dersi yazmaz (süreç sahte); koşucu Rust'ta yok, iz T8 (`commands/web_review.py`) |
+| `test_web_review_runner.TestProviderErrorNoLesson.test_provider_errors_write_no_lesson` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::name_rules_edges, identity::ownership_index_edges_keep_order (+9) |
+| `test_web_review_runner.TestProviderErrorNoLesson.test_other_failures_still_write_lesson` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::name_rules_edges, identity::ownership_index_edges_keep_order (+9) |
+| `test_web_review_runner.TestProviderErrorNoLesson.test_model_quoting_provider_error_in_long_stderr_still_writes_lesson` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::name_rules_edges, identity::ownership_index_edges_keep_order (+9) |
+| `test_web_review_runner.TestProviderErrorNoLesson.test_quote_in_long_stderr_is_not_capacity` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::name_rules_edges, identity::ownership_index_edges_keep_order (+9) |
+| `test_web_review_runner.TestProviderErrorNoLesson.test_structured_error_with_long_stderr_is_capacity` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::name_rules_edges, identity::ownership_index_edges_keep_order (+7) |
+| `test_web_review_runner.TestProviderErrorNoLesson.test_ucli_own_retry_notice_still_backs_off_scaler` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::name_rules_edges, identity::ownership_index_edges_keep_order (+9) |
 | `test_web_review_runner.TestRecover.test_recover_on_start` | identity::p_pp, identity::paths_for_vectors, identity::paths_layout_and_errors; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.load_history, review.pair_key, review.update_pair, web_review.recover_on_start |
 | `test_web_review_runner.TestRecover.test_recover_on_start_salvages_draft_report` | identity::p_pp, identity::paths_for_vectors, identity::paths_layout_and_errors; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.draft_path, review.load_findings, review.update_pair, web_review.io_path_for, web_review.recover_on_start |
 | `test_web_review_runner.TestRecover.test_recover_on_start_salvages_report_from_io_log` | identity::p_pp, identity::paths_for_vectors, identity::paths_layout_and_errors; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.load_findings, review.update_pair, web_review.io_path_for, web_review.recover_on_start |
@@ -4612,6 +4645,8 @@ Test satırı özeti: 2445 satır; doğrudan açık (aşağıda `AÇIK`) 222; pa
 | `test_web_review_runner.TestDetached.test_restart_adopts_live_run_and_finishes_it` | identity::p_pp, identity::paths_for_vectors, identity::paths_layout_and_errors, logdedup::old_subjects_are_evicted_past_the_cap (+1); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.load_findings, review.load_history, review.pair_key, review.update_pair, web_review.active_slots (+5) |
 | `test_web_review_runner.TestDetached.test_run_finished_while_service_down_is_processed` | identity::p_pp, identity::paths_for_vectors, identity::paths_layout_and_errors, logdedup::old_subjects_are_evicted_past_the_cap (+1); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.load_history, review.pair_key, review.update_pair, web_review._read_rc, web_review.busy_keys (+4) |
 | `test_web_review_runner.TestDetached.test_pid_reuse_is_not_adopted_as_alive` | identity::paths_for_vectors, identity::paths_layout_and_errors; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_review.AdoptedProc |
+| `test_web_review_runner.TestDetached.test_cancel_does_not_signal_reused_pid` | identity::paths_for_vectors, identity::paths_layout_and_errors; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_review.AdoptedProc, web_review._Job, web_review.cancel_key, web_review.proc_start |
+| `test_web_review_runner.TestDetached.test_copilot_argv_denies_forbidden_reads` | identity::paths_for_vectors, identity::paths_layout_and_errors; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_review.copilot_argv |
 | `test_web_review_runner.TestDetached.test_adopt_keeps_pre_restart_io_log` | identity::p_pp, identity::paths_for_vectors, identity::paths_layout_and_errors, logdedup::old_subjects_are_evicted_past_the_cap (+1); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.load_history, review.pair_key, review.update_pair, web_review.busy_keys, web_review.io_path_for (+3) |
 | `test_web_review_runner.TestDetached.test_adopt_failure_marks_partial_not_stuck_running` | identity::p_pp, identity::paths_for_vectors, identity::paths_layout_and_errors, logdedup::old_subjects_are_evicted_past_the_cap (+1); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.load_history, review.pair_key, review.update_pair, web_review.busy_keys, web_review.io_path_for (+3) |
 | `test_web_review_runner.TestDetached.test_without_cfg_old_behavior_partial` | identity::p_pp, identity::paths_for_vectors, identity::paths_layout_and_errors; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.update_pair, web_review.io_path_for, web_review.proc_start, web_review.recover_on_start, web_review.stream_paths |
