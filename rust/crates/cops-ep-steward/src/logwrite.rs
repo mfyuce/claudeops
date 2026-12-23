@@ -134,6 +134,7 @@ pub fn log_event(
         g.check(&log.to_string_lossy(), event, &data, now)
     };
     let Some(extra) = extra else { return };
+    crate::post::mark_applied();
     let mut entry = Map::new();
     entry.insert("ts".into(), Json::from(stamp));
     entry.insert("event".into(), Json::from(event));

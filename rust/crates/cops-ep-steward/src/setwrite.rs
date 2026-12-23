@@ -165,6 +165,7 @@ pub fn save(docs: &StateDocs, patch: &Patch) -> Option<()> {
     if !patch.stewards.is_empty() {
         merge_stewards(&mut current, &patch.stewards)?;
     }
+    crate::post::mark_applied();
     docs.write("settings", &path, &Json::Object(current), Some(0o600))
         .ok()?;
     Some(())

@@ -64,10 +64,31 @@ pub struct Clock {
     pub id_suffix: String,
 }
 
+/// İsteği işleyen süreç (K1, `web_steward.http_post`): bayrağı `rust` olan kimlik yalnız motorun, öteki yalnız ön kapının/Python'un.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Side {
+    /// `copsd` kancaları (Python'un yerine).
+    Front,
+    /// `cops-stewardd` ([`handle_engine`]): "motor benim".
+    Engine,
+}
+
+thread_local! {
+    /// Bu iş parçacığındaki istek bir şey yazdı mı ([`handle_engine`] sıfırlar): yazdıktan sonra `None` "Python'a" SAYILMAZ.
+    static APPLIED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Yan etki işareti: belge/ayar/günlük yazımı ve gerçek kapıların (beyin gibi) kendi yan etkileri.
+pub fn mark_applied() {
+    APPLIED.with(|a| a.set(true));
+}
+
 mod control;
+mod engine;
 mod export;
 mod project;
 mod setting;
+pub use engine::{engine_serves, engine_sid, handle_engine, EngineOut, EnginePorts};
 pub use export::{export_findings_local, AutoRules};
 mod transfer;
 
@@ -95,18 +116,34 @@ pub fn handle(
     body: &Json,
     clock: &Clock,
 ) -> Option<Json> {
+    handle_as(docs, path, raw_query, body, clock, Side::Front)
+}
+
+fn handle_as(
+    docs: &StateDocs,
+    path: &str,
+    raw_query: &str,
+    body: &Json,
+    clock: &Clock,
+    side: Side,
+) -> Option<Json> {
     if !D_PATHS.contains(&path) {
         return None;
     }
     let empty = Map::new();
     let data = body.as_object().unwrap_or(&empty);
-    let sid = resolve_sid(docs, data, raw_query)?;
-    let cx = Cx {
-        docs,
-        clock,
-        root: store::root(docs, &sid),
-        sid,
-        scan: None,
+    let cx = if path == "/api/steward/panic" {
+        // ACİL DURDURMA makine geneli: K1 kapısı yok (Python `http_post` istisnası)
+        let sid = resolve_sid(docs, data, raw_query)?;
+        Cx {
+            docs,
+            clock,
+            root: store::root(docs, &sid),
+            sid,
+            scan: None,
+        }
+    } else {
+        cx_for(docs, raw_query, body, clock, side)?
     };
     match path {
         "/api/steward/loop-reset" => cx.loop_reset(data),
@@ -146,18 +183,37 @@ pub fn handle_plus_scan(
     resolve: &dyn Fn(&str, &str) -> Option<String>,
     scan: Option<&cops_procscan::Config>,
 ) -> Option<Json> {
+    handle_plus_as(
+        docs,
+        path,
+        raw_query,
+        body,
+        clock,
+        resolve,
+        scan,
+        Side::Front,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn handle_plus_as(
+    docs: &StateDocs,
+    path: &str,
+    raw_query: &str,
+    body: &Json,
+    clock: &Clock,
+    resolve: &dyn Fn(&str, &str) -> Option<String>,
+    scan: Option<&cops_procscan::Config>,
+    side: Side,
+) -> Option<Json> {
     if !D_PLUS_PATHS.contains(&path) {
         return None;
     }
     let empty = Map::new();
     let data = body.as_object().unwrap_or(&empty);
-    let sid = resolve_sid(docs, data, raw_query)?;
     let cx = Cx {
-        docs,
-        clock,
-        root: store::root(docs, &sid),
-        sid,
         scan,
+        ..cx_for(docs, raw_query, body, clock, side)?
     };
     match path {
         "/api/steward/skip" => cx.skip(data, resolve),
@@ -172,24 +228,31 @@ pub fn handle_plus_scan(
     }
 }
 
-/// `http_post` önsözü: kimlik çözümü + K1 (`engine: rust` kimlik Python'a) + bağlam. `None` = Python'a.
+/// Kimliğin motor bayrağı `rust` mı (`steward_engine.engine_of`). `None` = ayar okunamadı.
+fn engine_is_rust(docs: &StateDocs, sid: &str) -> Option<bool> {
+    let settings = store::settings(docs)?;
+    let blk = if sid == "default" {
+        settings.get("steward")
+    } else {
+        settings.get("stewards").and_then(|m| m.get(sid))
+    };
+    Some(blk.and_then(|b| b.get("engine")).and_then(Json::as_str) == Some("rust"))
+}
+
+/// `http_post` önsözü: kimlik çözümü + K1 (`engine: rust` kimlik yalnız [`Side::Engine`]in, öteki yalnız [`Side::Front`]un) +
+/// bağlam. `None` = Python'a.
 fn cx_for<'a>(
     docs: &'a StateDocs,
     raw_query: &str,
     body: &Json,
     clock: &'a Clock,
+    side: Side,
 ) -> Option<Cx<'a>> {
     let empty = Map::new();
     let data = body.as_object().unwrap_or(&empty);
     let sid = resolve_sid(docs, data, raw_query)?;
-    // K1: bu kimliği Rust motoru işliyorsa Python `engine_rust` yanıtı verir
-    let settings = store::settings(docs)?;
-    let blk = if sid == "default" {
-        settings.get("steward")
-    } else {
-        settings.get("stewards").and_then(|m| m.get(&sid))
-    };
-    if blk.and_then(|b| b.get("engine")).and_then(Json::as_str) == Some("rust") {
+    // K1: ön kapıda bu kimliği Rust motoru işliyorsa Python `engine_rust` yanıtı verir
+    if engine_is_rust(docs, &sid)? != (side == Side::Engine) {
         return None;
     }
     Some(Cx {
@@ -211,10 +274,22 @@ pub fn handle_set(
     clock: &Clock,
     ports: &dyn crate::setports::SetPorts,
 ) -> Option<Json> {
+    handle_set_as(docs, path, raw_query, body, clock, ports, Side::Front)
+}
+
+fn handle_set_as(
+    docs: &StateDocs,
+    path: &str,
+    raw_query: &str,
+    body: &Json,
+    clock: &Clock,
+    ports: &dyn crate::setports::SetPorts,
+    side: Side,
+) -> Option<Json> {
     if !SET_PATHS.contains(&path) {
         return None;
     }
-    let cx = cx_for(docs, raw_query, body, clock)?;
+    let cx = cx_for(docs, raw_query, body, clock, side)?;
     let empty = Map::new();
     let data = body.as_object().unwrap_or(&empty);
     match path {
@@ -240,10 +315,22 @@ pub fn handle_ctl(
     clock: &Clock,
     ports: &dyn crate::ctlports::CtlPorts,
 ) -> Option<Json> {
+    handle_ctl_as(docs, path, raw_query, body, clock, ports, Side::Front)
+}
+
+fn handle_ctl_as(
+    docs: &StateDocs,
+    path: &str,
+    raw_query: &str,
+    body: &Json,
+    clock: &Clock,
+    ports: &dyn crate::ctlports::CtlPorts,
+    side: Side,
+) -> Option<Json> {
     if !CTL_PATHS.contains(&path) {
         return None;
     }
-    let cx = cx_for(docs, raw_query, body, clock)?;
+    let cx = cx_for(docs, raw_query, body, clock, side)?;
     let empty = Map::new();
     let data = body.as_object().unwrap_or(&empty);
     match path {
@@ -339,6 +426,7 @@ pub fn retire_identity_dir(docs: &StateDocs, root: &Path, stamp: &str) -> Option
         return None; // `shutil.move` var olan dizinin İÇİNE taşır
     }
     let _l = FileLock::exclusive_within(&root.join(".lock"), LOCK_WAIT).ok()?;
+    mark_applied();
     if let Some(st) = &store {
         for n in &names {
             let path = root.join(format!("{}.json", n.strip_prefix(&prefix)?));
@@ -435,6 +523,7 @@ impl Cx<'_> {
     /// `_save_json`: dosya 0600, DB kipinde satır. Hata `None`.
     fn save(&self, path: &Path, obj: &Json) -> Option<()> {
         let name = self.docs.name_for(path);
+        mark_applied();
         self.docs
             .write(&name, path, obj, Some(0o600))
             .ok()

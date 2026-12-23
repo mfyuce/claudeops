@@ -971,6 +971,7 @@ impl Cx<'_> {
         }
         // ── yan etkiler (Python sırası) ──
         std::fs::create_dir_all(&cwd).ok()?;
+        super::mark_applied();
         if !Path::new(&cwd).join(".git").is_dir() {
             ports.git_init(&cwd);
         }
