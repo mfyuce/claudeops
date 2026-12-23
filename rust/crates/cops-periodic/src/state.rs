@@ -162,14 +162,21 @@ impl State {
              ON CONFLICT(job) DO UPDATE SET n=n+1,last_at=?2,last_msg=?3",
             params![job, now, msg],
         )?;
-        Ok(c.query_row("SELECT n FROM unsupported WHERE job=?1", params![job], |r| r.get(0))?)
+        Ok(c.query_row(
+            "SELECT n FROM unsupported WHERE job=?1",
+            params![job],
+            |r| r.get(0),
+        )?)
     }
 
     /// `(iş, sayı, ilk, son, son ileti)`, ada göre.
     pub fn unsupported_counts(&self) -> R<Vec<UnsupportedRow>> {
         let c = self.conn.lock().map_err(|_| StateError("kilit".into()))?;
-        let mut q = c.prepare("SELECT job,n,first_at,last_at,last_msg FROM unsupported ORDER BY job")?;
-        let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?;
+        let mut q =
+            c.prepare("SELECT job,n,first_at,last_at,last_msg FROM unsupported ORDER BY job")?;
+        let rows = q.query_map([], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+        })?;
         Ok(rows.collect::<Result<Vec<_>, _>>()?)
     }
 
