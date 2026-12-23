@@ -11,7 +11,9 @@
 //! | `fetch_exchange`, `wait_remote` | `cops_ep_orch::{host::remote_exchange, remote_wait::wait_for_reply_remote}` ([`RemoteWorld`] vekili) |
 //! | `proxy_action` | [`RemoteWorld::proxy_action`] |
 //! | saat, `diag`, kimlik, K5 olayı, bildirim | [`HoRuntime`] |
-use cops_ep_orch::host::{remote_busy_now, remote_exchange, OrchEnv, RemoteRow};
+use cops_ep_orch::host::{
+    remote_busy_now, remote_dialog_open, remote_exchange, OrchEnv, RemoteRow,
+};
 use cops_ep_orch::remote_wait::{wait_for_reply_remote, RemoteIo};
 use cops_ep_session::handover_apply::{apply_handover, HandoverIo};
 use cops_ep_session::ho_stop::{
@@ -175,6 +177,9 @@ impl RemoteIo for WaitIo<'_> {
     fn busy_now(&self, pattern: &str) -> bool {
         remote_busy_now(self.via, self.host, self.name, pattern)
     }
+    fn dialog_open(&self) -> bool {
+        remote_dialog_open(self.via, self.host, self.name)
+    }
 }
 
 /// Gerçek `HoStopIo`: yukarıdaki beş portun bileşimi.
@@ -262,7 +267,17 @@ impl HoStopIo for ComposedHoStopIo {
         marker: &str,
         baseline_marker: Option<&str>,
     ) -> R<Option<String>> {
-        wait_local_via_turns(self, p, baseline, live, timeout, poll, stable_polls, marker, baseline_marker)
+        wait_local_via_turns(
+            self,
+            p,
+            baseline,
+            live,
+            timeout,
+            poll,
+            stable_polls,
+            marker,
+            baseline_marker,
+        )
     }
     fn stop(&self, name: &str, lang: &str, exact: bool) -> R<Json> {
         // Python `_stop(name, lang=, exact=)` = `plan_stop` (kilit öncesi çözüm) + `apply_stop` (kilit içi yeniden çözüm + `kill.py` yolu).

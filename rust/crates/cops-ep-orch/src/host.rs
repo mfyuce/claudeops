@@ -178,28 +178,6 @@ pub fn remote_dialog_open(env: &dyn OrchEnv, host: &str, name: &str) -> bool {
         .is_some_and(|f| truthy(f.get("question_open")) || truthy(f.get("waiting_for")))
 }
 
-/// `turns._dialog_open` (yerel), [`V1Env::open_dialog`] üzerinden: turda keşfedilen `sid` taramadakinin yerine geçer. Tarama
-/// olmazsa `true` (sonraki yoklamayı bekle); kapanmış oturumda yalnız transkripte bakılır.
-fn local_dialog_open(env: &dyn V1Env, cli: Cli, name: &str, cwd: &str, sid: Option<&str>) -> bool {
-    if cli != Cli::Claude {
-        return false;
-    }
-    let Ok(all) = env.scan() else {
-        return true;
-    };
-    let mut s =
-        all.into_iter()
-            .find(|s| s.name == name)
-            .unwrap_or_else(|| cops_procscan::Session {
-                name: name.to_string(),
-                cwd: cwd.to_string(),
-                cli: cli.name().to_string(),
-                ..Default::default()
-            });
-    s.sid = sid.map(String::from);
-    !env.open_dialog(&s).is_empty()
-}
-
 struct RemoteWait<'a, P: Pane> {
     env: &'a dyn OrchEnv,
     pane: &'a P,
@@ -271,9 +249,7 @@ impl<P: Pane> TurnIo for PushIo<'_, P> {
         self.inner.busy_now(pattern)
     }
     fn dialog_open(&self, sid: Option<&str>) -> bool {
-        let i = &self.inner;
-        i.env
-            .is_some_and(|e| local_dialog_open(e, i.cli, i.name, i.cwd, sid))
+        self.inner.dialog_open(sid)
     }
     fn assistant(ex: &Exchange) -> String {
         PaneTurnIo::<P>::assistant(ex)
@@ -439,6 +415,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cops_ep_v1::real_turn::local_dialog_open;
     use std::cell::RefCell;
     use std::collections::VecDeque;
 

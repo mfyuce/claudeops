@@ -129,12 +129,44 @@ impl<P: Pane> TurnIo for PaneTurnIo<'_, P> {
     fn busy_now(&self, pattern: &str) -> bool {
         self.busy.busy_now(self.pane, self.name, pattern)
     }
+    fn dialog_open(&self, sid: Option<&str>) -> bool {
+        self.env
+            .is_some_and(|e| local_dialog_open(e, self.cli, self.name, self.cwd, sid))
+    }
     fn assistant(ex: &Self::Exchange) -> String {
         match &ex.assistant {
             Py::Str(s) => s.clone(),
             _ => String::new(),
         }
     }
+}
+
+/// `turns._dialog_open` (yerel), [`V1Env::open_dialog`] üzerinden: turda keşfedilen `sid` taramadakinin yerine geçer. Tarama
+/// olmazsa `true` (sonraki yoklamayı bekle); kapanmış oturumda yalnız transkripte bakılır.
+pub fn local_dialog_open(
+    env: &dyn V1Env,
+    cli: Cli,
+    name: &str,
+    cwd: &str,
+    sid: Option<&str>,
+) -> bool {
+    if cli != Cli::Claude {
+        return false;
+    }
+    let Ok(all) = env.scan() else {
+        return true;
+    };
+    let mut s =
+        all.into_iter()
+            .find(|s| s.name == name)
+            .unwrap_or_else(|| cops_procscan::Session {
+                name: name.to_string(),
+                cwd: cwd.to_string(),
+                cli: cli.name().to_string(),
+                ..Default::default()
+            });
+    s.sid = sid.map(String::from);
+    !env.open_dialog(&s).is_empty()
 }
 
 #[cfg(test)]
