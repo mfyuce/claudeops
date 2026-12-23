@@ -16,6 +16,7 @@ import os
 import re
 import shutil
 import stat
+import threading
 import urllib.parse
 from typing import Any, Dict, Tuple, TYPE_CHECKING
 
@@ -239,6 +240,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
 
 
 _LOAD_CACHE: Dict[str, Any] = {"sig": None, "val": None}
+_LOAD_CACHE_LOCK = threading.Lock()      # sig+val iki adımda yazılır: eşzamanlı okuyucu yeni sig + eski val görmesin
 
 
 def load_settings() -> Dict[str, Any]:
@@ -256,14 +258,17 @@ def load_settings() -> Dict[str, Any]:
         sig = (str(SETTINGS_JSON), st.st_mtime_ns, st.st_size, st.st_ino)
     except OSError:
         sig = None
-    if sig is not None and _LOAD_CACHE["sig"] == sig:
-        return _json_copy(_LOAD_CACHE["val"])
+    if sig is not None:
+        with _LOAD_CACHE_LOCK:
+            if _LOAD_CACHE["sig"] == sig:
+                return _json_copy(_LOAD_CACHE["val"])
     val, cacheable = _load_settings_uncached()
     if sig is not None and cacheable:
         try:
             st2 = os.stat(SETTINGS_JSON)
             if (str(SETTINGS_JSON), st2.st_mtime_ns, st2.st_size, st2.st_ino) == sig:     # okurken değişmediyse sakla
-                _LOAD_CACHE["sig"], _LOAD_CACHE["val"] = sig, _json_copy(val)
+                with _LOAD_CACHE_LOCK:
+                    _LOAD_CACHE["sig"], _LOAD_CACHE["val"] = sig, _json_copy(val)
         except OSError:
             pass
     return val

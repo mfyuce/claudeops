@@ -3731,8 +3731,17 @@ class World:
         for s, rec in self.services.items():
             if name == s or ((rec or {}).get("match") != "exact" and name.startswith(s)):
                 return "service", s
-        key = _project_key(name, dict.fromkeys(set(self.owners) | set(self.conflicts)))
+        key = _project_key(name, dict.fromkeys(set(self.owners) | set(self.conflicts))) or self.registered_project(name)
         return ("project", key) if key else ("", "")
+
+    def registered_project(self, name: str, blueprint: Optional[str] = None) -> str:
+        """Adı hiçbir projeden TÜREMEYEN ama `owned`da kayıtlı oturumun (bu kimliğin) projesi, yoksa "" (`owned set asp_fd
+        ancient-script-pipeline-fd20261118`: çözülmeyince proje çalışmıyor sayılıp ikinci oturum açılmaya çalışılıyordu).
+        Blueprint'i kayıtlı bir projeyi gösteren oturum o projenindir."""
+        known = set(self.owners) | set(self.conflicts)
+        if not name or blueprint in known or _project_key(name, dict.fromkeys(known)):
+            return ""
+        return next((p for p in sorted(self.owned) if self.owned[p] == name and self.owns(p)), "")
 
     def _class(self, kind: str, key: str) -> str:
         if kind == "brain":
@@ -4221,7 +4230,7 @@ def handover_defer_decision(v: "SessionView", cfg: "Config", now: float, since: 
 
 SHUTDOWN_QUIET_SECONDS = 60.0          # ana transkript + alt ajanlar bu kadar sessizse "iş bitti"
 SHUTDOWN_WAIT_MAX_SECONDS = 45 * 60    # iş bitmezse bu süreden sonra oturum AÇIK bırakılır (zorlanmaz)
-SHUTDOWN_HO_MAX_SECONDS = 10 * 60      # devir cevabı gelmezse oturum AÇIK bırakılır
+SHUTDOWN_HO_MAX_SECONDS = 10 * 60      # devir cevabı gelmezse oturum AÇIK bırakılır (hâlâ yazan oturum için sınır SHUTDOWN_WAIT_MAX_SECONDS)
 SHUTDOWN_ACTION_FAIL_MAX = 5            # art arda bu kadar başarısız devir/durdurma eylemi: oturum AÇIK bırakılır (`ho_failed`)
 WAIT_NOTICE_SECONDS = 600               # onay/girdi kutusunda bu kadar bekleyen yönetilen oturum sahibe bölüm başına BİR kez bildirilir
 _SD_TERMINAL = ("closed", "kept", "gone", "busy_left", "ho_timeout", "ho_failed")
@@ -4316,8 +4325,13 @@ def plan_shutdown(views: List[SessionView], projects: Dict[str, Project], sd: Di
                     actions.append(Action("stop", name, "shutdown"))
                     it["ho_at"] = it["at"]
                     it["stage"], it["at"] = "closed", now
-            elif now - float(it["at"]) >= SHUTDOWN_HO_MAX_SECONDS:
-                it["stage"], it["at"] = "ho_timeout", now
+            else:
+                # Hâlâ çalışan (meşgul, alt ajanlı ya da az önce yazmış) oturum notu bitirebilsin: vrk/anomaly notu 10. dakikadan
+                # sonra yazdı ve açık kaldı (30 Eki). Kutuda bekleyen çalışıyor sayılmaz.
+                working = not v.question_open and not v.waiting_for and (
+                    v.busy is True or v.subagent_active or now - v.last_activity < SHUTDOWN_QUIET_SECONDS)
+                if now - float(it["at"]) >= (SHUTDOWN_WAIT_MAX_SECONDS if working else SHUTDOWN_HO_MAX_SECONDS):
+                    it["stage"], it["at"] = "ho_timeout", now
 
     for name in list(items):
         if name != cfg.brain_name:
@@ -4511,7 +4525,8 @@ def directive_defer_reason(busy: Optional[bool], last_directive_at: float, now: 
 # Sahip 28 Kas 2026 19:2x (KALICI, "artık varsayılan sonnet medium"): aynı gün 00:3x'teki Opus kararı (1c33cb3b) geri alındı;
 # Opus yeniden ana oturum için ÜST sayılır (upper_main hatırlatması + generic onay kapısı).
 
-GENERIC_MODEL = "claude-sonnet-5-5"
+# Sürüm sabitleme YOK (sahip 22 Ara 2026: "her zaman son Sonnet"): takma ad; claude CLI `--model sonnet` / `/model sonnet` en yeniyi çözer.
+GENERIC_MODEL = "sonnet"
 GENERIC_EFFORT = "medium"
 UPPER_MODEL_RE = re.compile(r"opus|fable", re.I)
 UPPER_EFFORTS = frozenset({"high", "xhigh", "max"})
