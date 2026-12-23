@@ -478,7 +478,7 @@ for _ in range(600):
         add(f"World.{meth}", {"self": w, "project": p}, call=lambda: getattr(w, meth)(p))
     for meth in ("resolve", "name_class", "project_key"):
         add(f"World.{meth}", {"self": w, "name": name}, call=lambda: getattr(w, meth)(name))
-    for meth in ("session_class", "owned_key", "is_manual"):
+    for meth in ("session_class", "owned_key", "is_manual", "registered_project"):
         add(f"World.{meth}", {"self": w, "name": name, "blueprint": bp}, call=lambda: getattr(w, meth)(name, bp))
 
 
@@ -2038,6 +2038,16 @@ for auto, drain, ms, running, held in itertools.product((True, False), (True, Fa
     add_cb("plan_tick", {"views": views, "projects": projects, "state": state, "cfg": cfg, "now": NOW, "questions": [], "ideas": [], "world": world},
            lambda live, views=views, projects=projects, state=state, cfg=cfg, world=world: sw.plan_tick(views, projects, state, cfg, NOW, [], [], world=world, **live),
            {"open_work": {n: 1 for n in projects}, "open_tbd": {n: 0 for n in projects}, "todo_sha": {n: "s2" for n in projects}})
+
+# adı projeden türemeyen ama `owned`da kayıtlı oturum projesinindir (26 Kas asp_fd@yuhem)
+for own, owner, conf, name, bp in itertools.product(({}, {"p1": "eski-ad20261118"}, {"p2": "eski-ad20261118", "p1": "eski-ad20261118"}, {"p1": "p220261118"}, {"yok": "eski-ad20261118"}, {"p1": ""}),
+                                                    ("default", "ab"), ((), ("p1",)), ("eski-ad20261118", "p220261118", "p1", "", "degnekci"), (None, "", "p1", "p2", "baska", "eski-ad")):
+    w = sw.World(sid="default", owners={"p2": "default", "p1": owner}, conflicts=frozenset(conf), brains={"degnekci": "default"}, owned=own)
+    for meth in ("registered_project", "session_class", "owned_key", "is_manual"):
+        add(f"World.{meth}", {"self": w, "name": name, "blueprint": bp}, call=lambda: getattr(w, meth)(name, bp))
+    if bp is None:
+        for meth in ("resolve", "name_class", "project_key"):
+            add(f"World.{meth}", {"self": w, "name": name}, call=lambda: getattr(w, meth)(name))
 
 dst = os.path.join(env.CRATE, "fixtures", "hand")
 os.makedirs(dst, exist_ok=True)

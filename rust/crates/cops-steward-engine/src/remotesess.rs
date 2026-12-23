@@ -164,7 +164,7 @@ pub(crate) fn project_rows<'a>(
             let n = s(r, "name");
             truthy(r, "running")
                 && world.resolve(&n) == ("project", key.to_string())
-                && derived_of(&n, key)
+                && (derived_of(&n, key) || world.registered_project(&n, None) == key)
         })
         .collect();
     let with_host: Vec<Doc> = running

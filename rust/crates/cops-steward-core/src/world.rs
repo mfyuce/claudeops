@@ -77,10 +77,31 @@ impl World {
             }
         }
         let names = self.owners.keys().chain(self.conflicts.iter()).map(String::as_str);
-        match identity::project_key(name, names) {
-            "" => ("", String::new()),
-            key => ("project", key.to_string()),
+        let key = match identity::project_key(name, names) {
+            "" => self.registered_project(name, None),
+            key => key.to_string(),
+        };
+        if key.is_empty() {
+            ("", key)
+        } else {
+            ("project", key)
         }
+    }
+
+    /// Adı hiçbir projeden TÜREMEYEN ama `owned`da kayıtlı oturumun (bu kimliğin) projesi, yoksa "". Blueprint'i kayıtlı bir
+    /// projeyi gösteren oturum o projenindir.
+    ///
+    /// py: World.registered_project
+    pub fn registered_project(&self, name: &str, blueprint: Option<&str>) -> String {
+        let names = self.owners.keys().chain(self.conflicts.iter()).map(String::as_str);
+        if name.is_empty()
+            || blueprint.is_some_and(|b| self.owners.contains_key(b) || self.conflicts.contains(b))
+            || !identity::project_key(name, names).is_empty()
+        {
+            return String::new();
+        }
+        let hits = self.owned.iter().filter(|(p, o)| o.as_str() == name && self.owns(p));
+        hits.map(|(p, _)| p.as_str()).min().unwrap_or_default().to_string()
     }
 
     /// py: World._class

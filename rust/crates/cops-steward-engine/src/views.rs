@@ -116,7 +116,53 @@ pub fn local_views(
                 v.blueprint = Some(key);
             }
         }
+        // adı projeden türemeyen ama `owned`da kayıtlı oturum projesinindir
+        let registered = world.registered_project(&name, v.blueprint.as_deref());
+        if !registered.is_empty() {
+            v.blueprint = Some(registered);
+        }
         out.push(v);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// py: test_steward_remote.TestEngineRemote.test_registered_local_session_with_another_name_belongs_to_its_project
+    #[test]
+    fn registered_session_with_another_name_belongs_to_its_project() {
+        let mut w = World {
+            sid: "default".into(),
+            is_adhoc_owner: true,
+            ..World::default()
+        };
+        for p in ["loc", "oiso"] {
+            w.owners.insert(p.into(), "default".into());
+        }
+        w.owned.insert("loc".into(), "eski-ad20261118".into());
+        let row = |v: Value| v.as_object().cloned().unwrap();
+        let rows = [
+            row(json!({"name": "eski-ad20261118", "running": true})),
+            row(json!({"name": "oiso-elle", "running": true})),
+        ];
+        let views = local_views(&rows, &IndexMap::new(), &w);
+        let got: Vec<(&str, &str)> = views
+            .iter()
+            .map(|v| (v.name.as_str(), v.project()))
+            .collect();
+        assert_eq!(
+            got,
+            [("eski-ad20261118", "loc"), ("oiso-elle", "oiso-elle")]
+        );
+        assert_eq!(w.session_class("eski-ad20261118", Some("loc")), "own");
+        // blueprint'i başka kayıtlı projeyi gösteren oturum kayda rağmen o projenin
+        let other = [row(
+            json!({"name": "eski-ad20261118", "running": true, "instance": true, "blueprint": "oiso"}),
+        )];
+        let views = local_views(&other, &IndexMap::new(), &w);
+        assert_eq!(views[0].project(), "oiso");
+    }
 }
