@@ -224,3 +224,25 @@ async fn boot_recovery_closes_only_runs_started_by_copsd() {
         assert!(text("r2").contains(r#""working""#), "Python'un koşusu");
     }
 }
+
+/// Python'da süren koşunun iptali/sonucu orada karşılık bulur; copsd'nin ya da bitmiş koşununki Rust'ta kalır.
+#[tokio::test(flavor = "multi_thread")]
+async fn cancel_and_result_of_a_python_run_go_to_python() {
+    let w = world(true, true, false).await;
+    let runs = w.ctx.state_dir.join("orchestration/runs");
+    std::fs::create_dir_all(runs.join("ours")).unwrap();
+    for (id, status) in [("py", "working"), ("ours", "working"), ("old", "done")] {
+        let doc = format!(r#"{{"id": "{id}", "status": "{status}", "results": []}}"#);
+        std::fs::write(runs.join(format!("{id}.json")), doc).unwrap();
+    }
+    let marker = runs.join("ours").join(cops_ep_orch::recover::OWNER_FILE);
+    std::fs::write(marker, "").unwrap();
+    let a = serve(&w).await;
+    for p in ["/api/orch/cancel", "/api/orch/result"] {
+        for (id, python) in [("py", true), ("ours", false), ("old", false)] {
+            let body = format!(r#"{{"run_id": "{id}", "name": "a", "verdict": "v"}}"#);
+            let (_, b) = post(a, p, &body, true, "").await;
+            assert_eq!(b == "PYTHON", python, "{p} {id}: {b}");
+        }
+    }
+}
