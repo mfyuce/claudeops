@@ -113,6 +113,9 @@ impl World {
                 let bare = bare.display().to_string();
                 g(&["init", "-q", "--bare", "-b", "main", &bare], &cwd);
                 g(&["push", "-q", &bare, "main"], &cwd);
+                // sahte `git` yalnız argümanlardaki adresi çevirir; `origin` adıyla yapılan erişim için repo ayarı şart
+                let base = format!("url.file://{}/github/.insteadOf", w.remotes().display());
+                g(&["config", &base, "git@github.com:mfyuce/"], &cwd);
             }
             let pd = w
                 .home()
