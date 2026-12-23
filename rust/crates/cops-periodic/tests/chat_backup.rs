@@ -297,8 +297,8 @@ fn redact_unterminated_key_keeps_the_rest() {
     assert_eq!(n, 1);
     assert!(t.ends_with(&rest) && !t.contains(PEM_BEGIN));
     let b = pem_body();
-    let (t, _) = redact(&format!("{PEM_BEGIN}\n{}\nsonraki", b.join("\n"))).unwrap();
-    assert_eq!(t, format!("{REDACT}\nsonraki"));
+    let (t, _) = redact(&format!("{PEM_BEGIN}\n{}\nsonraki satir", b.join("\n"))).unwrap();
+    assert_eq!(t, format!("{REDACT}\nsonraki satir"));
     // tek satırda 3 MB ve 50 bin satırlık gövde
     for body in ["Q".repeat(3_000_000), format!("{}\n", b[0]).repeat(50_000)] {
         let (t, n) = redact(&format!("{PEM_BEGIN}\n{body} son")).unwrap();

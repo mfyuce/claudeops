@@ -107,6 +107,13 @@ impl World {
             std::fs::write(cwd.join("memory/a.md"), "old").unwrap();
             g(&["add", "memory/a.md"], &cwd);
             g(&["commit", "-qm", "old"], &cwd);
+            // hafıza ana repodan çıkarılınca uzağa itilir: uzak okunamazsa koşu hata döner
+            if remote.is_some() {
+                let bare = w.remotes().join("github").join(format!("{name}.git"));
+                let bare = bare.display().to_string();
+                g(&["init", "-q", "--bare", "-b", "main", &bare], &cwd);
+                g(&["push", "-q", &bare, "main"], &cwd);
+            }
             let pd = w
                 .home()
                 .join(".claude/projects")

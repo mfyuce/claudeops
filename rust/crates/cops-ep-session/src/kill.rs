@@ -136,7 +136,7 @@ pub fn kill_session_and_parent(
 }
 
 /// `kill_session_and_parent(pid, grace, name, create_time)`: `scanned` = taramada okunan başlangıç zamanı
-/// (`Session.proc_id.start_time`, [`Os::create_time`] ile aynı birim); tutmazsa hiçbir ön yüz sürecine sinyal gitmez.
+/// (`Session.proc_id.start_time` -> [`scanned_time`]; [`Os::create_time`] ile aynı birim); tutmazsa hiçbir ön yüz sürecine sinyal gitmez.
 /// YALNIZ çağıranın tam çözdüğü `pid`; sonra katlanmış arka plan süreci.
 pub fn kill_scanned(
     os: &dyn Os,
@@ -178,6 +178,11 @@ fn boot_time() -> Option<f64> {
 
 fn ticks_to_epoch(ticks: u64) -> Option<f64> {
     Some(ticks as f64 / clk_tck()? + boot_time()?)
+}
+
+/// Taramadaki başlangıç saat tikini (`ProcId.start_time`) [`Os::create_time`] birimine (epoch saniyesi) çevirir.
+pub fn scanned_time(start_ticks: u64) -> Option<f64> {
+    ticks_to_epoch(start_ticks)
 }
 
 fn epoch_to_ticks(ct: f64) -> Option<u64> {
@@ -268,5 +273,18 @@ impl Os for LibcOs {
             return None;
         }
         Some((ppid, ticks_to_epoch(start)?))
+    }
+}
+
+#[cfg(test)]
+mod scanned_time_tests {
+    use super::*;
+
+    /// Taranan kimlik `create_time` birimindedir; ham tik verilirse her kapatma "already_dead" olurdu.
+    #[test]
+    fn scanned_time_matches_create_time() {
+        let pid = std::process::id();
+        let ticks = stat_fields(pid).unwrap().3;
+        assert_eq!(scanned_time(ticks), LibcOs.create_time(pid).ok());
     }
 }

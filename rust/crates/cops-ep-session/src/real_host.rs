@@ -8,7 +8,7 @@
 //! roster satırı geri alma) enjekte kapanışlardır: kurucuda verilmezse işlem YAPILMAZ ve `diag` günlüğüne
 //! `real_host_unwired` düşer (sessiz varsayım yok, yeni kalıcı durum biçimi yok).
 use crate::exec::{Host, KillResult as HostKill, Opened, SpawnErr};
-use crate::kill::{kill_scanned, LibcOs};
+use crate::kill::{kill_scanned, scanned_time, LibcOs};
 use crate::real_env::RealEnv;
 use crate::trust::{self, TrustIo};
 use crate::Proc;
@@ -464,7 +464,10 @@ impl Host for RealHost<'_> {
         let sessions = find_sessions(&self.scan_cfg, CpuMode::Skip).sessions;
         *self.scanned.lock().unwrap_or_else(|e| e.into_inner()) = sessions
             .iter()
-            .filter_map(|s| Some(((s.pid, s.name.clone()), s.proc_id?.start_time as f64)))
+            .filter_map(|s| {
+                let at = scanned_time(s.proc_id?.start_time)?;
+                Some(((s.pid, s.name.clone()), at))
+            })
             .collect();
         sessions
             .into_iter()

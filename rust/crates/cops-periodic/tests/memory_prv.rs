@@ -751,7 +751,8 @@ fn prv_text(env: &Env, kind: &str) -> String {
 
 #[test]
 fn prv_failure_is_reported_every_run_then_retried() {
-    let steps: [(&str, bool, fn(&[&str]) -> bool); 4] = [
+    type Match = fn(&[&str]) -> bool;
+    let steps: [(&str, bool, Match); 4] = [
         ("push", false, |a| a.get(2) == Some(&"push")),
         ("push gitlab", false, |a| {
             a.get(2..4) == Some(&["push", "gitlab"][..])
