@@ -69,10 +69,11 @@ pub fn kill_session(os: &dyn Os, pid: u32, grace: f64, create_time: Option<f64>)
     KillResult::Forced
 }
 
-fn kill_if_same(os: &dyn Os, pid: u32, ct: f64) {
+fn kill_if_same(os: &dyn Os, pid: u32, ct: f64) -> bool {
     if os.create_time(pid) == Ok(ct) {
-        let _ = os.kill9(pid, ct);
+        return os.kill9(pid, ct).is_ok();
     }
+    false
 }
 
 fn front_and_parent(
@@ -100,16 +101,21 @@ fn front_and_parent(
         if !name.is_empty() {
             env.tmux_kill_session(name);
         }
+        let count = outer.len();
+        let mut killed = 0usize;
         for (opid, ct) in outer {
-            kill_if_same(os, opid, ct);
+            if kill_if_same(os, opid, ct) {
+                killed += 1;
+            }
         }
+        env.step(name, pid, &format!("outer_windows_loop count={count} killed={killed}"));
         env.step(name, pid, "done");
         return result;
     }
     let parent = os.parent_bash(pid);
     let result = kill_session(os, pid, grace, pid_ct);
     if let Some((ppid, pct)) = parent {
-        kill_if_same(os, ppid, pct);
+        let _ = kill_if_same(os, ppid, pct);
     }
     result
 }
@@ -149,6 +155,28 @@ pub fn kill_scanned(
 /// Gerçek işletim sistemi uygulaması (libc + /proc). Yalnız KENDİ çağırdığı pid'e sinyal yollar; hedef çözümü çağıranın işidir.
 pub struct LibcOs;
 
+/// psutil/`cops-tmux` ile aynı birim: epoch SANİYESİ (starttime tick / CLK_TCK + btime). `Os::create_time` ve `Env::outer_windows`
+/// aynı birimde konuşmalıdır; aksi halde `kill_if_same` hiçbir zaman eşleşmez (dış pencere kapanmaz).
+fn clk_tck() -> Option<f64> {
+    // SAFETY: yan etkisiz sistem sorgusu.
+    let t = unsafe { libc::sysconf(libc::_SC_CLK_TCK) };
+    (t > 0).then_some(t as f64)
+}
+
+fn boot_time() -> Option<f64> {
+    let raw = std::fs::read_to_string("/proc/stat").ok()?;
+    raw.lines().find_map(|l| l.strip_prefix("btime "))?.trim().parse().ok()
+}
+
+fn ticks_to_epoch(ticks: u64) -> Option<f64> {
+    Some(ticks as f64 / clk_tck()? + boot_time()?)
+}
+
+fn epoch_to_ticks(ct: f64) -> Option<u64> {
+    let t = ((ct - boot_time()?) * clk_tck()?).round();
+    (t >= 0.0).then_some(t as u64)
+}
+
 fn stat_fields(pid: u32) -> Option<(String, char, u32, u64)> {
     let s = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     let (l, r) = (s.find('(')?, s.rfind(')')?);
@@ -170,10 +198,10 @@ fn sig(pid: u32, ct: f64, signal: i32) -> Result<(), ProcErr> {
     // SAFETY: getuid argümansız ve her zaman başarılıdır.
     let uid = unsafe { libc::getuid() };
     let fs = ProcFs::new(std::path::Path::new("/proc"), uid);
-    match fs.verify(&ProcId {
-        pid,
-        start_time: ct as u64,
-    }) {
+    let Some(start_time) = epoch_to_ticks(ct) else {
+        return Err(ProcErr::NoSuch);
+    };
+    match fs.verify(&ProcId { pid, start_time }) {
         Liveness::Same => {}
         Liveness::Gone | Liveness::Replaced => return Err(ProcErr::NoSuch),
         _ => return Err(ProcErr::Denied),
@@ -192,7 +220,7 @@ fn sig(pid: u32, ct: f64, signal: i32) -> Result<(), ProcErr> {
 
 impl Os for LibcOs {
     fn create_time(&self, pid: u32) -> Result<f64, ProcErr> {
-        stat_fields(pid).map(|f| f.3 as f64).ok_or(ProcErr::NoSuch)
+        stat_fields(pid).and_then(|f| ticks_to_epoch(f.3)).ok_or(ProcErr::NoSuch)
     }
     fn term(&self, pid: u32, ct: f64) -> Result<(), ProcErr> {
         sig(pid, ct, libc::SIGTERM)
@@ -226,6 +254,9 @@ impl Os for LibcOs {
             .own(ppid)?
             .try_cmdline()
             .ok()?;
-        is_window_wrapper(&argv).then_some((ppid, start as f64))
+        if !is_window_wrapper(&argv) {
+            return None;
+        }
+        Some((ppid, ticks_to_epoch(start)?))
     }
 }

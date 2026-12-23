@@ -8,7 +8,7 @@ Kural ([[claude-2183-conversation-truncation]]):
 from __future__ import annotations
 import os
 import signal
-from typing import Callable, Literal, Optional
+from typing import Callable, Literal, Optional, Tuple
 
 import psutil
 
@@ -77,6 +77,25 @@ def kill_session(pid: int, grace: float = KILL_GRACE_SECONDS, name: Optional[str
     return "forced"
 
 
+def _folded_background(pid: int, name: Optional[str]) -> Tuple[Optional[int], Optional[float]]:
+    """`pid` ön yüzüne katlanmış bg sürecinin (pid, create_time)'ı; kimliği doğrulanamıyorsa (None, None).
+    Kimlik okunduktan SONRA tarama yinelenir: tarama bg'nin `procStart`ını denetler, ikinci taramada da aynı bg görünüyorsa okunan
+    kimlik onundur. `pid` bu arada başka adlı bir oturuma geçmişse onun bg'sine dokunulmaz."""
+    from .discovery import find_sessions
+
+    def scan() -> Optional[int]:
+        return next((s.bg_pid for s in find_sessions(measure_cpu=False)
+                     if s.pid == pid and s.bg_pid and (not name or s.name == name)), None)
+    try:
+        bg = scan()
+        if not bg:
+            return None, None
+        ct = psutil.Process(bg).create_time()
+        return (bg, ct) if scan() == bg else (None, None)
+    except Exception:
+        return None, None
+
+
 def scanned_at(session) -> Optional[float]:
     """Taramadaki kimlik (`Session.create_time`), `create_time=` olarak öldürmeye taşınır; bilinmiyorsa None (denetimsiz)."""
     return getattr(session, "create_time", None)
@@ -87,27 +106,30 @@ def kill_session_and_parent(pid: int, grace: float = KILL_GRACE_SECONDS,
     """Ön yüz oturumunu kapatır (`_kill_front_and_parent`); ona KATLANMIŞ Claude Code arka plan süreci (`Session.bg_pid`,
     bkz. `discovery.fold_background`) varsa onu da kapatır: Durdur asıl konuşmayı yetim bırakmasın.
     `create_time` (`scanned_at`): PID taramadan sonra başka bir sürece geçtiyse ona, üstüne, tmux'una DOKUNULMAZ."""
-    return _with_background(pid, grace, name, lambda: _kill_front_and_parent(pid, grace=grace, name=name, create_time=create_time))
+    return _with_background(pid, grace, name, create_time,
+                            lambda: _kill_front_and_parent(pid, grace=grace, name=name, create_time=create_time))
 
 
 def kill_session_and_background(pid: int, grace: float = KILL_GRACE_SECONDS, name: Optional[str] = None,
                                 create_time: Optional[float] = None) -> KillResult:
     """`kill_session` + katlanmış arka plan süreci; terminal/üst süreç kalır (`cops close --keep-terminal`)."""
-    return _with_background(pid, grace, name, lambda: kill_session(pid, grace=grace, create_time=create_time))
+    return _with_background(pid, grace, name, create_time,
+                            lambda: kill_session(pid, grace=grace, create_time=create_time))
 
 
-def _with_background(pid: int, grace: float, name: Optional[str], kill_front: Callable[[], KillResult]) -> KillResult:
-    """`pid`e katlanmış bg sürecini öldürmeden ÖNCE bulur, ön yüzden sonra onu da kapatır."""
-    bg: Optional[int] = None
-    try:
-        from .discovery import find_sessions
-        bg = next((s.bg_pid for s in find_sessions(measure_cpu=False) if s.pid == pid and s.bg_pid), None)
-    except Exception:
-        bg = None
-    try:
-        bg_ct: Optional[float] = psutil.Process(bg).create_time() if bg else None
-    except psutil.Error:
-        bg, bg_ct = None, None
+def _with_background(pid: int, grace: float, name: Optional[str], create_time: Optional[float],
+                     kill_front: Callable[[], KillResult]) -> KillResult:
+    """`pid`e katlanmış bg sürecini öldürmeden ÖNCE bulur (kimliği doğrulanamayan bg atlanır), ön yüzden sonra onu da kapatır.
+    `create_time` verilmişse ve `pid` artık o süreç değilse (PID yeniden kullanılmış) ne ona ne bg'ye dokunulur."""
+    if create_time is not None:
+        try:
+            if psutil.Process(pid).create_time() != create_time:
+                return "already_dead"
+        except psutil.NoSuchProcess:
+            pass                              # ön yüz kendi kapanmış: aşağısı zararsız
+        except psutil.Error:
+            return "already_dead"
+    bg, bg_ct = _folded_background(pid, name)
     result = kill_front()
     if bg:
         try:

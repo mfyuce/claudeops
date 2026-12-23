@@ -316,6 +316,8 @@ DEFS["providers/base.py"] = [
     oos("_Switch " + " ".join("_Switch." + n for n in
                               "DONE BUSY DRAFT DIALOG UNREADABLE SEND_FAILED UNCONFIRMED".split()),
         "canlı model/effort geçişinin sonucu", f"{SAG}; {T4}"),
+    oos("_live_pids_in _only_session", "canlı kimlik keşfinde cwd'deki tek oturum denetimi (codex/copilot). "
+        "Rust karşılığı yok", CHAT),
 ]
 
 C = "ClaudeProvider."
@@ -407,6 +409,9 @@ DEFS["providers/codex_provider.py"] = [
     oos("BUSY_STATUS_PATTERN " + X + "busy_status_pattern " + X + "input_settle_delay " + X + "background_work",
         "tmux ekranı okuma ve tuş gönderme", f"{T2}; {W0B}"),
     oos(X + "live_context", "`/api/status` bağlam alanı", T1),
+    oos("_rollout_sizes _answered_since CodexProvider.snapshot_for_live_sid CodexProvider.discover_live_sid",
+        "tur sırasında canlı konuşma kimliği keşfi. Rust karşılığı yok: `resume.rs` `Live::discover_live_sid` "
+        "codex için her zaman None döner", CHAT),
 ]
 
 P_ = "CopilotProvider."
@@ -432,6 +437,9 @@ DEFS["providers/copilot_provider.py"] = [
         + " ".join(P_ + n for n in "usage_command parse_usage_text usage_fresh_tui_argv".split()),
         "kota okuma ve ayrıştırma", T7),
     oos(P_ + "live_context", "`/api/status` bağlam alanı", T1),
+    oos(" ".join(P_ + n for n in "_answered_turns snapshot_for_live_sid discover_live_sid".split()),
+        "tur sırasında canlı konuşma kimliği keşfi. Rust karşılığı yok: `resume.rs` `Live::discover_live_sid` "
+        "copilot için her zaman None döner", CHAT),
 ]
 
 A = "AgyProvider."
@@ -1194,6 +1202,15 @@ FILES = {
     "usage_state": ("kota durum kaydı", T7),
     "web_hosts_rust_owner": ("uzak host önbelleğini copsd iç ucundan okuma (B3b-2); süreç/tmux taraması yok", T5),
     "web_review_runner": ("reviewer koşucusu", T8),
+    "anthropic_prices": ("Claude model fiyat tablosu; bu crate'te yok. Rust tablosu (cops-review-core `targets.rs` "
+                         "`ANTHROPIC_PRICES`) GERİDE: fable-5-2/opus-5-6/sonnet-5-6 yok ve bilinmeyen model opus-5-5 "
+                         "fiyatına düşer (Python: her sütunda en pahalısı)", f"{T8}; {SAG}"),
+    "codex_copilot_live_sid": ("codex/copilot turunun yalnız kendi konuşmasından okunması. Rust karşılığı yok: "
+                               "`Live::discover_live_sid` bu iki CLI için None döner; yanıtın okunmadığı durumlar "
+                               "böyle tutar, okunması beklenen durumlar TUTMAZ", CHAT),
+    "steward_review_p1": (_STEW, T10),
+    "steward_review_p2": (_STEW, T10),
+    "steward_review_p3": (_STEW, T10),
 }
 
 # dosya -> (adet, ad özeti). Dosya değişince betik yeni değeri basar; gözden geçirmeden GÜNCELLEME.
@@ -1721,16 +1738,21 @@ usage_fresh_tui:15:e2d8e36d86
 usage_state:7:3bd573887b
 transcript_tail_read:9:dd5422f2cd
 web_hosts_rust_owner:9:4319bb60c9
-web_review_runner:55:f8e1922a1d
+web_review_runner:57:c49984653e
 refresh_stored_opus:3:0f1e19bb9c
 rsproc_base_fallback_registered:8:411e0ec3d3
 rsproc_rc_verifies_open:6:2a95aea23e
 rsproc_reopen_preflight:10:87acd079d3
-rsproc_stuck_fresh_decision:5:96a923dbfd
+rsproc_stuck_fresh_decision:7:e5f0281705
 disk_clean:23:0d47f6317c
 turns_same_answer:11:1fb1880755
 kill_scanned_identity:9:7bf8478aaa
-self_protect_background:4:11a803563c
+self_protect_background:6:8ccd7542fe
+anthropic_prices:2:8984cba024
+codex_copilot_live_sid:12:9170fe4067
+steward_review_p1:11:901065ddf5
+steward_review_p2:34:b1a7f15247
+steward_review_p3:51:19d2349a78
 """
 
 

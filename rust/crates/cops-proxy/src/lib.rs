@@ -2226,6 +2226,7 @@ impl Proxy {
             "x-forwarded-host",
             "forwarded",
             "x-real-ip",
+            "cf-connecting-ip",
         ] {
             h.remove(n);
         }

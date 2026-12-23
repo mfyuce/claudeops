@@ -15,7 +15,7 @@ from claudeops.stuck import StuckInfo  # noqa: E402
 
 
 class FreshDecision(unittest.TestCase):
-    def run_cmd(self, later, still_stuck=True, dry_run=False, lock_error=None):
+    def run_cmd(self, later, still_stuck=True, dry_run=False, lock_error=None, opened=True):
         """İlk taramada `aa` (pid 1) takılı; `later` kilit altındaki taramanın sonucu. Dönen: (kod, kurtarılan pid'ler)."""
         first = [Session(name="aa", pid=1)]
         scans = [first, later]
@@ -41,11 +41,18 @@ class FreshDecision(unittest.TestCase):
             recovered.append(info.session)
             locked_at_kill.append(self.locked)
             return "dry-run" if dry_run else "recovered (new)"
+        self.waited = []
+
+        def wait_opened(names, timeout):
+            self.assertFalse(self.locked)       # beklerken guard/panel engellenmez
+            self.waited.append(list(names))
+            return set(names) if opened else set()
         args = types.SimpleNamespace(recover=True, dry_run=dry_run, display=":0", grace=1.0, no_cpu=False, base=None)
         with mock.patch.object(cmd, "find_sessions", side_effect=lambda measure_cpu: scans.pop(0)), \
                 mock.patch.object(cmd, "find_stuck", side_effect=find_stuck), \
                 mock.patch.object(cmd, "guard_lock", lock, create=True), \
-                mock.patch.object(cmd, "recover_stuck", side_effect=recover), mock.patch("builtins.print"):
+                mock.patch.object(cmd, "recover_stuck", side_effect=recover), \
+                mock.patch.object(cmd, "_wait_opened", wait_opened), mock.patch("builtins.print"):
             code = cmd.run(args)
         self.assertEqual(locked_at_kill, [not dry_run] * len(recovered))
         return code, recovered
@@ -56,6 +63,16 @@ class FreshDecision(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(len(recovered), 1)
         self.assertIs(recovered[0], fresh)
+
+    def test_recovery_that_does_not_open_is_an_error(self):
+        code, recovered = self.run_cmd([Session(name="aa", pid=1)], opened=False)
+        self.assertEqual((code, len(recovered), self.waited), (1, 1, [["aa"]]))
+
+    def test_nothing_reopened_waits_for_nothing(self):
+        self.run_cmd([])
+        self.assertEqual(self.waited, [])
+        self.run_cmd([], dry_run=True)
+        self.assertEqual(self.waited, [])
 
     def test_session_that_answered_meanwhile_is_left_alone(self):
         self.assertEqual(self.run_cmd([Session(name="aa", pid=1)], still_stuck=False), (1, []))

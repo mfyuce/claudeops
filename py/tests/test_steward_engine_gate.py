@@ -49,6 +49,13 @@ class EngineGateTest(_Tmp):
                 ws._persist_retry_step(sid)
             self.assertEqual(ws.http_post("/api/steward/tick", {"steward": sid}).get("error"), "engine_rust")
 
+    def test_panic_switch_works_when_default_is_on_rust(self):
+        self._flag("default", "rust")
+        self.addCleanup(sw.set_panic, False)
+        self.assertEqual(ws.http_post("/api/steward/panic", {"on": True}), {"ok": True, "panic": True})
+        self.assertTrue(sw.panic_active())
+        self.assertEqual(ws.http_post("/api/steward/panic", {"on": False}), {"ok": True, "panic": False})
+
     def test_exclusive_lock_held_blocks_python_even_if_flag_python(self):
         self._hold_ex("default")
         with se.python_gate("default") as ok:

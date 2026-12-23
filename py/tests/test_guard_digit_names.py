@@ -50,5 +50,50 @@ class GuardDigitNames(unittest.TestCase):
         self.assertEqual(res.missing, [])
 
 
+class GuardVerifiesOpen(unittest.TestCase):
+    """Açılış süreçten doğrulanır: görünmeyen ya da hemen ölen oturum `error:` olur. Tarama, açma ve saat taklit."""
+
+    def run_guard(self, alive, **kw):
+        """`alive(ad, açılıştan geçen sn)` -> süreç görünür mü. `bad`ın açılışı reddedilir."""
+        clock, born = [0.0], {}
+        names = ("aa", "bad", "bb")
+
+        def spawn(**k):
+            if k["name"] == "bad":
+                raise ValueError("ret")
+            born[k["name"]] = clock[0]
+            return "new"
+
+        def scan(measure_cpu):
+            return [SimpleNamespace(name=n, base=n) for n, t in born.items() if alive(n, clock[0] - t)]
+
+        def sleep(sec):
+            clock[0] += sec
+        with mock.patch.object(guard, "find_sessions", side_effect=scan), \
+                mock.patch.object(guard, "read_roster", return_value=[RosterEntry(n, "/x", "m") for n in names]), \
+                mock.patch.object(guard, "read_models", return_value={n: "m" for n in names}), \
+                mock.patch.object(guard, "duplicates", return_value=[]), \
+                mock.patch.object(guard, "time", SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep)), \
+                mock.patch.object(guard, "spawn_session", side_effect=spawn):
+            res = guard.guard_once(display=":0", spawn_delay=0, **kw)
+        self.elapsed = clock[0]
+        return {n: str(k).split(":")[0] for n, k in res.spawned}
+
+    def test_missing_process_is_an_error(self):
+        self.assertEqual(self.run_guard(lambda n, t: n == "bb"), {"aa": "error", "bad": "error", "bb": "new"})
+        self.assertLessEqual(self.elapsed, 26)
+
+    def test_process_that_dies_at_once_is_an_error(self):
+        self.assertEqual(self.run_guard(lambda n, t: n == "bb" or t < 3)["aa"], "error")
+
+    def test_opened_sessions_end_the_wait_early(self):
+        self.assertEqual(self.run_guard(lambda n, t: True), {"aa": "new", "bad": "error", "bb": "new"})
+        self.assertLess(self.elapsed, 10)
+
+    def test_dry_run_does_not_wait(self):
+        self.assertEqual(self.run_guard(lambda n, t: False, dry_run=True)["aa"], "new")
+        self.assertEqual(self.elapsed, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
