@@ -219,11 +219,16 @@ class TestServiceRegistry(_Jobs):
         self.assertFalse(sj.remove_service("varaka"))
         self.assertEqual(sj.load_services(), {})
 
+    def test_validate_url_allows_local_http(self):
+        for url in ("http://localhost:8080", "http://[::1]:1", "http://192.168.1.5:9", "https://h"):
+            self.assertEqual(sj.validate_url(url), url)
+
     def test_validation(self):
-        bad = [("x1", "ftp://h", self.token_file), ("x2", "http://u:p@h", self.token_file),
-               ("x3", "http://h/?q=1", self.token_file), ("x4", "http://h", "/nope/token"),
-               ("degnekci", "http://h", self.token_file), ("varaka", "http://h", self.token_file),
-               ("Bad Name", "http://h", self.token_file)]
+        bad = [("x1", "ftp://h", self.token_file), ("x5", "http://h", self.token_file), ("x6", "http://8.8.8.8", self.token_file),
+               ("x2", "http://u:p@h", self.token_file),
+               ("x3", "http://127.0.0.1/?q=1", self.token_file), ("x4", "http://127.0.0.1", "/nope/token"),
+               ("degnekci", "http://127.0.0.1", self.token_file), ("varaka", "http://127.0.0.1", self.token_file),
+               ("Bad Name", "http://127.0.0.1", self.token_file)]
         for name, url, tf in bad:
             with self.assertRaises(ValueError, msg=name):
                 sj.add_service(name, url, tf)
@@ -453,12 +458,12 @@ class TestPoll(_Jobs):
         self.submit()
         now = time.time()
         self.srv.jobs[100].update(state="done", result={"summary": "12 chunk eklendi", "files": []},
-                                  artifacts=[{"name": "report.json"}])
+                                  artifacts=[{"name": "report.json"}, {"name": "a" * 1000}])
         before = len(self.srv.requests)
         res = sj.poll_jobs("default", now=now)
         self.assertEqual((res["polled"], res["changed"]), (1, 1))
         rec = sj.load_jobs("default")[0]
-        self.assertEqual((rec["state"], rec["result_summary"], rec["artifacts"]), ("done", "12 chunk eklendi", ["report.json"]))
+        self.assertEqual((rec["state"], rec["result_summary"], rec["artifacts"]), ("done", "12 chunk eklendi", ["report.json", "a" * 120]))
         self.assertEqual(rec["last_polled"], now)
         self.assertEqual(len(self.srv.requests), before + 1)
         sj.poll_jobs("default", now=now + 5)                                   # bitmiş iş zaten yoklanmaz
