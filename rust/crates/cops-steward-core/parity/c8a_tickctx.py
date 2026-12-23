@@ -297,7 +297,7 @@ def close_case(spec):
             raise boom("findings")
         return json.loads(json.dumps(v))
 
-    def adv(cfg):
+    def adv(cfg, strict=False):
         LOG.append(["advance"])
         if spec["advance"] == "raise":
             raise boom("advance")
@@ -309,7 +309,7 @@ def close_case(spec):
             raise boom("running")
         return list(spec["running"])
 
-    def les(cfg):
+    def les(cfg, strict=False):
         LOG.append(["lessons"])
         if spec["lessons"] == "raise":
             raise boom("lessons")
