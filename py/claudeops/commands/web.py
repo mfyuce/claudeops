@@ -923,10 +923,6 @@ def _edit_project(name: str, new_name: str, new_cwd: str, new_model: str = "",
         if has_history:
             warnings.append(_msg(lang, "edit_warn_orphans_history", cwd=old_cwd))
 
-    if new_name != name:
-        # roster'dan ÖNCE: burada hata (kilit meşgul, bozuk belge) olursa hiçbir şey değişmemiş olur. Sonraki TSV yazımı
-        # düşerse yeniden deneme tutarlı hâle getirir.
-        inst_mod.rename_blueprint(name, new_name)
     with _roster_lock(ROSTER_TSV):      # iki TSV tek kritik bölgede (WEB-08)
         # Yukarıdaki denetim kilitsizdi: arada başka kayıt/düzenleme `new_name`i almış ya da `name`i değiştirmiş olabilir (W5)
         names = {r["name"] for r in _read_tsv_raw(ROSTER_TSV)}
@@ -935,7 +931,8 @@ def _edit_project(name: str, new_name: str, new_cwd: str, new_model: str = "",
         if new_name != name:
             if new_name in names:
                 return _err(lang, "already_registered", name=new_name)
-            # roster'dan ÖNCE: burada hata (kilit meşgul, bozuk belge) olursa hiçbir şey değişmemiş olur
+            # roster'dan ÖNCE: burada hata (kilit meşgul, bozuk belge) olursa hiçbir şey değişmemiş olur;
+            # sonraki TSV yazımı düşerse yeniden deneme tutarlı hâle getirir
             inst_mod.rename_blueprint(name, new_name)
         _replace_tsv_line(ROSTER_TSV, name, [new_name, new_cwd, chosen_model, chosen_cli])
         _replace_tsv_line(MODELS_TSV, name, [new_name, chosen_model])
