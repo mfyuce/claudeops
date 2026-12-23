@@ -179,6 +179,15 @@ impl LiveWire {
         )))
     }
 
+    /// HTTP yüzünün uzak host okumaları (`realports_get`): aynı poller önbelleği ve devre kesici, ağa gitmez.
+    pub fn remote_reads(&self) -> Arc<dyn crate::realports_get::RemoteReads> {
+        Arc::new(crate::realports_get::FedReads {
+            fed: self.fed.clone(),
+            rt: self.rt.handle().clone(),
+            breaker: self.breaker.clone(),
+        })
+    }
+
     /// `RealEffects::with_tour` için kancalar (dilim 71): `brain_start` = `BrainControl::start_in_tick` (fresh=False; tick kimlik kilidini zaten tutar), `stop_brain` =
     /// `_act("stop", brain, exact=True)` (`RealSessOps::act_stop`, kill kuralı yolu), `waiting_refusal` = beyin bir kutuda bekliyorsa
     /// `waiting_error` (KAPALI yön: bekleyeni yeniden açma). `enrich`/`attach_backlog`/`notools_recover` HENÜZ bağsız (kimlik
