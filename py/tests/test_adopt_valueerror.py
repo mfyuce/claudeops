@@ -8,6 +8,17 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from claudeops.commands import web  # noqa: E402
 
 
+class AdoptTsvInjection(unittest.TestCase):
+    def test_model_with_newline_or_tab_refused_before_spawn(self):
+        spawn = mock.Mock()
+        for bad in ("m\nsahte\t/kok\tm\tclaude", "m\tx", "m\rx"):
+            with mock.patch.object(web, "spawn_session", spawn), \
+                    mock.patch.object(web, "_find_running_for_action", side_effect=AssertionError("spawn yoluna girmemeli")):
+                res = web._adopt("foo", model=bad)
+            self.assertFalse(res["ok"], bad)
+        spawn.assert_not_called()
+
+
 class AdoptValueError(unittest.TestCase):
     def test_spawn_valueerror_returns_clean_error(self):
         proc = SimpleNamespace(pid=1, name="foo", cwd="/tmp", cli="claude", model="m")
