@@ -116,12 +116,12 @@ turns.is_busy_now = lambda name, pattern: st.t < spec["busy_until"]
 _real_wait = turns.wait_for_reply
 
 
-def _wait(s, provider, baseline, live_snapshot=None, *, timeout, poll, stable_polls, require_marker, cancel, push_check=None, baseline_marker=None):
+def _wait(s, provider, baseline, live_snapshot=None, *, timeout, poll, stable_polls, require_marker, cancel, push_check=None, baseline_marker=None, **extra):
     log.append(f"wait|{s.name}|timeout={timeout:g}|poll={poll:g}|stable={stable_polls}|marker={require_marker}|live={live_snapshot is not None}|cancel={cancel}|base={baseline_marker}")
     st.waiting = True
     try:
         r = _real_wait(s, provider, baseline, live_snapshot, timeout=timeout, poll=poll, stable_polls=stable_polls,
-                       require_marker=require_marker, cancel=cancel, push_check=push_check, baseline_marker=baseline_marker)
+                       require_marker=require_marker, cancel=cancel, push_check=push_check, baseline_marker=baseline_marker, **extra)
     finally:
         st.waiting = False
     log.append(f"wait_done|{s.name}|{r!r}|t={st.t:.3f}")
