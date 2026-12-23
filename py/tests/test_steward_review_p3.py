@@ -157,6 +157,31 @@ class RegisterExistingTest(_Local):
         self.reg(goal="BASKA")
         self.assertIn("BASKA", self.doc("GOAL.md"))
 
+    def test_same_named_resources_do_not_overwrite_each_other(self):
+        """F10-6: aynı adlı iki kaynak ve projede önceden duran dosya; üç içerik de kalır, bağın hedefi yazılmaz."""
+        kay = os.path.join(self.cwd, "kaynaklar")
+        os.makedirs(kay)
+        srcs = []
+        for d, text in (("a", "A"), ("b", "B")):
+            os.makedirs(os.path.join(self.dir.name, d))
+            srcs.append(os.path.join(self.dir.name, d, "notlar.md"))
+            with open(srcs[-1], "w") as f:
+                f.write(text)
+        with open(os.path.join(kay, "notlar.md"), "w") as f:
+            f.write("PROJE")
+        want = {"notlar.md": "PROJE", "notlar-2.md": "A", "notlar-3.md": "B"}
+        for _ in range(2):                    # yinelenen kayıt yeni kopya üretmez
+            self.assertEqual(self.reg(resources=srcs)["copied"], ["notlar-2.md", "notlar-3.md"])
+            self.assertEqual({n: open(os.path.join(kay, n)).read() for n in os.listdir(kay)}, want)
+        target = os.path.join(self.dir.name, "hedef.md")
+        with open(target, "w") as f:
+            f.write("DOKUNMA")
+        os.remove(os.path.join(kay, "notlar.md"))
+        os.symlink(target, os.path.join(kay, "notlar.md"))
+        self.assertEqual(self.reg(resources=srcs[:1])["copied"], [])
+        self.assertEqual(open(target).read(), "DOKUNMA")
+        self.assertIn(srcs[0], self.doc("GOAL.md"))
+
     def test_new_project_defaults_are_unchanged(self):
         self.assertTrue(ws.http_register({"name": "yeni", "cwd": os.path.join(self.dir.name, "yeni"), "actor": "brain"})["ok"])
         p = sw.load_projects()["yeni"]

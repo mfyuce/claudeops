@@ -35,6 +35,29 @@ class ShutdownNoteResultTests(unittest.TestCase):
         self.assertEqual([(a.kind, a.name) for a in acts], [("stop", "ncs")])      # yeniden denendi
         self.assertNotEqual(sd["items"]["ncs"]["stage"], "ho_timeout")
 
+    def _ho_step(self, now, **kw):
+        """Devir 1000'de istendi; `now`daki adım: (eylemler, aşama)."""
+        sd = {"started": 900.0, "init": True, "items": {"ncs": {"stage": "ho", "at": 1000.0}}}
+        v = sw.SessionView(name="ncs", running=True, cwd="/x", **kw)
+        acts, sd, _ = sw.plan_shutdown([v], {"ncs": sw.Project(name="ncs")}, sd, sw.Config(), now)
+        return [(a.kind, a.name) for a in acts], sd["items"]["ncs"]["stage"]
+
+    def test_session_still_writing_the_note_is_not_timed_out(self):
+        # TODO 2026-10-30: vrk/anomaly 10. dakikada `ho_timeout` oldu, devir notları 1-9 dk sonra yazıldı, oturumlar açık kaldı
+        late = 1000.0 + sw.SHUTDOWN_HO_MAX_SECONDS + 60
+        for kw in ({"busy": True, "last_activity": late - 200}, {"busy": False, "last_activity": late - 5},
+                   {"busy": False, "last_activity": late - 200, "subagent_active": True}):
+            self.assertEqual(self._ho_step(late, **kw), ([], "ho"), kw)
+        self.assertEqual(self._ho_step(late + 300, busy=False, last_activity=late + 200, last_assistant=sw.READY_FOR_HANDOVER),
+                         ([("stop", "ncs")], "closed"))
+
+    def test_handover_wait_stays_bounded(self):
+        late = 1000.0 + sw.SHUTDOWN_HO_MAX_SECONDS + 60
+        self.assertEqual(self._ho_step(late, busy=False, last_activity=late - 200), ([], "ho_timeout"))      # sustu, not yok
+        self.assertEqual(self._ho_step(late, busy=True, last_activity=late, waiting_for="permission"), ([], "ho_timeout"))
+        end = 1000.0 + sw.SHUTDOWN_WAIT_MAX_SECONDS
+        self.assertEqual(self._ho_step(end, busy=True, last_activity=end), ([], "ho_timeout"))
+
     def test_success_resets_counter(self):
         it = {"stage": "ho", "fails": 3}
         self.assertFalse(sw.shutdown_note_result(it, "handover", {"ok": True}, 2.0))

@@ -362,6 +362,20 @@ class TestEngineRemote(_Remote):
         v = [x for x in ws._collect_views(settings.steward_config()) if x.host == HOST][0]
         self.assertEqual((v.context_tokens, v.history_size, v.last_activity), (None, None, 0.0))   # bilinmiyor
 
+    def test_registered_local_session_with_another_name_belongs_to_its_project(self):
+        self.settings()
+        sw.upsert_project("loc", phase="planned", cadence_minutes=60)
+        sw.save_state(dict(sw.load_state(), owned={"loc": "eski-ad20261118"}))
+        self.local_rows = [_row("eski-ad20261118", host="local"), _row("oiso-elle", host="local")]
+        views = ws._collect_views(settings.steward_config())
+        self.assertEqual([(v.name, v.project) for v in views], [("eski-ad20261118", "loc"), ("oiso-elle", "oiso-elle")])
+        world, projects = ws._world(), sw.load_projects()
+        self.assertEqual(world.session_class("eski-ad20261118", "loc"), "own")
+        self.assertEqual(ws._project_for_session("eski-ad20261118", projects, world).name, "loc")
+        self.assertIsNone(ws._project_for_session("oiso-elle", projects, world))
+        # blueprint'i başka kayıtlı projeyi gösteren oturum kayda rağmen o projenin
+        self.assertEqual(world.registered_project("eski-ad20261118", "oiso"), "")
+
     def test_observe_records_would_with_host_and_never_posts(self):
         self.settings()
         self.fake.set(HOST, [_row("oiso", context={"tokens": 400000})])

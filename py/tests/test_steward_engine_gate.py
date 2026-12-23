@@ -2,6 +2,7 @@
 import fcntl
 import json
 import os
+import pathlib
 import unittest
 from unittest import mock
 
@@ -48,6 +49,35 @@ class EngineGateTest(_Tmp):
                 self.assertIsNone(ws.shutdown_tick(sid))
                 ws._persist_retry_step(sid)
             self.assertEqual(ws.http_post("/api/steward/tick", {"steward": sid}).get("error"), "engine_rust")
+
+    def test_panic_switch_works_when_default_is_on_rust(self):
+        self._flag("default", "rust")
+        self.addCleanup(sw.set_panic, False)
+        self.assertEqual(ws.http_post("/api/steward/panic", {"on": True}), {"ok": True, "panic": True})
+        self.assertTrue(sw.panic_active())
+        self.assertEqual(ws.http_post("/api/steward/panic", {"on": False}), {"ok": True, "panic": False})
+
+    def test_question_page_answer_writes_nothing_when_identity_is_on_rust(self):
+        for sid in ("default", "iso"):
+            self._flag(sid, "rust")
+            q = sw.add_question("p", "hangi yol?", paths=sid)
+            root = sw.paths_for(sid).root
+
+            def snap():
+                return {f.name: f.read_bytes() for f in pathlib.Path(root).iterdir() if f.is_file()}
+            before = snap()
+            # yazım geçici hatayla kalsa `persist_retry` kuyruğuna girerdi
+            with mock.patch.object(ws, "_persist_retryable", return_value=True):
+                status, page = ws.http_question_page(q.id, q.key, False, {"answer": "B yolu"}, sid)
+                self.assertNotIn("persist_retry", sw.load_state(sw.paths_for(sid)))
+                self.assertEqual(snap(), before)
+                self.assertEqual(status, 503)
+                self.assertIn("KAYDEDİLMEDİ", page)
+                self.assertEqual(ws.http_question_page(q.id, q.key, False, None, sid)[0], 200)     # sayfa okunur kalır
+                self._flag(sid, "python")
+                self.assertEqual(ws.http_question_page(q.id, q.key, False, {"answer": "B yolu"}, sid)[0], 200)
+            self.assertEqual(sw.find_question(q.id, sid).answer, "B yolu")
+            self.assertIn(q.id, sw.load_state(sw.paths_for(sid))["persist_retry"])
 
     def test_exclusive_lock_held_blocks_python_even_if_flag_python(self):
         self._hold_ex("default")

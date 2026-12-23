@@ -300,7 +300,8 @@ def spawn_session(
     conversations-cache), yoksa fresh.
     resume_id → verilirse arama YAPILMAZ, o konuşma sürdürülür (çağıran hangi konuşma olduğunu ve başkasının
     tutmadığını kendisi doğrular; ör. takılan oturumu kurtarma). `force_new` bunu da ezer.
-    prompt → fresh açılışta opsiyonel ilk mesaj (verilmezse boş/idle başlar).
+    prompt → fresh açılışta opsiyonel ilk mesaj (verilmezse boş/idle başlar). METİN ARGV'YE GİRER (başka hesaplar okur):
+    `handover._defers_first_prompt(cli)` doğruysa çağıran burada None verip `_send_first_prompt` ile gönderir (C5).
     mcp_server (Phase 3, TOBEDECIDED#15) → verilirse `provider.mcp_launch_args()`
     üzerinden bu CLI'ya bağlanır (claude/codex: çağrı-başına; agy: hiçbir etkisi
     yok, `mcp_launch_args()` boş döner — bkz. `mcp_setup_command()`). VARSAYILAN

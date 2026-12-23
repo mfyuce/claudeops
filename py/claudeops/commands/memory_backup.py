@@ -19,7 +19,7 @@ import shutil
 import subprocess
 import time
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from ..atomic_json import atomic_write_text
 
@@ -132,6 +132,23 @@ def is_private(kind: str, path: str, why: Optional[List[str]] = None) -> bool:
         why.append(f"görünürlük {v.strip().lower()[:20]}")
         return False
     return True
+
+
+def _push_block(git: Callable[..., Tuple[int, str]], rn: str) -> str:
+    """`rn`ye itmenin engeli ya da "": git'in GERÇEKTEN iteceği her adres (get-url --push) tanınmalı ve şu an "private" okunmalı.
+    Doğrulanamayan hedef engeldir: hafıza herkese açık bir repoya gitmesin."""
+    rc, out = git("remote", "get-url", "--push", "--all", rn)
+    urls = out.split() if rc == 0 else []
+    if not urls:
+        return "itme adresi okunamadı"
+    for url in urls:
+        pr = parse_remote(url)
+        why: List[str] = []
+        if pr is None:
+            return "bilinmeyen host, private doğrulanamadı"
+        if not is_private(*pr, why=why):
+            return f"{pr[0]} {pr[1]} private doğrulanamadı ({why[0] if why else '?'})"
+    return ""
 
 
 def visibility_of(kind: str, path: str) -> Optional[str]:
@@ -309,6 +326,10 @@ def _push_remotes(ent: Dict[str, Any], repo: str, remotes: List[str], npaths: in
     rc, head = _run(["git", "rev-parse", "HEAD"], cwd=repo)
     head = head.strip()
     for rn in pushable:
+        block = _push_block(lambda *a: _run(["git", *a], cwd=repo), rn)
+        if block:
+            bad.append(f"{rn}: itilmedi, {block}")
+            continue
         rc, _ = _run(["git", "push", rn, f"HEAD:refs/heads/{ent['branch']}"], cwd=repo, timeout=120)
         if rc != 0:
             bad.append(f"{rn}: push")
@@ -494,6 +515,33 @@ def _prv_behind(gitdir: str, repo: str, remotes, head: str) -> List[str]:
             continue
         out.append(rn)
     return out
+
+
+def _merge_prv_remote(gd: str, rn: str, repo: str) -> str:
+    """Uzak main ileride/ayrıksa HEAD'e birleştirir (rebase/force YOK). "" = push edilebilir, dolu = neden elle gerekiyor.
+    -prv deposu TODO.md gibi canlı notları da tutar: uzaktaki değişiklik `memory/` dışına taşıyorsa çalışma ağacına dokunulmaz."""
+    rc, _ = _g(gd, "fetch", "-q", rn, "main", cwd=repo, timeout=120)
+    if rc != 0:                     # uzak dal yok/erişilemiyor: push kendi başına sonucu söyler
+        return ""
+    rc, out = _g(gd, "rev-parse", "-q", "--verify", "FETCH_HEAD", cwd=repo)
+    tip = out.strip()
+    if rc != 0 or not tip:
+        return ""
+    rc, _ = _g(gd, "merge-base", "--is-ancestor", tip, "HEAD", cwd=repo)
+    if rc != 1:
+        return ""
+    rc, base = _g(gd, "merge-base", "HEAD", tip, cwd=repo)
+    if rc != 0 or not base.strip():
+        return "uzak ileride, elle birleştir (ortak geçmiş yok)"
+    rc, names = _g(gd, "diff", "--name-only", "--no-renames", "-z", base.strip(), tip, cwd=repo)
+    if rc != 0 or any(n and not n.startswith("memory/") for n in names.split("\0")):
+        return "uzak ileride, elle birleştir (memory/ dışında değişiklik var)"
+    rc, _ = _g(gd, "merge", "-q", "--no-edit", tip, cwd=repo)
+    if rc != 0:
+        if _g(gd, "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=repo)[0] == 0:
+            _g(gd, "merge", "--abort", cwd=repo)
+        return "uzak ileride, elle birleştir (merge yapılamadı)"
+    return ""
 
 
 UNTRACK_MSG = "chore: Claude hafızası artık -prv reposunda (git rm --cached; geçmiş kalır)"
@@ -781,8 +829,21 @@ def _apply_prv_repo(ent: Dict[str, Any], msgs: List[str]) -> str:
     behind = list(ent["targets"]) if paths else _prv_behind(gd, repo, ent["targets"], head)
     if not behind:
         return "değişiklik yok" + ("; " + "; ".join(msgs) if msgs else "")
-    bad = []
-    for rn in behind:
+    if _g(gd, "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=repo)[0] == 0:
+        return "HATA: -prv deposunda yarım kalmış birleştirme var (sahibe bildir)"
+    bad, pushable = [], []
+    for rn in behind:               # önce hepsi birleştirilir, sonra aynı HEAD hepsine gider
+        block = _push_block(lambda *a: _g(gd, *a, cwd=repo), rn)      # yeni ya da var olan -prv: her itmeden önce
+        if block:
+            bad.append(f"{rn}: itilmedi, {block} (sahibe bildir)")
+            continue
+        why = _merge_prv_remote(gd, rn, repo)
+        if why:
+            bad.append(f"{rn}: {why}")
+        else:
+            pushable.append(rn)
+    head = _g(gd, "rev-parse", "HEAD", cwd=repo)[1].strip()
+    for rn in pushable:
         rc, _ = _g(gd, "push", rn, "HEAD:refs/heads/main", cwd=repo, timeout=180)
         if rc != 0:
             bad.append(f"{rn}: push")

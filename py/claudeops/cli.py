@@ -29,8 +29,10 @@ def build_parser(argv=None) -> argparse.ArgumentParser:
 
 
 def _register_extension_commands(sub, argv) -> None:
-    """K11: eklenti komutları (`extensions.register_command`). Eklenti YALNIZ ilk argüman çekirdek komutu değilse yüklenir
-    (çekirdek komutlarının açılışı eklenti import'u ödemez); çekirdek adlarını ezemez."""
+    """K11: eklenti komutları (`extensions.register_command`). Komut kaydı için eklenti YALNIZ ilk argüman
+    çekirdek komutu değilse yüklenir; çekirdek adlarını ezemez. Çekirdek komut da açılışta eklenti import'u ÖDER: `review`
+    modülü (`spawn` onu içe aktarır) sonunda `extensions.load()` çağırır; CLI'dan açılan oturumun `authz.spawn_env` kancası
+    ve MCP bağı buna dayanır."""
     first = next((a for a in (argv if argv is not None else sys.argv[1:]) if not a.startswith("-")), "")
     if first in sub.choices or not first:
         return

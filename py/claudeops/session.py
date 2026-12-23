@@ -29,6 +29,7 @@ class Session:
     kind: str = ""                         # json `kind` ("interactive" | "bg" | ""); yalnız claude json kaynağından
     job_id: Optional[str] = None           # bg kaydının jobId'si
     parked_job_id: Optional[str] = None    # ön yüz kaydının park ettiği işin jobId'si
+    create_time: Optional[float] = None    # taramada okunan psutil create_time: öldürmede PID yeniden kullanımına karşı kimlik
     bg_pid: Optional[int] = None           # ön yüze katlanmış bg sürecinin pid'i (Durdur bunu da kapatır)
 
     @property

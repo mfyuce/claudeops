@@ -52,6 +52,14 @@ class SymlinkedTodo(unittest.TestCase):
         self.assertEqual(ws._scan_todo(self.projs, "copsdevderbent"), (2, 1))
         self.assertEqual(ws._open_work_of(self.projs)("cops"), 6)      # sahibi hepsini sayar (sahibe bağlı hariç)
 
+    def test_oldest_open_item_is_the_projects_own(self):
+        """26 Kas copsdevderbent: "'yok' kabul edilmez ... En eskisi" dürtmesi ortak dosyadaki BAŞKASININ maddesini istiyordu."""
+        self.assertEqual(ws._oldest_open_of(self.projs)("copsdevderbent"), "")
+        with open(os.path.join(self.main, "TODO.md"), "a", encoding="utf-8") as f:
+            f.write("- [ ] (copsdevderbent) x\n")
+        self.assertEqual(ws._oldest_open_of(self.projs)("copsdevderbent"), "(copsdevderbent) x")
+        self.assertEqual(ws._oldest_open_of(self.projs)("cops"), "a")
+
     def test_same_cwd_extension_project_is_shared(self):
         """copsdevderbent 28 Kas: cwd ana checkout (cops ile aynı), claudeops'un 435 maddesini kendi işi sandı."""
         self.cwds["copsdevderbent"] = self.main

@@ -33,6 +33,15 @@ from .providers import PROVIDERS
 _skipped: Counter = Counter()
 
 
+def _create_time(pid: int) -> Optional[float]:
+    """Sürecin `create_time`ı, okunamazsa None. Her çağrıda taze `Process`: `process_iter` nesneleri turlar arasında
+    önbelleklidir, yeniden kullanılan PID'de eski değeri taşıyabilir."""
+    try:
+        return psutil.Process(pid).create_time()
+    except psutil.Error:
+        return None
+
+
 def _sessions_from_json() -> Dict[Tuple[str, int], Session]:
     """~/.claude/sessions/*.json → canlı session'ları döndür. {(name, pid): Session}
 
@@ -107,6 +116,7 @@ def _sessions_from_json() -> Dict[Tuple[str, int], Session]:
             kind=str(d.get("kind") or ""),
             job_id=str(d["jobId"]) if d.get("jobId") else None,
             parked_job_id=str(d["parkedJobId"]) if d.get("parkedJobId") else None,
+            create_time=_create_time(pid),
         )
     return result
 
@@ -344,6 +354,7 @@ def find_sessions(measure_cpu: bool = True, mirrors_out: Optional[Dict[str, List
                 cpu=cpu,
                 cli=provider.name,
                 resumed=bool(cmd_sid),
+                create_time=_create_time(p.pid),
             )
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             continue

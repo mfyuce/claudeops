@@ -29,6 +29,7 @@ from .. import turns
 from ..diaglog import diag_log
 from ..discovery import find_sessions
 from ..handover import open_dialog_reason
+from ..paths import proc_stat_fields
 from ..providers import get_provider
 from ..tmux_backend import is_tmux_backed, strip_ansi, tmux_send_keys
 from . import web_hosts
@@ -368,6 +369,16 @@ def _remote_busy_now(host: str, name: str, pattern: str) -> bool:
     return bool(re.search(pattern, strip_ansi(text)))
 
 
+def _remote_dialog_open(host: str, name: str) -> bool:
+    """Uzak oturum izin/soru kutusunda mı (`turns._dialog_open`ın uzak eşdeğeri). Host'a ulaşılamazsa `True` (sonraki
+    yoklamayı bekle, `_remote_busy_now` gibi); ucu tanımayan eski host'ta bilinmez, `False`."""
+    result, _status = web_hosts.proxy_get("/api/session/facts", host, {"names": name}, dedup=False)
+    if not result.get("ok"):
+        return result.get("code") == "host_unreachable"
+    facts = (result.get("sessions") or {}).get(name) or {}
+    return bool(facts.get("question_open") or facts.get("waiting_for"))
+
+
 def _wait_for_reply_remote(host: str, name: str, provider, baseline: dict, *, timeout: float, poll: float,
                             stable_polls: int, require_marker: Optional[str], cancel: threading.Event,
                             push_check) -> Optional[str]:
@@ -405,6 +416,8 @@ def _wait_for_reply_remote(host: str, name: str, provider, baseline: dict, *, ti
             if pushed is not None:
                 return pushed
 
+        # Meşguliyet okumanın iki yanında, diyalog arada: gerekçe `turns.wait_for_reply`.
+        idle_before = bool(pattern) and not _remote_busy_now(host, name, pattern)
         exchange, fatal = _remote_exchange(host, name)
         if exchange is None:
             fetch_fail_streak += 1
@@ -419,7 +432,8 @@ def _wait_for_reply_remote(host: str, name: str, provider, baseline: dict, *, ti
         changed = changed and bool(assistant_text)     # boş yanıt "bitti" sayılmaz (bkz. turns.wait_for_reply)
 
         if pattern:
-            if not _remote_busy_now(host, name, pattern) and changed and marker_ok:
+            if idle_before and changed and marker_ok and not _remote_dialog_open(host, name) \
+                    and not _remote_busy_now(host, name, pattern):
                 return assistant_text
         else:
             if changed and exchange == previous:
@@ -427,7 +441,7 @@ def _wait_for_reply_remote(host: str, name: str, provider, baseline: dict, *, ti
             else:
                 stable_count = 1 if changed else 0
             previous = exchange
-            if changed and marker_ok and stable_count >= stable_polls:
+            if changed and marker_ok and stable_count >= stable_polls and not _remote_dialog_open(host, name):
                 return assistant_text
     return None
 
@@ -700,10 +714,53 @@ def _run_thread(run_id: str, workers: List[orch.Participant], controller: Option
             _CANCEL_EVENTS.pop(run_id, None)
 
 
-def recover_at_boot() -> None:
-    """Önceki süreçte yarım kalan koşular (iş parçacığı restart'la öldü) `failed` olur; aksi halde sonsuza `working`."""
+_OPEN_STATUSES = ("briefing", "working", "deciding")
+_COPSD_SILENCE_MARGIN = 300.0      # Rust `guards::SILENCE_MARGIN`
+
+
+def _copsd_owner(run_id: Any) -> str:
+    """Koşunun iş parçacığı copsd'de mi: `""` değil, `"live"` evet, `"dead"` başlatan copsd süreci artık yok.
+    Rust başlattığı koşunun dizinine `copsd.owner` koyar (`<pid> <starttime>`, `cops-ep-orch::recover::OWNER_FILE`);
+    içerik anlaşılmaz ya da /proc okunamazsa canlı sayılır (koşusu elinden alınmasın)."""
+    try:
+        with open(os.path.join(orch_store.run_dir(run_id), "copsd.owner"), "rb") as f:
+            tag = f.read(64).split()
+    except (TypeError, ValueError, FileNotFoundError, NotADirectoryError):
+        return ""
+    except OSError:
+        return "live"
+    if len(tag) != 2 or not tag[0].isdigit():
+        return "live"
+    try:
+        start = proc_stat_fields(int(tag[0]))[19]
+    except (FileNotFoundError, ProcessLookupError):
+        return "dead"
+    except (OSError, ValueError, IndexError):
+        return "live"
+    return "live" if start.encode() == tag[1] else "dead"
+
+
+def _copsd_live_run() -> Optional[str]:
+    """copsd'de süren koşu (`front_force_proxy` `/api/orch`u buraya çevirse de koşu orada sürer). Rust `guards::live_run`
+    gibi: son kaydı `worker_timeout` + paydan eski olan artık sayılır, `start`ı kapatmaz."""
     for run in orch_store.list_runs(100):
-        if run.get("status") in ("briefing", "working", "deciding") and run.get("id") != _ACTIVE_RUN_ID:
+        rid, updated, quiet = run.get("id"), run.get("updated_at"), run.get("worker_timeout")
+        if run.get("status") not in _OPEN_STATUSES or not isinstance(updated, (int, float)):
+            continue
+        if not isinstance(quiet, (int, float)):
+            quiet = DEFAULT_WORKER_TIMEOUT_SECONDS
+        if time.time() - updated <= quiet + _COPSD_SILENCE_MARGIN and _copsd_owner(rid) == "live":
+            return rid
+    return None
+
+
+def recover_at_boot() -> None:
+    """Önceki süreçte yarım kalan koşular (iş parçacığı restart'la öldü) `failed` olur; aksi halde sonsuza `working`.
+    copsd'nin koşusu bu sürecin restart'ıyla ölmez: copsd yaşıyorsa dokunulmaz; öldüyse (ön kapı tümden kapatılmış olabilir,
+    bir daha açılmaz) burada kapatılır."""
+    for run in orch_store.list_runs(100):
+        if run.get("status") in _OPEN_STATUSES and run.get("id") != _ACTIVE_RUN_ID \
+                and _copsd_owner(run.get("id")) != "live":
             run["status"] = "failed"
             run["outcome"] = dataclasses.asdict(orch.Outcome(method="none", note="interrupted by restart"))
             run["updated_at"] = time.time()
@@ -731,6 +788,9 @@ def start_run(participants: List[dict], task: str, verdict_hint: str = "",
             pending = active is None and _ACTIVE_RUN_ID in _CANCEL_EVENTS
             if pending or (active and active.get("status") in ("briefing", "working", "deciding")):
                 return None, f"a run is already active ({_ACTIVE_RUN_ID}) — cancel it or wait for it to finish"
+        elsewhere = _copsd_live_run()
+        if elsewhere is not None:
+            return None, f"a run is already active ({elsewhere}) — cancel it or wait for it to finish"
         run_id = _new_run_id()
         _ACTIVE_RUN_ID = run_id
         cancel_event = threading.Event()
@@ -783,6 +843,14 @@ def start_run(participants: List[dict], task: str, verdict_hint: str = "",
 def cancel_run(run_id: str) -> Tuple[bool, Optional[str]]:
     ev = _CANCEL_EVENTS.get(run_id)
     if ev is None:
+        run = orch_store.load_run(run_id)
+        if run is not None and run.get("status") in _OPEN_STATUSES and _copsd_owner(run_id) == "live":
+            # iş parçacığı copsd'de: koşucusu bu dosyayı saniyede bir yoklar (`cops-ep-orch::recover::CANCEL_FILE`)
+            try:
+                _write_private(os.path.join(orch_store.run_dir(run_id), "copsd.cancel"), "")
+            except OSError as e:
+                return False, f"cancel request could not be written: {e}"
+            return True, None
         return False, "no active run with that id (already finished, or never started)"
     ev.set()
     return True, None

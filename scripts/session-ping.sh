@@ -2,7 +2,7 @@
 # Periyodik iş yardımcısı: adı <ön ek> ile başlayan YEREL oturuma bir metin dosyasının içeriğini yazar (panel /api/term/input).
 # Kullanım: session-ping.sh <ön-ek> <metin-dosyası> [--start-name AD]
 #   Oturum yoksa ve --start-name verildiyse AD'yi taze açar (Sonnet 5.5 medium), açılmasını bekler, sonra yazar.
-#   Oturum 'busy' ise atlar (çıkış 0). Token argv'ye girmez (curl -K stdin). `cops periodic add <id> command=...` ile çalışır.
+#   Oturum 'busy' ise ya da soru/izin kutusu açıksa atlar (çıkış 0). Token argv'ye girmez (curl -K stdin). `cops periodic add <id> command=...` ile çalışır.
 set -euo pipefail
 prefix=${1:?ön ek}; file=${2:?metin dosyası}; shift 2
 start_name=""
@@ -25,5 +25,8 @@ if [ -z "$s" ]; then
 fi
 name=$(jq -r .name <<<"$s")
 if [ "$(jq -r '.busy // false' <<<"$s")" = "true" ]; then echo "$name meşgul, atlandı"; exit 0; fi
+# Soru/izin kutusu açıksa yazma: metin kutunun CEVABI olarak gider (22 Ara 2026: tur istemi sahibin karar sorusunu cevapladı).
+w=$(jq -r '.waitingFor // empty' "$HOME/.claude/sessions/$(jq -r '.pid // 0' <<<"$s").json" 2>/dev/null || true)
+if [ -n "$w" ]; then echo "$name soru kutusunda bekliyor ($w), atlandı"; exit 0; fi
 r=$(api POST /api/term/input "$(jq -nc --arg n "$name" --rawfile t "$file" '{name:$n,text:$t}')")
 echo "$name: $r"

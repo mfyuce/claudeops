@@ -31,6 +31,16 @@ class Ticket(unittest.TestCase):
         for bad in ("", "x", "a.b", "." + sig, body + ".", "A" * 5000 + ".x"):
             self.assertIsNone(rt.verify(TOKEN, bad, now=1001), bad)
 
+    def test_long_utf8_path_roundtrip(self):
+        """F10-7: PATH_MAX'a yakın yol için verilen bilet geçerli olmalı."""
+        path = "/" + "ş" * 2040 + ".md"
+        self.assertEqual(rt.verify(TOKEN, rt.issue(TOKEN, "proj", path, "local", now=1), now=2)["path"], path)
+
+    def test_identity_roundtrip(self):
+        from claudeops.authz import Principal
+        p = Principal("u1", ("user", "x"), "human", "t9")
+        self.assertEqual(rt.verify(TOKEN, rt.issue(TOKEN, "n", "x.md", "h", now=1, principal=p), now=2)["principal"], p)
+
     def test_empty_name_or_path_invalid(self):
         self.assertIsNone(rt.verify(TOKEN, rt.issue(TOKEN, "", "x", "local", now=1), now=2))
         self.assertIsNone(rt.verify(TOKEN, rt.issue(TOKEN, "p", "", "local", now=1), now=2))

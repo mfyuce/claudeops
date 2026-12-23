@@ -12,7 +12,7 @@ Rust yolları `rust/crates/cops-hosts/src/` altındadır; `tests/...` crate'in e
 | Küme | Toplam | karşılandı | kapsam dışı | AÇIK |
 |---|---|---|---|---|
 | tanım | 383 | 255 | 126 | 2 |
-| test durumu (74 dosya) | 1016 | 183 | 825 | 8 |
+| test durumu (74 dosya) | 1018 | 183 | 827 | 8 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | AÇIK |
 |---|---|---|---|---|---|
@@ -909,9 +909,11 @@ Rust yolları `rust/crates/cops-hosts/src/` altındadır; `tests/...` crate'in e
 |---|---|---|---|---|
 | `test_review2212_fixes.py::KillParentTests.test_spawn_wrapper_bash_c_is_killed` | 52 | kapsam dışı | yok | süreç kapatma (yerel). İz: T4 (yaşam döngüsü) |
 | `test_review2212_fixes.py::KillParentTests.test_interactive_bash_is_not_killed` | 55 | kapsam dışı | yok | süreç kapatma (yerel). İz: T4 (yaşam döngüsü) |
-| `test_review2212_fixes.py::CopyModeQuoteTests.test_target_with_semicolon_is_quoted` | 61 | kapsam dışı | yok | yerel tmux. İz: T2 (terminal) |
-| `test_review2212_fixes.py::DedupKeyTests.test_key_differs_per_principal_when_signing` | 77 | karşılandı | `tests/fake_proxy.rs::dedup_key_includes_identity` | yok |
-| `test_review2212_fixes.py::TermInputLimitTests.test_oversized_text_refused_before_any_tmux_call` | 88 | kapsam dışı | yok | yerel terminal girdisi. İz: T2 (terminal) |
+| `test_review2212_fixes.py::KillParentTests.test_current_window_tail_is_killed` | 59 | kapsam dışı | yok | süreç kapatma (yerel). İz: T4 (yaşam döngüsü) |
+| `test_review2212_fixes.py::KillParentTests.test_someone_elses_bash_c_is_not_killed` | 63 | kapsam dışı | yok | süreç kapatma (yerel). İz: T4 (yaşam döngüsü) |
+| `test_review2212_fixes.py::CopyModeQuoteTests.test_target_with_semicolon_is_quoted` | 71 | kapsam dışı | yok | yerel tmux. İz: T2 (terminal) |
+| `test_review2212_fixes.py::DedupKeyTests.test_key_differs_per_principal_when_signing` | 87 | karşılandı | `tests/fake_proxy.rs::dedup_key_includes_identity` | yok |
+| `test_review2212_fixes.py::TermInputLimitTests.test_oversized_text_refused_before_any_tmux_call` | 98 | kapsam dışı | yok | yerel terminal girdisi. İz: T2 (terminal) |
 
 ### `py/tests/test_review_20261125_upload_newchat.py`
 

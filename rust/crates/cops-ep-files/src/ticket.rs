@@ -3,7 +3,7 @@ use cops_auth::{ct_eq, Token};
 use std::path::Path;
 
 pub const TTL_SECONDS: u64 = 1800;
-pub const MAX_TICKET: usize = 2048;
+pub const MAX_TICKET: usize = 8192; // PATH_MAX yolun base64 hali + ad + kimlik (py read_ticket ile ayni, F10-7)
 const ALPHA: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
 /// `base64.urlsafe_b64encode(..).rstrip("=")`.

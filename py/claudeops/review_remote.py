@@ -11,6 +11,7 @@ from typing import Callable, Dict, Optional, Tuple
 
 WHERE_VALUES = ("", "ask", "local", "remote", "off")
 ASK_SOURCE = "reviewer-where"          # soruyu reviewer açtı; cevap `steward.answer_question` kancasında işlenir
+ASK_MARKS = (" uzak host'unda. Reviewer üzerinde nerede çalışsın", "Where should the reviewer work on it")   # `ask_text` metninin değişmez kalıbı (tr, en)
 OPT_LOCAL, OPT_REMOTE, OPT_OFF = "Yerel kopya", "Uzak", "Vazgeç"
 OPTIONS = [OPT_LOCAL, OPT_REMOTE, OPT_OFF]
 GIT_TIMEOUT_SECONDS = 120
