@@ -335,6 +335,59 @@ class TestCancel(Base):
         self.assertEqual(self.pair(EV)["error"], "cancelled")
 
 
+class TestForbiddenMasks(unittest.TestCase):
+    def setUp(self):
+        self.top = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.top, True)
+        self.cwd = os.path.join(self.top, "proj")
+        self.home = os.path.join(self.cwd, "tokens", "agy_home")                               # kafes HOME'u eşleşen dizinde
+        os.makedirs(self.home)
+        for rel in ("ok.py", ".env.local", "sub/CLAUDE.md", "sub/settings.local.json", "sub/Settings.json", "my-credentials/a/x.pem",
+                    "my-credentials/plain", ".git/refs/heads/token-x", "tokens/api_token", "../out/secret", "../out/.env",
+                    "../out/plain", "tokens/agy_home/oauth-token"):
+            self.put(rel)
+        os.symlink("../out/secret", os.path.join(self.cwd, "key.pem"))                         # bağ adı uyuyor
+        os.symlink("../out/.env", os.path.join(self.cwd, "conf"))                              # hedef adı uyuyor
+        os.symlink("../out/plain", os.path.join(self.cwd, "zararsiz"))
+        os.symlink("yok", os.path.join(self.cwd, "kopuk.pem"))
+        os.symlink(self.cwd, os.path.join(self.cwd, "self-token"))                             # cwd'nin kendisi maskelenmez
+
+    def put(self, rel):
+        fp = os.path.normpath(os.path.join(self.cwd, rel))
+        os.makedirs(os.path.dirname(fp), exist_ok=True)
+        with open(fp, "w") as f:
+            f.write("GIZLI " + rel + "\n")
+
+    def test_same_names_as_forbidden_paths(self):
+        for n in ("CLAUDE.md", ".env", ".envrc", "a_token_b", "x.pem", "settings.json", "aws-credentials"):
+            self.assertTrue(rv.is_forbidden_name(n), n)
+        for n in ("claude.md", "x.env", "x.pem.txt", "my_settings.json", "main.py"):
+            self.assertFalse(rv.is_forbidden_name(n), n)
+
+    def test_mounts(self):
+        files, dirs = wr.forbidden_mounts(self.cwd, (self.home,))
+        j = lambda *r: os.path.join(self.top, *r)                                              # noqa: E731
+        self.assertEqual(files, sorted([j("proj", ".env.local"), j("proj", "sub", "CLAUDE.md"), j("proj", "sub", "settings.local.json"),
+                                        j("proj", "tokens", "api_token"), j("out", "secret"), j("out", ".env")]))
+        self.assertEqual(dirs, [j("proj", "my-credentials")])
+
+    def test_real_bwrap_hides_contents(self):
+        bw = shutil.which("bwrap")
+        if not bw or subprocess.run([bw, "--ro-bind", "/", "/", "--unshare-pid", "--", "true"], capture_output=True).returncode:
+            self.skipTest("bwrap yok ya da ad alanı kapalı")
+        # sahte agy: ilk argümanı (--dangerously-skip-permissions) yok sayan betik
+        fake = os.path.join(self.top, "agy")
+        with open(fake, "w") as f:
+            f.write("#!/bin/sh\ngrep -rhs GIZLI . ; head key.pem conf zararsiz sub/CLAUDE.md; ls my-credentials\n"
+                    "touch my-credentials/n && echo YAZILDI\n")
+        os.chmod(fake, 0o755)
+        argv = wr.mask_jail(wr.bwrap_jail([fake], self.home, bw), self.home, self.cwd)
+        r = subprocess.run(argv, cwd=self.cwd, capture_output=True, text=True)
+        self.assertEqual(sorted(set(x for x in r.stdout.splitlines() if x.startswith("GIZLI") or x == "YAZILDI")),
+                         sorted("GIZLI " + x for x in ("ok.py", "sub/Settings.json", ".git/refs/heads/token-x", "../out/plain",
+                                                       "tokens/agy_home/oauth-token")), r.stderr)
+
+
 class TestAgy(Base):
     def setUp(self):
         super().setUp()
@@ -398,6 +451,30 @@ class TestAgy(Base):
         with mock.patch.object(wr.shutil, "which", return_value="/usr/bin/bwrap"):
             self.agy()
         self.assertNotIn("--dangerously-skip-permissions", FakeProc.instances[0].argv)
+
+    def test_jail_masks_forbidden_paths_and_missing_jail_is_visible(self):
+        env = os.path.join(os.path.realpath(self.cwd), ".env")
+        open(env, "w").write("x")
+        with mock.patch.object(wr.shutil, "which", return_value="/usr/bin/bwrap"), mock.patch.object(wr.sw, "log_event") as le:
+            self.agy()
+        a = FakeProc.instances[0].argv
+        i = a.index(env)
+        self.assertEqual(a[i - 2:i], ["--ro-bind", "/dev/null"])
+        self.assertTrue(a.index("--bind") < i < a.index("--"))
+        self.assertNotIn("review_agy_unmasked", [c.args[0] for c in le.call_args_list])
+        FakeProc.instances = []
+        with mock.patch.object(wr.sw, "log_event") as le:                                       # bwrap yok
+            self.agy()
+        self.assertNotIn(env, FakeProc.instances[0].argv)
+        self.assertIn("review_agy_unmasked", [c.args[0] for c in le.call_args_list])
+
+    def test_too_many_forbidden_paths_fails_closed(self):
+        for n in ("a.pem", "b.pem"):
+            open(os.path.join(self.cwd, n), "w").close()
+        with mock.patch.object(wr.shutil, "which", return_value="/usr/bin/bwrap"), mock.patch.object(wr, "MASK_MAX", 1):
+            self.agy()
+        self.assertEqual(FakeProc.instances, [])
+        self.assertEqual(self.pair(AGY)["status"], "error")
 
     def test_agy_model_quota_blocks_only_that_model_until_reset(self):
         err = ('AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 107h30m1s."}')
