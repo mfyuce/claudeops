@@ -1747,6 +1747,9 @@ def _loop(kind: str = "heavy") -> None:
         if gap:
             diag_log(f"periodic[{kind}]: uyanış/duraklama algılandı ({int(gap)} sn); zamanı gelen işler hemen koşuluyor")
         try:
+            if kind == "light":          # tmux sunucusu ve oturumlar ayrı systemd kapsamında (oomd yalnız birini öldürsün)
+                from . import cgroup_scopes
+                cgroup_scopes.ensure()
             tick(kind=kind)
             for n, age in stuck_jobs().items():
                 if n not in warned_stuck:
