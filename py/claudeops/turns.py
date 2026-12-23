@@ -21,7 +21,7 @@ from __future__ import annotations
 import re
 import threading
 import time
-from typing import Callable, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
 from .diaglog import diag_log
 from .handover import open_dialog_reason
@@ -71,6 +71,47 @@ def _remember(provider, s, sid) -> None:
         remember(s.name, sid)
 
 
+# Metinle eşleme (`live_sid_by_message`) yalnız ayırt edici metinde: "devam et" gibi kısa bir ileti kardeş oturuma da yazılmış olabilir.
+MATCH_MIN_CHARS = 24
+
+SID_SHARED = {
+    "tr": "konuşma kimliği belirlenemedi: aynı klasörde aynı CLI'dan başka bir oturum var, yanıtın hangisine ait olduğu bilinmiyor",
+    "en": "its conversation id could not be determined because another session of the same CLI shares its folder, "
+          "so a reply could not be attributed to it",
+}
+
+_MATCHING: List[dict] = []      # metinle eşlenen, süren beklemeler
+_MATCHING_LOCK = threading.Lock()
+
+
+def _match_begin(s, sent: Optional[str]) -> Optional[dict]:
+    """Eşleme kaydı; metin yok/kısa ise None. Aynı cwd'de iki bekleme aynı metni taşıyorsa ikisi de kalıcı `dup`: biri henüz
+    transkripte yazılmamışken ötekinin konuşması tek aday görünür."""
+    key = " ".join(sent.split()) if isinstance(sent, str) else ""
+    if len(key) < MATCH_MIN_CHARS:
+        return None
+    entry = {"at": (getattr(s, "cli", ""), s.cwd, key), "dup": False}
+    with _MATCHING_LOCK:
+        for other in _MATCHING:
+            if other["at"] == entry["at"]:
+                other["dup"] = entry["dup"] = True
+        _MATCHING.append(entry)
+    return entry
+
+
+def _match_end(entry: Optional[dict]) -> None:
+    if entry is not None:
+        with _MATCHING_LOCK:
+            _MATCHING[:] = [e for e in _MATCHING if e is not entry]
+
+
+def _match(provider, s, live_snapshot, sent, entry: Optional[dict]) -> Tuple[Optional[str], bool]:
+    find = getattr(provider, "live_sid_by_message", None)
+    if entry is None or entry["dup"] or find is None:
+        return None, False
+    return find(s.cwd, live_snapshot, sent)
+
+
 def reply_marker(provider, cwd: str, sid: Optional[str]) -> object:
     """Son asistan mesajının işareti (`CliProvider.reply_marker`); yöntemi olmayan provider'da None. Taban işareti mesaj
     GÖNDERİLMEDEN ÖNCE alınmalı."""
@@ -84,8 +125,20 @@ def wait_for_reply(
     stable_polls: int = 2, require_marker: Optional[str] = None,
     cancel: Optional[threading.Event] = None,
     push_check: Optional[Callable[[], Optional[str]]] = None,
-    baseline_marker: object = None,
+    baseline_marker: object = None, sent: Optional[str] = None, report: Optional[Dict[str, bool]] = None,
 ) -> Optional[str]:
+    """`_wait_for_reply` (aşağıda); `sent` metninin eşleme kaydını bekleme boyunca tutar."""
+    entry = _match_begin(s, sent) if s.sid is None and live_snapshot is not None else None
+    try:
+        return _wait_for_reply(s, provider, baseline, live_snapshot, timeout=timeout, poll=poll, stable_polls=stable_polls,
+                               require_marker=require_marker, cancel=cancel, push_check=push_check,
+                               baseline_marker=baseline_marker, sent=sent, report=report, entry=entry)
+    finally:
+        _match_end(entry)
+
+
+def _wait_for_reply(s, provider, baseline, live_snapshot, *, timeout, poll, stable_polls, require_marker, cancel, push_check,
+                    baseline_marker, sent, report, entry) -> Optional[str]:
     """Enjekte edilen mesajın turu BİTENE kadar bekle, yeni asistan metnini
     döndür (timeout/cancel → None).
 
@@ -125,6 +178,10 @@ def wait_for_reply(
     sid'i olarak benimsenir; bulunana kadar transkript OKUNMAZ (`live_sid_unknown`
     günlüğü + None). `live_snapshot=None` (varsayılan) = provider desteklemiyor.
 
+    `sent` — gönderilen metin: keşif sonuç vermezse (cwd'yi paylaşan oturum) kullanıcı mesajı bu metin olan TEK konuşma
+    benimsenir; dönüşten önce yeniden denetlenir. `report` — verilirse zaman aşımında `sid_shared` True yazılır: neden,
+    aynı klasördeki başka oturum yüzünden belirlenemeyen kimlik.
+
     `push_check` (Phase 3, TOBEDECIDED#15 MCP server) — HER poll turunda,
     pane/transcript okumadan ÖNCE çağrılır; metin dönerse (bir katılımcının
     kendi `cops_result_push` MCP tool-call'ı, bkz. `commands/web_orch.py`'nin
@@ -136,6 +193,7 @@ def wait_for_reply(
     stable_count = 0
     none_streak = 0
     sid = s.sid
+    by_message = asked = False
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if cancel is not None and cancel.is_set():
@@ -155,7 +213,17 @@ def wait_for_reply(
                 sid = discovered
                 diag_log("live_sid_discovered", name=s.name, sid=discovered)
             else:
+                matched, answered = _match(provider, s, live_snapshot, sent, entry)
+                asked = matched is not None
+                if asked and answered:      # yanıtsızken okunan son çift ÖNCEKİ turun olurdu
+                    sid, by_message = matched, True
+                    diag_log("live_sid_matched", name=s.name, sid=matched)
+            if sid is None:
                 continue    # kimlik bilinmeden okunan "cwd'nin en yenisi" kardeş oturumun cevabı olabilir
+
+        if by_message and _match(provider, s, live_snapshot, sent, entry) != (sid, True):
+            sid, by_message, asked, previous, stable_count = None, False, False, None, 0      # ikinci aday çıktı: sahiplik belirsiz
+            continue
 
         idle_before = bool(pattern) and not is_busy_now(s.name, pattern)
         # İşaret okumanın iki yanında alınır: arada ilerlediyse eldeki metin ona ait olmayabilir, bu yoklamada kullanılmaz.
@@ -191,5 +259,9 @@ def wait_for_reply(
                 _remember(provider, s, sid)
                 return assistant_text
     if sid is None and live_snapshot is not None:
-        diag_log("live_sid_unknown", name=s.name, cli=getattr(s, "cli", ""))
+        shared = getattr(provider, "live_sid_shared", None)
+        is_shared = not asked and shared is not None and bool(shared(s.cwd, live_snapshot))
+        diag_log("live_sid_unknown", name=s.name, cli=getattr(s, "cli", ""), shared=is_shared)
+        if report is not None and is_shared:
+            report["sid_shared"] = True
     return None
