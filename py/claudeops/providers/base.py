@@ -63,6 +63,28 @@ def _only_session(cli: str, cwd: str, before: Optional[FrozenSet[int]]) -> bool:
     return before is not None and len(before) == 1 and _live_pids_in(cli, cwd) == before
 
 
+def _cwd_shared(cli: str, cwd: str, before: Optional[FrozenSet[int]]) -> bool:
+    """Gönderim anında ya da şimdi cwd'de birden çok `cli` oturumu var mı (tarama yapılamadıysa bilinmiyor = False)."""
+    return len(before or ()) > 1 or len(_live_pids_in(cli, cwd) or ()) > 1
+
+
+def _sent_key(text: Any) -> str:
+    """Gönderilen metin ile transkriptteki kullanıcı mesajının TAM karşılaştırma biçimi (yalnız boşluk farkı yok sayılır)."""
+    return " ".join(text.split()) if isinstance(text, str) else ""
+
+
+# Komut satırında kimlik yoksa konuşması "cwd'nin en yenisi" diye tahmin edilen CLI'lar.
+_NEWEST_IN_CWD_CLIS = frozenset({"codex", "copilot"})
+
+
+def conversation_ambiguous(s: Any, sessions: Sequence[Any]) -> bool:
+    """`s`in kimliği bilinmiyor ve cwd'sinde aynı CLI'dan başka oturum var: cwd'nin en yeni konuşması kardeşinki olabilir."""
+    if s.sid is not None or s.cli not in _NEWEST_IN_CWD_CLIS:
+        return False
+    cwd = os.path.normpath(s.cwd)
+    return any(o.pid != s.pid and o.cli == s.cli and os.path.normpath(o.cwd) == cwd for o in sessions)
+
+
 class OneshotError(RuntimeError):
     """`CliProvider.oneshot` çalıştırılamadı/başarısız (ikili yok, zaman aşımı, sıfır olmayan çıkış, boş yanıt)."""
 
@@ -688,6 +710,15 @@ class CliProvider(ABC):
 
     def remember_live_sid(self, session_name: str, sid: str) -> None:
         """`discover_live_sid` ile bulunup yanıtı okunan konuşmayı ada kaydeder. Varsayılan: kayıt yok."""
+
+    def live_sid_by_message(self, cwd: str, snapshot: object, sent: str) -> Tuple[Optional[str], bool]:
+        """`discover_live_sid` bulamadığında: `snapshot`tan sonra kullanıcı mesajı TAM `sent` olan TEK konuşma ve o mesaja
+        yanıt yazılmış mı. Aday yoksa ya da birden çoksa (None, False). Varsayılan: desteklenmiyor."""
+        return None, False
+
+    def live_sid_shared(self, cwd: str, snapshot: object) -> bool:
+        """Kimliğin bulunamamasının nedeni aynı cwd'yi paylaşan başka oturum mu (yalnız hata iletisi için)."""
+        return False
 
     def snapshot_for_live_sid(self, cwd: str) -> object:
         """`resolve_resume_id()`/`last_exchange(cwd, sid=None)` bir konuşmayı

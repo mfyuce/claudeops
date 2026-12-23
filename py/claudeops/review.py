@@ -5,6 +5,7 @@
 Havuz `projects.json`'a YAZILMAZ (aynı adın iki kimlikte olması `ownership_index`te projeyi kimseye vermez): ayrı
 `review_pool.json`. Çift = (proje, mod, alt model); anahtar `"<proje>|<mode>/<slug>"`."""
 from __future__ import annotations
+import fnmatch
 import hashlib
 import json
 import math
@@ -16,6 +17,7 @@ import subprocess
 import time
 import unicodedata
 from .diaglog import diag_log
+from .review_remote import git_env
 from .textutil import collapse_ws
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Set, Tuple
@@ -134,6 +136,12 @@ FINDING_STATES = ("new", "verify_sent", "verified", "refuted", "unclear", "appro
 
 # Reviewer'a GÖSTERİLMEYECEK yollar (istemde yasak olarak sayılır; parola/anahtar içerebilir).
 FORBIDDEN_PATHS = ("CLAUDE.md", ".env*", "*token*", "*credential*", "*.pem", "settings*.json")
+_FORBIDDEN_RE = re.compile("|".join(f"(?:{fnmatch.translate(p)})" for p in FORBIDDEN_PATHS))
+
+
+def is_forbidden_name(name: str) -> bool:
+    """Tek yol parçası (dosya ya da dizin adı) `FORBIDDEN_PATHS` desenlerinden birine uyuyor mu (büyük/küçük harf duyarlı)."""
+    return _FORBIDDEN_RE.match(name) is not None
 
 
 # ── hedefler ──────────────────────────────────────────────────────────────────
@@ -711,8 +719,8 @@ def redact_secrets(text: str, learned: Sequence[str] = ()) -> str:
 # Yalnız salt-okunur komutlar. Deneyle (2026-10-24): `command(ls)` `ls -la`yı kabul eder; `a && rm x`, `a; rm x`, `$(rm x)`,
 # `> dosya` YÖNLENDİRMESİ reddedilir (komut bütün olarak ayrıştırılır). BİLEREK YOK: rg (--pre komut çalıştırır),
 # git log/diff/show (--output dosya yazar), find (-exec/-delete), sed/awk/xargs/sh/python (cat gereksiz: head/tail var).
-# Liste YAZMAYI engeller, okumayı değil: head/tail/grep `FORBIDDEN_PATHS` dosyalarını da okuyabilir. agy'de o yolların koruması
-# istem metni + rapor/günlük maskelemesidir (`redact_secrets`), araç düzeyinde ret yoktur.
+# Liste YAZMAYI engeller, okumayı değil: head/tail/grep `FORBIDDEN_PATHS` dosyalarını da okuyabilir. Kafes (bwrap) varken o yollar
+# maskelenir (`web_review.mask_jail`); bwrap yoksa ya da `review_agy_jail` kapalıysa tek koruma istem metni + `redact_secrets`tir.
 AGY_ALLOW_DEFAULT = ("ls", "grep", "head", "tail", "wc")
 
 
@@ -1346,7 +1354,9 @@ def add_findings(paths: Any, proj: str, review_file: str, parsed: Sequence[Dict[
 
 # ── bulgu akışı (adım 7): doğrulama kararı, sahip onayı ──────────────────────
 # Bulguyu BEYİN onaylamaz: projenin kendi oturumu bir Sonnet alt ajanla koda karşı doğrular (`STEWARD-REVIEW-VERDICT`
-# satırı), sonra SAHİP bulgu başına onaylar/reddeder; yalnız onaylı bulgu TODO/TBD'ye dışa aktarılır.
+# satırı), sonra SAHİP bulgu başına onaylar/reddeder; yalnız onaylı bulgu TODO/TBD'ye dışa aktarılır. İki istisna:
+# otomatik dışa aktarım (`review_auto_export`) `unclear` bulguyu TOBEDECIDED.md'ye yazar; elle `rtodo`/`rtbd` dışa
+# aktarımı `new|unclear` bulguyu RTODO.md/RTBD.md'ye yazar ve `exported` yapar.
 
 VERDICT_MARK = "STEWARD-REVIEW-VERDICT:"
 VERDICTS = ("verified", "refuted", "unclear")
@@ -1402,14 +1412,17 @@ def reviewer_slug_of(review_file: str) -> str:
 
 
 def apply_verdicts(findings: Dict[str, Any], project: str, verdicts: Sequence[Tuple[str, str, str]], src_hash: str,
-                   session: str, now: float, verifier: str = "") -> List[str]:
+                   session: str, now: float, verifier: str = "", verify_session: str = "") -> List[str]:
     """`findings`i YERİNDE günceller; uygulanan fid'ler döner. Kabul: bilinen fid, aynı proje, durum `verify_sent`,
     ve metin doğrulama gönderilirken görülen (eski) son yanıt DEĞİL (`verify_baseline`) ya da bu fid'e daha önce
-    uygulanmış metin değil (`verdict_src`). SAF."""
+    uygulanmış metin değil (`verdict_src`). Bulgunun `verify_session`ı beklenen (`verify_session`, boşsa `session`) ile
+    aynı olmalı: başka bir yolla doğrulamaya gönderilmiş bulguya karar uygulanmaz. SAF."""
     applied: List[str] = []
     for fid, verdict, reason in verdicts:
         rec = findings.get(fid)
         if not isinstance(rec, dict) or rec.get("project") != project or rec.get("state") != "verify_sent":
+            continue
+        if rec.get("verify_session") != (verify_session or session):
             continue
         if verdict not in VERDICTS or src_hash in (rec.get("verify_baseline"), rec.get("verdict_src")):
             continue
@@ -1569,10 +1582,15 @@ def duration_summary(history: Any, project: str = "") -> List[Dict[str, Any]]:
     return sorted(agg.values(), key=lambda r: (-r["seconds"], r["project"], r["target"]))
 
 
+def _verify_items(rows: Sequence[Dict[str, Any]]) -> str:
+    """Doğrulama istemindeki bulgu satırları. `where`/`title` rapordan gelir (güvenilmez): tek satıra indirilir, kırpılır."""
+    return "\n".join(f"- {r['id']} | {r.get('severity') or '?'} | {collapse_ws(r.get('where'))[:200] or '?'} | "
+                     f"{collapse_ws(r.get('title'))[:200]}" for r in rows)
+
+
 def build_verify_message(rows: Sequence[Dict[str, Any]], lang: str = "tr") -> str:
     """Proje oturumuna giden doğrulama direktifi. `rows`: `id`, `severity`, `where`, `title` alanlı bulgular."""
-    items = "\n".join(f"- {r['id']} | {r.get('severity') or '?'} | {r.get('where') or '?'} | "
-                      f"{' '.join(str(r.get('title') or '').split())[:200]}" for r in rows)
+    items = _verify_items(rows)
     if lang == "en":
         return ("An independent code review reported the findings below. Start a Sonnet sub-agent (model: sonnet) and "
                 "have it check EACH finding against the current code. Do NOT fix anything, do not edit files, do not "
@@ -1591,8 +1609,7 @@ def build_verify_message(rows: Sequence[Dict[str, Any]], lang: str = "tr") -> st
 def build_self_verify_prompt(rows: Sequence[Dict[str, Any]], lang: str = "tr") -> str:
     """Reviewer'ın KENDİ salt-okunur `claude -p` doğrulayıcısına giden istem (TBD#137 a=A): proje oturumu uyanmaz, alt ajan
     yok; doğrulayıcı kodu kendisi okur. Çıktı biçimi `build_verify_message` ile AYNI (`scan_verdicts` okur)."""
-    items = "\n".join(f"- {r['id']} | {r.get('severity') or '?'} | {r.get('where') or '?'} | "
-                      f"{' '.join(str(r.get('title') or '').split())[:200]}" for r in rows)
+    items = _verify_items(rows)
     if lang == "en":
         return ("An independent code review reported the findings below. Check EACH one against the CURRENT code in this "
                 "directory (read-only: Read/Grep/Glob). Do not edit anything. A finding is `verified` when the code really "
@@ -1743,7 +1760,7 @@ def changed_after_review(row: Dict[str, Any], cwd: str) -> bool:
         t = os.path.getmtime(path)
         if os.path.exists(os.path.join(cwd, ".git")):  # dizin ya da worktree'deki .git DOSYASI
             out = subprocess.run(["git", "-C", cwd, "--literal-pathspecs", "log", "-1", "--format=%ct", "--", path], capture_output=True,
-                                 text=True, timeout=10).stdout.strip()
+                                 text=True, timeout=10, env=git_env()).stdout.strip()
             if out.isdigit():
                 t = float(out)
         return t > os.path.getmtime(rf)
@@ -1752,14 +1769,27 @@ def changed_after_review(row: Dict[str, Any], cwd: str) -> bool:
 
 
 def _worktree_main(path: str) -> str:
-    """`path` bir git worktree'siyse (`.git` DOSYASI `gitdir: <ana>/.git/worktrees/<ad>`) ana deponun kökü, değilse ""."""
+    """`path` bir git worktree'siyse (`.git` DOSYASI `gitdir: <ana>/.git/worktrees/<ad>` VE o dizinin `gitdir` dosyası bu
+    `.git`i geri gösteriyor) ana deponun kökü, değilse "". Geri işaret şartı: elle yazılmış `.git` dosyası dışa aktarımı
+    başka bir depoya yönlendiremesin."""
+    dot = os.path.join(path, ".git")
     try:
-        with open(os.path.join(path, ".git"), encoding="utf-8") as f:
+        with open(dot, encoding="utf-8") as f:
             line = f.read(4096).strip()
-    except OSError:     # dizin (.git klasörü) ya da yok
+        m = re.match(r"gitdir:\s*(.+/\.git/worktrees/[^/]+)$", line)
+        if not m:
+            return ""
+        admin = os.path.join(path, m.group(1))          # göreli yol worktree'ye göre
+        with open(os.path.join(admin, "gitdir"), encoding="utf-8") as f:
+            back = f.read(4096).strip()
+    except (OSError, UnicodeDecodeError):     # dizin (.git klasörü), yok ya da geri işaret okunamıyor
         return ""
-    m = re.match(r"gitdir:\s*(.+)/\.git/worktrees/[^/]+$", line)
-    return m.group(1) if m and os.path.isdir(os.path.join(m.group(1), ".git")) else ""
+    if not back or os.path.realpath(os.path.join(admin, back)) != os.path.realpath(dot):
+        return ""
+    main = os.path.dirname(os.path.dirname(os.path.dirname(admin)))
+    if not os.path.isabs(m.group(1)):
+        main = os.path.realpath(main)
+    return main if os.path.isdir(os.path.join(main, ".git")) else ""
 
 
 def row_in_repo(row: Dict[str, Any], root: str, cwd: str) -> Tuple[Dict[str, Any], str]:

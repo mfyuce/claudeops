@@ -185,7 +185,7 @@ class RemoteReadStreakTest(unittest.TestCase):
         self.addCleanup(ws._CAPS.clear)
 
     def tick(self, get, now):
-        world = NS(hosts={"p": "h"})
+        world = NS(hosts={"p": "h"}, registered_project=lambda name, blueprint=None: "")
         rt = ws._RemoteTick(now=now, statuses={"h": {"sessions": [{"name": "p", "running": True, "cli": "claude"}]}}, fresh=frozenset({"h"}))
         with mock.patch.object(ws, "_remote", NS(get=get)), mock.patch.object(ws.sw, "select_rows", lambda rows, w, f: rows), \
                 mock.patch.object(ws, "_remote_key", lambda *a: ""), mock.patch.object(ws.sw, "log_event"):

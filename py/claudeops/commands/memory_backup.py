@@ -292,7 +292,7 @@ def apply_one(ent: Dict[str, Any]) -> str:
     if rc != 0:
         _rollback_copies(lambda a: _run(["git", *a], cwd=repo), repo, paths)
         return "HATA: git add"
-    rc, _ = _run(["git", "commit", "-m", "chore(memory): Claude hafıza yedeği", "--"] + paths, cwd=repo)
+    rc, _ = _run(["git", "commit", "-m", BACKUP_MSG, "--"] + paths, cwd=repo)
     if rc != 0:
         _run(["git", "reset", "-q", "--", *paths], cwd=repo)
         _rollback_copies(lambda a: _run(["git", *a], cwd=repo), repo, paths)
@@ -599,9 +599,21 @@ def _is_our_readme(text: str) -> bool:
     return text.lstrip().startswith("# Claude hafıza yedeği")
 
 
+BACKUP_MSG = "chore(memory): Claude hafıza yedeği"
+
+
+def _is_deleted_copy(repo: str, path: str) -> bool:
+    """Hafıza dizininden silinmiş bir dosyanın eski kopyası mı: üst düzey `.md` ve ona dokunan HER commit bu aracın yedek commit'i."""
+    if not path.endswith(".md") or "/" in path[len("memory/"):]:
+        return False
+    rc, out = _run(["git", "log", "--format=%s", "HEAD", "--", f":(literal){path}"], cwd=repo)
+    subjects = out.splitlines() if rc == 0 else []
+    return bool(subjects) and all(s == BACKUP_MSG for s in subjects)
+
+
 def _foreign_tracked(repo: str, tracked: List[str], names) -> List[str]:
-    """Ana repoda izlenen `memory/` yollarından hafıza kopyası OLMAYANLAR: yalnız hafıza dizininde adı geçen `.md`ler ve bizim
-    README kopyadır. Biri bile yabancıysa klasör projenin kendi kaynağıdır."""
+    """Ana repoda izlenen `memory/` yollarından hafıza kopyası OLMAYANLAR: hafıza dizininde adı geçen `.md`ler, kaynağı sonradan
+    silinmiş yedek kopyaları (`_is_deleted_copy`) ve bizim README kopyadır. Biri bile yabancıysa klasör projenin kendi kaynağıdır."""
     out: List[str] = []
     for path in tracked:
         rel = path[len("memory/"):]
@@ -611,6 +623,8 @@ def _foreign_tracked(repo: str, tracked: List[str], names) -> List[str]:
             rc, txt = _run(["git", "show", ":memory/README.md"], cwd=repo)
             if rc == 0 and _is_our_readme(txt):
                 continue
+        if _is_deleted_copy(repo, path):
+            continue
         out.append(path)
     return out
 
@@ -819,7 +833,7 @@ def _apply_prv_repo(ent: Dict[str, Any], msgs: List[str]) -> str:
         rc, _ = _g(gd, "add", "--", *paths, cwd=repo)
         if rc != 0:
             return "HATA: git add"
-        rc, _ = _g(gd, "commit", "-m", "chore(memory): Claude hafıza yedeği", "--", *paths, cwd=repo)
+        rc, _ = _g(gd, "commit", "-m", BACKUP_MSG, "--", *paths, cwd=repo)
         if rc != 0:
             return "HATA: git commit"
     rc, head = _g(gd, "rev-parse", "HEAD", cwd=repo)

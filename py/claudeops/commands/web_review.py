@@ -120,6 +120,7 @@ class _Job:
         self.prompt = ""
         self.locked = False          # tek iş kipinde `_REVIEW_LOCK`u tutuyor
         self.manual = False          # sahibin elle başlattığı koşu: "havuzda yok" iptalinden muaf (elle iptal yine geçer)
+        self.jail_home = ""          # dolu = argv bwrap kafesinde (agy HOME'u): başlatmadan önce yasak yollar maskelenir
 
 
 def _evren_key() -> str:
@@ -268,28 +269,21 @@ def codex_argv(binary: str, cwd: str, model: str, effort: str, prompt: str) -> L
     return argv + [prompt]
 
 
-# copilot: yalnız bu salt-okunur komutlar onaysız çalışır; yazma ve yıkıcı/ağ komutları açıkça reddedilir.
-COPILOT_ALLOW_SHELL = ("ls", "grep", "head", "tail", "wc")
-COPILOT_DENY_SHELL = ("rm", "mv", "cp", "curl", "wget", "sed", "find", "sh", "bash", "zsh", "python", "python3", "tee",
-                      "awk", "perl", "ruby", "node", "xargs", "env", "nc", "ssh", "scp", "dd", "chmod", "chown", "ln", "touch",
-                      "mkdir", "rmdir", "truncate", "git push", "git commit", "git checkout", "git apply", "git reset",
-                      "git clean", "git stash", "git add")
-# Yasak yollar dosya okuma aracında da kapalı (`copilot help permissions`: read(desen), göreli desen sondaki yol parçasıyla
-# eşleşir). Yol kuralı shell komutlarına UYGULANMAZ: `head .env` için koruma istem metni + rapor maskelemesidir.
+# copilot: shell TÜMDEN kapalı. `copilot help permissions`: argümansız `shell` her kabuk komutunu kapsar, ret her izinden
+# önceliklidir. Gerekçe: yol kuralı shell komutlarına uygulanmaz (`head .env` yasak yolu okurdu) ve copilot salt-okunur saydığı
+# komutları izin listesi olmadan da çalıştırır. Dosya okuma yalnız yerleşik araçlarla; yasak yollar onlarda `read(desen)` ile
+# kapalı (göreli desen sondaki yol parçasıyla eşleşir).
 COPILOT_DENY_READ = tuple(f"read({p})" for p in rv.FORBIDDEN_PATHS)
-# Asıl koruma izin listesi (`--allow-tool shell(ls)`...; başsız kipte listede olmayan komut sorulmaz); bu liste ikinci kat.
-COPILOT_DENY = ("write",) + tuple(f"shell({c})" for c in COPILOT_DENY_SHELL)
+COPILOT_DENY = ("write", "shell")
 
 
 def copilot_argv(binary: str, model: str, effort: str, prompt: str) -> List[str]:
-    """`copilot -p <prompt> -s --model M [--reasoning-effort E] --no-ask-user --allow-tool shell(ls) ... --deny-tool write ...`.
-    DOĞRULANMADI (2026-10-24: hesap aylık kotası dolu, canlı koşu yapılamadı): reddetme kuralları belgeye göre izinden önceliklidir
-    (`--deny-tool` > `--allow-tool`); başsız kipte izinsiz aracın davranışı (hata mı, sessiz ret mi) canlı denenmedi."""
+    """`copilot -p <prompt> -s --model M [--reasoning-effort E] --no-ask-user --deny-tool write --deny-tool shell ...`.
+    DOĞRULANMADI (canlı koşu yapılmadı): kurallar yalnız `copilot help permissions` belgesine dayanır; `read(desen)`in yerleşik
+    arama aracını da kapsayıp kapsamadığı ve shell'siz review'un yeterliliği canlı denenmedi."""
     argv = [binary, "-p", prompt, "-s", "--model", model, "--no-ask-user", "--disable-client-telemetry"]
     if effort:
         argv += ["--reasoning-effort", effort]
-    for c in COPILOT_ALLOW_SHELL:
-        argv += ["--allow-tool", f"shell({c})"]
     for d in COPILOT_DENY + COPILOT_DENY_READ:
         argv += ["--deny-tool", d]
     return argv
@@ -384,6 +378,65 @@ def bwrap_jail(argv: List[str], home: str, bwrap: str) -> List[str]:
     yetki sınırı yazma, sızdırma değil. `argv[0]` agy ikilisidir; bayrak ondan hemen sonra eklenir."""
     return [bwrap, "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--bind", home, home,
             "--unshare-pid", "--new-session", "--die-with-parent", "--", argv[0], "--dangerously-skip-permissions"] + list(argv[1:])
+
+
+MASK_MAX = 2000      # bwrap her bağlamada mountinfo'yu yeniden okur (karesel): ölçüm 900 maske ~0,7 sn, 2000 maske ~17 sn
+
+
+def forbidden_mounts(cwd: str, protect: Sequence[str] = ()) -> Tuple[List[str], List[str]]:
+    """`cwd` altında `rv.FORBIDDEN_PATHS`e uyan (dosyalar, dizinler): gerçek yollar, iç içe olanlar elenmiş. Eşleşen dizin bütün
+    maskelenir, içine inilmez. Symlink'te bağ adı YA DA hedef adı uyuyorsa hedef maskelenir (hedef `cwd` dışında olsa da).
+    `protect` (agy HOME'u, ikilisi) ile `cwd`yi içeren yol maskelenmez, yoksa koşu başlamazdı. `.git` taranmaz: dal adı "token"
+    geçen ref'ler maskelenince git bozulurdu."""
+    root = os.path.realpath(cwd)
+    keep = [root] + [os.path.realpath(x) for x in protect]
+    skip = set(keep[1:])
+    files, dirs = set(), set()
+    stack = [root]
+    while stack:
+        try:
+            with os.scandir(stack.pop()) as it:
+                entries = list(it)
+        except OSError:      # okunamayan dizini aynı kullanıcıyla koşan agy de okuyamaz
+            continue
+        for e in entries:
+            if e.path in skip or e.name == ".git":
+                continue
+            link = e.is_symlink()
+            real = os.path.realpath(e.path) if link else e.path
+            isdir = os.path.isdir(real) if link else e.is_dir(follow_symlinks=False)
+            hit = rv.is_forbidden_name(e.name) or (link and rv.is_forbidden_name(os.path.basename(real)))
+            if hit and not any(k == real or k.startswith(real.rstrip("/") + "/") for k in keep):
+                if os.path.exists(real):      # kopuk bağ: maskelenecek hedef yok
+                    (dirs if isdir else files).add(real)
+            elif isdir and not link:
+                stack.append(e.path)
+
+    def covered(x: str) -> bool:
+        d = os.path.dirname(x)
+        while d != os.path.dirname(d):
+            if d in dirs:
+                return True
+            d = os.path.dirname(d)
+        return False
+    return sorted(x for x in files if not covered(x)), sorted(x for x in dirs if not covered(x))
+
+
+def mask_jail(argv: List[str], home: str, cwd: str) -> List[str]:
+    """`bwrap_jail` argv'sine yasak yol maskelerini ekle: dosya -> `/dev/null` (okuma "Permission denied"), dizin -> boş salt
+    okunur tmpfs. Başlatmadan hemen önce çağrılır. SINIRLAR: taramadan sonra oluşan dosya, `cwd` dışındaki yollar (yalnız symlink
+    hedefi kapsanır), sabit bağın (hardlink) uyumsuz adlı kopyası ve git geçmişi (`git show HEAD:.env`) maskelenmez.
+    `MASK_MAX` aşılırsa maskesiz koşmak yerine OSError (koşu "error" olur)."""
+    i = argv.index("--")
+    files, dirs = forbidden_mounts(cwd, (home, argv[i + 1]))
+    if len(files) + len(dirs) > MASK_MAX:
+        raise OSError(f"agy kafesi: {len(files) + len(dirs)} yasak yol var, sınır {MASK_MAX}; maskesiz başlatılmadı")
+    masks: List[str] = []
+    for f in files:
+        masks += ["--ro-bind", "/dev/null", f]
+    for d in dirs:
+        masks += ["--tmpfs", d, "--remount-ro", d]
+    return argv[:i] + masks + argv[i:]
 
 
 def agy_argv(binary: str, model: str, prompt: str, provider: Any) -> List[str]:
@@ -1127,6 +1180,10 @@ def _execute(job: _Job, paths: Any, cfg: Any, project: str, target: rv.ReviewTar
     outp, errp, rcp = stream_paths(path)
     offsets = {"out": 0, "err": 0}
     try:
+        if target.mode == "agy" and adopt is None and not job.jail_home:
+            live.system("UYARI: agy bwrap kafesi yok (bwrap kurulu değil ya da ayar kapalı): yasak yollar maskelenmedi, "
+                        "tek koruma istem metni + çıktı maskelemesi")
+            sw.log_event("review_agy_unmasked", paths=paths, project=project, model=target.model)
         if adopt is not None:
             proc = adopt
             offsets = {"out": os.path.getsize(outp) if os.path.exists(outp) else 0,
@@ -1137,6 +1194,8 @@ def _execute(job: _Job, paths: Any, cfg: Any, project: str, target: rv.ReviewTar
             live.system(f"sahiplenildi (servis yeniden başladı): {project} {target.mode}/{target.slug}, pid {proc.pid}")
         else:
             try:
+                if job.jail_home:      # burada (iş parçacığında): büyük depoda tarama saniyeler sürebilir, çağıranı bekletmesin
+                    argv = mask_jail(argv, job.jail_home, cwd)
                 if detached:
                     for fp in (outp, errp, rcp):
                         if os.path.lexists(fp):
@@ -1521,6 +1580,7 @@ def run_job(paths: Any, cfg: Any, project: str, cwd: str, target: rv.ReviewTarge
             cwd = rdrv.cwd()
         prompt = rv.build_review_prompt(project, cwd, lang, target.lens)
         env_extra: Dict[str, str] = {}
+        jail_home = ""
         if rdrv is not None:
             # UZAK koşu (TBD#117 ek 3 c): uzak host'ta normal ucli oturumu; yerel süreç, anahtar, taslak dosyası YOK
             eff = str(target.effort or getattr(cfg, "review_evren_effort", "medium") or "medium")
@@ -1640,6 +1700,7 @@ def run_job(paths: Any, cfg: Any, project: str, cwd: str, target: rv.ReviewTarge
                 bwrap = shutil.which("bwrap") if getattr(cfg, "review_agy_jail", True) else None
                 if bwrap:    # salt-okunur dosya sistemi kafesi: izin sorusu yok, yazma imkansız (yoksa izin listesi yolu)
                     argv = bwrap_jail(argv, home, bwrap)
+                    jail_home = home
                 if agy_log_dir == AGY_LOG_DIR:
                     agy_log_dir = os.path.join(home, ".gemini", "antigravity-cli", "log")
         else:
@@ -1651,6 +1712,7 @@ def run_job(paths: Any, cfg: Any, project: str, cwd: str, target: rv.ReviewTarge
         job.manual = manual
         job.prompt = prompt
         job.locked = locked
+        job.jail_home = jail_home
         with _JOBS_LOCK:
             _JOBS[key] = job
         path = rv.review_path(p.reviews, project, target, t0, rv.effort_for(cfg, target.mode, target))
@@ -2980,7 +3042,8 @@ def verify_argv(cfg: Any, cwd: str, prompt: str, *, api_key: Optional[str] = Non
             env.update(HOME=home, TMPDIR=os.path.join(home, "tmp"), **agy_shared_env())
             bwrap = shutil.which("bwrap") if getattr(cfg, "review_agy_jail", True) else None
             if bwrap:
-                argv = bwrap_jail(argv, home, bwrap)
+                return mask_jail(bwrap_jail(argv, home, bwrap), home, cwd), env
+        sw.log_event("review_agy_unmasked", paths=sw.paths_for(cfg.sid), project=cwd, model=model)    # kafes yok: yasak yollar açık
         return argv, env
     return claude_argv(resolved_binary("claude"), model, str(getattr(cfg, "review_claude_effort", "") or "low"), prompt), env
 
@@ -3163,6 +3226,11 @@ def _remote_verify_run(cfg: Any, project: str, host: str, rows: List[Dict[str, A
                 if _remote_project_sessions(io.sessions(host), project, host):
                     break
             sleep(20)        # TUI girdiye hazır olsun
+        baseline = io.last_assistant(host, name)        # gönderimden ÖNCEKİ son yanıt: aynı metin yeni karar sayılmaz
+        if baseline is None:
+            if not opened:
+                raise RuntimeError("baseline unreadable: verification not sent")
+            baseline = ""       # yeni açılan oturumun henüz transkripti yok (`supported: false`): eski karar da yok
         res = io.send(host, name, rv.build_verify_message(rows, getattr(cfg, "lang", "tr")))
         if not res.get("ok"):
             raise RuntimeError(f"send failed: {_tail(str(res.get('error') or res))}")
@@ -3173,6 +3241,8 @@ def _remote_verify_run(cfg: Any, project: str, host: str, rows: List[Dict[str, A
         while now() - t0 < REMOTE_VERIFY_TIMEOUT and not want <= set(got):
             sleep(REMOTE_VERIFY_POLL)
             text = io.last_assistant(host, name)
+            if text == baseline:
+                continue
             for v in rv.scan_verdicts(text or ""):
                 if v[0] in want:
                     got[v[0]] = v
@@ -3180,7 +3250,7 @@ def _remote_verify_run(cfg: Any, project: str, host: str, rows: List[Dict[str, A
             with sw.steward_lock(p):
                 cur = rv.load_findings(p)
                 done = rv.apply_verdicts(cur, project, list(got.values()), rv.text_hash(repr(sorted(got.items()))),
-                                         name, now())
+                                         name, now(), verify_session=REMOTE_VERIFY_SESSION)
                 if done:
                     rv.save_findings(p, cur)
             if done:
@@ -3673,10 +3743,19 @@ def _export_remote(cfg: Any, project: str, fname: str, t: float, by: str, states
     msg = (f"Review bulguları {fname} dosyasına eklendi ({len(ids)} madde, 'Review bulguları' başlığı); sırası geldiğinde bak."
            if getattr(cfg, "lang", "tr") != "en" else
            f"Review findings were appended to {fname} ({len(ids)} items, 'Review bulguları' section); see it when convenient.")
-    res = drv.export_file(fname, lambda text: rv.appended_export(text, rows, p.reviews, stamp), msg)
+    def build(text: str) -> Tuple[Optional[str], List[str]]:
+        with sw.steward_lock(p):        # yazımdan hemen önce durum yeniden okunur: arada reddedilen yazılmaz
+            cur = rv.load_findings(p)
+        live = [r for r in rows if isinstance(cur.get(r["id"]), dict) and cur[r["id"]].get("state") in states]
+        ids[:] = [r["id"] for r in live]
+        return rv.appended_export(text, live, p.reviews, stamp)
+
+    res = drv.export_file(fname, build, msg)
     if not res.get("ok"):
         sw.log_event("review_export_failed", paths=p, project=project, file=fname, error=_tail(str(res.get("error"))))
         return dict(res, project=project)
+    if not ids:
+        return {"ok": False, "error": "no findings to export", "project": project, "skipped_sensitive": skipped_sensitive}
     written = list(res.get("written") or [])
     already = [i for i in ids if i not in written]
     target = f"{res.get('host')}:{res.get('path')}"
@@ -3717,6 +3796,10 @@ def _export_write_path(root: str, fname: str) -> str:
     return real
 
 
+_EXPORT_LOCKS: Dict[str, Any] = {}       # proje -> süreç içi dışa aktarım kilidi (sıra: önce bu, sonra steward_lock)
+_EXPORT_LOCKS_GUARD = threading.Lock()
+
+
 def _append_export(target: str, rows: List[Dict[str, Any]], reviews_root: str, stamp: str) -> List[str]:
     """Bulguları `target`ın sonuna O_APPEND ile ekler; dosya yeniden yazılmaz, canlı oturumun eşzamanlı eklediği satır kaybolmaz
     (R4-7). Yazım sırasında düzenleyici dosyayı yenisiyle değiştirdiyse (inode farklı) yeniden denenir. Dönüş: yazılan fid'ler."""
@@ -3747,7 +3830,17 @@ def export_findings(cfg: Any, project: str, fname: str, now: Optional[float] = N
                     note: str = "") -> Dict[str, Any]:
     """Projenin ONAYLI bulgularını yerel proje klasöründeki `fname` (TODO.md / TOBEDECIDED.md) sonuna
     `## Review bulguları` başlığı altında ekler; yazılanlar `exported` olur (çift dışa aktarma yok). Onaysız bulgu ASLA
-    yazılmaz. Uzak proje reddedilir (yerel dosya sistemi ona ait değil)."""
+    yazılmaz. İki istisna `states` ile gelir: `auto_export` `unclear` bulguyu TOBEDECIDED.md'ye, elle `rtodo`/`rtbd`
+    `new|unclear` bulguyu RTODO.md/RTBD.md'ye yazar (ikisi de `exported` yapar). Uzak projede yazım uzak sürücüyle
+    (`_export_remote`). Aynı projenin dışa aktarımları sırayla koşar."""
+    with _EXPORT_LOCKS_GUARD:
+        lock = _EXPORT_LOCKS.setdefault(str(project or "").strip(), threading.RLock())
+    with lock:
+        return _export_findings(cfg, project, fname, now, by, states, only, note)
+
+
+def _export_findings(cfg: Any, project: str, fname: str, now: Optional[float], by: str, states: Sequence[str],
+                     only: Optional[Callable[[Dict[str, Any]], bool]], note: str) -> Dict[str, Any]:
     t = time.time() if now is None else now
     project = str(project or "").strip()
     if not project or not sw.valid_name(project):
