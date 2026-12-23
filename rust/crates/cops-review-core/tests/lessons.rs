@@ -340,6 +340,12 @@ fn export_root_routes_and_never_follows_deleted_worktree() {
         format!("gitdir: {}/.git/worktrees/w\n", s("main")),
     )
     .unwrap();
+    // ana deponun geri işareti: olmadan worktree kabul edilmez
+    std::fs::write(
+        d.join("main/.git/worktrees/w/gitdir"),
+        format!("{}\n", s("combo/wt/.git")),
+    )
+    .unwrap();
     std::fs::write(
         d.join("combo/gone/.git"),
         format!("gitdir: {}/.git/worktrees/w\n", s("silindi")),
