@@ -121,17 +121,12 @@ pub fn openrouter(key: &str, net: &dyn Net) -> R<Json> {
         }
         Fetch::Failed => return Ok(fail_row("request_failed")),
     };
-    // `(json.loads(..) or {}).get("data") or {}`: doğru değerli sözlük olmayan = Python AttributeError.
-    let top: Map = match &body {
-        Json::Object(m) => m.clone(),
-        x if !x.truthy() => Map::new(),
-        _ => return Err("OpenRouter yanıtı sözlük değil".into()),
+    // Python: sözlük olmayan gövde ya da `data` = `request_failed` (öteki sağlayıcı satırları düşmez).
+    let Json::Object(top) = &body else {
+        return Ok(fail_row("request_failed"));
     };
-    let data: Map = match top.get("data") {
-        Some(Json::Object(m)) => m.clone(),
-        Some(x) if !x.truthy() => Map::new(),
-        None => Map::new(),
-        _ => return Err("OpenRouter data sözlük değil".into()),
+    let Some(Json::Object(data)) = top.get("data") else {
+        return Ok(fail_row("request_failed"));
     };
     let (usage, limit, left) = (
         data.get("usage"),
