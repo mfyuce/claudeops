@@ -153,7 +153,8 @@ pub fn owned_by_other(proj: &str, own_real: &str, home: &str, others: &[(String,
 
 /// `_open_work_gated_of`in `count` gövdesi (Fable cila ters kapısı): `real` = cila hariç sayı, `all` = cila dahil sayı,
 /// `tbd` = açık TBD sayısı (hepsi `None` = bilinmiyor). Cila dışı iş varsa (ya da bilinmiyorsa) o sayı; yalnız cila
-/// kaldıysa açık TBD yokken cila sayısı, varken 0. Python `all`/`tbd` okumasını her zaman yapmaz (G/Ç, yan etkisiz).
+/// kaldıysa açık TBD yokken cila sayısı, varken 0. `all` okunamadıysa `None` ("cila yok" sayılmaz). Python `all`/`tbd` okumasını
+/// her zaman yapmaz (G/Ç, yan etkisiz).
 ///
 /// py: web_steward._open_work_gated_of
 pub fn gated_open_work(real: Option<i64>, all: Option<i64>, tbd: Option<i64>) -> Option<i64> {
@@ -161,7 +162,7 @@ pub fn gated_open_work(real: Option<i64>, all: Option<i64>, tbd: Option<i64>) ->
         Some(r) if r <= 0 => r,
         other => return other,
     };
-    let cila = all.unwrap_or(0).saturating_sub(real).max(0);
+    let cila = all?.saturating_sub(real).max(0);
     if cila != 0 && tbd.unwrap_or(0) > 0 {
         return Some(0);
     }

@@ -34,49 +34,90 @@ fn real(p: &Path) -> Option<PathBuf> {
 }
 
 /// `git rev-parse --git-common-dir` karşılığı, süreçsiz: `cwd` ve üst klasörlerde `.git` aranır; dosyaysa (worktree)
-/// `gitdir:` + `commondir` izlenir. Sonuç `/.git` ile bitiyorsa ana worktree klasörü.
-fn common_root(cwd: &Path) -> Option<PathBuf> {
+/// `gitdir:` + `commondir` izlenir. Sonuç `/.git` ile bitiyorsa ana worktree klasörü. `Ok(None)` = git deposu değil (ya da ana
+/// klasörü yok); `Err` = BAKILAMADI (klasör yok/okunamıyor, `.git` okunamıyor ya da biçimi tanınmıyor).
+fn common_root(cwd: &Path) -> Result<Option<PathBuf>, ()> {
+    if !std::fs::metadata(cwd).map_err(drop)?.is_dir() {
+        return Err(());
+    }
     let mut dir = Some(cwd);
     while let Some(d) = dir {
         let dot = d.join(".git");
-        if dot.is_dir() {
-            return Some(d.to_path_buf());
+        let meta = match std::fs::metadata(&dot) {
+            Ok(m) => m,
+            Err(e) if is_absent(&e) => {
+                dir = d.parent();
+                continue;
+            }
+            Err(_) => return Err(()),
+        };
+        if meta.is_dir() {
+            return Ok(Some(d.to_path_buf()));
         }
-        if dot.is_file() {
-            let text = std::fs::read_to_string(&dot).ok()?;
-            let gd = text.lines().find_map(|l| l.strip_prefix("gitdir:"))?.trim();
-            let gd = d.join(gd);
-            let common = std::fs::read_to_string(gd.join("commondir"))
-                .ok()
-                .map(|c| gd.join(c.trim()))
-                .unwrap_or(gd);
-            let common = real(&common)?;
-            return (common.file_name()? == ".git")
-                .then(|| common.parent().map(Path::to_path_buf))?;
-        }
-        dir = d.parent();
+        let text = std::fs::read_to_string(&dot).map_err(drop)?;
+        let gd = text.lines().find_map(|l| l.strip_prefix("gitdir:"));
+        let gd = d.join(gd.ok_or(())?.trim());
+        let common = match std::fs::read_to_string(gd.join("commondir")) {
+            Ok(c) => gd.join(c.trim()),
+            Err(e) if is_absent(&e) => gd,
+            Err(_) => return Err(()),
+        };
+        let common = match std::fs::canonicalize(&common) {
+            Ok(c) => c,
+            Err(e) if is_absent(&e) => return Ok(None), // git: "not a git repository: <yol>"
+            Err(_) => return Err(()),
+        };
+        let main = common.file_name().is_some_and(|n| n == ".git");
+        return Ok(common.parent().filter(|_| main).map(Path::to_path_buf));
     }
-    None
+    Ok(None)
 }
 
-/// py: web_steward._doc_path
-pub fn doc_path(cwd: &str, fname: &str) -> Option<PathBuf> {
+fn is_absent(e: &std::io::Error) -> bool {
+    use std::io::ErrorKind::{NotADirectory, NotFound};
+    matches!(e.kind(), NotFound | NotADirectory)
+}
+
+/// [`doc_lookup`] sonucu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DocLookup {
+    Found(PathBuf),
+    /// Dosya gerçekten yok.
+    Missing,
+    /// BAKILAMADI (klasör bilinmiyor/yok, git bilgisi okunamadı): "yok" sayılmaz.
+    Unknown,
+}
+
+/// py: web_steward._doc_lookup. Python git'i çalıştırır, burada `.git` okunur: git'in kendi reddi ("dubious ownership") burada yoktur.
+pub fn doc_lookup(cwd: &str, fname: &str) -> DocLookup {
     if cwd.is_empty() {
-        return None;
+        return DocLookup::Unknown;
     }
+    let common = common_root(Path::new(cwd));
+    let looked = common.is_ok();
     let mut roots = vec![PathBuf::from(cwd)];
-    if let Some(r) = common_root(Path::new(cwd)) {
-        roots.push(r);
-    }
+    roots.extend(common.ok().flatten());
     for root in roots {
         let (Some(rp), Some(rr)) = (real(&root.join(fname)), real(&root)) else {
             continue;
         };
         if rp.starts_with(&rr) && rp != rr && rp.is_file() {
-            return Some(rp);
+            return DocLookup::Found(rp);
         }
     }
-    None
+    if looked {
+        DocLookup::Missing
+    } else {
+        DocLookup::Unknown
+    }
+}
+
+/// py: web_steward._doc_path. Bulunamadı ile bakılamadıyı ayırmayan çağıranlar için ikisi de `None`.
+pub fn doc_path(cwd: &str, fname: &str) -> Option<PathBuf> {
+    match doc_lookup(cwd, fname) {
+        DocLookup::Found(p) => Some(p),
+        DocLookup::Missing | DocLookup::Unknown => None,
+    }
 }
 
 /// py: web_steward._doc_write_path. Belgenin YAZILACAK gerçek yolu: symlink (worktree belge bağı) çözülür ki atomik yazım bağı kopyayla
@@ -264,20 +305,25 @@ impl<'a> TodoFs<'a> {
         gated_open_work(real_n, all, tbd)
     }
 
-    /// py: web_steward._open_work_close_of. "İş yok" kapatmasının sayısı: `None` YALNIZ TODO.md var ama okunamıyorsa (sınır üstü,
-    /// izin, kırık bağ); dosya hiç yoksa ya da paylaşılan dosyada bu projeye etiketli satır yoksa 0.
+    /// py: web_steward._open_work_close_of. "İş yok" kapatmasının sayısı: `None` = TODO.md var ama okunamıyor (sınır üstü, izin,
+    /// kırık bağ) ya da bakılamadı (klasör bilinmiyor, git bilgisi okunamadı); dosya gerçekten yoksa ya da paylaşılan dosyada bu
+    /// projeye etiketli satır yoksa 0.
     pub fn open_work_close(&self, proj: &str) -> Option<i64> {
         if let Some(n) = self.open_work_gated(proj) {
             return Some(n);
         }
         let cwd = (self.cwd_of)(proj);
-        let Some(path) = doc_path(&cwd, "TODO.md") else {
-            let there =
-                !cwd.is_empty() && std::fs::symlink_metadata(Path::new(&cwd).join("TODO.md")).is_ok();
-            return (!there).then_some(0);
+        let path = match doc_lookup(&cwd, "TODO.md") {
+            DocLookup::Found(p) => p,
+            DocLookup::Unknown => return None,
+            DocLookup::Missing => {
+                let there = std::fs::symlink_metadata(Path::new(&cwd).join("TODO.md")).is_ok();
+                return (!there).then_some(0);
+            }
         };
         let small = std::fs::metadata(&path).is_ok_and(|m| m.len() <= TODO_MAX_BYTES);
-        (small && std::fs::File::open(&path).is_ok()).then_some(0)
+        // okunabilir dosyada `open_work_gated` `None` = paylaşılan dosyada etiketli satır yok; değilse ilk bakış geçici bir hatayla düştü
+        (small && std::fs::File::open(&path).is_ok() && self.shared(proj, &cwd, &path)).then_some(0)
     }
 
     /// py: web_steward._oldest_open_of ("" = yok)

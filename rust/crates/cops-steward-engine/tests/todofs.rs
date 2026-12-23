@@ -1,7 +1,9 @@
 //! Dilim 3a: TODO/DONE/TBD salt okuma ucu (`todofs`), Python `_scan_todo`/`_doc_text_of`/`_todo_sha_of` kurallarıyla.
 use cops_steward_core::types::{Idea, Project, SessionView};
 use cops_steward_engine::ideaexport::append_idea_item;
-use cops_steward_engine::todofs::{doc_path, doc_write_path, read_doc, write_doc, TodoFs};
+use cops_steward_engine::todofs::{
+    doc_lookup, doc_path, doc_write_path, read_doc, write_doc, DocLookup, TodoFs,
+};
 use indexmap::IndexMap;
 use std::collections::HashMap;
 use std::path::Path;
@@ -123,6 +125,46 @@ fn close_count_is_unknown_only_for_an_unreadable_file() {
     std::fs::remove_file(&todo).unwrap();
     std::os::unix::fs::symlink("/yok/TODO.md", &todo).unwrap();
     assert_eq!(fs.open_work_close("alfa"), None);
+}
+
+/// F11-4: bakılamayan TODO.md "0 açık iş" değildir (klasör bilinmiyor/yok, `.git` dosyası okunamıyor ya da tanınmıyor).
+#[test]
+fn close_count_is_unknown_when_the_lookup_itself_failed() {
+    let d = tempfile::tempdir().unwrap();
+    let (main, wt) = (d.path().join("main"), d.path().join("wt"));
+    let gitdir = main.join(".git/worktrees/wt");
+    std::fs::create_dir_all(&gitdir).unwrap();
+    std::fs::create_dir_all(&wt).unwrap();
+    put(&gitdir.join("commondir"), "../..\n");
+    let link = format!("gitdir: {}\n", gitdir.display());
+    put(&wt.join(".git"), &link);
+    put(&main.join("TODO.md"), "- [ ] (w) iş\n");
+    let projects: IndexMap<String, Project> = [("p".to_string(), proj("p", "", ""))].into();
+    let count = |cwd: &str| {
+        let cwd = cwd.to_string();
+        let cwd_of = move |_: &str| cwd.clone();
+        let fs = TodoFs::new(&projects, &cwd_of);
+        fs.open_work_close("p")
+    };
+    let w = wt.to_str().unwrap();
+    assert_eq!(count(w), Some(1));
+    assert_eq!(count(""), None);
+    assert_eq!(count(d.path().join("yok").to_str().unwrap()), None);
+    put(&wt.join(".git"), "bozuk\n");
+    assert_eq!(doc_lookup(w, "TODO.md"), DocLookup::Unknown);
+    assert_eq!(count(w), None);
+    // `.git` tanınmasa da kendi klasöründeki dosya bulunur
+    put(&wt.join("TODO.md"), "- [x] biten\n");
+    assert_eq!(count(w), Some(0));
+    std::fs::remove_file(wt.join("TODO.md")).unwrap();
+    // gerçekten yok
+    put(&wt.join(".git"), &link);
+    std::fs::remove_file(main.join("TODO.md")).unwrap();
+    assert_eq!(doc_lookup(w, "TODO.md"), DocLookup::Missing);
+    assert_eq!(count(w), Some(0));
+    let plain = d.path().join("duz");
+    std::fs::create_dir_all(&plain).unwrap();
+    assert_eq!(count(plain.to_str().unwrap()), Some(0));
 }
 
 /// P5-07: worktree projesinde ana checkout'a yazılan bulgu bulunur, başka klasördeki bulunmaz.
