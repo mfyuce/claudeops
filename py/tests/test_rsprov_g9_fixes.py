@@ -113,6 +113,7 @@ def _spawn(gnome_terminal=True, tmux=True, reclaimed=None, inner="sahte-cli", cw
             mock.patch.object(spawn, "tmux_available", lambda: tmux), \
             mock.patch.object(spawn, "tmux_spawn_direct", lambda *a: opened.append("tmux") or True), \
             mock.patch.object(spawn, "_launch_gnome_terminal", lambda *a: opened.append("pencere") or True), \
+            mock.patch.object(spawn, "_fallback_watchdog", lambda *a: None), \
             mock.patch.object(spawn, "shutil", which), \
             mock.patch.object(spawn, "diag_log", lambda ev, **k: logs.append((ev, k))):
         ret = spawn.spawn_session("p", cwd, "m", display=display, effort="high", force_new=True, cli="x", **kw)
