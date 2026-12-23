@@ -50,7 +50,8 @@ fn by_count(map: &Doc, count: impl Fn(&Value) -> Result<f64, BadValue>) -> Resul
 ///
 /// py: dry_report_text
 pub fn dry_report_text(rep: &Doc, hours: f64, lang: &str) -> Result<String, BadValue> {
-    let span = hours.trunc();
+    // `int(hours)`: -0.4 -> 0; sonsuz/NaN Python'da istisna
+    let span = pyc::int_str(hours).ok_or_else(|| BadValue(format!("hours: {hours}")))?;
     let en = lang == "en";
     if rep.is_empty() {
         return Ok(if en {
