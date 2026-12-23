@@ -25,6 +25,7 @@ struct Req {
     method: String,
     path: String,
     query: String,
+    auth: String,
     body: Value,
 }
 
@@ -140,14 +141,23 @@ fn serve(
     }
     let body: Value = serde_json::from_slice(&buf[head_end..]).unwrap_or(Value::Null);
     let (path, query) = target.split_once('?').unwrap_or((&target, ""));
+    let auth = head
+        .lines()
+        .find_map(|l| {
+            let (k, v) = l.split_once(':')?;
+            k.eq_ignore_ascii_case("authorization")
+                .then(|| v.trim().to_string())
+        })
+        .unwrap_or_default();
     reqs.lock().unwrap().push(Req {
         method: method.clone(),
         path: path.into(),
         query: query.into(),
+        auth: auth.clone(),
         body: body.clone(),
     });
     let q = parse_q(query);
-    let (status, out) = if q.get("token").map(String::as_str) != Some(TOKEN) {
+    let (status, out) = if auth != format!("Bearer {TOKEN}") {
         (401, json!({"ok": false, "error": "unauthorized"}))
     } else {
         match (method.as_str(), path) {
@@ -282,7 +292,7 @@ fn status_cache_known_host_and_proxy_get_post() {
         r.io.remote_ref("ulak", "baska"),
         (String::new(), String::new())
     );
-    // GET: sorgu + kayıtlı token uzağa gider; çağıranın `token` parametresi gitmez
+    // GET: sorgu uzağa gider, kayıtlı token başlıkta; çağıranın `token` parametresi gitmez
     let (g, code) = r.io.get(
         "ulak",
         "/api/files/read",
@@ -293,7 +303,8 @@ fn status_cache_known_host_and_proxy_get_post() {
     assert_eq!(jv(&g)["text"], "# TODO\n");
     let reqs = r.panel.seen("GET", "/api/files/read");
     assert_eq!(reqs.len(), 1);
-    assert!(reqs[0].query.contains(&format!("token={TOKEN}")));
+    assert_eq!(reqs[0].auth, format!("Bearer {TOKEN}"));
+    assert!(!reqs[0].query.contains("token="));
     assert!(!reqs[0].query.contains("calinti"));
     // POST: gövdede host=local (tek hop), yazım sunucuda görünür
     let (p, code) = r.io.post(
@@ -407,9 +418,15 @@ fn remote_ref_world_arm_resolves_project_to_dated_session() {
         ("cpy20261215".to_string(), "/r/cpy".to_string())
     );
     // `far` yuhem'de: ulak host'unda çözülmez
-    assert_eq!(r.io.remote_ref("ulak", "far"), (String::new(), String::new()));
+    assert_eq!(
+        r.io.remote_ref("ulak", "far"),
+        (String::new(), String::new())
+    );
     // kayıtsız ad
-    assert_eq!(r.io.remote_ref("ulak", "nobody"), (String::new(), String::new()));
+    assert_eq!(
+        r.io.remote_ref("ulak", "nobody"),
+        (String::new(), String::new())
+    );
     // başka proje önekine karışmaz: `rem` tam adlı satır kazanır, `cpy` satırı `rem`e sızmaz
     assert_eq!(
         r.io.remote_ref("ulak", "rem"),

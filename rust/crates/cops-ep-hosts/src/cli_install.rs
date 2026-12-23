@@ -723,7 +723,12 @@ mod tests {
         assert!(first.is_some());
         assert!(install_lock(d.path()).unwrap().is_none());
         drop(first);
-        assert!(install_lock(d.path()).unwrap().is_some());
+        // Paralel testin `fork`ladığı çocuk `exec`e kadar kilit dosyasını açık tutar: kısa süre yeniden denenir.
+        let end = Instant::now() + Duration::from_secs(5);
+        while install_lock(d.path()).unwrap().is_none() {
+            assert!(Instant::now() < end, "kilit bırakılmadı");
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
 
     #[test]
