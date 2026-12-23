@@ -37,8 +37,13 @@ fn setup(url: &str) -> (tempfile::TempDir, HttpVaraka) {
 fn kinds_over_http_with_bearer_and_cache() {
     let seen = Arc::new(Mutex::new(vec![]));
     let url = fake("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"kinds\": [{\"name\": \"embed\"}, {\"name\": \"sql_readonly\"}]}", seen.clone());
-    let (_d, mut c) = setup(&url);
-    assert_eq!(c.services().len(), 2);
+    let (d, mut c) = setup(&url);
+    let file = d.path().join("steward/services.json");
+    let both = std::fs::read_to_string(&file).unwrap();
+    let mut one: serde_json::Value = serde_json::from_str(&both).unwrap();
+    one.as_object_mut().unwrap().remove("bad name");
+    std::fs::write(&file, one.to_string()).unwrap();
+    assert_eq!(c.services(), ["varaka"]);
     let mut cache = KindsCache::default();
     let (reg, kinds) = cache.registered(&mut c, 1000.0);
     assert!(reg);
@@ -48,8 +53,15 @@ fn kinds_over_http_with_bearer_and_cache() {
     );
     let (_, again) = cache.registered(&mut c, 1100.0); // TTL içinde: ikinci istek YOK
     assert_eq!(again.unwrap().len(), 2);
+    assert_eq!(seen.lock().unwrap().len(), 1);
+    // iki servisten birinin türleri okunamıyor (jetonu yok): kayıtlı ama tür listesi bilinmiyor
+    std::fs::write(&file, &both).unwrap();
+    assert_eq!(c.services().len(), 2);
+    assert_eq!(
+        KindsCache::default().registered(&mut c, 1200.0),
+        (true, None)
+    );
     let reqs = seen.lock().unwrap();
-    assert!(reqs.len() <= 2 && !reqs.is_empty(), "{}", reqs.len());
     assert!(
         reqs[0].starts_with("GET /pre/api/jobs/kinds HTTP/1.1"),
         "{}",

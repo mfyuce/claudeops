@@ -153,10 +153,16 @@ fn held_answer_item_owner_words_do_not_block_brain() {
         "{} p projesi done/paused. Cevap: eski taslakları sil",
         cops_steward_core::consts_gen::P_HELD_ANSWER_PREFIX
     );
-    assert_eq!(brain_may_answer(&Question { routine: true, text: held.clone(), ..Question::default() }), (true, ""));
-    assert!(!brain_may_answer(&Question { routine: false, text: held, ..Question::default() }).0);
+    let source = cops_steward_core::consts_gen::HELD_ANSWER_SOURCE.to_string();
+    let engine = Question { routine: true, text: held.clone(), source: source.clone(), ..Question::default() };
+    assert_eq!(brain_may_answer(&engine), (true, ""));
+    // muafiyet kaynağa bağlı: aynı öneki yazan oturumun sorusu sahibe kalır (S18)
+    assert!(!brain_may_answer(&Question { routine: true, text: held.clone(), ..Question::default() }).0);
+    assert!(
+        !brain_may_answer(&Question { routine: false, text: held, source: source.clone(), ..Question::default() }).0
+    );
     let mid = format!("dosyayı sileyim mi? {}", cops_steward_core::consts_gen::P_HELD_ANSWER_PREFIX);
-    assert!(!brain_may_answer(&Question { routine: true, text: mid, ..Question::default() }).0);
+    assert!(!brain_may_answer(&Question { routine: true, text: mid, source, ..Question::default() }).0);
 }
 
 /// py: brain_may_answer, is_context_question

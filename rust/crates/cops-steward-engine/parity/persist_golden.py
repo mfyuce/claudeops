@@ -17,6 +17,7 @@ if sys.flags.isolated:
     sys.path.insert(at, site.getusersitepackages())
 import time as _time  # noqa: E402
 from claudeops import hosts as hosts_mod  # noqa: E402
+from claudeops import review_remote  # noqa: E402
 from claudeops import steward as sw  # noqa: E402
 from claudeops.commands import web_steward as ws  # noqa: E402
 
@@ -234,7 +235,7 @@ LONG = "tamam bu işi şimdi yap ve sonra rapor ver"
 # ---- A) kapı (`_persist_if_due`) -----------------------------------------------------------------------------------------
 gate("gate_open", mkq("qa1", "p1", status="open"))
 gate("gate_no_project", mkq("qa2", ""))
-gate("gate_reviewer_where", mkq("qa3", "p1", source="reviewer-where"))
+gate("gate_reviewer_where", mkq("qa3", "p1", source="reviewer-where", text=review_remote.ask_text("p1", "yuhem")))
 gate("gate_answerer_empty", mkq("qa4", "p1", answered_by=""))
 gate("gate_answerer_unknown", mkq("qa5", "p1", answered_by="danis"))
 gate("gate_brain_short", mkq("qa6", "p1", answered_by="brain", answer="evet"))

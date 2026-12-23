@@ -174,7 +174,7 @@
     {
      "id": "qa3",
      "project": "p1",
-     "text": "TBD#7 hangi dil olsun?",
+     "text": "p1 projesi yuhem uzak host'unda. Reviewer üzerinde nerede çalışsın: YEREL KOPYA (her review öncesi git pull --ff-only, uzağa yazılmaz), UZAK (uzak host'ta çalışır; sürücü ve uzak eylem kapıları gerekir) ya da vazgeç (review yok)? Yerel kopyanın mutlak yolunu da yazabilirsin.",
      "created_at": 1699999900.0,
      "status": "answered",
      "answer": "tamam bu işi şimdi yap ve sonra rapor ver",
@@ -196,7 +196,7 @@
     }
    ],
    "pre": {
-    "questions.json": "[\n  {\n    \"id\": \"qa3\",\n    \"project\": \"p1\",\n    \"text\": \"TBD#7 hangi dil olsun?\",\n    \"created_at\": 1699999900.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam bu işi şimdi yap ve sonra rapor ver\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"reviewer-where\",\n    \"options\": [],\n    \"key\": \"\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"owner_panel\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]"
+    "questions.json": "[\n  {\n    \"id\": \"qa3\",\n    \"project\": \"p1\",\n    \"text\": \"p1 projesi yuhem uzak host'unda. Reviewer üzerinde nerede çalışsın: YEREL KOPYA (her review öncesi git pull --ff-only, uzağa yazılmaz), UZAK (uzak host'ta çalışır; sürücü ve uzak eylem kapıları gerekir) ya da vazgeç (review yok)? Yerel kopyanın mutlak yolunu da yazabilirsin.\",\n    \"created_at\": 1699999900.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam bu işi şimdi yap ve sonra rapor ver\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"reviewer-where\",\n    \"options\": [],\n    \"key\": \"\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"owner_panel\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]"
    },
    "docs": {},
    "git": {},

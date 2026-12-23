@@ -729,6 +729,8 @@ const WRITERS: &[(&str, &str)] = &[
     ("realfx.rs", "PROJE belgesi `atomic_write_text`"),
     ("ntfy.rs", "curl'e yapılandırma (stdin borusu), dosya değil"),
     ("varaka_http.rs", "soket yazımı, dosya değil"),
+    ("httpface.rs", "iç HTTP yüzü: yalnız TCP soketine yanıt başlığı/gövdesi (`write_all`), dosya değil"),
+    ("statusfile.rs", "yalnız #[cfg(test)] geçici dosyalar; üretim kodu durum dosyasını yalnız okur"),
     ("brainws.rs", "beyin çalışma alanı dosyaları: `CLAUDE.md` (kalıcı belge, durum belgesi değil), `NOTLAR.md` ekleme, `brain_mcp.json` nabzı (durum belgesi değil, `steward.touch_brain_mcp` ile aynı)"),
     ("mcpsteward.rs", "MCP stdio sunucusu: yalnız stdout'a JSON-RPC yanıt satırı (`write_all`), dosya yazmaz"),
     ("worldx.rs", "yalnız #[cfg(test)] geçici dosyalar"),

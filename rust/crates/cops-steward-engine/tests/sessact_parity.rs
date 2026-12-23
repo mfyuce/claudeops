@@ -130,11 +130,12 @@ fn session_arms_match_python() {
     for c in g["cases"].as_array().unwrap() {
         let name = c["name"].as_str().unwrap();
         let now = c["now"].as_f64().unwrap();
-        std::fs::write(
-            d.join("steward/state.json"),
-            c["pre_state"].as_str().unwrap(),
-        )
-        .unwrap();
+        let state = d.join("steward/state.json");
+        match c["pre_state"].as_str().unwrap() {
+            // altın dosyada "" = belge YOK (boş dosya bozuk belge sayılırdı)
+            "" => drop(std::fs::remove_file(&state)),
+            t => std::fs::write(&state, t).unwrap(),
+        }
         let st = &c["st"];
         let strs = |k: &str| -> Vec<String> {
             st.get(k)
