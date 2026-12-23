@@ -12,7 +12,8 @@ use crate::kill::{kill_scanned, LibcOs};
 use crate::real_env::RealEnv;
 use crate::trust::{self, TrustIo};
 use crate::Proc;
-use cops_procscan::{find_sessions, Config, CpuMode};
+use cops_procscan::transcript::jsonl_path_for;
+use cops_procscan::{find_sessions, owner_dialog, Config, CpuMode};
 use cops_providers::real::diaglog::DiagLog;
 use cops_providers::real::guard::GuardLock;
 use cops_providers::real::start::{
@@ -21,6 +22,7 @@ use cops_providers::real::start::{
 use cops_providers::spawn_exec::{
     spawn_session, Clock, Launcher, SessionScan, SpawnDeps, SpawnFailure, StartRequest, Started,
 };
+use cops_providers::Cli;
 use cops_state::instances::{Instances, Launch};
 use cops_state::{Json, StateDocs};
 use cops_tmux::{MaskGuard, Tmux};
@@ -36,6 +38,8 @@ const KILL_GRACE_SECS: f64 = 10.0;
 const TRUST_WAIT: f64 = 20.0;
 const TRUST_STEP: f64 = 1.0;
 const TRUST_CALM_POLLS: u32 = 3;
+/// `handover._FIRST_PROMPT_CALM`: art arda bu kadar hazır ekran görülmeden yazılmaz.
+const FIRST_PROMPT_CALM: u32 = 3;
 
 /// `spawn_session` sınırı (testte sahte; gerçek: [`DepsSpawner`]).
 pub trait Spawner {
@@ -144,7 +148,6 @@ pub fn submit_pending_with(
     false
 }
 
-
 pub struct RealHost<'a> {
     guard_path: Option<PathBuf>,
     lock: Mutex<Option<GuardLock>>,
@@ -234,6 +237,86 @@ impl<'a> RealHost<'a> {
     pub fn with_send_settle(mut self, d: Duration) -> Self {
         self.send_settle = d;
         self
+    }
+
+    /// `handover._first_prompt_screen`: "" = tanınan BOŞ giriş kutusu, diyalog ve süren tur yok; dolu = neden.
+    fn first_prompt_screen(&self, name: &str, cli: Cli) -> String {
+        let Ok(snap) = self.tmux.snapshot(name) else {
+            return "no_pane".into();
+        };
+        let text = cops_tmux::strip_ansi(&snap.text);
+        if let Some(kind) = trust::classify_kind(&text) {
+            return format!("dialog:{kind}");
+        }
+        let Some(b) = cops_tmux::input_box(&snap.text) else {
+            return "not_ready".into();
+        };
+        if !b.typed.replace('❯', "").trim().is_empty() {
+            return "input_not_empty".into();
+        }
+        if cli.screen_busy(&text) {
+            "busy".into()
+        } else {
+            String::new()
+        }
+    }
+
+    /// `handover._first_prompt_blocker`: süreç kaydı/transkript, ardından ekran; denetlenemiyorsa da dolu döner.
+    fn first_prompt_blocker(&self, name: &str, cli: &str) -> String {
+        let scan = find_sessions(&self.scan_cfg, CpuMode::Skip);
+        if scan.diag.proc_root_error.is_some() {
+            return "unverified".into();
+        }
+        let live: Vec<_> = scan.sessions.iter().filter(|s| s.name == name).collect();
+        if live.is_empty() {
+            return "unverified".into();
+        }
+        for s in live {
+            let why = match s.sid.as_deref().filter(|x| !x.is_empty()) {
+                Some(sid) => {
+                    let why = owner_dialog::open_dialog_reason(
+                        &self.scan_cfg,
+                        cli,
+                        &s.cwd,
+                        Some(sid),
+                        s.pid,
+                    );
+                    // `strict=True`: açılamayan transkript "diyalog yok" sayılmaz.
+                    let unreadable = why.is_empty()
+                        && jsonl_path_for(&self.scan_cfg, &s.cwd, Some(sid))
+                            .is_some_and(|p| p.is_file() && std::fs::File::open(&p).is_err());
+                    if unreadable {
+                        "unreadable".into()
+                    } else {
+                        why
+                    }
+                }
+                None => {
+                    let waiting = owner_dialog::session_waiting_for(&self.scan_cfg, s.pid);
+                    if waiting.is_empty() {
+                        String::new()
+                    } else {
+                        format!("session:{waiting}")
+                    }
+                }
+            };
+            if !why.is_empty() {
+                return why;
+            }
+        }
+        self.first_prompt_screen(name, Cli::parse(cli))
+    }
+
+    fn first_prompt_failed(&self, name: &str, cli: &str, reason: String) -> String {
+        self.note(
+            "first_prompt_not_sent",
+            &[
+                ("name", Value::from(name)),
+                ("cli", Value::from(cli)),
+                ("reason", Value::from(reason.as_str())),
+            ],
+        );
+        reason
     }
 
     fn note(&self, event: &str, fields: &[(&str, Value)]) {
@@ -593,6 +676,47 @@ impl Host for RealHost<'_> {
     fn registered(&self, name: &str) -> bool {
         // Python `get_instance(name) is not None`: değeri `null` olan kayıt da "yok".
         !matches!(Instances::new(self.docs).get(name), None | Some(Json::Null))
+    }
+
+    /// `handover._send_first_prompt`: hazır ekran en çok `timeout_secs` beklenir; diyalog, parola istemi, taslak ya da
+    /// tanınmayan ekrana tuş basılmaz.
+    fn send_first_prompt(&self, name: &str, cli: &str, text: &str, timeout_secs: f64) -> String {
+        let provider = Cli::parse(cli);
+        let end = self.clock.monotonic() + timeout_secs;
+        let (mut calm, mut why) = (0u32, "not_ready".to_string());
+        loop {
+            let mut seen = self.first_prompt_screen(name, provider);
+            calm = if seen.is_empty() { calm + 1 } else { 0 };
+            if seen.is_empty() && calm >= FIRST_PROMPT_CALM {
+                seen = self.first_prompt_blocker(name, cli);
+                if seen.is_empty() {
+                    break;
+                }
+                calm = 0;
+            }
+            if !seen.is_empty() {
+                why = seen;
+            }
+            if self.clock.monotonic() >= end {
+                return self.first_prompt_failed(name, cli, why);
+            }
+            self.clock.sleep(1.0);
+        }
+        let payload = provider.prepare_input(text);
+        let settle = self
+            .send_settle
+            .max(Duration::from_secs_f64(provider.input_settle_delay()));
+        if self
+            .tmux
+            .send_text(name, &payload, settle, MaskGuard::RefuseMasked)
+            .is_err()
+        {
+            return self.first_prompt_failed(name, cli, "send_failed".into());
+        }
+        if !self.submit_pending(name, &payload, 3, 1.0) {
+            return self.first_prompt_failed(name, cli, "left_in_input_box".into());
+        }
+        String::new()
     }
 
     fn set_cli_opts(&self, opts: Option<serde_json::Map<String, Value>>) {

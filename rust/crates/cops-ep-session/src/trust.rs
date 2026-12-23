@@ -121,6 +121,71 @@ pub fn yes_moves(text: &str) -> Option<i32> {
     Some(yes[0] as i32 - ptr[0] as i32)
 }
 
+const RESUME_MARKERS: [&str; 4] = [
+    "resume a conversation",
+    "select a conversation to resume",
+    "resume session",
+    "choose a conversation",
+];
+const LOGIN_MARKERS: [&str; 4] = [
+    "select login method",
+    "paste code here",
+    "choose the text style",
+    "let's get started",
+];
+
+/// `_MENU_RE`: `^\s*[❯>›]?\s*\d\.\s+\S`.
+fn is_menu_line(line: &str) -> bool {
+    let (_, rest) = lead(line);
+    let mut ch = rest.chars();
+    if !ch.next().is_some_and(|c| c.is_ascii_digit()) {
+        return false;
+    }
+    ch.as_str()
+        .strip_prefix('.')
+        .is_some_and(|a| a.starts_with(char::is_whitespace) && !a.trim().is_empty())
+}
+
+/// `trust_dialog.classify`ın TÜR yarısı: pane'de girdi bekleyen diyalog (`trust`, `resume_picker`, `login`, `permission`,
+/// `unknown_dialog`) ya da `None`. SAF.
+pub fn classify_kind(text: &str) -> Option<&'static str> {
+    let lines = nonblank(text);
+    if lines.is_empty() {
+        return None;
+    }
+    if is_trust_dialog(text) {
+        return Some("trust");
+    }
+    let tail = last_n(&lines, 8).join("\n").to_lowercase();
+    if PROMPT_MARKERS.iter().any(|m| tail.contains(m)) {
+        return None;
+    }
+    let low30 = last_n(&lines, 30).join("\n").to_lowercase();
+    if RESUME_MARKERS.iter().any(|m| low30.contains(m)) {
+        return Some("resume_picker");
+    }
+    if LOGIN_MARKERS.iter().any(|m| low30.contains(m)) {
+        return Some("login");
+    }
+    let menu = last_n(&lines, 10)
+        .iter()
+        .filter(|l| is_menu_line(l))
+        .count();
+    let hints = [
+        "enter to confirm",
+        "esc to cancel",
+        "to select",
+        "use arrow",
+    ];
+    if menu >= 2 && hints.iter().any(|h| tail.contains(h)) {
+        if tail.contains("do you want to proceed") || tail.contains("do you want to allow") {
+            return Some("permission");
+        }
+        return Some("unknown_dialog");
+    }
+    None
+}
+
 /// Enjekte edilen G/Ç (üretimde tmux; testte sahte). `name` hep tam ad (hedef `=ad`).
 pub trait TrustIo {
     fn capture(&self, name: &str) -> Option<String>;
