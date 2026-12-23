@@ -713,7 +713,7 @@ grupların vektörlerini değiştirmedi). Parite: `parity/io_cases.py` Python i�
 dosyalarla (git deposu sabit tarihli) çalıştırıp `fixtures/io/<işlev>.json.gz` yazar (11 işlev, 1033 kayıt; çıktı
 belirlenimli, iki koşu aynı); `tests/parity/iocore.rs` aynı girdileri Rust'a verir. Kenarlar: boş/bozuk tipli alan, eksik
 dosya, Unicode (tam genişlik rakam, U+2028, emoji), CRLF, NaN/inf, bozuk JSON satırı, reviewer/geçersiz/ayarsız kimlik,
-silinmiş proje. Yerel saat yalnız `TZ=UTC` ile sınandı.
+silinmiş proje. Bu vektörler `TZ=UTC` iledir; yaz saati geçişlerini `tests/tz_parity.rs` sınar.
 `origin/main` bu daldan ileride (27 Kas, `feae0764`, 61 commit; rs/state orada). Deneme birleştirmesinde (`git merge-tree`)
 çakışan dosyalar: `py/tests/test_steward_tbd370.py`, `rust/Cargo.toml`, `rust/Cargo.lock`. Birleşik ağaçta testler ve
 `map.py --check` yeniden koşulmalı (merge bu turda YAPILMADI). Açık dallara yapılan atıflar o dallar birleşene dek
@@ -1460,7 +1460,7 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
 - Grup 7: günlük satırları `serde_json` ile çözülür: `NaN`/`Infinity`/`-Infinity` sabiti ya da eşsiz `\ud800` kaçışı içeren
   satır Rust'ta bozuk sayılır (Python çözer): `compact_log` onu katlamaz ve yerinde bırakır, `log_entries_for_date` atlar
   (`iocore` testlerinde "nan" vakası bu farkı açıkça sınar). i64'e sığmayan tek sayı Rust'ta 0 sayılır, `chars`/tick toplamı i64 sınırında doyar (Python sınırsız).
-  `mktime_iso_seconds` yaz saati boşluğundaki yerel saatte `None` döner (Python bir değer üretir); yalnız UTC sınandı.
+  `mktime_iso_seconds` yaz saati boşluğunda ve tekrarında Python ile aynıdır (`fixtures/tz.json`, altı dilim).
   `transfer_project` hataları `TransferError::{Value, Reviewer}` (ileti Python'la aynı); `apply_review_where_answer`
   `upsert_project` hatasını Python `str(e)` biçimiyle `failed`e yazar. Geçersiz UTF-8 `git` çıktısı
   çağıranın sorunudur: `&str` alınır; günlük okuyucuları (`log_entries_for_date`, `dry_report`, `compact_log`) ham bayt alır.
@@ -1474,7 +1474,7 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
 - Grup 4: `observe_filter` bozuk tipli `observed` / `blocked_tours` / tur maddesinde `BadValue` döner (Python
   istisna; sözlük olmayan tur maddesinin `AttributeError`ı dahil). `dry_report_text` / `dry_ask_due` sayı beklenen
   alanda dizge görürse `BadValue` döner (sayısal olmayan `count`/`first` için Python da hata verir). `dry_report_text`
-  `hours`u `f64` alır. `daily_summary`de kayıtlar sözlüktür.
+  `hours`u `f64` alır, `int(hours)` gibi yazar; NaN/sonsuzda `BadValue` (Python `ValueError`/`OverflowError`). `daily_summary`de kayıtlar sözlüktür.
 
 - Grup 3: bozuk tipli `state` bölümü/kaydında `BadValue` (`loop_guard`, `loop_paused`, `check_outcomes`,
   `api_error_brief`, `plan_api_recovery`, `plan_ucli_idle`, `plan_claude_idle`, `explain_idle`). `plan_claude_idle`
@@ -1490,8 +1490,8 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
   `request_pause_close`, `plan_deliveries`, `plan_markers`, `note_project_next`, `start_decision_event`, `tour_eligible`,
   `review_items`, `job_request_gate`, `generic_backlog`). Python'dan farklı: `plan_shutdown` `items` sözlük değilse hemen
   hata; `dict()`in ikili listesi kabul etmesi taklit edilmez; sözlük olması beklenen yerde yanlış tip hep hatadır.
-  `owner_class`/`blocked_reason` `now`u zorunlu alır (0.0 saat okumaz). `owned_evidence` yaz saati boşluğundaki damgayı
-  bir saat sonrasından hesaplar (`mktime` platforma bağlı; TZ=UTC/İstanbul'da oluşmaz). Desen araması hata verirse
+  `owner_class`/`blocked_reason` `now`u zorunlu alır (0.0 saat okumaz). `owned_evidence` damgayı
+  `pyc::mktime_iso_seconds` ile çevirir (yaz saatinde de Python ile aynı, `tests/tz_parity.rs`). Desen araması hata verirse
   (geri izleme sınırı) kapılar KAPALI yöne düşer: `owner_only` doğru, bağlam sorusu otomatik cevaplanmaz, DONE "bitti"
   sayılmaz, soru sahipte kalır.
 - Hız: `pyc::py_regex`in `\b` çevirisi `OWNER_ONLY_RE` gibi uzun desende yavaştır (debug derlemede 73 bin karakterde
@@ -1511,7 +1511,7 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
   `casefold`/`isdigit` tablosu kaydın Python sürümünden (3.10, Unicode 13), diğer karakter sınıfları Rust'ın daha yeni
   Unicode'undan; 4300 haneden uzun sayı cevabında Python `int` istisnası taklit edilmez.
 - `serde_json/preserve_order` cargo birleştirmesiyle tüm çalışma alanında açılır; `cops-parity` `canonical` bu yüzden nesne
-  anahtarlarını sıralar (27 Kas: birleşik ağaçta `cargo test --workspace` 494/0, clippy temiz).
+  anahtarlarını sıralar.
 - `fixtures/hand` (`python3 -I parity/hand_cases.py`): kaydın kapsamadığı dallar için elle yazılmış girdiler, beklenen değer Python'dan.
 
 ## Eşleme tablosu
