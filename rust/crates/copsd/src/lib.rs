@@ -30,7 +30,6 @@ pub mod periodic_usage;
 pub mod forget_hook;
 pub mod registry_hook;
 pub mod review;
-pub mod brain_route;
 pub mod engine_proxy;
 pub mod routes;
 pub mod session_hook;
