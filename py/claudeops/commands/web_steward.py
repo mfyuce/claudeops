@@ -4755,12 +4755,17 @@ def _oldest_open_of(projects: Dict[str, sw.Project]) -> Callable[[str], str]:
             p = projects.get(proj)
             if p is None or p.host:
                 return ""
-            real = _doc_path(_cwd_resolver()(proj), "TODO.md")
+            resolve = _cwd_resolver()
+            cwd = resolve(proj)
+            real = _doc_path(cwd, "TODO.md")
             if not real or os.path.getsize(real) > sa.TODO_MAX_BYTES:
                 return ""
+            shared = _todo_owned_by_other(projects, proj, cwd, real, resolve)
             cila = ""
             with open(real, encoding="utf-8", errors="replace") as f:
                 for ln in f:
+                    if shared and not _todo_line_tagged(ln, proj):
+                        continue      # ortak dosya: başkasının maddesi bu projeden istenmez (`_scan_todo` ile aynı kural)
                     if re.match(r"\s*(?:[-*+]|\d+[.)])\s*\[[ ~]\]", ln) and not sw.OWNER_WAIT_LINE_RE.search(ln):
                         item = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s*\[[ ~]\]\s*", "", ln).strip()
                         if "Fable cila" not in ln:
