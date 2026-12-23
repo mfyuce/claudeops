@@ -556,8 +556,8 @@ fn graphical_run(
     };
     let actor = match body.get("actor") {
         Some(v) if v.truthy() => match v {
-            Json::Str(s) => pycompat::strip(s),
-            other => pycompat::strip(&pycompat::repr(other)),
+            Json::Str(s) => pycompat::strip(s).to_string(),
+            other => pycompat::strip(&pycompat::repr(other)).to_string(),
         },
         _ => String::new(),
     };

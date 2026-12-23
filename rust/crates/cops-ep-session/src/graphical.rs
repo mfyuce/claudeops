@@ -473,6 +473,8 @@ impl Env for RealEnv {
             match child.try_wait() {
                 Ok(Some(st)) => break st.code().unwrap_or(-1),
                 Ok(None) if std::time::Instant::now() >= deadline => {
+                    // yalnız kendi başlattığımız loginctl çocuğu
+                    #[allow(clippy::disallowed_methods)]
                     let _ = child.kill();
                     let _ = child.wait();
                     return Err("TimeoutExpired".into());
