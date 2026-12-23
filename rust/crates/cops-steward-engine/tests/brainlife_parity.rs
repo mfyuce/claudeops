@@ -169,7 +169,8 @@ impl BrainPorts for Fake {
     }
     fn act_stop(&mut self, name: &str) -> Value {
         let r = self.stop.next();
-        self.tr.push(json!(["act_stop", "stop", name, "tr", r]));
+        self.tr
+            .push(json!(["act_stop", "stop", name, "tr", true, r]));
         r
     }
     fn sleep(&mut self, secs: f64) {

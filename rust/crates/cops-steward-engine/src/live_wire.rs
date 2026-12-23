@@ -180,7 +180,7 @@ impl LiveWire {
     }
 
     /// `RealEffects::with_tour` için kancalar (dilim 71): `brain_start` = `BrainControl::start_in_tick` (fresh=False; tick kimlik kilidini zaten tutar), `stop_brain` =
-    /// `_act("stop", brain)` (`RealSessOps::act_stop`, kill kuralı yolu), `waiting_refusal` = beyin bir kutuda bekliyorsa
+    /// `_act("stop", brain, exact=True)` (`RealSessOps::act_stop`, kill kuralı yolu), `waiting_refusal` = beyin bir kutuda bekliyorsa
     /// `waiting_error` (KAPALI yön: bekleyeni yeniden açma). `enrich`/`attach_backlog`/`notools_recover` HENÜZ bağsız (kimlik
     /// madde, müdahale yok): sonraki dilim.
     pub fn tour(
@@ -326,7 +326,8 @@ impl LiveWire {
                     let stop = o1
                         .lock()
                         .unwrap_or_else(|e| e.into_inner())
-                        .act_stop(&name2, false);
+                        .act_stop(&name2, true);
+                    let stop = crate::brainlife::brain_stop_result(stop);
                     if !stop.get("ok").is_some_and(cops_steward_core::pyc::truthy) {
                         return Some(stop);
                     }
@@ -345,9 +346,8 @@ impl LiveWire {
                     move || w3(&o4, &n3)
                 }),
                 stop_brain: Box::new(move || {
-                    o2.lock()
-                        .unwrap_or_else(|e| e.into_inner())
-                        .act_stop(&name1, false)
+                    let mut ops = o2.lock().unwrap_or_else(|e| e.into_inner());
+                    crate::brainlife::brain_stop_result(ops.act_stop(&name1, true))
                 }),
             },
         )))
