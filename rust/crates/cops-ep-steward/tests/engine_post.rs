@@ -133,8 +133,9 @@ fn each_identity_is_written_by_exactly_one_side() {
         ),
         (
             "/api/steward/config",
-            r#"{"key": "tick_seconds", "value": 90}"#,
-            r#"{"steward": "iso", "key": "tick_seconds", "value": 90}"#,
+            // makine geneli anahtar (`MACHINE_KEYS`) Python kimliğinde reddedilir: kimliğe özel olanı kullan
+            r#"{"key": "mode", "value": "observe"}"#,
+            r#"{"steward": "iso", "key": "mode", "value": "observe"}"#,
         ),
         (
             "/api/steward/up",
