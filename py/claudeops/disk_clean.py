@@ -7,6 +7,8 @@ Süreç/derleyici/oturum denetimi silmeden hemen önce YİNELENİR; belirsizlikt
 Yalnız KENDİ uid'inin dosyaları, sembolik bağlar izlenmez/silinmez; korunan yollar (`_protected`) hiç silinmez.
 `mode=dry`: yalnız hesapla ve günlüğe yaz. Her koşu
 `disk_cleanup.jsonl`'e bir satır (aday, bayt, silinen) bırakır; sonuç periodic durumunda ve /api/status'ta görünür."""
+import functools
+import hashlib
 import json
 import os
 import re
@@ -26,6 +28,7 @@ _PROTECTED_NAMES = {"ulaksec", "huggingface"}      # Rust `disk_clean.rs` PROTEC
 # DIŞINDA okunamayan bir süreç "ne tuttuğu bilinmiyor" demektir ve silmeyi durdurur.
 _OPAQUE_OK = {"(sd-pam)", "ssh-agent", "gpg-agent"}
 _SID_RE = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.I)
+_TAG_RE = re.compile(r"[0-9]{12}")
 
 
 def uid() -> int:
@@ -202,16 +205,43 @@ def live_session_ids(sess_dir: Optional[str] = None, proc: str = "/proc") -> Opt
     return {str(x).lower() for x in found}
 
 
-def _session_block(name: str, live: Optional[Set[str]]) -> str:
-    """Scratch dizini `name` canlı bir oturumun olabilir mi: engel nedeni ya da "". Adı oturum kimliği olmayan dizin (Claude Code'un
-    yeni `s/<12 hane>` düzeni, `bash-edit-diff/`...) sahibine bağlanamaz: canlı claude varken silinmez."""
+def scratch_tag(sid: str) -> str:
+    """Claude Code'un `/tmp/claude-<uid>/s/<12 hane>` dizin adı: sha256(oturum kimliği)'nin ilk 8 baytı (big-endian) mod 10^12.
+    Belgelenmemiş; 2.1.355'te transkriptlerin `scratchpadDirectory` alanıyla doğrulandı (2933 kayıt, uymayan yok)."""
+    return f"{int.from_bytes(hashlib.sha256(sid.lower().encode()).digest()[:8], 'big') % 10**12:012d}"
+
+
+def known_scratch_tags(projects: Optional[str] = None) -> Set[str]:
+    """Transkripti olan (`~/.claude/projects/<proje>/<oturum>.jsonl`) oturumların dizin adları. Okunamayan proje atlanır: eksik ad
+    "sahibi bilinmiyor" demektir, silinmez."""
+    root = projects or os.path.expanduser("~/.claude/projects")
+    out: Set[str] = set()
+    try:
+        projs = os.listdir(root)
+    except OSError:
+        return out
+    for proj in projs:
+        try:
+            names = os.listdir(os.path.join(root, proj))
+        except OSError:
+            continue
+        out.update(scratch_tag(n[:-6]) for n in names if n.endswith(".jsonl") and _SID_RE.fullmatch(n[:-6]))
+    return out
+
+
+def _session_block(path: str, live: Optional[Set[str]], known=known_scratch_tags) -> str:
+    """Scratch dizini `path` canlı bir oturumun olabilir mi: engel nedeni ya da "". Adı oturum kimliği olmayan dizin canlı claude
+    varken silinmez; tek istisna, adı canlı OLMAYAN bilinen bir oturuma (`known()`) bağlanan `s/<12 hane>`."""
     if live is None:
         return "canlı oturumlar belirlenemedi"
-    if name.lower() in live:
+    name = os.path.basename(path)
+    if name.lower() in live or name in {scratch_tag(x) for x in live}:
         return "canlı claude oturumunun dizini"
-    if live and not _SID_RE.fullmatch(name):
-        return "sahibi olan oturum bilinmiyor, canlı claude var"
-    return ""
+    if not live or _SID_RE.fullmatch(name):
+        return ""
+    if os.path.basename(os.path.dirname(path)) == "s" and _TAG_RE.fullmatch(name) and name in known():
+        return ""
+    return "sahibi olan oturum bilinmiyor, canlı claude var"
 
 
 def _verdict(path: str, newest: float, cutoff: float, ours: bool, idle_days: float, held,
@@ -395,6 +425,7 @@ def scratch_candidates(idle_days: float, now: float, tmp_root: str = "/tmp", hel
     """/tmp/claude-<uid>/<proje>/<oturum> dizinleri: >N gün dokunulmamış, süreç tutmuyor, canlı claude oturumunun değil."""
     held = held or _held_by_process
     live = live_session_ids()
+    known = functools.lru_cache(None)(known_scratch_tags)      # tarama başına bir kez, yalnız gerekirse
     root = os.path.join(tmp_root, f"claude-{uid()}")
     cutoff = now - idle_days * 86400
     out: List[Dict[str, Any]] = []
@@ -413,7 +444,7 @@ def scratch_candidates(idle_days: float, now: float, tmp_root: str = "/tmp", hel
             if os.path.islink(sdir) or not os.path.isdir(sdir):
                 continue
             size, newest, ours = tree_info(sdir, newer_than=cutoff)
-            elig, why = _verdict(sdir, newest, cutoff, ours, idle_days, held, _session_block(sess, live))
+            elig, why = _verdict(sdir, newest, cutoff, ours, idle_days, held, _session_block(sdir, live, known))
             out.append({"kind": "scratch", "path": sdir, "bytes": size, "newest": newest,
                         "idle_days": round((now - newest) / 86400, 1), "eligible": elig, "why": why})
     return out
@@ -529,7 +560,7 @@ def _late_block(it: Dict[str, Any], compilers) -> str:
             it["paths"], it["bytes"] = left, sum(_path_bytes(p) for p in left)
         return "" if left else "bir süreç kullanıyor"
     if it["kind"] == "scratch":
-        why = _session_block(os.path.basename(it["path"]), live_session_ids())
+        why = _session_block(it["path"], live_session_ids())
         if why:
             return why
     return "bir süreç kullanıyor" if _held_by_process(it["path"]) else ""

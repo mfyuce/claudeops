@@ -142,6 +142,52 @@ class Scratch(Base):
         self.assertFalse(os.path.exists(f"{self.root()}/p/{dead}"))
         self.assertEqual(r["removed"], 1)
 
+    def test_scratch_tag_matches_claude_code(self):
+        self.assertEqual(dc.scratch_tag("4d5b73d3-3e3f-41f4-87ad-31938dfeb17f"), "320543550427")      # gerçek transkriptten
+        self.assertEqual(dc.scratch_tag("e30315c5-a525-49ba-967f-41e53ec8c200"), "203868028761")
+
+    def _tags(self, *sids, age=10):
+        """`s/<12 hane>` dizinleri + sahte HOME'da transkriptleri; dizin yollarını döndürür."""
+        p = mock.patch.dict(os.environ, HOME=f"{self.d}/home")
+        p.start(); self.addCleanup(p.stop)
+        out = []
+        for sid in sids:
+            _touch(f"{self.d}/home/.claude/projects/-p/{sid}.jsonl", age)
+            out.append(f"{self.root()}/s/{dc.scratch_tag(sid)}")
+            _touch(f"{out[-1]}/scratchpad/a", age)
+        return out
+
+    DEAD = "ffffffff-1111-2222-3333-444455556666"
+
+    def test_tag_dir_removed_only_for_known_dead_session(self):
+        live, dead = self._tags(self.SID, self.DEAD)
+        _touch(f"{self.root()}/s/000000000001/scratchpad/a", 10)      # transkripti yok
+        other = f"{self.root()}/p/{os.path.basename(dead)}"           # `s/` dışında aynı ad
+        _touch(f"{other}/a", 10)
+        self.live = {self.SID}
+        r = self.run_dc(cargo="off")
+        self.assertEqual([os.path.exists(x) for x in (live, dead, f"{self.root()}/s/000000000001", other)], [True, False, True, True])
+        self.assertEqual(r["removed"], 1)
+
+    def test_tag_dir_recent_held_or_uncertain_kept(self):
+        dead, = self._tags(self.DEAD, age=1)
+        self.live = {self.SID}
+        self.assertEqual(self.run_dc(cargo="off")["removed"], 0)       # yeni
+        _touch(f"{dead}/scratchpad/a", 10)
+        self.refs = {os.path.realpath(f"{dead}/scratchpad/a")}
+        self.assertEqual(self.run_dc(cargo="off")["removed"], 0)       # süreç tutuyor
+        self.refs, self.live = set(), None
+        self.assertEqual(self.run_dc(cargo="off")["removed"], 0)       # oturumlar belirsiz
+        self.assertTrue(os.path.exists(dead))
+
+    def test_tag_dir_of_session_resumed_after_scan_kept(self):
+        dead, = self._tags(self.DEAD)
+        with mock.patch.object(dc, "live_session_ids", side_effect=[{self.SID}, {self.SID, self.DEAD}]):
+            r = self.run_dc(cargo="off")
+        self.assertEqual(r["removed"], 0)
+        self.assertTrue(os.path.exists(dead))
+        self.assertTrue(any("canlı claude" in n for n in r["notes"]))
+
     def test_unknown_sessions_delete_nothing(self):
         _touch(f"{self.root()}/p/{self.SID}/scratchpad/a", 10)
         self.live = None
