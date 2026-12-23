@@ -468,7 +468,12 @@ def tmux_send_special_key(name: str, key: str) -> bool:
     if key not in ALLOWED_SPECIAL_KEYS:
         return False
     try:
-        r = subprocess.run(_base_argv() + ["send-keys", "-t", _exact(name), key],
+        target = _exact(name)
+        # copy-mode'dayken tuş modun kendi bağına gider (Enter = kopyala+çık) ve uygulamaya HİÇ ulaşmaz, yine de ok dönerdi
+        # (`tmux_send_keys` için 22 Ara düzeltmesinin özel tuş yolu karşılığı). Kapatılamazsa tuş gönderilmez.
+        if not _leave_copy_mode(target):
+            return False
+        r = subprocess.run(_base_argv() + ["send-keys", "-t", target, key],
                             capture_output=True, timeout=_TIMEOUT)
         return r.returncode == 0
     except Exception:

@@ -211,7 +211,7 @@ export function OptionsRow({ session, colspan, onClose, onSwitchTab }: OptionsRo
   async function handleGo() {
     const ucliExtra = cli === "ucli" && session.host === LOCAL_HOST;
     const cliOpts = ucliExtra ? toCliOpts(ucliStart) : undefined;
-    if (ucliExtra && ucliStart.service !== "evren" && !ucliStart.serviceModel.trim()) {
+    if (ucliExtra && ucliStart.service !== "evren" && (!ucliStart.serviceModel.trim() || ucliStart.serviceModel.trim() === "x-")) {
       showToast(lang === "tr" ? "Hizmet için model gir" : "Enter a model for the service");
       return;
     }

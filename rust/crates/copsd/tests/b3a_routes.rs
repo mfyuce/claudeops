@@ -324,7 +324,9 @@ fn files_mutate_registers_only_with_switch_and_single_user() {
         assert_eq!(count(&off, path), 0, "{off:?}");
     }
     std::fs::write(
-        env.dir().root().join(cops_ep_files::mutate::ACTIVATION_FILE),
+        env.dir()
+            .root()
+            .join(cops_ep_files::mutate::ACTIVATION_FILE),
         "",
     )
     .unwrap();
@@ -352,7 +354,11 @@ fn files_rest_keys_register_independently() {
     assert_eq!(count(&off, "POST", "/api/files/validate"), 0);
     assert_eq!(count(&off, "POST", "/api/vscode/open"), 0);
     assert_eq!(count(&off, "GET", "/api/files/download"), 0);
-    std::fs::write(root.join(cops_ep_files::browse::VALIDATE_ACTIVATION_FILE), "").unwrap();
+    std::fs::write(
+        root.join(cops_ep_files::browse::VALIDATE_ACTIVATION_FILE),
+        "",
+    )
+    .unwrap();
     let v = routes(&env, false);
     assert_eq!(count(&v, "POST", "/api/files/validate"), 1, "{v:?}");
     assert_eq!(count(&v, "POST", "/api/vscode/open"), 0);
@@ -363,7 +369,11 @@ fn files_rest_keys_register_independently() {
     assert_eq!(count(&all, "GET", "/api/files/download"), 1, "{all:?}");
     std::fs::write(activation(&env), "").unwrap();
     let with_hosts = routes(&env, false);
-    assert_eq!(count(&with_hosts, "GET", "/api/files/download"), 2, "{with_hosts:?}");
+    assert_eq!(
+        count(&with_hosts, "GET", "/api/files/download"),
+        2,
+        "{with_hosts:?}"
+    );
     let mu = routes(&env, true);
     assert_eq!(count(&mu, "POST", "/api/files/validate"), 0, "{mu:?}");
     assert_eq!(count(&mu, "POST", "/api/vscode/open"), 0);

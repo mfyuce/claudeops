@@ -103,9 +103,11 @@ impl Plan {
 mod diag;
 mod exec;
 pub use exec::kill_word;
+pub mod graphical;
 pub mod handover_apply;
 pub mod ho_stop;
 pub mod kill;
+pub mod layout;
 mod ops;
 pub mod real_env;
 pub mod real_host;
@@ -114,8 +116,8 @@ pub mod save;
 pub mod trust;
 pub use diag::{plan_diag_ask, Asked, DiagEnv};
 pub use exec::{
-    apply_adopt, apply_diag_ask, apply_reopen, apply_start, apply_stop, Applied, Host, KillResult,
-    Opened, SpawnErr,
+    apply_adopt, apply_diag_ask, apply_lifecycle_kills, apply_reopen, apply_start, apply_stop,
+    Applied, Host, KillResult, Opened, SpawnErr,
 };
 pub use ops::{adopt_cli, new_chat_cli, plan_adopt, plan_compact, plan_handover, plan_new_chat};
 pub use resume::{parse_saved_at, snapshot_resume, start_session, ResumeEnv, Resumed, SavedAt};
@@ -344,6 +346,19 @@ pub(crate) fn resolve_targets(c: &Ctx, name: &str) -> Result<Vec<Live>, Json> {
     }
 }
 
+/// `_find_running_for_action(name)` + ilk hedef (salt okuma uçları: `/api/live-model`, `/api/live-effort`): çalışan süreç ya da
+/// `not_running` / `ambiguous_name` yanıtı.
+pub fn resolve_running(c: &Ctx, name: &str) -> Result<Proc, Json> {
+    let gone = || err(c, "not_running", &[("name", name)]);
+    let targets = resolve_targets(c, name)?;
+    let first = targets.first().ok_or_else(gone)?;
+    c.running
+        .iter()
+        .find(|p| p.pid == first.pid)
+        .cloned()
+        .ok_or_else(gone)
+}
+
 /// `POST /api/stop` düz kol (`_stop`; `ho:true`/`force` ayrımı ve `human_stop_with_ho` çağıranda).
 pub fn plan_stop(c: &Ctx, body: &Json) -> Plan {
     let name = field(body, "name");
@@ -423,38 +438,61 @@ fn lifecycle(c: &Ctx, name: &str, retire: bool) -> Result<Vec<Live>, Plan> {
     resolve_targets(c, name).map_err(Plan::stop)
 }
 
+/// `_close_project`/`_retire` kayıt yazımı (TSV `#`, tek kilit; Python `_roster_lock`): `retire` iki TSV, değilse yalnız models.tsv.
+#[allow(clippy::result_large_err)] // Plan büyük; Err yolu nadir (lifecycle ile aynı gerekçe)
+fn write_lifecycle(c: &Ctx, name: &str, retire: bool) -> Result<(), Plan> {
+    let roster = Roster::new(c.docs);
+    roster
+        .lock()
+        .and_then(|g| {
+            g.set_active(Tsv::Models, name, false)?;
+            if retire {
+                g.set_active(Tsv::Roster, name, false)?;
+            }
+            Ok(())
+        })
+        .map_err(io_err)
+}
+
+/// Close/retire planı. `write`: kayıt yazımı planlayıcıda mı (C5a/parite biçimi) yoksa çağıranda mı ([`commit_lifecycle`]; canlı
+/// uç: Python `_retire`/`_close_project` önce süreçleri öldürür, kilit alınamazsa kayıt DEĞİŞMEZ). Dönüş: plan + yazım hâlâ
+/// yapılacak mı (hata/instance kolunda `false`).
+fn lifecycle_plan(c: &Ctx, body: &Json, retire: bool, write: bool) -> (Plan, bool) {
+    let name = field(body, "name");
+    let procs = match lifecycle(c, &name, retire) {
+        Ok(p) => p,
+        Err(plan) => return (plan, false),
+    };
+    // ad kayıtsız instance: `lifecycle` zaten `stop_instance` planını döndürdü (Err kolu)
+    if write {
+        if let Err(plan) = write_lifecycle(c, &name, retire) {
+            return (plan, false);
+        }
+    }
+    (Plan::done(ok(), kills(&procs, true)), !write)
+}
+
 /// `POST /api/close` (`_close_project`: hafif kapat = `models.tsv` yorumu, roster AKTİF kalır).
 pub fn plan_close(c: &Ctx, body: &Json) -> Plan {
-    let name = field(body, "name");
-    let procs = match lifecycle(c, &name, false) {
-        Ok(p) => p,
-        Err(plan) => return plan,
-    };
-    let roster = Roster::new(c.docs);
-    let write = roster
-        .lock()
-        .and_then(|g| g.set_active(Tsv::Models, &name, false));
-    if let Err(e) = write {
-        return io_err(e);
-    }
-    Plan::done(ok(), kills(&procs, true))
+    lifecycle_plan(c, body, false, true).0
 }
 
 /// `POST /api/retire` süreç kolu (`_retire`: öldür + iki TSV yorumu). C5a `retire_idle` yalnız süreçsiz hali.
 pub fn plan_retire(c: &Ctx, body: &Json) -> Plan {
-    let name = field(body, "name");
-    let procs = match lifecycle(c, &name, true) {
-        Ok(p) => p,
-        Err(plan) => return plan,
-    };
-    // ad kayıtsız instance: `lifecycle` zaten `stop_instance` planını döndürdü (Err kolu)
-    let roster = Roster::new(c.docs);
-    let write = roster.lock().and_then(|g| {
-        g.set_active(Tsv::Models, &name, false)?;
-        g.set_active(Tsv::Roster, &name, false)
-    });
-    if let Err(e) = write {
-        return io_err(e);
-    }
-    Plan::done(ok(), kills(&procs, true))
+    lifecycle_plan(c, body, true, true).0
+}
+
+/// Canlı uç için [`plan_close`]: kayıt YAZILMAZ; `true` = süreçler öldürüldükten sonra [`commit_lifecycle`] çağrılmalı.
+pub fn plan_close_deferred(c: &Ctx, body: &Json) -> (Plan, bool) {
+    lifecycle_plan(c, body, false, false)
+}
+
+/// Canlı uç için [`plan_retire`] (bkz. [`plan_close_deferred`]).
+pub fn plan_retire_deferred(c: &Ctx, body: &Json) -> (Plan, bool) {
+    lifecycle_plan(c, body, true, false)
+}
+
+/// Ertelenmiş close/retire kayıt yazımı; hata yanıtı `Err`.
+pub fn commit_lifecycle(c: &Ctx, name: &str, retire: bool) -> Result<(), Json> {
+    write_lifecycle(c, name, retire).map_err(|p| p.reply)
 }

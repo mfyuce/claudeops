@@ -251,7 +251,10 @@ export function StewardTab({ onOpenTerminal, search = "" }: { onOpenTerminal?: (
             setError("");
           } else setError(t.requestFailed);
         },
-        (e: unknown) => setError(describeApiError(e, t)),
+        (e: unknown) => {
+          if (sidRef.current !== sid) return;
+          setError(describeApiError(e, t));
+        },
       ),
     [t, sid],
   );
@@ -333,7 +336,7 @@ export function StewardTab({ onOpenTerminal, search = "" }: { onOpenTerminal?: (
             {t.stewardIdRemove}
           </button>
         </div>
-        <ReviewPanel sid={sid} refreshKey={key} search={search} />
+        <ReviewPanel key={sid} sid={sid} refreshKey={key} search={search} />
       </div>
     );
   }

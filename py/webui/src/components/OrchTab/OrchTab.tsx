@@ -52,10 +52,12 @@ export function OrchTab({ selection, search = "" }: OrchTabProps) {
   // another tab/device) picks up the same lineup next time.
   const [lineup, setLineup] = useState<OrchDraftParticipant[]>([]);
   const seededRef = useRef(false);
+  const skipSaveRef = useRef(false); // tohumlama turunda boş başlangıç listesini sunucuya yazma
   useEffect(() => {
     if (!seededRef.current && data) {
       setLineup(data.orch.draft);
       seededRef.current = true;
+      skipSaveRef.current = true;
     }
   }, [data]);
 
@@ -90,11 +92,14 @@ export function OrchTab({ selection, search = "" }: OrchTabProps) {
   // click, not re-fetched reactively like the active run above.
   const [viewingRunId, setViewingRunId] = useState<string | null>(null);
   const [viewingDetail, setViewingDetail] = useState<OrchRun | null>(null);
+  const viewingRunRef = useRef<string | null>(null);
   async function handleView(runId: string) {
+    viewingRunRef.current = runId;
     setViewingRunId(runId);
     setViewingDetail(null);
     try {
       const res = await getOrchRun(runId);
+      if (viewingRunRef.current !== runId) return; // daha yeni bir koşu seçildi: eski yanıt ezmesin
       if (res.ok) setViewingDetail(res.run);
     } catch {
       // History is a secondary panel — same non-fatal handling as
@@ -125,8 +130,18 @@ export function OrchTab({ selection, search = "" }: OrchTabProps) {
   const [draftError, setDraftError] = useState("");
   useEffect(() => {
     if (!seededRef.current) return;
+    if (skipSaveRef.current) {
+      // Tohumlama turu: bu efekt hâlâ boş başlangıç listesini görür; sunucudaki taslağı ezme.
+      skipSaveRef.current = false;
+      return;
+    }
     setDraftError("");
-    void apiOrchSaveDraft(lineup).catch((e) => setDraftError(describeApiError(e, t)));
+    void apiOrchSaveDraft(lineup).then(
+      (r) => {
+        if (!r.ok) setDraftError(r.error || t.requestFailed);
+      },
+      (e) => setDraftError(describeApiError(e, t)),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lineup]);
 

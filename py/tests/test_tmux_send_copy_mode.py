@@ -13,7 +13,7 @@ from _tmux_sock import unlink_socket  # noqa: E402
 
 @unittest.skipUnless(subprocess.run(["which", "tmux"], capture_output=True).returncode == 0, "tmux yok")
 class CopyModeEnter(unittest.TestCase):
-    def _run(self, in_copy_mode):
+    def _run(self, in_copy_mode, special=False):
         d = tempfile.mkdtemp()
         out = os.path.join(d, "o")
         sock = "cxcopy%d%d" % (os.getpid(), int(in_copy_mode))
@@ -25,7 +25,10 @@ class CopyModeEnter(unittest.TestCase):
                 self.assertEqual(subprocess.run(base + ["display", "-p", "-t", "t", "#{pane_in_mode}"],
                                                 capture_output=True, text=True).stdout.strip(), "1")
             with mock.patch.object(tb, "_base_argv", lambda: ["tmux", "-L", sock]), mock.patch.object(tb, "_exact", lambda n: "t"):
-                self.assertTrue(tb.tmux_send_keys("t", "merhaba", guard=False))
+                if special:
+                    self.assertTrue(tb.tmux_send_special_key("t", "Enter"))
+                else:
+                    self.assertTrue(tb.tmux_send_keys("t", "merhaba", guard=False))
             time.sleep(0.5)
             # cat satırı yalnız Enter ulaşınca yazar (tty satır tamponu)
             if not os.path.exists(out):
@@ -41,6 +44,11 @@ class CopyModeEnter(unittest.TestCase):
 
     def test_copy_mode_pane_enter_not_swallowed(self):
         self.assertEqual(self._run(True), "merhaba\n")
+
+    def test_special_key_reaches_app_in_copy_mode(self):
+        # cat satırı tty'de boşken Enter "\n" yazar; copy-mode'da Enter modun bağına gidip kaybolurdu
+        self.assertEqual(self._run(True, special=True), "\n")
+        self.assertEqual(self._run(False, special=True), "\n")
 
 
 if __name__ == "__main__":

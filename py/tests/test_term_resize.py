@@ -97,6 +97,43 @@ class SizeFollowerTests(unittest.TestCase):
         self.assertTrue(f.disabled)
         self.assertEqual(f.last_error, "attached")
 
+    def test_transient_failures_do_not_disable_and_retry_later_then_give_up(self):
+        import urllib.error
+        calls = []
+
+        def urlopen(req, timeout=None):
+            calls.append(1)
+            raise urllib.error.URLError("panel kapalı")
+
+        f = watch.SizeFollower(8765, "yuhem", "s1", read_token=lambda: "tok", urlopen=urlopen, clock=self.clock,
+                               start=lambda fn: fn())
+        for _ in range(3):                      # ilk arıza: kapanmaz
+            f.observe((140, 41), (100, 31)); self.clock.now += 1
+        self.assertFalse(f.disabled)
+        self.assertEqual(len(calls), 1)
+        self.assertIn("panel kapalı", f.last_error)
+        for _ in range(60):                      # bekleme geçince yeniden dener, art arda 5 arızadan sonra bırakır
+            f.observe((140, 41), (100, 31)); self.clock.now += 1
+        self.assertTrue(f.disabled)
+        self.assertEqual(len(calls), f.MAX_TRANSIENT_FAILURES)
+
+    def test_transient_failure_then_success_resets(self):
+        import urllib.error
+        outcomes = [urllib.error.URLError("x"), None]
+
+        def urlopen(req, timeout=None):
+            o = outcomes.pop(0)
+            if o:
+                raise o
+            return FakeResp(b'{"ok": true}')
+
+        f = watch.SizeFollower(8765, "yuhem", "s1", read_token=lambda: "tok", urlopen=urlopen, clock=self.clock,
+                               start=lambda fn: fn())
+        for _ in range(20):
+            f.observe((140, 41), (100, 31)); self.clock.now += 1
+        self.assertFalse(f.disabled)
+        self.assertTrue(f.sent_any)
+
     def test_release_posts_only_after_a_size_was_sent(self):
         f, posts = follower(self.clock)
         f.release()
