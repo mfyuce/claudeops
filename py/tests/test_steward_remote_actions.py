@@ -127,6 +127,10 @@ class TestRemoteActions(_Actions):
         self.assertIn("oiso", sw.load_state()["ho_pending"])
 
     def test_answer_goes_through_term_input_exact_and_preamble_key_is_host_colon_name(self):
+        now = time.time()      # saat sabit, okuma bütçesi geniş: yüklü makinede test 5 sn'yi aşınca damga karşılaştırması düşüyordu
+        for p in (mock.patch.object(ws.time, "time", lambda: now), mock.patch.object(ws, "REMOTE_READ_BUDGET_SECONDS", 300.0)):
+            p.start()
+            self.addCleanup(p.stop)
         self.act()
         self.fake.set(HOST, [_row("oiso")])
         self.fake.facts["oiso"] = {"running": True, "started_age_s": 600.0, "subagent_active": False,
@@ -141,7 +145,7 @@ class TestRemoteActions(_Actions):
         self.assertIn("amac-metni", body["text"])                           # ilk iletim: tam önsöz
         st = sw.load_state()
         self.assertEqual(list(st["preamble_sent"]), [f"{HOST}:oiso"])
-        self.assertAlmostEqual(st["preamble_sent"][f"{HOST}:oiso"], time.time() - 600, delta=5)
+        self.assertAlmostEqual(st["preamble_sent"][f"{HOST}:oiso"], now - 600, places=1)      # damga 2 haneye yuvarlanır
         self.assertIn("oiso", st["last_directive_at"])                       # plan_tick adla okur
         self.assertTrue(all(q.delivered_at for q in sw.load_questions()))
         self.answered("ikinci soru?", "evet")                                 # aynı yaşam: kısa (compact) iletim
