@@ -88,7 +88,8 @@ async fn call(addr: SocketAddr, method: &str, path: &str) -> String {
     );
     s.write_all(req.as_bytes()).await.unwrap();
     let mut out = Vec::new();
-    let _ = tokio::time::timeout(Duration::from_secs(10), s.read_to_end(&mut out)).await;
+    // Kanca süre sınırlarının (`/api/status`: 20 sn) üstünde: yüklü makinede kısa istemci sınırı boş cevap okuyordu.
+    let _ = tokio::time::timeout(Duration::from_secs(30), s.read_to_end(&mut out)).await;
     String::from_utf8_lossy(&out).to_lowercase()
 }
 
