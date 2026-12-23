@@ -68,13 +68,13 @@ impl World {
         write_exe(
             &fb.join("git"),
             &format!(
-                "#!/bin/bash\na=()\nfor x in \"$@\"; do\n x=${{x//git@github.com:mfyuce\\//file://$FAKE_REMOTES/github/}}\n x=${{x//git@gitlab.com:mfyuce\\//file://$FAKE_REMOTES/gitlab/}}\n a+=(\"$x\")\ndone\nexec {GIT} \"${{a[@]}}\"\n"
+                "#!/bin/bash\na=()\nfor x in \"$@\"; do\n x=${{x//git@github.com:mfyuce\\//file://$FAKE_REMOTES/github/}}\n x=${{x//git@gitlab.com:mfyuce\\//file://$FAKE_REMOTES/gitlab/}}\n a+=(\"$x\")\ndone\n# saklanan adres file:// olur; push öncesi private denetimi (`get-url`) gerçek adresi görsün\nif [[ \" $* \" == *\" remote get-url \"* ]]; then\n set -o pipefail\n {GIT} \"${{a[@]}}\" | sed -e \"s#file://$FAKE_REMOTES/github/#git@github.com:mfyuce/#\" -e \"s#file://$FAKE_REMOTES/gitlab/#git@gitlab.com:mfyuce/#\"\n exit\nfi\nexec {GIT} \"${{a[@]}}\"\n"
             ),
         );
         write_exe(
             &fb.join("gh"),
             &format!(
-                "#!/bin/bash\nR=$FAKE_REMOTES\ncase \"$1 $2\" in\n \"repo view\")\n  if [[ \" $* \" == *\" --json visibility \"* ]]; then\n   [ \"$FAKE_VIS\" = fail ] && exit 1\n   echo \"{{\\\"visibility\\\": \\\"$FAKE_VIS\\\"}}\"; exit 0\n  fi\n  n=${{3##*/}}; [ -d \"$R/github/$n.git\" ] && {{ echo '{{\"name\": \"x\"}}'; exit 0; }}; exit 1;;\n \"repo create\") n=${{3##*/}}; {GIT} init -q --bare -b main \"$R/github/$n.git\"; exit 0;;\nesac\n[ \"$1\" = api ] && {{ echo mfyuce; exit 0; }}\nexit 1\n"
+                "#!/bin/bash\nR=$FAKE_REMOTES\ncase \"$1 $2\" in\n \"repo view\")\n  if [[ \" $* \" == *\" --json visibility \"* ]]; then\n   [[ $3 == *-prv ]] && {{ echo '{{\"visibility\": \"PRIVATE\"}}'; exit 0; }}\n   [ \"$FAKE_VIS\" = fail ] && exit 1\n   echo \"{{\\\"visibility\\\": \\\"$FAKE_VIS\\\"}}\"; exit 0\n  fi\n  n=${{3##*/}}; [ -d \"$R/github/$n.git\" ] && {{ echo '{{\"name\": \"x\"}}'; exit 0; }}; exit 1;;\n \"repo create\") n=${{3##*/}}; {GIT} init -q --bare -b main \"$R/github/$n.git\"; exit 0;;\nesac\n[ \"$1\" = api ] && {{ echo mfyuce; exit 0; }}\nexit 1\n"
             ),
         );
         write_exe(

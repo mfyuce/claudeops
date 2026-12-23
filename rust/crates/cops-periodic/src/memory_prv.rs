@@ -293,6 +293,118 @@ pub fn visibility_of(cx: &Ctx, kind: &str, path: &str) -> Option<&'static str> {
     }
 }
 
+/// Python `is_private`: `None` YALNIZ görünürlük "private" okunduysa ("internal" DEĞİL); değilse ileti için neden.
+fn private_block(cx: &Ctx, kind: &str, path: &str) -> Option<String> {
+    let (rc, out) = if kind == "github" {
+        cx.run(
+            &["gh", "repo", "view", path, "--json", "visibility"],
+            None,
+            60,
+        )
+    } else {
+        cx.run(&["glab", "repo", "view", path, "-F", "json"], None, 60)
+    };
+    if rc != 0 {
+        return Some(format!(
+            "sorgu başarısız rc={rc}: ağ/DNS ya da giriş olabilir"
+        ));
+    }
+    let v = Json::parse(&out)
+        .ok()
+        .and_then(|j| {
+            Some(
+                j.as_object()?
+                    .get("visibility")?
+                    .as_str()?
+                    .trim()
+                    .to_lowercase(),
+            )
+        })
+        .filter(|s| !s.is_empty());
+    match v.as_deref() {
+        None => Some("yanıt okunamadı".into()),
+        Some("private") => None,
+        Some(o) => Some(format!(
+            "görünürlük {}",
+            o.chars().take(20).collect::<String>()
+        )),
+    }
+}
+
+/// Python `_push_block`: `rn`ye itmenin engeli ya da boş. git'in GERÇEKTEN iteceği her adres (`get-url --push`) tanınmalı ve şu
+/// an "private" okunmalı; doğrulanamayan hedef engeldir (hafıza herkese açık bir repoya gitmesin).
+fn push_block(cx: &Ctx, gd: &Path, repo: &Path, rn: &str) -> String {
+    let (rc, out) = cx.g(
+        gd,
+        &["remote", "get-url", "--push", "--all", rn],
+        Some(repo),
+        60,
+    );
+    let urls: Vec<&str> = if rc == 0 {
+        out.split_whitespace().collect()
+    } else {
+        Vec::new()
+    };
+    if urls.is_empty() {
+        return "itme adresi okunamadı".into();
+    }
+    for url in urls {
+        let Some((kind, path)) = parse_remote(url) else {
+            return "bilinmeyen host, private doğrulanamadı".into();
+        };
+        if let Some(why) = private_block(cx, kind, &path) {
+            return format!("{kind} {path} private doğrulanamadı ({why})");
+        }
+    }
+    String::new()
+}
+
+/// Python `_merge_prv_remote`: uzak main ileride/ayrıksa HEAD'e birleştirir (rebase/force YOK). Boş = push edilebilir, dolu = neden
+/// elle gerekiyor. Uzaktaki değişiklik `memory/` dışına taşıyorsa çalışma ağacına dokunulmaz.
+fn merge_prv_remote(cx: &Ctx, gd: &Path, rn: &str, repo: &Path) -> String {
+    let g = |args: &[&str], timeout: u64| cx.g(gd, args, Some(repo), timeout);
+    if g(&["fetch", "-q", rn, "main"], 120).0 != 0 {
+        return String::new(); // uzak dal yok/erişilemiyor: push kendi başına sonucu söyler
+    }
+    let (rc, out) = g(&["rev-parse", "-q", "--verify", "FETCH_HEAD"], 60);
+    let tip = out.trim();
+    if rc != 0 || tip.is_empty() {
+        return String::new();
+    }
+    if g(&["merge-base", "--is-ancestor", tip, "HEAD"], 60).0 != 1 {
+        return String::new();
+    }
+    let (rc, base) = g(&["merge-base", "HEAD", tip], 60);
+    if rc != 0 || base.trim().is_empty() {
+        return "uzak ileride, elle birleştir (ortak geçmiş yok)".into();
+    }
+    let (rc, names) = g(
+        &[
+            "diff",
+            "--name-only",
+            "--no-renames",
+            "-z",
+            base.trim(),
+            tip,
+        ],
+        60,
+    );
+    if rc != 0
+        || names
+            .split('\0')
+            .any(|n| !n.is_empty() && !n.starts_with("memory/"))
+    {
+        return "uzak ileride, elle birleştir (memory/ dışında değişiklik var)".into();
+    }
+    if g(&["merge", "-q", "--no-edit", tip], 60).0 != 0 {
+        if g(&["rev-parse", "-q", "--verify", "MERGE_HEAD"], 60).0 == 0 {
+            g(&["merge", "--abort"], 60);
+        }
+        return "uzak ileride, elle birleştir (merge yapılamadı)".into();
+    }
+    String::new()
+}
+
 /// Python `public_marks` sonrası: ayar sözlüğü (`memory_prv_public`) -> ad -> "on" | özel -prv adı. Sözlük değilse boş.
 /// Python `str(v)`nin kesin bilinmeyen biçimleri (kayan nokta, liste, sözlük) [`Unsupported`].
 pub fn marks_from_json(raw: Option<&Json>) -> R<BTreeMap<String, String>> {
@@ -583,7 +695,12 @@ fn prv_behind(
         let fetch = ["fetch", "-q", rn, "refs/heads/main"];
         cx.g(gd, &fetch, Some(repo), 120).0 == 0
             && cx
-                .g(gd, &["merge-base", "--is-ancestor", head, sha], Some(repo), 120)
+                .g(
+                    gd,
+                    &["merge-base", "--is-ancestor", head, sha],
+                    Some(repo),
+                    120,
+                )
                 .0
                 == 0
     };
@@ -1123,8 +1240,40 @@ fn apply_prv_repo(cx: &Ctx, ent: &Ent, repo: &Path, name: &str, msgs: &[&str]) -
     if behind.is_empty() {
         return Ok(format!("değişiklik yok{tail}"));
     }
+    if cx
+        .g(
+            gd,
+            &["rev-parse", "-q", "--verify", "MERGE_HEAD"],
+            Some(repo),
+            60,
+        )
+        .0
+        == 0
+    {
+        return Ok("HATA: -prv deposunda yarım kalmış birleştirme var (sahibe bildir)".into());
+    }
     let mut bad: Vec<String> = Vec::new();
+    let mut pushable = Vec::new();
     for rn in &behind {
+        // önce hepsi birleştirilir, sonra aynı HEAD hepsine gider
+        let block = push_block(cx, gd, repo, rn); // yeni ya da var olan -prv: her itmeden önce
+        if !block.is_empty() {
+            bad.push(format!("{rn}: itilmedi, {block} (sahibe bildir)"));
+            continue;
+        }
+        let why = merge_prv_remote(cx, gd, rn, repo);
+        if why.is_empty() {
+            pushable.push(*rn);
+        } else {
+            bad.push(format!("{rn}: {why}"));
+        }
+    }
+    let head = cx
+        .g(gd, &["rev-parse", "HEAD"], Some(repo), 60)
+        .1
+        .trim()
+        .to_string();
+    for rn in &pushable {
         let (rc, _) = cx.g(gd, &["push", rn, "HEAD:refs/heads/main"], Some(repo), 180);
         if rc != 0 {
             bad.push(format!("{rn}: push"));

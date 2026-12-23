@@ -78,6 +78,20 @@ impl Sys for Fake {
         }
         if a[0] == "gh" || a[0] == "glab" {
             if a[1..3] == ["repo", "view"] {
+                // itme öncesi private denetimi: aracın -prv reposu (Python sahtesi gibi) private
+                let kind = if a[0] == "gh" { "github" } else { "gitlab" };
+                let name = a[3].rsplit('/').next().unwrap();
+                let is_view = a.contains(&"visibility") || a[0] == "glab";
+                let known = self.existing.lock().unwrap().contains(a[3])
+                    || self
+                        .created
+                        .lock()
+                        .unwrap()
+                        .iter()
+                        .any(|(k, n, _)| k == kind && n == name);
+                if is_view && name.ends_with("-prv") && known {
+                    return (0, "{\"visibility\": \"private\"}".into());
+                }
                 if a.contains(&"visibility")
                     || (a[0] == "glab" && self.glab_vis.load(std::sync::atomic::Ordering::SeqCst))
                 {
@@ -124,10 +138,16 @@ impl Sys for Fake {
         }
         git_env(&mut c, &self.home);
         match c.output() {
-            Ok(o) => (
-                o.status.code().unwrap_or(-1),
-                String::from_utf8_lossy(&o.stdout).into_owned(),
-            ),
+            Ok(o) => {
+                let mut out = String::from_utf8_lossy(&o.stdout).into_owned();
+                // saklanan adres file:// olur; `get-url` gerçek adresi göstersin
+                if a.contains(&"get-url") {
+                    out = out
+                        .replace(&gh, "git@github.com:mfyuce/")
+                        .replace(&gl, "git@gitlab.com:mfyuce/");
+                }
+                (o.status.code().unwrap_or(-1), out)
+            }
             Err(_) => (127, String::new()),
         }
     }
@@ -704,9 +724,15 @@ fn prv_text(env: &Env, kind: &str) -> String {
 fn prv_failure_is_reported_every_run_then_retried() {
     let steps: [(&str, bool, fn(&[&str]) -> bool); 4] = [
         ("push", false, |a| a.get(2) == Some(&"push")),
-        ("push gitlab", false, |a| a.get(2..4) == Some(&["push", "gitlab"][..])),
-        ("commit", false, |a| a[1].starts_with("--git-dir") && a[2] == "commit"),
-        ("ilk koşuda add", true, |a| a[1].starts_with("--git-dir") && a[2] == "add"),
+        ("push gitlab", false, |a| {
+            a.get(2..4) == Some(&["push", "gitlab"][..])
+        }),
+        ("commit", false, |a| {
+            a[1].starts_with("--git-dir") && a[2] == "commit"
+        }),
+        ("ilk koşuda add", true, |a| {
+            a[1].starts_with("--git-dir") && a[2] == "add"
+        }),
     ];
     for (name, first, broken) in steps {
         let env = Env::new();
@@ -754,7 +780,11 @@ fn prv_remote_ahead_and_foreign_staged_files_are_fine() {
         let bare = env.fake.remotes.join(kind).join("alpha-prv.git");
         let (b, s) = (bare.display().to_string(), seed.display().to_string());
         git(&["clone", "-q", &b, &s], &env.root, &env.home);
-        git(&["commit", "-q", "--allow-empty", "-m", "x"], &seed, &env.home);
+        git(
+            &["commit", "-q", "--allow-empty", "-m", "x"],
+            &seed,
+            &env.home,
+        );
         git(&["push", "-q", "origin", "HEAD:main"], &seed, &env.home);
     }
     // paylaşılan gitdir'de hazırlanmış başka dosya bu aracın commit'ine girmez
