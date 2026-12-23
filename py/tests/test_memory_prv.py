@@ -321,6 +321,29 @@ class RealSourceDir(Env):
                 self.assertEqual(failed, 0, ents[0].get("result") or ents[0]["reason"])
                 self.assertEqual(git("ls-files", "memory", cwd=cwd), "")
 
+    def test_deleted_memory_file_is_not_foreign(self):
+        """Hafızadan silinen dosyanın eski yedek kopyası projeyi yabancı klasör yapmaz; elle dokunulmuşsa yapar."""
+        def commit(cwd, msg):
+            git("add", "memory", cwd=cwd)
+            git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", msg, cwd=cwd)
+
+        for hand_edited in (False, True):
+            with self.subTest(hand_edited=hand_edited):
+                self.setUp()
+                cwd, _ = self.project("copy", tracked_memory={"a.md": "old"})
+                open(os.path.join(cwd, "memory", "silinen.md"), "w").write("eski not")
+                commit(cwd, mb.BACKUP_MSG)
+                if hand_edited:
+                    open(os.path.join(cwd, "memory", "silinen.md"), "w").write("elle")
+                    commit(cwd, "elle düzenleme")
+                ents, failed = mb.run_prv(self.proj_root, True, [], self.roster(cwd), self.marks(cwd))
+                if hand_edited:
+                    self.assertEqual(ents[0].get("foreign"), ["memory/silinen.md"])
+                else:
+                    self.assertEqual(failed, 0, ents[0].get("result") or ents[0]["reason"])
+                    self.assertEqual(git("ls-files", "memory", cwd=cwd), "")
+                    self.assertTrue(os.path.isfile(os.path.join(cwd, "memory", "silinen.md")))   # diskte kalır
+
     def test_periodic_summary_names_the_project(self):
         from claudeops import periodic as P
         ents = [{"status": "skip", "proj": "-x", "roster_name": "src", "reason": "…, sahibe bildir", "foreign": ["memory/pool.py"]}]
