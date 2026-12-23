@@ -410,8 +410,9 @@ class ChatBackupTest(_Tmp):
                 sent.append(t)
             return True
 
-        with mock.patch("claudeops.commands.web_steward.notify_phone", side_effect=notify):
-            from claudeops.commands import web_steward
+        # metin yoluyla yama, başka test sys.modules'ü geri yükleyince düşer (üst pakette öznitelik kalmaz): modülü içe aktarıp nesneyi yamala
+        from claudeops.commands import web_steward
+        with mock.patch.object(web_steward, "notify_phone", side_effect=notify):
             web_steward.notify_phone("yabancı bildirim", title="claudeops disk")
             st = {}
             self.assertTrue(P._notify_failure("j", {"ok": False, "msg": "x"}, st, now=T0))
