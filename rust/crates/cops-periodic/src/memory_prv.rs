@@ -19,7 +19,8 @@ pub const NAME: &str = "memory_prv";
 pub const OWNER: &str = "mfyuce";
 /// Python `GITLAB_ONLY`.
 pub const GITLAB_ONLY: [&str; 1] = ["iggy"];
-const COMMIT_MSG: &str = "chore(memory): Claude hafıza yedeği";
+/// Python `BACKUP_MSG`.
+const BACKUP_MSG: &str = "chore(memory): Claude hafıza yedeği";
 /// Python `UNTRACK_MSG`: "hafıza ana repodan çıkarıldı" commit'i bu iletiyle bulunur.
 pub const UNTRACK_MSG: &str =
     "chore: Claude hafızası artık -prv reposunda (git rm --cached; geçmiş kalır)";
@@ -614,8 +615,25 @@ fn is_our_readme(text: &str) -> bool {
     text.trim_start().starts_with("# Claude hafıza yedeği")
 }
 
-/// Python `_foreign_tracked`: ana repoda izlenen `memory/` yollarından hafıza kopyası OLMAYANLAR: yalnız hafıza dizininde adı geçen
-/// `.md`ler ve bizim README kopyadır. Biri bile yabancıysa klasör projenin kendi kaynağıdır.
+/// Python `_is_deleted_copy`: hafıza dizininden silinmiş bir dosyanın eski kopyası mı: üst düzey `.md` ve ona dokunan HER commit
+/// bu aracın yedek commit'i.
+fn is_deleted_copy(cx: &Ctx, repo: &Path, path: &str) -> bool {
+    let rel = path.strip_prefix("memory/").unwrap_or(path);
+    if !path.ends_with(".md") || rel.contains('/') {
+        return false;
+    }
+    let spec = format!(":(literal){path}");
+    let (rc, out) = cx.run(
+        &["git", "log", "--format=%s", "HEAD", "--", &spec],
+        Some(repo),
+        60,
+    );
+    rc == 0 && !out.is_empty() && out.lines().all(|s| s == BACKUP_MSG)
+}
+
+/// Python `_foreign_tracked`: ana repoda izlenen `memory/` yollarından hafıza kopyası OLMAYANLAR: hafıza dizininde adı geçen
+/// `.md`ler, kaynağı sonradan silinmiş yedek kopyaları (`is_deleted_copy`) ve bizim README kopyadır. Biri bile yabancıysa klasör
+/// projenin kendi kaynağıdır.
 fn foreign_tracked(
     cx: &Ctx,
     repo: &Path,
@@ -627,11 +645,13 @@ fn foreign_tracked(
         if names.contains_key(rel) {
             return true;
         }
-        if rel != "README.md" {
-            return false;
+        if rel == "README.md" {
+            let (rc, txt) = cx.run(&["git", "show", ":memory/README.md"], Some(repo), 60);
+            if rc == 0 && is_our_readme(&txt) {
+                return true;
+            }
         }
-        let (rc, txt) = cx.run(&["git", "show", ":memory/README.md"], Some(repo), 60);
-        rc == 0 && is_our_readme(&txt)
+        is_deleted_copy(cx, repo, path)
     };
     tracked.iter().filter(|p| !ours(p)).cloned().collect()
 }
@@ -1218,7 +1238,7 @@ fn apply_prv_repo(cx: &Ctx, ent: &Ent, repo: &Path, name: &str, msgs: &[&str]) -
         if g_paths(cx, gd, repo, &["add"], &paths).0 != 0 {
             return Ok("HATA: git add".into());
         }
-        if g_paths(cx, gd, repo, &["commit", "-m", COMMIT_MSG], &paths).0 != 0 {
+        if g_paths(cx, gd, repo, &["commit", "-m", BACKUP_MSG], &paths).0 != 0 {
             return Ok("HATA: git commit".into());
         }
     }

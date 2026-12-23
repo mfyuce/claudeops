@@ -20,7 +20,7 @@ type R<T> = Result<T, Unsupported>;
 /// Python `_REDACT`.
 pub const REDACT: &str = "[GİZLİ-MASKELENDİ]";
 /// Python `MASK_VER` (`_PEM_VER` + PEM kalıpları + `SECRET_RES` kalıp metinlerinin sha256'sı, ilk 12 hane); test Python ile eşitliği doğrular.
-pub const MASK_VER: &str = "a0da6fdc51f3";
+pub const MASK_VER: &str = "9af3746251b3";
 /// Python `CHUNK_MB`.
 pub const CHUNK_MB: u64 = 45;
 const TEXT_EXT: [&str; 2] = [".jsonl", ".jsonl.zst"];
@@ -43,10 +43,11 @@ fn rx(p: &str) -> regex::Regex {
     regex::Regex::new(p).expect("pem kalibi")
 }
 
+// `BLOCK`: PGP
 static PEM_BEGIN_RE: LazyLock<regex::Regex> =
-    LazyLock::new(|| rx(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"));
+    LazyLock::new(|| rx(r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"));
 static PEM_END_RE: LazyLock<regex::Regex> =
-    LazyLock::new(|| rx(r"-----END [A-Z ]*PRIVATE KEY-----"));
+    LazyLock::new(|| rx(r"-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"));
 static PEM_RUN_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
     rx(
         r"((?:[A-Za-z0-9+/]|\\{1,8}/|\\{1,8}u00(?:2[bBfF]))+(?:=|\\{1,8}u003[dD]){0,3})|\\{1,8}(?:u[0-9a-fA-F]{4}|[nrtbf])",
@@ -64,9 +65,10 @@ static PEM_BODY_RE: LazyLock<Regex> = LazyLock::new(|| {
     const SEP: &str = r#"(?:\\[nrt]|\\u2192|(?:\\u001b|\x1b)\[[0-9;]{0,12}m|\\(?![nrt])|[\s\x1c-\x1f"'`+>|│→:#\-]|,(?=[ \t\\"']*(?:\\[nr]|[\r\n]))|\d{1,6}(?=\\{1,8}(?:t|u2192)|[\s\x1c-\x1f:→|\-]))"#;
     const B64: &str = r"(?:[A-Za-z0-9+/=]|\\{1,8}/|\\{1,8}u00(?:2[bBfF]|3[dD]))";
     let p = [
-        r"^(?:",
+        r"^(?:(?>",
         SEP,
-        r"{0,200}(?:Proc-Type|DEK-Info): ?[A-Za-z0-9,\-]+)*(?:(?:(?>",
+        r"{0,200}(?:(?:Proc-Type|DEK-Info): ?[A-Za-z0-9,\-]+|(?:Version|Comment|Charset|MessageID): ?",
+        r#"[^\r\n\\"]{0,200})))*(?:(?:(?>"#,
         SEP,
         r"{0,200}",
         B64,
@@ -112,6 +114,36 @@ fn pem_bodylike(run: &str, bounded: bool) -> bool {
     }
     let n = t.chars().count();
     n >= 40 || (bounded && n >= 16 && !t.chars().all(char::is_alphabetic))
+}
+
+/// `_PEM_PIECE_GAP`: parça önceki maskeden (ya da BEGIN'den) en çok bu kadar uzakta.
+const PEM_PIECE_GAP: usize = 1024;
+
+/// `_pem_piece`: `text[s..e]` tek başına satır olan anahtar parçası mı: 16+, büyük+küçük harf ve rakam/`+`/`=`; `toolu_...` gibi
+/// ekli kimlik değil (`_PEM_PIECE_BEFORE_RE`: koşudan önce ayraç).
+fn pem_piece(text: &str, s: usize, e: usize) -> bool {
+    let t = PEM_ESC_RE.replace_all(&text[s..e], "/");
+    if t.chars().count() < 16
+        || !t.chars().any(char::is_uppercase)
+        || !t.chars().any(char::is_lowercase)
+        || !t
+            .chars()
+            .any(|c| c.is_ascii_digit() || c == '+' || c == '=')
+    {
+        return false;
+    }
+    let closes = matches!(
+        text[e..].chars().next(),
+        None | Some('"' | '\'' | '\\' | '\r' | '\n' | '<')
+    );
+    let mut before = text[..s].chars().rev();
+    closes
+        && match before.next() {
+            Some('"' | '\'' | '>' | '|' | '→' | ':' | '\u{1c}'..='\u{1f}') => true,
+            Some(c) if c.is_whitespace() => true,
+            Some('n' | 'r' | 't') => before.next() == Some('\\'),
+            _ => false,
+        }
 }
 
 /// `_pem_prefix`.
@@ -167,7 +199,9 @@ fn pem_scan(
         };
         let (run, s, e) = (g.as_str(), g.start(), g.end());
         let inside = s < body_end;
-        if pem_bodylike(run, bounded || inside) {
+        if pem_bodylike(run, bounded || inside)
+            || (!inside && chars_within(text, last_end, s, PEM_PIECE_GAP) && pem_piece(text, s, e))
+        {
             if !inside {
                 out.push((s, e));
             }

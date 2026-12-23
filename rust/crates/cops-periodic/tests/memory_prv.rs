@@ -709,6 +709,35 @@ fn copy_with_our_readme_is_still_moved() {
     assert_eq!(git(&["ls-files", "memory"], &cwd, &env.home), "");
 }
 
+/// Hafızadan silinen dosyanın eski yedek kopyası projeyi yabancı klasör yapmaz; elle dokunulmuşsa yapar.
+#[test]
+fn deleted_memory_file_is_not_foreign() {
+    let commit = |env: &Env, cwd: &Path, msg: &str| {
+        git(&["add", "memory"], cwd, &env.home);
+        git(&["commit", "-qm", msg], cwd, &env.home);
+    };
+    for hand_edited in [false, true] {
+        let env = Env::new();
+        let cwd = env.project("copy", &[], None, false);
+        commit_files(&env, &cwd, &[("memory/a.md", "old")]);
+        let gone = cwd.join("memory/silinen.md");
+        std::fs::write(&gone, "eski not").unwrap();
+        commit(&env, &cwd, "chore(memory): Claude hafıza yedeği");
+        if hand_edited {
+            std::fs::write(&gone, "elle").unwrap();
+            commit(&env, &cwd, "elle düzenleme");
+        }
+        let (ents, failed) = plan(&env, &env.roster(&[&cwd]), &env.marks(&[&cwd]), true);
+        if hand_edited {
+            assert_eq!(ents[0].foreign, ["memory/silinen.md"]);
+        } else {
+            assert_eq!(failed, 0, "{:?} {}", ents[0].result, ents[0].reason);
+            assert_eq!(git(&["ls-files", "memory"], &cwd, &env.home), "");
+            assert!(gone.is_file()); // diskte kalır
+        }
+    }
+}
+
 // ---------------------------------------------------------------- B3: -prv commit/push hatası sonraki koşuda unutulmaz
 
 fn prv_text(env: &Env, kind: &str) -> String {

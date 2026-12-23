@@ -164,6 +164,42 @@ fn pem_corpus() -> Vec<String> {
         t.push_str(&rec(PEM_END));
         v.push(t);
     }
+    // PGP bloğu: başlık satırları (Version/Comment), END'li ve END'siz
+    let (pb, pe) = (
+        "-----BEGIN PGP PRIVATE KEY BLOCK-----",
+        "-----END PGP PRIVATE KEY BLOCK-----",
+    );
+    let head = "\nVersion: GnuPG v2\nComment: https://ornek.invalid/anahtar (test)\n\n";
+    for t in [
+        format!("{pb}{head}{}\n=aB3d\n{pe}", b.join("\n")),
+        format!("{pb}{head}{}\n", b.join("\n")),
+    ] {
+        let one = format!("{{\"c\": {}}}", js(&t));
+        v.push(format!("{t}\nnormal metin"));
+        v.push(format!("{one}\nnormal metin"));
+    }
+    // 40 karakterden kısa parçalar (`_pem_piece`): ayrı JSONL kayıtlarında ve dar sarılmış, END yok
+    let whole: Vec<String> = ["a", "b", "c", "d"]
+        .iter()
+        .map(|c| format!("Qz7+{c}K9mXp2/{c}Lr5tVw8{c}Ny3Bd6{c}Hf1Gj4{c}Sc0Ue7{c}Ia2Oq9{c}Zx5Mn8{c}Tk3{c}Pq4Rs6"))
+        .collect();
+    let recs: Vec<String> = std::iter::once(PEM_BEGIN)
+        .chain(whole.iter().flat_map(|x| [&x[..32], &x[32..]]))
+        .map(|x| format!("{{\"line\": {}}}", js(x)))
+        .collect();
+    v.push(format!(
+        "{}\n{{\"text\": \"sonraki kayit\"}}\n",
+        recs.join("\n")
+    ));
+    let wrapped: Vec<&str> = whole
+        .iter()
+        .flat_map(|x| [&x[..30], &x[30..60], &x[60..]])
+        .collect();
+    v.push(format!("{PEM_BEGIN}\n{}\nson not", wrapped.join("\n")));
+    // parça sayılmayanlar: ekli kimlik, rakamsız, önünde ayraç olmayan
+    v.push(format!(
+        "{PEM_BEGIN}\ntoolu_01AbCdEfGhIjKlMnOp\nSadeceHarflerdenOlusanSatir\nx=Ab3dEf6hIj9lMn2p son"
+    ));
     v
 }
 
