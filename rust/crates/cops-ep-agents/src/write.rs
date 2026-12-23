@@ -133,9 +133,6 @@ fn send_inner(
 
 /// `POST /api/agents/stop {name}`: çalışıyorsa `ops.stop` (tam ad), sonra kayıt `stopped_by_request`.
 pub fn plan_stop(ctx: &Ctx<'_>, ops: &dyn AgentOps, caller: &Caller, body: &Py) -> Reply {
-    if !enabled(ctx.env) {
-        return err(crate::DISABLED, 403);
-    }
     stop_inner(ctx.env, ops, caller, body).unwrap_or_else(raised)
 }
 
@@ -160,7 +157,7 @@ fn stop_inner(
     Ok(ok_reply())
 }
 
-/// web.py `do_POST` `/api/agents/*` dalı: kimlik yoksa 401; ayar kapalıysa 403; `send`/`stop`; başarıda
+/// web.py `do_POST` `/api/agents/*` dalı: kimlik yoksa 401; ayar kapalıysa 403 (`stop` hariç); `send`/`stop`; başarıda
 /// `notify_status_changed`. `start` A2'de ([`AgentOps::as_start`] yoksa 501, Python'da çalışır: bağsız olduğu için gizlenmez); bilinmeyen yol 404.
 pub fn dispatch_post(
     ctx: &Ctx<'_>,
@@ -172,7 +169,8 @@ pub fn dispatch_post(
     let Some(caller) = caller else {
         return err(crate::BAD_TOKEN, 401);
     };
-    if !enabled(ctx.env) {
+    // `stop` yalnız daraltır: ayar kapalıyken de üst kendi çocuğunu durdurabilir (kimlik + `_child_for` aynen geçerli).
+    if path != "/api/agents/stop" && !enabled(ctx.env) {
         return err(crate::DISABLED, 403);
     }
     let reply = match path {
