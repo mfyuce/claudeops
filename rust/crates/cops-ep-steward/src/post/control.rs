@@ -256,9 +256,14 @@ impl Cx<'_> {
     fn shutdown_start(&self, modes: Option<&Map>, only: &[String]) -> Option<Json> {
         let state_path = self.file("state.json");
         let stop_loop = only.is_empty();
+        // süren kapatma isteği karşılıyorsa projeler HİÇ okunmaz (Python `already`yi onlardan önce döndürür)
+        let covered = {
+            let st = self.load_map(&state_path)?;
+            Self::shutdown_running(&st)? // bozuk `shutdown`: Python'a
+                && matches!(st.get("shutdown"), Some(Json::Object(m)) if Self::shutdown_covers(m, only))
+        };
         // yazımdan önce: kilit dışı adımlar (upsert/ayar) Python'da başarısız olacaksa Python'a
-        if !only.is_empty() {
-            Self::shutdown_running(&self.load_map(&state_path)?)?; // bozuk `shutdown`: Python'a
+        if !only.is_empty() && !covered {
             let projs = self.projects_norm()?;
             if only.iter().all(|n| projs.contains_key(n)) {
                 for n in only {
@@ -297,6 +302,9 @@ impl Cx<'_> {
                     ("already", Json::Bool(true)),
                     ("shutdown", Json::Object(m.clone())),
                 ]));
+            }
+            if covered && !only.is_empty() {
+                return None; // denetimden sonra kapatma bitti: ön denetim yapılmadı, yazmadan Python'a
             }
             let widening = cur.is_some();
             let mut sd = cur.unwrap_or_else(|| {
