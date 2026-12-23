@@ -33,9 +33,10 @@ import os
 import re
 import shlex
 import time
-from typing import Dict, FrozenSet, List, Optional, Sequence
+from typing import Dict, FrozenSet, List, Optional, Sequence, Tuple
 
-from .base import CliProvider, McpServerSpec, cmd_arg as _arg, _live_pids_in, _only_session, _path_part_ok
+from .base import (CliProvider, McpServerSpec, cmd_arg as _arg, _cwd_shared, _live_pids_in, _only_session, _path_part_ok,
+                   _sent_key)
 from .claude_provider import _lines_newest_first, _parse_row
 from ..effort import sort_levels
 from ..settings import resolved_binary
@@ -132,6 +133,25 @@ def _answered_since(path: str, offset: int) -> bool:
     except OSError:
         pass
     return False
+
+
+def _asked_since(path: str, offset: int, key: str) -> Tuple[bool, bool]:
+    """`offset`ten sonra eklenen kısımda (metni `key` olan kullanıcı mesajı var mı, ondan SONRA asistan mesajı var mı)."""
+    asked = answered = False
+    try:
+        with open(path, "rb") as f:
+            f.seek(offset)
+            for raw in f:
+                p = _codex_item(_parse_row(raw) or {})
+                if p.get("type") != "message":
+                    continue
+                if p.get("role") == "user" and _sent_key(_codex_text(p.get("content"))) == key:
+                    asked, answered = True, False
+                elif p.get("role") == "assistant" and asked:
+                    answered = True
+    except OSError:
+        return False, False
+    return asked, answered
 
 
 def _session_meta(path: str) -> Optional[dict]:
@@ -380,21 +400,38 @@ class CodexProvider(CliProvider):
     def snapshot_for_live_sid(self, cwd: str) -> object:
         return _live_pids_in(self.name, cwd), _rollout_sizes()
 
-    def discover_live_sid(self, cwd: str, snapshot: object) -> Optional[str]:
-        """Anlık görüntüden sonra cevap yazılmış TEK etkileşimli (`source: cli`) rollout. Dosyayı ortak app-server tuttuğu
-        için hangi sürecin olduğu görülemez: aynı cwd'de başka codex oturumu varsa ya da aday tek değilse None."""
-        pids, sizes = snapshot      # type: ignore[misc]
+    @staticmethod
+    def _grown_rollouts(cwd: str, sizes: Dict[str, int]) -> List[Tuple[str, int]]:
+        """Anlık görüntüden sonra büyüyen, bu cwd'deki etkileşimli (`source: cli`) rollout'lar ve eski boyları."""
         target = os.path.normpath(os.path.abspath(cwd))
-        found = []
+        out = []
         for path, size in _rollout_sizes().items():
             if size <= sizes.get(path, 0):
                 continue
             meta = _session_meta(path) or {}
             raw_cwd = meta.get("cwd")
-            if not raw_cwd or os.path.normpath(os.path.abspath(str(raw_cwd))) != target or meta.get("source", "cli") != "cli":
-                continue
-            if _answered_since(path, sizes.get(path, 0)):
-                found.append(path)
+            if raw_cwd and os.path.normpath(os.path.abspath(str(raw_cwd))) == target and meta.get("source", "cli") == "cli":
+                out.append((path, sizes.get(path, 0)))
+        return out
+
+    def live_sid_by_message(self, cwd: str, snapshot: object, sent: str) -> Tuple[Optional[str], bool]:
+        _pids, sizes = snapshot      # type: ignore[misc]
+        key = _sent_key(sent)
+        if not key:
+            return None, False
+        found = [(path, answered) for path, offset in self._grown_rollouts(cwd, sizes)
+                 for asked, answered in (_asked_since(path, offset, key),) if asked]
+        m = _ROLLOUT_UUID_RE.search(os.path.basename(found[0][0])) if len(found) == 1 else None
+        return (m.group(1), found[0][1]) if m else (None, False)
+
+    def live_sid_shared(self, cwd: str, snapshot: object) -> bool:
+        return _cwd_shared(self.name, cwd, snapshot[0])      # type: ignore[index]
+
+    def discover_live_sid(self, cwd: str, snapshot: object) -> Optional[str]:
+        """Anlık görüntüden sonra cevap yazılmış TEK etkileşimli (`source: cli`) rollout. Dosyayı ortak app-server tuttuğu
+        için hangi sürecin olduğu görülemez: aynı cwd'de başka codex oturumu varsa ya da aday tek değilse None."""
+        pids, sizes = snapshot      # type: ignore[misc]
+        found = [path for path, offset in self._grown_rollouts(cwd, sizes) if _answered_since(path, offset)]
         if len(found) != 1 or not _only_session(self.name, cwd, pids):
             return None
         m = _ROLLOUT_UUID_RE.search(os.path.basename(found[0]))

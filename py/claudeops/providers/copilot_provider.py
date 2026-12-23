@@ -102,7 +102,8 @@ import sqlite3
 from typing import Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 from ..sqlite_uri import ro_sqlite_uri
-from .base import CliProvider, McpServerSpec, cmd_arg as _arg, _live_pids_in, _only_session, _open_private_target
+from .base import (CliProvider, McpServerSpec, cmd_arg as _arg, _cwd_shared, _live_pids_in, _only_session, _open_private_target,
+                   _sent_key)
 from ..diaglog import diag_log
 from ..paths import shared_write_allowed
 from ..settings import byok_env_for, resolved_binary
@@ -444,12 +445,49 @@ class CopilotProvider(CliProvider):
                 and os.path.normpath(os.path.abspath(str(raw_cwd))) == target}
 
     def snapshot_for_live_sid(self, cwd: str) -> object:
-        return _live_pids_in(self.name, cwd), self._answered_turns(cwd)
+        return _live_pids_in(self.name, cwd), self._answered_turns(cwd), self._last_turn_id()
+
+    @staticmethod
+    def _last_turn_id() -> Optional[int]:
+        """Depodaki son tur satırının kimliği; depo henüz yoksa 0, okunamıyorsa None."""
+        if not os.path.exists(SESSION_STORE_DB):
+            return 0
+        try:
+            conn = _connect_ro()
+            try:
+                return int(conn.execute("SELECT COALESCE(MAX(rowid), 0) FROM turns").fetchone()[0])
+            finally:
+                conn.close()
+        except sqlite3.Error:
+            return None
+
+    def live_sid_by_message(self, cwd: str, snapshot: object, sent: str) -> Tuple[Optional[str], bool]:
+        last = snapshot[2]      # type: ignore[index]
+        key = _sent_key(sent)
+        if last is None or not key or not os.path.exists(SESSION_STORE_DB):
+            return None, False
+        target = os.path.normpath(os.path.abspath(cwd))
+        try:
+            conn = _connect_ro()
+            try:
+                rows = conn.execute(
+                    "SELECT t.session_id, s.cwd, t.user_message, t.assistant_response FROM turns t "
+                    "JOIN sessions s ON s.id = t.session_id WHERE t.rowid > ? ORDER BY t.rowid", (last,)).fetchall()
+            finally:
+                conn.close()
+        except sqlite3.Error:
+            return None, False
+        found = {sid: bool(reply) for sid, raw_cwd, user, reply in rows if isinstance(sid, str) and sid and raw_cwd
+                 and os.path.normpath(os.path.abspath(str(raw_cwd))) == target and _sent_key(user) == key}
+        return next(iter(found.items())) if len(found) == 1 else (None, False)
+
+    def live_sid_shared(self, cwd: str, snapshot: object) -> bool:
+        return _cwd_shared(self.name, cwd, snapshot[0])      # type: ignore[index]
 
     def discover_live_sid(self, cwd: str, snapshot: object) -> Optional[str]:
         """Anlık görüntüden sonra cevap yazılmış TEK konuşma; aynı cwd'de başka copilot oturumu varsa ya da aday tek
         değilse None (depo konuşmanın hangi sürecin olduğunu yazmaz)."""
-        pids, before = snapshot      # type: ignore[misc]
+        pids, before, _last = snapshot      # type: ignore[misc]
         now = self._answered_turns(cwd)
         if before is None or now is None:
             return None

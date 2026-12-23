@@ -56,7 +56,7 @@ from ..guard import guard_lock
 from ..hosts import LOCAL_HOST_NAME
 from ..paths import CLAUDEOPS_DIR, proc_stat_fields
 from ..providers import PROVIDERS, DEFAULT_CLI, get_provider
-from ..providers.base import McpServerSpec, OneshotError
+from ..providers.base import McpServerSpec, OneshotError, conversation_ambiguous
 from ..settings import default_effort_for, default_model_for, load_settings, steward_config, steward_ids
 from ..spawn import spawn_session, detect_display
 from ..atomic_json import atomic_write_json
@@ -1667,7 +1667,8 @@ def _collect_views(cfg: sw.Config, rt: Optional[_RemoteTick] = None) -> List[sw.
         if v.running and s is not None:
             provider = get_provider(s.cli)
             try:
-                ex = provider.last_exchange(s.cwd, s.sid) or {}
+                # kardeşin DONE/HANDOVER işareti bu oturuma yazılmasın: sahiplik belirsizse metin yok
+                ex = {} if conversation_ambiguous(s, live.values()) else provider.last_exchange(s.cwd, s.sid) or {}
                 v.last_assistant = ex.get("assistant") or ""
             except Exception:
                 v.last_assistant = ""
