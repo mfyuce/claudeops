@@ -50,12 +50,22 @@ pub fn candidates(rec: &Map, allowed: &dyn Fn(&str, &str) -> bool) -> Vec<String
         out.push(base.clone());
     }
     if let Some(Json::Array(extra)) = rec.get("extra_urls") {
+        // `base_url` LAN adresine terfi edince https adresi `extra_urls`e taşınır: kural o adresi de taban sayar
+        // (Python `_candidate_allowed(..., extras)`, `cops_hosts::guard::downgrade_base` eşi).
+        let https = |u: &str| {
+            u.get(..8)
+                .is_some_and(|h| h.eq_ignore_ascii_case("https://"))
+        };
+        let guard_base = std::iter::once(base.as_str())
+            .chain(extra.iter().filter_map(Json::as_str))
+            .find(|u| https(u))
+            .unwrap_or(&base);
         for u in extra {
             let u = match u {
                 Json::Str(s) => s.trim_end_matches('/').to_string(),
                 _ => continue,
             };
-            if !u.is_empty() && !out.contains(&u) && allowed(&base, &u) {
+            if !u.is_empty() && !out.contains(&u) && allowed(guard_base, &u) {
                 out.push(u);
             }
         }
@@ -295,5 +305,24 @@ pub fn exec(
             msg: format!("hata: {e}"),
             applied: true,
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn https_among_extras_is_the_rule_base() {
+        let rec = Json::parse(
+            r#"{"base_url": "http://192.168.1.5:8765", "extra_urls": ["https://t.example", "http://public.example"]}"#,
+        )
+        .unwrap();
+        let seen = std::cell::RefCell::new(Vec::new());
+        candidates(rec.as_object().unwrap(), &|base, _| {
+            seen.borrow_mut().push(base.to_string());
+            true
+        });
+        assert_eq!(*seen.borrow(), vec!["https://t.example"; 2]);
     }
 }

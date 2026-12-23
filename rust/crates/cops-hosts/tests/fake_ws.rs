@@ -109,7 +109,7 @@ async fn ws_probe_raises_tier_at_once_and_lowers_it_only_after_tolerance() {
         assert_eq!(f.upgrades(), 1);
         let r = &f.recs()[0];
         assert_eq!(r.path, "/ws");
-        assert_eq!(query_value(&r.query, "token").as_deref(), Some(TOKEN));
+        assert_eq!(r.header("authorization"), Some(format!("Bearer {}", TOKEN)));
         assert_eq!(query_value(&r.query, "name"), None);
         f.wait_ws_live(0).await;
         assert_eq!(f.client_closes(), 1, "probe closes with a close frame");
@@ -179,7 +179,10 @@ async fn poller_skips_rest_only_while_a_live_push_stream_has_delivered_data() {
         );
         assert_eq!(c.build_running.as_deref(), Some("feedfacecafe"));
         let ws_req = f.recs().into_iter().find(|r| r.path == "/ws").unwrap();
-        assert_eq!(query_value(&ws_req.query, "token").as_deref(), Some(TOKEN));
+        assert_eq!(
+            ws_req.header("authorization"),
+            Some(format!("Bearer {}", TOKEN))
+        );
 
         // Veri getiren canlı akış: REST'e gidilmez, yeni bağlantı açılmaz.
         for _ in 0..3 {
@@ -423,8 +426,8 @@ async fn status_stream_is_rebuilt_when_address_or_token_changes_not_extra_urls()
             .last()
             .unwrap();
         assert_eq!(
-            query_value(&last.query, "token").as_deref(),
-            Some("NEW-tok")
+            last.header("authorization"),
+            Some(format!("Bearer {}", "NEW-tok"))
         );
 
         // Adres değişti: yeni sunucuya.
@@ -462,7 +465,7 @@ async fn term_relay_streams_frames_and_keeps_one_stream_per_option_set() {
         let r = f.recs().into_iter().find(|r| r.path == "/ws/term").unwrap();
         assert_eq!(query_value(&r.query, "name").as_deref(), Some("s1"));
         assert_eq!(query_value(&r.query, "lang").as_deref(), Some("en"));
-        assert_eq!(query_value(&r.query, "token").as_deref(), Some(TOKEN));
+        assert_eq!(r.header("authorization"), Some(format!("Bearer {}", TOKEN)));
         for k in ["lite", "interval", "viewport"] {
             assert_eq!(query_value(&r.query, k), None, "{k}");
         }
@@ -659,8 +662,8 @@ async fn relay_is_rebuilt_when_the_host_record_changes() {
             .last()
             .unwrap();
         assert_eq!(
-            query_value(&last.query, "token").as_deref(),
-            Some("NEW-tok")
+            last.header("authorization"),
+            Some(format!("Bearer {}", "NEW-tok"))
         );
 
         // Adres: yeni sunucuya.

@@ -2,6 +2,7 @@
 import os
 import subprocess
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -20,7 +21,7 @@ class NvmShaGate(unittest.TestCase):
             return subprocess.CompletedProcess(argv, 0, "", "")
         with mock.patch.object(ci, "INSTALL_DIR", d), mock.patch.object(ci, "NVM_SH", os.path.join(d, "nonexistent", "nvm.sh")), \
                 mock.patch.object(ci.shutil, "which", lambda n: "/usr/bin/curl" if n == "curl" else None), \
-                mock.patch.object(ci.subprocess, "run", fake_run):
+                mock.patch.object(ci, "_run", fake_run):
             res = ci._ensure_node("tr")
         return res, calls
 
@@ -55,7 +56,7 @@ class NvmShaGate(unittest.TestCase):
             seen.append(argv)
             return subprocess.CompletedProcess(argv, 0, "", "")
         with mock.patch.object(ci, "INSTALL_DIR", d), mock.patch.object(ci.shutil, "which", lambda n: "/usr/bin/curl"), \
-                mock.patch.object(ci.subprocess, "run", fake_run):
+                mock.patch.object(ci, "_run", fake_run):
             self.assertTrue(ci._install_via_script("tool", "https://x.invalid/i.sh", "tr")["ok"])
         path = seen[0][seen[0].index("-o") + 1]
         self.assertTrue(os.path.basename(path).startswith(".install-tool-"))
@@ -76,6 +77,26 @@ class NvmShaGate(unittest.TestCase):
             with mock.patch.object(ci, "_install_cli_locked", lambda *a: {"ok": True}):
                 self.assertTrue(ci.install_cli("claude", "en")["ok"])          # kilit bırakıldı
         self.assertEqual(inner, [{"ok": False, "error": "another CLI install is running"}])
+
+    def test_timeout_kills_grandchildren_too(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, d, True)
+        mark = os.path.join(d, "pid")
+        with self.assertRaises(subprocess.TimeoutExpired):
+            ci._run(["sh", "-c", 'sleep 30 & echo $! > "$0"; wait', mark], timeout=0.5)
+        with open(mark) as fh:
+            pid = int(fh.read())
+
+        def alive():
+            try:
+                with open(f"/proc/{pid}/stat") as fh:
+                    return fh.read().rsplit(")", 1)[1].split()[0] != "Z"
+            except FileNotFoundError:
+                return False
+        end = time.monotonic() + 5
+        while alive() and time.monotonic() < end:
+            time.sleep(0.02)
+        self.assertFalse(alive())
 
     def test_pin_is_hex64(self):
         self.assertRegex(ci.NVM_INSTALL_SCRIPT_SHA256, r"^[0-9a-f]{64}$")

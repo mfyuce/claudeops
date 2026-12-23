@@ -355,11 +355,7 @@ async fn probe_facts_reads_caps_and_facts_in_one_request() {
         assert!(t.failed.is_empty());
         let rec = &f.recs()[0];
         assert_eq!(rec.path, "/api/session/facts");
-        assert!(
-            rec.query.starts_with("names=s1%2Cs2&token="),
-            "{}",
-            rec.query
-        );
+        assert!(rec.query == "names=s1%2Cs2", "{}", rec.query);
         assert_eq!(cache.cached("a", NOW), Some(caps.clone()));
 
         // api>0 kaydı her çağrıda yeniden sorulur (olgular canlı veri).
@@ -471,11 +467,7 @@ async fn host_capabilities_uses_cache_then_probes_once() {
             "transient failure not cached"
         );
         assert_eq!(f.count(), 1);
-        assert!(
-            f.recs()[0].query.starts_with("names=&token="),
-            "{}",
-            f.recs()[0].query
-        );
+        assert!(f.recs()[0].query == "names=", "{}", f.recs()[0].query);
 
         r.set(
             200,

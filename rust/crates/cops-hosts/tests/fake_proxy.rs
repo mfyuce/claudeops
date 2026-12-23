@@ -130,7 +130,11 @@ async fn outgoing_host_is_forced_local_and_caller_query_is_filtered() {
         let r = &f.recs()[0];
         assert_eq!(r.method, "POST");
         assert_eq!(r.json(), json!({"host": "local", "sid": "s1"}));
-        assert_eq!(r.query, format!("token={TOKEN}"));
+        assert_eq!(r.query, "");
+        assert_eq!(
+            r.header("authorization").as_deref(),
+            Some(format!("Bearer {TOKEN}").as_str())
+        );
         assert_eq!(
             r.header("content-type").as_deref(),
             Some("application/json")
@@ -142,7 +146,7 @@ async fn outgoing_host_is_forced_local_and_caller_query_is_filtered() {
             ("ticket", "t"),
             ("q", "a b/ç"),
         ];
-        let want_q = format!("q=a+b%2F%C3%A7&token={TOKEN}");
+        let want_q = "q=a+b%2F%C3%A7".to_string();
         c.proxy_get(
             &hosts,
             "a",
@@ -657,7 +661,11 @@ async fn slow_but_progressing_upload_is_not_cut() {
             Some("application/x-test")
         );
         assert_eq!(r.header("content-length").as_deref(), Some("1000"));
-        assert_eq!(r.query, format!("path=d%2Ff&token={TOKEN}"));
+        assert_eq!(r.query, "path=d%2Ff");
+        assert_eq!(
+            r.header("authorization").as_deref(),
+            Some(format!("Bearer {TOKEN}").as_str())
+        );
     })
     .await
 }

@@ -298,6 +298,12 @@ fn save(docs: &StateDocs, dir: &StateDir, patch: &Map) -> Option<Map> {
     Some(current)
 }
 
+/// Rust'taki başka yazan uçlar için (`cops-ep-hosts::cli_install`): aynı kilit + birleştirme + belge yazımı. `None` = hiçbir
+/// şey yazılmadı.
+pub fn save_patch(docs: &StateDocs, dir: &StateDir, patch: &Map) -> Option<()> {
+    save(docs, dir, patch).map(|_| ())
+}
+
 /// `host` yok/boş/`local` mi (Python `_host_from_body`); metin olmayan değer Python'a.
 fn local_host(data: &Map) -> Option<bool> {
     match data.get("host") {
