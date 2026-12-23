@@ -800,6 +800,7 @@ def _remote_views(world: sw.World, now: Optional[float] = None, rt: Optional[_Re
             key = _remote_key(v.name, v.host, world)
             if key and key != v.name and _derived_of(v.name, key):
                 v.blueprint = key
+        v.blueprint = world.registered_project(v.name, v.blueprint) or v.blueprint
     history = {(r["host"], str(r.get("name") or "")): r.get("history_size") for r in selected}
     deadline = time.monotonic() + REMOTE_READ_BUDGET_SECONDS
     running: Dict[str, List[sw.SessionView]] = {}
@@ -1697,6 +1698,7 @@ def _collect_views(cfg: sw.Config, rt: Optional[_RemoteTick] = None) -> List[sw.
             key = world.project_key(name)
             if key and key != name and _derived_of(name, key):
                 v.blueprint = key
+        v.blueprint = world.registered_project(name, v.blueprint) or v.blueprint
         views.append(v)
     if world.hosts:
         try:
@@ -2074,7 +2076,7 @@ def _project_for_session(name: str, projects: Dict[str, sw.Project],
         p = projects[rec["blueprint"]]
     else:
         key = sw._project_key(name, projects)     # TEK KURAL `sw.derived_of` (eskiden Session.base + DERIVED_NAME_RE: `mtsyn20260909review` → mtsyn)
-        p = projects.get(key) if key else None
+        p = projects.get(key or (world.registered_project(name) if world is not None else ""))
     if p is None or world is None:
         return p
     cls = world.session_class(name, (rec or {}).get("blueprint"))
@@ -2130,7 +2132,7 @@ def _remote_project_rows(rows: List[Dict[str, Any]], host: str, key: str, world:
     ve `sw.select_rows`un bu host için seçtiği satırlar (uzak beyin/servis/kayıtsız düşer). Başka projenin öneki
     karışmaz (`World.resolve` en uzun proje adını seçer). Sıra satır sırası; dönen satırlar özgün sözlüklerdir."""
     running = [r for r in rows if r.get("running") and world.resolve(str(r.get("name") or "")) == ("project", key)
-               and _derived_of(str(r.get("name") or ""), key)]
+               and (_derived_of(str(r.get("name") or ""), key) or world.registered_project(str(r.get("name") or "")) == key)]
     keep = {str(r.get("name") or "") for r in sw.select_rows([dict(r, host=host) for r in running], world, {host})}
     return [r for r in running if str(r.get("name") or "") in keep]
 

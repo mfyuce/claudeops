@@ -121,6 +121,26 @@ class TestDirective(_Resolve):
         views = [v for v in ws._collect_views(ws.steward_config()) if v.host == HOST]
         self.assertEqual([(v.name, v.project) for v in views], [("oiso20261017", "oiso")])
 
+    def test_registered_session_with_another_name_counts_as_running(self):
+        """26 Kas asp_fd@yuhem: `owned set asp_fd ancient-script-pipeline-fd20261118` çalışırken motor `asp_fd` açmaya çalışıp loop_break'e
+        düşüyordu (ad projeden türemiyor, satır eleniyordu)."""
+        other = "ancient-script-fd20261118"
+        sw.save_state(dict(sw.load_state(), owned={"oiso": other}))
+        for kw in ({}, {"instance": True, "blueprint": "ancient-script-fd"}):
+            self.fake.set(HOST, [_row(other, cwd="/srv/oiso", **kw)])
+            self.fake.facts[other] = _facts()
+            views = [v for v in ws._collect_views(ws.steward_config()) if v.host == HOST]
+            self.assertEqual([(v.name, v.project) for v in views], [(other, "oiso")])
+            res = ws.tick_once("manual")
+            self.assertEqual([a for a in res["actions"] if a["kind"] == "start"], [], res)
+        r = self.directive("oiso")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual((r["name"], self.inputs(), self.posts("/api/start")), (other, [(other, True)], []))
+
+    def test_unregistered_foreign_name_is_still_ignored(self):
+        self.rows("ancient-script-fd20261118")
+        self.assertEqual([v for v in ws._collect_views(ws.steward_config()) if v.host == HOST], [])
+
     def test_no_running_session_starts_with_the_project_name(self):
         self.fake.set(HOST, [_row("oiso20261017", running=False)])          # eski oturum kapalı
         self.fake.facts["oiso" + NEW] = _facts()

@@ -3731,8 +3731,17 @@ class World:
         for s, rec in self.services.items():
             if name == s or ((rec or {}).get("match") != "exact" and name.startswith(s)):
                 return "service", s
-        key = _project_key(name, dict.fromkeys(set(self.owners) | set(self.conflicts)))
+        key = _project_key(name, dict.fromkeys(set(self.owners) | set(self.conflicts))) or self.registered_project(name)
         return ("project", key) if key else ("", "")
+
+    def registered_project(self, name: str, blueprint: Optional[str] = None) -> str:
+        """Adı hiçbir projeden TÜREMEYEN ama `owned`da kayıtlı oturumun (bu kimliğin) projesi, yoksa "" (`owned set asp_fd
+        ancient-script-pipeline-fd20261118`: çözülmeyince proje çalışmıyor sayılıp ikinci oturum açılmaya çalışılıyordu).
+        Blueprint'i kayıtlı bir projeyi gösteren oturum o projenindir."""
+        known = set(self.owners) | set(self.conflicts)
+        if not name or blueprint in known or _project_key(name, dict.fromkeys(known)):
+            return ""
+        return next((p for p in sorted(self.owned) if self.owned[p] == name and self.owns(p)), "")
 
     def _class(self, kind: str, key: str) -> str:
         if kind == "brain":
