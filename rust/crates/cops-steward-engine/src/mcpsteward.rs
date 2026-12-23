@@ -336,8 +336,8 @@ fn call_tool(c: &mut Ctx, name: &str, args: &Value) -> Option<Result<Value, Tool
             b.insert("project".into(), or(args, "project", s("")));
             b.insert("text".into(), args["question"].clone());
             b.insert("options".into(), or(args, "options", Value::Array(vec![])));
-            b.insert("source".into(), c.source());
             b.insert("actor".into(), s("brain")); // yanıtta cevap bağlantısı (anahtar) olmaz
+            b.insert("source".into(), c.source());
             ok(c.api("POST", "/api/steward/ask", Some(b)))
         }
         "steward_answer" => {
