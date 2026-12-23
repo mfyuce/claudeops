@@ -13,7 +13,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from claudeops import authz, extensions  # noqa: E402
-from claudeops.commands import web  # noqa: E402
+from claudeops.commands import web, web_hosts  # noqa: E402
 
 PRE_AUTH = {"/assets/", "/favicon.svg", "/readfile/"}     # kimlik kapısından önce/ayrı yetkili (bilet, statik)
 
@@ -356,6 +356,32 @@ class SpawnHookTest(unittest.TestCase):
         from claudeops import ucli_cost
         r = ucli_cost.refusal(authz.SpawnRefused("login_required:codex", "cmd"))
         self.assertEqual((r["ok"], r["code"], r["reason"]), (False, "spawn_refused", "login_required:codex"))
+
+
+class ReadTicketIdentityTest(HttpTest):
+    """F10-10: uzak dosya bileti, isteyenin kimliğiyle okunur (imza + yetki)."""
+    def test_remote_read_is_signed_and_reauthorized(self):
+        from claudeops import hosts
+        allowed = [True]
+        seen = []
+        authz.set_authenticator(lambda v: authz.Principal("u1", ("user",)) if v.cookies.get("c") == "1" else None)
+        authz.set_authorizer(lambda p, a, r: allowed[0])
+        authz.set_outbound_signer(lambda p, host, method, path, body: {"X-Cops-Fwd": f"{p.uid}@{host}"})
+        host = {"name": "uzak", "base_url": "http://127.0.0.1:9", "token": "t"}
+
+        def raw(url, *a, **k):
+            seen.append(web_hosts._signed_headers(url, "GET", None))
+            return 200, b"# x", {}, None
+        with mock.patch.object(hosts, "get_host", lambda n: host), mock.patch.object(hosts, "load_hosts", lambda: [host]), \
+                mock.patch.object(web_hosts, "_http_raw", raw):
+            code, body = self.call("POST", "/api/files/ticket", {"Cookie": "c=1"}, {"name": "p", "path": "a.md", "host": "uzak"})
+            self.assertEqual(code, 200, body)
+            url = json.loads(body)["url"]
+            self.assertEqual(self.call("GET", url), (200, b"# x"))          # çerez yok: yetki bilette
+            self.assertEqual(seen, [{"X-Cops-Fwd": "u1@uzak"}])
+            allowed[0] = False                                               # yetki alındı: verilmiş bilet de okumaz
+            self.assertEqual(self.call("GET", url)[0], 403)
+        self.assertEqual(len(seen), 1)
 
 
 class TicketAndQuestionTest(HttpTest):

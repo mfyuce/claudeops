@@ -33,7 +33,7 @@ class RcPreflight(unittest.TestCase):
                 opened.append(kw["name"])
             return "new"
 
-        def fake_kill(pid, grace, name):
+        def fake_kill(pid, grace, name, create_time=None):
             if kill:
                 kill(name)
             killed.append(name)
@@ -121,7 +121,8 @@ class StuckPreflight(unittest.TestCase):
         with mock.patch.object(stuck_cmd, "find_sessions", return_value=[i.session for i in infos]), \
                 mock.patch.object(stuck_cmd, "find_stuck", side_effect=lambda ss: [i for i in infos if i.session in ss]), \
                 mock.patch.object(stuck_cmd, "guard_lock", lambda timeout: contextlib.nullcontext()), \
-                mock.patch.object(stuck_cmd, "recover_stuck", side_effect=recover), mock.patch("builtins.print"):
+                mock.patch.object(stuck_cmd, "recover_stuck", side_effect=recover), \
+                mock.patch.object(stuck_cmd, "_wait_opened", side_effect=lambda names, t: set(names)), mock.patch("builtins.print"):
             self.assertEqual(stuck_cmd.run(args), 1)
         self.assertEqual(seen, ["aa", "bb"])
 

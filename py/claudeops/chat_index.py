@@ -170,9 +170,9 @@ def render_md(entries: List[Dict[str, Any]], name: str) -> str:
 def write_index(repo: str, files: List[str], host: str) -> List[str]:
     """INDEX.jsonl + INDEX.md yazar; dönüş: göreli yollar (git add için)."""
     ents = build(repo, files, host)
-    with open(os.path.join(repo, "INDEX.jsonl"), "w", encoding="utf-8") as f:
+    with open(os.path.join(repo, "INDEX.jsonl"), "w", encoding="utf-8", errors="backslashreplace") as f:
         for e in ents:
             f.write(json.dumps(e, ensure_ascii=False) + "\n")
-    with open(os.path.join(repo, "INDEX.md"), "w", encoding="utf-8") as f:
+    with open(os.path.join(repo, "INDEX.md"), "w", encoding="utf-8", errors="backslashreplace") as f:
         f.write(render_md(ents, os.path.basename(repo.rstrip("/"))))
     return ["INDEX.jsonl", "INDEX.md"]

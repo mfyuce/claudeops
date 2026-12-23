@@ -10,6 +10,7 @@ Yalnız KENDİ uid'inin dosyaları, sembolik bağlar izlenmez/silinmez; korunan 
 import functools
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -249,7 +250,7 @@ def _verdict(path: str, newest: float, cutoff: float, ours: bool, idle_days: flo
     """(silinebilir mi, değilse neden). `block`: çağıranın kendi engel nedeni."""
     if not ours:
         return False, "başkasının dosyası var"
-    if newest > cutoff:
+    if not newest <= cutoff:            # NaN eşik de "eski" saymaz
         return False, f"son {idle_days:g} günde değişmiş"
     if _protected(path):
         return False, "korunan yol"
@@ -566,6 +567,22 @@ def _late_block(it: Dict[str, Any], compilers) -> str:
     return "bir süreç kullanıyor" if _held_by_process(it["path"]) else ""
 
 
+def _idle_days(cfg: Dict[str, Any], key: str, default: float, notes: List[str]) -> Optional[float]:
+    """Boşta gün eşiği. Yok/boş = varsayılan; sonlu ve > 0 olmayan ya da sayı olmayan değer None (o tür taranmaz, silinmez) + not:
+    negatif ya da NaN eşikte her dosya "eski" görünür."""
+    v = cfg.get(key)
+    if v is None or v == "":
+        return default
+    try:
+        days = float("nan") if isinstance(v, bool) else float(v)
+    except (TypeError, ValueError, OverflowError):
+        days = float("nan")
+    if math.isfinite(days) and days > 0:
+        return days
+    notes.append(f"{key} geçersiz ({str(v)[:40]!r}): bu eşiği kullanan türler silinmedi")
+    return None
+
+
 def run(cfg: Dict[str, Any], apply: bool, now: Optional[float] = None, *, tmp_root: str = "/tmp",
         compilers=compilers_running) -> Dict[str, Any]:
     """Bir temizlik koşusu. `apply` yanlışsa ya da cfg.mode açıkça "on" değilse hiçbir şey silinmez; tür anahtarı (cargo, cargo_sweep,
@@ -575,27 +592,30 @@ def run(cfg: Dict[str, Any], apply: bool, now: Optional[float] = None, *, tmp_ro
     do = bool(apply) and sw["mode"] == "on"
     items: List[Dict[str, Any]] = []
     notes = [f"{k} değeri tanınmadı ({cfg.get(k)!r}): silinmedi" for k, v in sw.items() if not v]
-    if sw["cargo"] in ("on", "dry"):
+    sweep = sw["cargo_sweep"]      # artifact düzeyi süpürme: ÖNCE dry (ölçüm günlüğe), sonra on
+    cargo_days = _idle_days(cfg, "cargo_idle_days", 14, notes) if {sw["cargo"], sweep} & {"on", "dry"} else None
+    if sw["cargo"] in ("on", "dry") and cargo_days is not None:
         if compilers():
             notes.append("cargo/rustc çalışıyor: cargo target atlandı")
         else:
             roots = [p for r in (cfg.get("cargo_roots") or []) for p in _glob(r)]
-            items += _dry(sw["cargo"], cargo_candidates(roots, float(cfg.get("cargo_idle_days") or 14), now))
-    sweep = sw["cargo_sweep"]      # artifact düzeyi süpürme: ÖNCE dry (ölçüm günlüğe), sonra on
-    if sweep in ("on", "dry") and not compilers():
+            items += _dry(sw["cargo"], cargo_candidates(roots, cargo_days, now))
+    if sweep in ("on", "dry") and cargo_days is not None and not compilers():
         roots = [p for r in (cfg.get("cargo_roots") or []) for p in _glob(r)]
-        for it in cargo_sweep_candidates(roots, float(cfg.get("cargo_idle_days") or 14), now):
+        for it in cargo_sweep_candidates(roots, cargo_days, now):
             if sweep == "dry":
                 it["eligible_dry"] = True      # ölçüm: silinmez, ama aday baytı günlüğe/özete girer
                 it["dry_only"] = True
             items.append(it)
-    if sweep in ("on", "dry") and not compilers():
-        for it in scratch_cargo_candidates(float(cfg.get("scratch_cargo_idle_days") or 1), now, tmp_root):
+    scargo_days = _idle_days(cfg, "scratch_cargo_idle_days", 1, notes) if sweep in ("on", "dry") else None
+    if scargo_days is not None and not compilers():
+        for it in scratch_cargo_candidates(scargo_days, now, tmp_root):
             if sweep == "dry":
                 it["dry_only"] = True      # ölçüm: silinmez, aday baytı günlüğe girer
             items.append(it)
-    if sw["scratch"] in ("on", "dry"):
-        items += _dry(sw["scratch"], scratch_candidates(float(cfg.get("scratch_idle_days") or 3), now, tmp_root))
+    scratch_days = _idle_days(cfg, "scratch_idle_days", 3, notes) if sw["scratch"] in ("on", "dry") else None
+    if scratch_days is not None:
+        items += _dry(sw["scratch"], scratch_candidates(scratch_days, now, tmp_root))
     freed, removed = 0, 0
     for it in items:
         it["removed"] = False
