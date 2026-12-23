@@ -12,7 +12,7 @@ girdilere çevrilir; kenar girdiler elle; ayrıca tohumlu rastgele zincirler.
 Vektör biçimleri (hepsi `{args, ret}`):
 - `_host_fresh`: args `{st, now}`, ret bool | "raise".
 - `_HOST_HEALTH` (`_backing_off`, `_clear_backoff`, `_remote_tick_done`): args `{seed:{host:{streak,until,down}}, ops}`; op `["backing_off", host, now]`,
-  `["clear", host]`, `["done", failed, succeeded, now]`; ret op başına `{ret, health}` (`done`: `remote_unreachable` olay alanları listesi).
+  `["clear", host]`, `["done", failed, succeeded, now, read_ok?]`; ret op başına `{ret, health}` (`done`: `remote_unreachable` olay alanları listesi).
 - `_remote_snapshot`: args `{hosts, now, cache:{host:st}, health}`, ret `{ok, log, statuses, fresh}` (günlük `["status", h]`).
 - `_RemoteTick.refresh`: args `{rt:{now,statuses,fresh}, host, cache, health, times}`, ret `{ok, log, statuses, fresh}` (`["status", h]`, `["time"]`).
 - `_probe_stale_hosts`: args `{statuses, fresh, cache, health, recovered_down, probes:{host: true|false|"skip"|"raise"}, times}`,
@@ -199,7 +199,7 @@ def health_chain(seed, ops):
                 ret = ws._clear_backoff(op[1])
                 STATS["hh:clear_" + ("hit_down" if ret else ("hit" if op[1] in ws._HOST_HEALTH else "miss"))] += 1
             else:
-                rt = ws._RemoteTick(now=op[3], failed=set(op[1]), succeeded=set(op[2]))
+                rt = ws._RemoteTick(now=op[3], failed=set(op[1]), succeeded=set(op[2]), read_ok=set(op[4]) if len(op) > 4 else set())
                 ws._remote_tick_done(rt, "P")
                 ret = []
                 for x in LOG:
@@ -222,6 +222,8 @@ health_chain({"ulak31": he(3, 1600.0, True)}, [["backing_off", "ulak31", 1000.0]
 health_chain({}, [["done", ["h"], [], 100.0]] * 3 + [["backing_off", "h", 100.0], ["backing_off", "h", 700.0], ["backing_off", "h", 699.999999]])
 health_chain({}, [["done", ["h"], [], 100.0], ["done", ["h"], [], 110.0], ["done", [], ["h"], 120.0], ["done", ["h"], [], 130.0]])
 health_chain({}, [["done", ["h"], [], 100.0]] * 4 + [["done", [], ["h"], 200.0], ["done", [], ["h"], 210.0], ["done", ["h"], [], 220.0]])
+health_chain({}, [["done", ["h"], [], 100.0], ["done", [], [], 110.0, ["h"]], ["done", ["h"], [], 120.0], ["done", ["h"], ["g"], 130.0, ["h", "k"]]])
+health_chain({"h": he(5, 50.0, True)}, [["done", [], [], 60.0, ["h", "a"]], ["done", ["h"], [], 70.0, []]])
 health_chain({"h": he(2, 0.0, False)}, [["done", ["h"], ["h"], 5.0], ["done", ["h", "g"], ["g", "k"], 6.0]])
 health_chain({"h": he(5, 50.0, True)}, [["done", ["h"], [], 60.0], ["done", [], ["h"], 70.0], ["backing_off", "h", 0.0]])
 health_chain({"a": he(0, 10.0, False)}, [["backing_off", "a", 10.0], ["backing_off", "a", 9.999], ["backing_off", "a", 10.001], ["clear", "a"]])

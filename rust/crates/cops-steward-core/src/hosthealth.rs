@@ -159,14 +159,20 @@ impl HostHealth {
         was_down
     }
 
-    /// `_remote_tick_done(rt, paths)`: `failed`/`succeeded` kümelerinin birleşimi `sorted` sırada; hem `failed` hem `succeeded`
-    /// ise `failed` kazanır. `down`a geçişte (streak >= `REMOTE_BACKOFF_TICKS`, `until = now + REMOTE_BACKOFF_SECONDS` HER hatalı
+    /// `_remote_tick_done(rt, paths)`: `failed`/`succeeded`/`read_ok` (okuması temiz dönen host'lar; yalnız sayacı sıfırlar)
+    /// kümelerinin birleşimi `sorted` sırada; `failed` öteki kümelere karşı kazanır. `down`a geçişte (streak >= `REMOTE_BACKOFF_TICKS`, `until = now + REMOTE_BACKOFF_SECONDS` HER hatalı
     /// tick'te yenilenir) ve `up`a dönüşte değişim döner (olayı çağıran yazar).
     ///
     /// py: web_steward._remote_tick_done
-    pub fn tick_done(&mut self, failed: &BTreeSet<String>, succeeded: &BTreeSet<String>, now: f64) -> Vec<HostChange> {
+    pub fn tick_done(
+        &mut self,
+        failed: &BTreeSet<String>,
+        succeeded: &BTreeSet<String>,
+        read_ok: &BTreeSet<String>,
+        now: f64,
+    ) -> Vec<HostChange> {
         let mut changes = Vec::new();
-        for h in failed.union(succeeded) {
+        for h in failed.iter().chain(succeeded).chain(read_ok).collect::<BTreeSet<_>>() {
             let hh = self.map.entry(h.clone()).or_default();
             if failed.contains(h) {
                 hh.streak += 1;
@@ -214,6 +220,8 @@ pub struct RemoteTick {
     pub fresh: BTreeSet<String>,
     pub failed: BTreeSet<String>,
     pub succeeded: BTreeSet<String>,
+    /// Okuması temiz dönen host'lar (yalnız geri çekilme sayacını sıfırlar).
+    pub read_ok: BTreeSet<String>,
     pub destructive: IndexMap<String, i64>,
     pub started: BTreeSet<(String, String)>,
 }
@@ -226,6 +234,7 @@ impl RemoteTick {
             fresh: BTreeSet::new(),
             failed: BTreeSet::new(),
             succeeded: BTreeSet::new(),
+            read_ok: BTreeSet::new(),
             destructive: IndexMap::new(),
             started: BTreeSet::new(),
         }

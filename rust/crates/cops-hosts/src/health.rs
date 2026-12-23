@@ -61,6 +61,8 @@ pub fn is_transport_error(host: &str, body: &Value, status: u16) -> bool {
 pub struct TickState {
     pub failed: HashSet<String>,
     pub succeeded: HashSet<String>,
+    /// Okuması temiz dönen host'lar: "art arda" sayacını sıfırlar (`failed` kazanır).
+    pub read_ok: HashSet<String>,
     destructive: HashMap<String, u32>,
 }
 
@@ -73,6 +75,7 @@ impl TickState {
     /// Paralel okumalar: başka okuması temiz dönen host suçlanmaz (tek yavaş oturum host'u düşürmesin).
     pub fn record_reads(&mut self, bad: &HashSet<String>, good: &HashSet<String>) {
         self.failed.extend(bad.difference(good).cloned());
+        self.read_ok.extend(good.iter().cloned());
     }
 }
 
@@ -111,10 +114,14 @@ impl Breaker {
             .is_some_and(|h| std::mem::take(h).down)
     }
 
-    /// Tick sonu: hatalı tick sayacı artırır, temiz tick sıfırlar, eylemsiz tick sayılmaz.
+    /// Tick sonu: hatalı tick sayacı artırır, temiz eylem ya da temiz okuma sıfırlar, host'a hiç gidilmeyen tick sayılmaz.
     pub fn settle(&self, tick: &TickState, now: f64) -> Vec<Change> {
-        let mut hosts: Vec<&String> = tick.failed.union(&tick.succeeded).collect();
-        hosts.sort();
+        let hosts: std::collections::BTreeSet<&String> = tick
+            .failed
+            .iter()
+            .chain(&tick.succeeded)
+            .chain(&tick.read_ok)
+            .collect();
         let mut m = self.lock();
         let mut out = Vec::new();
         for host in hosts {

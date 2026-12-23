@@ -128,7 +128,10 @@ fn host_health_vectors() {
                 "backing_off" => json!(h.backing_off(op[1].as_str().unwrap_or(""), op[2].as_f64().unwrap_or(f64::NAN))),
                 "clear" => json!(h.clear_backoff(op[1].as_str().unwrap_or(""))),
                 _ => {
-                    let changes = h.tick_done(&set_of(&op[1]), &set_of(&op[2]), op[3].as_f64().unwrap_or(f64::NAN));
+                    let changes = {
+                        let read_ok = op.get(4).map(set_of).unwrap_or_default();
+                        h.tick_done(&set_of(&op[1]), &set_of(&op[2]), &read_ok, op[3].as_f64().unwrap_or(f64::NAN))
+                    };
                     Value::Array(changes.iter().map(|ch| Value::Object(ch.event_fields())).collect())
                 }
             };
