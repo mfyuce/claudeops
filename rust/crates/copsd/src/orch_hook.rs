@@ -12,7 +12,8 @@
 //!
 //! Python'a bırakılanlar (kanca `None`): gövde okunamadı ya da JSON NESNESİ değil (Python 400; duruma dokunmaz; kalan uç durum:
 //! tek başına vekil kod birimi ya da 512'den derin JSON'u Python kabul eder, `start` orada koşu açabilir),
-//! imzalı iletim. `host` vekillenmez (Python'da da yok): uzaklık yalnız `participants[].host`tadır.
+//! imzalı iletim, bir de Python'da süren koşunun `cancel`/`result`ı ([`recover::runs_in_python`]). `force_proxy` sonrası burada
+//! süren koşuyu Python diskten görür: ikinci `start`ı reddeder, iptali [`recover::CANCEL_FILE`] ile iletir. `host` vekillenmez (Python'da da yok): uzaklık yalnız `participants[].host`tadır.
 
 use crate::routes::RouteCtx;
 use crate::v1_hook::CopsdV1Env;
@@ -32,7 +33,7 @@ use cops_providers::real::pane::TmuxPane;
 use cops_providers::settings::Settings;
 use cops_proxy::gate::{BodyError, RouteHook, RouteRequest, RouteResponse, WakeSink};
 use cops_proxy::routes::RouteTable;
-use cops_state::pycompat::strip;
+use cops_state::pycompat::{str_or_empty, strip};
 use cops_state::{Json, Map, StateDir};
 use std::cell::{OnceCell, RefCell};
 use std::path::Path;
@@ -249,7 +250,13 @@ impl Inner {
             worker_timeout: plan.worker_timeout,
             cancel: &plan.cancel,
         };
-        self.with_host(|h| run_thread(h, &self.state, &self.store(), &spec));
+        recover::with_cancel_watch(
+            &self.store(),
+            &plan.run_id,
+            &plan.cancel,
+            recover::CANCEL_POLL,
+            || self.with_host(|h| run_thread(h, &self.state, &self.store(), &spec)),
+        );
     }
 }
 
@@ -426,6 +433,15 @@ impl RouteHook for OrchHook {
                 }
                 let out = match path.as_str() {
                     START_PATH => as_do_post(&data, start(&inner, &data)),
+                    CANCEL_PATH | RESULT_PATH
+                        if recover::runs_in_python(
+                            &inner.store(),
+                            &inner.state,
+                            &str_or_empty(data.get("run_id")),
+                        ) =>
+                    {
+                        return None
+                    }
                     CANCEL_PATH => http_cancel(&inner.state, &data),
                     DRAFT_PATH => http_draft(&inner.store(), &data),
                     RESULT_PATH => http_result(&inner.state, &data),
@@ -490,25 +506,34 @@ pub(crate) struct ActiveSource {
 }
 
 impl ActiveSource {
-    /// Python status diliminde `orch_active`ı Rust koşu durumuyla ezer; anlaşılmayan gövde aynen döner. Belge okur
-    /// (engelleyici iş parçacığından çağrılır).
+    /// Python status diliminde `orch_active`ı Rust koşu durumuyla ezer ([`overlay_active`]). Belge okur (engelleyici iş
+    /// parçacığından çağrılır).
     pub(crate) fn apply(&self, body: Vec<u8>) -> Vec<u8> {
-        let parsed = std::str::from_utf8(&body)
-            .ok()
-            .and_then(|t| Json::parse(t).ok());
-        let Some(Json::Object(mut m)) = parsed else {
-            return body;
-        };
-        if m.get("orch_active").is_none() {
-            return body;
-        }
         let store = OrchStore {
             docs: &self.svc.docs,
             dir: &self.dir,
         };
-        m.insert("orch_active".into(), active_summary(&self.state, &store));
-        Json::Object(m).to_compact().into_bytes()
+        overlay_active(body, active_summary(&self.state, &store))
     }
+}
+
+/// Rust'ta etkin koşu yoksa Python'un değeri kalır (`force_proxy` ile orada başlatılan koşu panelde görünsün); anlaşılmayan
+/// gövde aynen döner.
+fn overlay_active(body: Vec<u8>, active: Json) -> Vec<u8> {
+    if active == Json::Null {
+        return body;
+    }
+    let parsed = std::str::from_utf8(&body)
+        .ok()
+        .and_then(|t| Json::parse(t).ok());
+    let Some(Json::Object(mut m)) = parsed else {
+        return body;
+    };
+    if m.get("orch_active").is_none() {
+        return body;
+    }
+    m.insert("orch_active".into(), active);
+    Json::Object(m).to_compact().into_bytes()
 }
 
 /// Önceki copsd sürecinde yarım kalan koşuları `failed` yapar (Python `web.run` -> `recover_at_boot`). Port ALINDIKTAN sonra ve
@@ -587,4 +612,23 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
         table.post(path, hook.clone());
     }
     eprintln!("copsd: /api/orch/* (C6c dilim 6) Rust'ta");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn status_keeps_the_python_run_when_rust_has_none() {
+        let slice = br#"{"ok": true, "orch_active": {"id": "py"}}"#.to_vec();
+        assert_eq!(overlay_active(slice.clone(), Json::Null), slice);
+        let ours = Json::parse(r#"{"id": "rs"}"#).unwrap();
+        let got = String::from_utf8(overlay_active(slice, ours.clone())).unwrap();
+        let got = Json::parse(&got).unwrap();
+        assert_eq!(got.get("orch_active"), Some(&ours));
+        for odd in ["[1]", "bozuk", r#"{"ok": true}"#] {
+            let body = odd.as_bytes().to_vec();
+            assert_eq!(overlay_active(body.clone(), ours.clone()), body, "{odd}");
+        }
+    }
 }
