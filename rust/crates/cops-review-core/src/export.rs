@@ -368,3 +368,13 @@ pub fn appended_export(
     };
     Ok((Some(new), ids))
 }
+
+/// `appended_export` sonucunu yerine koymak yerine SONA EKLENECEK parça (`O_APPEND` ile yazılır). `text`in sondaki fazla boş
+/// satırları olduğu gibi kalır, eksik satır sonu tamamlanır. `new`, `appended_export(text, ..)` çıktısı olmalı.
+pub fn export_suffix(text: &str, new: &str) -> String {
+    let body = text.trim_end_matches('\n');
+    let tail = new.get(body.len()..).unwrap_or_default();
+    let rest = tail.trim_start_matches('\n');
+    let pad = (tail.len() - rest.len()).saturating_sub(text.len() - body.len());
+    format!("{}{rest}", "\n".repeat(pad))
+}

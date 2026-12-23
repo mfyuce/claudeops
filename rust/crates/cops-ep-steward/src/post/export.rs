@@ -126,7 +126,7 @@ fn kind_of(kind: &str) -> Option<Kind> {
     }
 }
 
-/// Tek hedef grubunun hazırlığı (grup sırası korunur: uyarı ve çözülemeyen listesi Python sırasıyla kurulur).
+/// Tek hedef grubunun planı (grup sırası korunur: uyarı ve çözülemeyen listesi Python sırasıyla kurulur).
 enum Plan {
     /// Beklenmeyen sembolik bağ: yazılmaz.
     Refused { root: String, ids: Vec<String> },
@@ -135,7 +135,6 @@ enum Plan {
         target: String,
         ids: Vec<String>,
         grp: Vec<Map>,
-        prepared: exportio::Prepared,
     },
 }
 
@@ -371,7 +370,7 @@ impl Cx<'_> {
             ]));
         }
         let reviews = self.file("reviews").to_string_lossy().into_owned();
-        // her grup için hedef yol, metin ve geçici dosya (diske görünür değişiklik YOK: yalnız hazırlık)
+        // her grup için hedef yol (diske yazım YOK)
         let build = |grp: &[Map], text: &str| -> exportio::Built {
             rx::appended_export(text, grp, &reviews, &stamp).ok()
         };
@@ -401,13 +400,16 @@ impl Cx<'_> {
             {
                 return None;
             }
-            let prepared = exportio::prepare(&target, &mut |text| build(&grp, text))?;
+            match std::fs::metadata(&target) {
+                Ok(m) if !m.is_file() => return None,
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return None,
+                _ => {}
+            }
             plans.push(Plan::Write {
                 root,
                 target,
                 ids,
                 grp,
-                prepared,
             });
         }
 
@@ -440,13 +442,12 @@ impl Cx<'_> {
                     target,
                     ids,
                     grp,
-                    prepared,
                 } => {
-                    let w = match prepared.commit(&mut |text| build(&grp, text)) {
-                        exportio::Commit::Done(w) => w,
-                        // yeniden denemede dosyada olan bulgu `already` sayılır
-                        exportio::Commit::Failed => return None,
-                        exportio::Commit::Conflict => {
+                    let w = match exportio::append_export(&target, &mut |text| build(&grp, text)) {
+                        exportio::Append::Done(w) => w,
+                        // Python yeniden koşar; dosyada olan bulgu `already` sayılır
+                        exportio::Append::Failed => return None,
+                        exportio::Append::Conflict => {
                             add_warn(
                                 &mut warn,
                                 format!("{target} yazılırken sürekli değişti, yazılmadı"),

@@ -1,11 +1,10 @@
 //! `review/export` (C9 üçüncü dilim, `docs/rs-ep-steward.md` §28) dosya sistemi ve alt süreç yardımcıları: Python
-//! `web_review._export_write_path`, `review.changed_after_review` ve hedef dosya yazımı. SAF DEĞİLDİR ama hiçbir durum belgesine
-//! dokunmaz; yalnız proje klasörlerini okur, yazım [`Staged`] ile iki aşamalıdır (önce geçici dosya hazırlanır, sonra yerine
-//! konur: hazırlık başarısızsa HİÇBİR yazım görünmez).
+//! `web_review._export_write_path`, `review.changed_after_review` ve hedef dosyaya ekleme. SAF DEĞİLDİR ama hiçbir durum belgesine
+//! dokunmaz; yalnız proje klasörlerini okur, yazım [`append_export`] ile yalnız dosya SONUNA yapılır.
 //!
 //! İlke: her belirsizlik `None`/[`WritePath::Defer`] (= Python'a, yazım yok). Python ile AYNI davranışı bilerek bırakanlar
 //! (sembolik bağ reddi, hedef yok) ayrı yanıttır; belirsiz olanlar (göreli yol, okunamayan `.git`, git hatası) Python'a gider.
-use cops_review_core::export::where_text;
+use cops_review_core::export::{export_suffix, where_text};
 use cops_review_core::py;
 use cops_state::{Json, Map};
 use regex::Regex;
@@ -86,175 +85,71 @@ pub fn write_path(root: &str, fname: &str) -> WritePath {
     }
 }
 
-/// Hedef dosyanın metni (`open(target, encoding="utf-8").read()`, `FileNotFoundError` = `""`). Evrensel satır sonu çevrimi
-/// (`\r\n`, `\r` -> `\n`). Düz dosya olmayan hedef (dizin, FIFO, ...) ya da UTF-8 olmayan içerik `None` (Python istisna verir).
-pub fn read_target(target: &str) -> Option<String> {
-    Some(read_target_opt(target)?.unwrap_or_default())
-}
-
-/// [`read_target`], ama "dosya yok" (`Some(None)`) boş dosyadan ayrılır (`web_review._read_or_none`).
-pub fn read_target_opt(target: &str) -> Option<Option<String>> {
-    match std::fs::metadata(target) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(None),
-        Err(_) => return None,
-        Ok(m) if !m.is_file() => return None,
-        Ok(_) => {}
-    }
-    let text = String::from_utf8(std::fs::read(target).ok()?).ok()?;
-    Some(Some(text.replace("\r\n", "\n").replace('\r', "\n")))
-}
-
-/// Hazırlanmış (henüz yerine konmamış) hedef dosya: `_uniq_tmp(target)` + `write` + `os.replace` iki parçaya bölünmüş hâli.
-#[derive(Debug)]
-pub struct Staged {
-    tmp: PathBuf,
-    target: PathBuf,
-    done: bool,
-}
-
-/// [`Staged::commit_if_unchanged`] sonucu.
-#[derive(Debug, PartialEq, Eq)]
-pub enum Replace {
-    Done,
-    /// `before` okunduktan sonra hedef değişti: dokunulmadı.
-    Changed,
-    /// Hedef okunamadı ya da `rename` başarısız.
-    Failed,
-}
-
-impl Staged {
-    /// `web_review._replace_if_unchanged`ın son adımı: hedef hâlâ `before` ise (`None` = yok) `os.replace(tmp, target)`.
-    /// Her sonuçta geçici dosya kalmaz.
-    pub fn commit_if_unchanged(mut self, before: Option<&str>) -> Replace {
-        match read_target_opt(&self.target.to_string_lossy()) {
-            None => return Replace::Failed, // `drop` geçici dosyayı siler
-            Some(now) if now.as_deref() != before => return Replace::Changed,
-            Some(_) => {}
-        }
-        if std::fs::rename(&self.tmp, &self.target).is_err() {
-            return Replace::Failed;
-        }
-        self.done = true;
-        Replace::Done
-    }
-}
-
-/// Hedef metni bu kadar kez yeniden kurulur; her seferinde değişmişse yazılmaz.
+/// Dosya bu kadar kez eklemeden sonra da yenisiyle değiştirilmiş bulunursa vazgeçilir.
 pub const WRITE_ATTEMPTS: usize = 3;
 
 /// `(yeni metin ya da değişiklik yok, yazılan bulgu kimlikleri)`; `None` = belirsiz.
 pub type Built = Option<(Option<String>, Vec<String>)>;
 
-/// Bir hedefin hazırlanmış yazımı: okunan metin ve ondan kurulan geçici dosya.
-#[derive(Debug)]
-pub struct Prepared {
-    target: String,
-    before: Option<String>,
-    staged: Option<Staged>,
-    written: Vec<String>,
-}
-
-/// [`Prepared::commit`] sonucu.
+/// [`append_export`] sonucu.
 #[derive(Debug, PartialEq, Eq)]
-pub enum Commit {
-    /// Yazıldı (ya da yazılacak yeni satır yok): yazılan bulgu kimlikleri.
+pub enum Append {
+    /// Yazıldı (ya da eklenecek yeni satır yok): yazılan bulgu kimlikleri.
     Done(Vec<String>),
-    /// Hedef her denemede değişti: yazılmadı.
+    /// Hedef her denemede yenisiyle değiştirildi (Python `OSError`).
     Conflict,
     Failed,
 }
 
-/// Hedefi okur, `build` ile yeni metni kurar ve geçici dosyayı hazırlar (görünür değişiklik YOK).
-pub fn prepare(target: &str, build: &mut dyn FnMut(&str) -> Built) -> Option<Prepared> {
-    let before = read_target_opt(target)?;
-    let (new, written) = build(before.as_deref().unwrap_or_default())?;
-    let staged = match new {
-        Some(new) => Some(stage(target, &new)?),
-        None => None,
-    };
-    Some(Prepared {
-        target: target.to_string(),
-        before,
-        staged,
-        written,
-    })
-}
-
-impl Prepared {
-    /// Hedefi yerine koyar; arada değiştiyse (proje oturumu aynı dosyaya yazıyor olabilir) yeniden okuyup kurar.
-    pub fn commit(mut self, build: &mut dyn FnMut(&str) -> Built) -> Commit {
-        for attempt in 1..=WRITE_ATTEMPTS {
-            let Some(staged) = self.staged.take() else {
-                return Commit::Done(self.written);
-            };
-            match staged.commit_if_unchanged(self.before.as_deref()) {
-                Replace::Done => return Commit::Done(self.written),
-                Replace::Failed => return Commit::Failed,
-                Replace::Changed if attempt == WRITE_ATTEMPTS => break,
-                Replace::Changed => match prepare(&self.target, build) {
-                    Some(next) => self = next,
-                    None => return Commit::Failed,
-                },
+/// `web_review._append_export`: bulguları hedefin sonuna `O_APPEND` ile ekler; dosya yeniden yazılmaz, canlı oturumun
+/// eşzamanlı eklediği satır ve satır sonu biçimi kaybolmaz (R4-7). Yazım sırasında dosya yenisiyle değiştirildiyse (inode
+/// farklı) yeniden denenir. Metin satır sonu çevrilmeden okunur, geçersiz UTF-8 yerine `U+FFFD` konur (yalnız okumada).
+pub fn append_export(target: &str, build: &mut dyn FnMut(&str) -> Built) -> Append {
+    cops_state::paths::guard_write(Path::new(target));
+    let mut written: Vec<String> = Vec::new();
+    for _ in 0..WRITE_ATTEMPTS {
+        let Ok(mut f) = std::fs::OpenOptions::new()
+            .read(true)
+            .append(true)
+            .create(true)
+            .mode(0o666)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+            .open(target)
+        else {
+            return Append::Failed;
+        };
+        let Ok(ino) = f.metadata() else {
+            return Append::Failed;
+        };
+        let mut raw = Vec::new();
+        if !ino.is_file() || f.read_to_end(&mut raw).is_err() {
+            return Append::Failed;
+        }
+        let text = String::from_utf8_lossy(&raw);
+        let Some((new, ids)) = build(&text) else {
+            return Append::Failed;
+        };
+        let Some(new) = new else {
+            return Append::Done(written);
+        };
+        if f.write_all(export_suffix(&text, &new).as_bytes()).is_err() {
+            return Append::Failed;
+        }
+        for id in ids {
+            if !written.contains(&id) {
+                written.push(id);
             }
         }
-        Commit::Conflict
-    }
-}
-
-impl Drop for Staged {
-    /// Yerine konmadan düşen hazırlık geçici dosyayı bırakmaz.
-    fn drop(&mut self) {
-        if !self.done {
-            let _ = std::fs::remove_file(&self.tmp);
+        match std::fs::metadata(target) {
+            Ok(cur) if (cur.dev(), cur.ino()) == (ino.dev(), ino.ino()) => {
+                return Append::Done(written)
+            }
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => return Append::Failed,
         }
     }
-}
-
-/// Geçici dosyayı hedefin yanında yazar (hedef değişmez). Var olan hedefin izinleri (`& 0o777`) korunur; yeni dosyada
-/// `0666 & ~umask`. Hata `None`.
-pub fn stage(target: &str, text: &str) -> Option<Staged> {
-    cops_state::paths::guard_write(Path::new(target));
-    let mode = match std::fs::metadata(target) {
-        Ok(m) => Some(m.mode() & 0o777),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-        Err(_) => return None,
-    };
-    let mut rnd = [0u8; 4];
-    std::fs::File::open("/dev/urandom")
-        .and_then(|mut f| f.read_exact(&mut rnd))
-        .ok()?;
-    let tid = {
-        use std::hash::{Hash, Hasher};
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        std::thread::current().id().hash(&mut h);
-        h.finish() & 0xffff_ffff
-    };
-    let tmp = PathBuf::from(format!(
-        "{target}.{}.{tid}.{:02x}{:02x}{:02x}{:02x}.tmp",
-        std::process::id(),
-        rnd[0],
-        rnd[1],
-        rnd[2],
-        rnd[3]
-    ));
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o666)
-        .open(&tmp)
-        .ok()?;
-    let staged = Staged {
-        tmp,
-        target: PathBuf::from(target),
-        done: false,
-    };
-    if let Some(m) = mode {
-        f.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(m))
-            .ok()?;
-    }
-    f.write_all(text.as_bytes()).ok()?;
-    f.flush().ok()?;
-    Some(staged)
+    Append::Conflict
 }
 
 // ── changed_after_review ─────────────────────────────────────────────────────────────────────────────────────────────
