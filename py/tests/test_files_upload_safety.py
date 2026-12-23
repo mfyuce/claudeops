@@ -29,6 +29,14 @@ class UploadSafetyTest(unittest.TestCase):
             self.assertEqual(code, "forbidden")
         self.assertEqual(open(victim).read(), "ESKI")
 
+    def test_nul_in_filename_is_bad_filename_and_leaves_no_tmp(self):
+        dest, code = files.resolve_upload_target(self.s, None, "a\x00b", overwrite=True)
+        self.assertEqual((dest, code), (None, "bad_filename"))
+        self.assertEqual(os.listdir(self.root), [])
+
+    def test_nul_in_path_is_refused_not_raised(self):
+        self.assertIsNone(files._resolve_within_roots(self.root + "/a\x00b", [("k", self.root)]))
+
     def test_dangling_symlink_to_outside_refused(self):
         os.symlink(os.path.join(self.out, "yeni.txt"), os.path.join(self.root, "dangle.txt"))
         dest, code = files.resolve_upload_target(self.s, None, "dangle.txt", overwrite=True)

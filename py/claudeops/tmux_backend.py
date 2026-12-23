@@ -8,6 +8,7 @@ polled every ~150-250ms from a ThreadingHTTPServer request thread ([[tmux-backed
 web CLI plan]]).
 """
 from __future__ import annotations
+import atexit
 import itertools
 import math
 import os
@@ -15,6 +16,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import termios
 import time
 import unicodedata
@@ -23,7 +25,25 @@ from typing import List, Optional
 
 from .paths import trusted_path_env
 
-TMUX_SOCKET = "cops"
+def _default_socket() -> str:
+    """Canlı soket `cops`; `python -m unittest` altında süreç başına ayrı soket (23 Ara: bir testin bekçi iş parçacığı,
+    sahteleri kalktıktan sonra canlı sunucuyu test ortamıyla (DISPLAY=:9) başlattı)."""
+    if not (sys.argv and sys.argv[0].endswith("-m unittest")):
+        return "cops"
+    name = f"cops-unittest-{os.getpid()}"
+
+    def _kill(pid: int = os.getpid()) -> None:
+        path = os.path.join(os.environ.get("TMUX_TMPDIR") or "/tmp", f"tmux-{os.getuid()}", name)
+        if os.getpid() == pid and os.path.exists(path):
+            subprocess.run(["tmux", "-L", name, "kill-server"], capture_output=True, timeout=5)
+            if os.path.exists(path):
+                os.unlink(path)
+
+    atexit.register(_kill)
+    return name
+
+
+TMUX_SOCKET = _default_socket()
 _TIMEOUT = 5.0
 _ANCESTOR_WALK_LIMIT = 6
 

@@ -2662,6 +2662,7 @@ def _term_resolve_for_output(name: str, lang: str = "tr"):
 
 _MAX_VALIDATE_CANDIDATES = 20  # bir terminal-metni taramasından gelen aday listesini sınırla — her aday bir stat() çağrısı, sınırsız liste kabul etmeye gerek yok
 _UPLOAD_CHUNK = 1024 * 1024  # _handle_files_upload'ın yerel yazma döngüsü bunun katları halinde okur/yazar — tüm dosya tek seferde belleğe alınmasın diye
+_DOWNLOAD_CHUNK = 1024 * 1024  # indirme de aynı: dosya parça parça akar
 
 
 def _files_resolve(name: str, lang: str = "tr"):
@@ -4198,6 +4199,8 @@ def _adopt(old_name: str, new_name: str = "", model: str = "",
     # 2026-09-01: "wireguard-mayaos-61" adopt'ta invalid_name ile reddediliyordu.
     if new_name != old_name and not _NAME_VALID_RE.match(new_name):
         return _err(lang, "invalid_name")
+    if _tsv_unsafe(model or ""):        # spawn'dan ÖNCE: roster.tsv/models.tsv'ye sahte satır yazdırmasın (TBD#374 S3, register/edit ile aynı denetim)
+        return _err(lang, "model_bad_chars")
     kind, procs = _find_running_for_action(old_name)
     if kind == "none":
         return _err(lang, "not_running", name=old_name)
@@ -5483,9 +5486,9 @@ class _Handler(BaseHTTPRequestHandler):
         auth zaten `do_GET`'in başında geçildi) hem `Content-Disposition:
         attachment` taşıyor (tarayıcı sekmede AÇMAK yerine İNDİRSİN diye —
         `_serve_static`'in webui bundle'ı içindir, burada dosya adı/tipi
-        keyfi). `_serve_static` gibi `read_bytes()` — büyük-dosya reddi
-        `files_mod.resolve_download`'ın `MAX_DOWNLOAD_BYTES` kontrolüyle zaten
-        `read_bytes()`'TEN ÖNCE yapılıyor."""
+        keyfi). Yerel dosya `_DOWNLOAD_CHUNK`'lık parçalarla akar (tamamı belleğe
+        alınmaz); büyük-dosya reddi `files_mod.resolve_download`'ın
+        `MAX_DOWNLOAD_BYTES` kontrolünde, açmadan ÖNCE."""
         # `params` (bilet kipi, `/readfile/`): yetki bilette; yanıt İNLİNE + güvenli tür (html/svg düz metin), `sandbox` CSP
         # (panelin kendi kökeninde proje dosyası betik çalıştıramaz), uzak yanıtın başlıkları yerine kendi başlıklarımız.
         ticket_mode = params is not None
@@ -5533,7 +5536,7 @@ class _Handler(BaseHTTPRequestHandler):
             self._json(_err(lang, f"files_{code}", name=name, limit_mb=limit_mb), status=status)
             return
         try:
-            body = Path(real).read_bytes()
+            src = open(real, "rb")
         except OSError as e:
             diag_log("files_download_read_failed", path=real, error=str(e))
             self._json(_err(lang, "files_not_found", name=name), status=404)
@@ -5546,6 +5549,7 @@ class _Handler(BaseHTTPRequestHandler):
         # ŞART — salt ASCII filename= onları ya kırpardı ya bozardı).
         disposition = _content_disposition(filename)
         try:
+            size = os.fstat(src.fileno()).st_size
             self.send_response(200)
             if ticket_mode:
                 for hk, hv in _ticket_file_headers(filename, image_ok=(qs.get("img") or [""])[0] == "1").items():
@@ -5553,13 +5557,23 @@ class _Handler(BaseHTTPRequestHandler):
             else:
                 self.send_header("Content-Type", ctype)
                 self.send_header("Content-Disposition", disposition)
-            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Content-Length", str(size))
             self._ext_own_csp = ticket_mode
             self.end_headers()
-            self.wfile.write(body)
+            left = size                      # ilan edilen uzunluktan FAZLA yazma: keep-alive'da sonraki yanıtı bozar
+            while left > 0:
+                chunk = src.read(min(_DOWNLOAD_CHUNK, left))
+                if not chunk:                # dosya akarken kısaldı: istemci eksik gövdeyi ancak kapanışla anlar
+                    self.close_connection = True
+                    diag_log("files_download_truncated", path=real, missing=left)
+                    break
+                self.wfile.write(chunk)
+                left -= len(chunk)
         except (BrokenPipeError, ConnectionResetError, OSError) as e:
+            self.close_connection = True     # yarım yanıt: bağlantı yeniden kullanılamaz
             diag_log("response_write_failed", path=urlparse(self.path).path, error=str(e))
         finally:
+            src.close()
             self._ext_own_csp = False
 
     def _session_lock(self, action: str, data: dict) -> None:
