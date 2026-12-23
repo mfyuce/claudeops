@@ -25,6 +25,11 @@ pub trait TurnIo {
     }
     /// `is_busy_now(name, pattern)`: son 8 satır, `strip_ansi`, desen arama; capture başarısızsa `false`.
     fn busy_now(&self, pattern: &str) -> bool;
+    /// `_dialog_open(s, sid)`: oturum cevap bekleyen bir izin/soru kutusunda mı (tur bitmedi, yalnız durdu). Varsayılan
+    /// `false` = DENETLENMEZ; gerçek oturum süren uygulama bunu vermeli.
+    fn dialog_open(&self, _sid: Option<&str>) -> bool {
+        false
+    }
     /// `exchange.get("assistant", "")`.
     fn assistant(ex: &Self::Exchange) -> String;
     /// `diag_log("live_sid_discovered", ...)`.
@@ -81,6 +86,9 @@ fn remember<I: TurnIo>(io: &I, opts: &WaitOpts, sid: Option<&str>) {
 }
 
 /// Bekle; `Some(metin)` = tur bitti (ya da `push_check` sonucu), `None` = zaman aşımı/iptal/okunamaz.
+///
+/// Meşgul deseni metin okumasının İKİ yanında aranır: yalnız sonra bakılırsa arada biten turun ARA mesajı, yalnız önce
+/// bakılırsa henüz başlamamış turunki yanıt sanılır. Açık diyalog varken (desen o sırada da kaybolur) tur bitmiş sayılmaz.
 pub fn wait_for_reply<I: TurnIo>(
     io: &I,
     baseline: &I::Exchange,
@@ -110,6 +118,7 @@ pub fn wait_for_reply<I: TurnIo>(
             io.live_sid_discovered(&found);
             sid = Some(found);
         }
+        let idle_before = pattern.is_some_and(|p| !io.busy_now(p));
         // İşaret okumanın iki yanında alınır: arada ilerlediyse eldeki metin ona ait olmayabilir, bu yoklamada kullanılmaz.
         let before = opts
             .baseline_marker
@@ -134,7 +143,13 @@ pub fn wait_for_reply<I: TurnIo>(
             .as_deref()
             .is_none_or(|m| text.contains(m));
         if let Some(p) = pattern {
-            if !io.busy_now(p) && changed && marker_ok {
+            // Diyalog son meşguliyet denetiminden ÖNCE: arada kapandıysa süren tur orada görünür.
+            if idle_before
+                && changed
+                && marker_ok
+                && !io.dialog_open(sid.as_deref())
+                && !io.busy_now(p)
+            {
                 remember(io, opts, sid.as_deref());
                 return Some(text);
             }
@@ -146,7 +161,11 @@ pub fn wait_for_reply<I: TurnIo>(
                 stable_count = u32::from(changed);
             }
             previous = Some(current);
-            if changed && marker_ok && stable_count >= opts.stable_polls {
+            if changed
+                && marker_ok
+                && stable_count >= opts.stable_polls
+                && !io.dialog_open(sid.as_deref())
+            {
                 remember(io, opts, sid.as_deref());
                 return Some(text);
             }
