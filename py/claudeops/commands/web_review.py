@@ -268,28 +268,21 @@ def codex_argv(binary: str, cwd: str, model: str, effort: str, prompt: str) -> L
     return argv + [prompt]
 
 
-# copilot: yalnız bu salt-okunur komutlar onaysız çalışır; yazma ve yıkıcı/ağ komutları açıkça reddedilir.
-COPILOT_ALLOW_SHELL = ("ls", "grep", "head", "tail", "wc")
-COPILOT_DENY_SHELL = ("rm", "mv", "cp", "curl", "wget", "sed", "find", "sh", "bash", "zsh", "python", "python3", "tee",
-                      "awk", "perl", "ruby", "node", "xargs", "env", "nc", "ssh", "scp", "dd", "chmod", "chown", "ln", "touch",
-                      "mkdir", "rmdir", "truncate", "git push", "git commit", "git checkout", "git apply", "git reset",
-                      "git clean", "git stash", "git add")
-# Yasak yollar dosya okuma aracında da kapalı (`copilot help permissions`: read(desen), göreli desen sondaki yol parçasıyla
-# eşleşir). Yol kuralı shell komutlarına UYGULANMAZ: `head .env` için koruma istem metni + rapor maskelemesidir.
+# copilot: shell TÜMDEN kapalı. `copilot help permissions`: argümansız `shell` her kabuk komutunu kapsar, ret her izinden
+# önceliklidir. Gerekçe: yol kuralı shell komutlarına uygulanmaz (`head .env` yasak yolu okurdu) ve copilot salt-okunur saydığı
+# komutları izin listesi olmadan da çalıştırır. Dosya okuma yalnız yerleşik araçlarla; yasak yollar onlarda `read(desen)` ile
+# kapalı (göreli desen sondaki yol parçasıyla eşleşir).
 COPILOT_DENY_READ = tuple(f"read({p})" for p in rv.FORBIDDEN_PATHS)
-# Asıl koruma izin listesi (`--allow-tool shell(ls)`...; başsız kipte listede olmayan komut sorulmaz); bu liste ikinci kat.
-COPILOT_DENY = ("write",) + tuple(f"shell({c})" for c in COPILOT_DENY_SHELL)
+COPILOT_DENY = ("write", "shell")
 
 
 def copilot_argv(binary: str, model: str, effort: str, prompt: str) -> List[str]:
-    """`copilot -p <prompt> -s --model M [--reasoning-effort E] --no-ask-user --allow-tool shell(ls) ... --deny-tool write ...`.
-    DOĞRULANMADI (2026-10-24: hesap aylık kotası dolu, canlı koşu yapılamadı): reddetme kuralları belgeye göre izinden önceliklidir
-    (`--deny-tool` > `--allow-tool`); başsız kipte izinsiz aracın davranışı (hata mı, sessiz ret mi) canlı denenmedi."""
+    """`copilot -p <prompt> -s --model M [--reasoning-effort E] --no-ask-user --deny-tool write --deny-tool shell ...`.
+    DOĞRULANMADI (canlı koşu yapılmadı): kurallar yalnız `copilot help permissions` belgesine dayanır; `read(desen)`in yerleşik
+    arama aracını da kapsayıp kapsamadığı ve shell'siz review'un yeterliliği canlı denenmedi."""
     argv = [binary, "-p", prompt, "-s", "--model", model, "--no-ask-user", "--disable-client-telemetry"]
     if effort:
         argv += ["--reasoning-effort", effort]
-    for c in COPILOT_ALLOW_SHELL:
-        argv += ["--allow-tool", f"shell({c})"]
     for d in COPILOT_DENY + COPILOT_DENY_READ:
         argv += ["--deny-tool", d]
     return argv
