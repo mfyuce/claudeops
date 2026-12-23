@@ -51,8 +51,6 @@ parity!("dry_report_text", dry_report_text_vectors, |c| result(
 ));
 
 /// `hours` kenarları JSON vektörüne sığmaz (NaN/sonsuz). Beklenen: `python3 -c 'print(sw.dry_report_text(rep, h))'`.
-///
-/// py: dry_report_text
 #[test]
 fn dry_report_text_formats_hours_like_python_int() {
     let rep = serde_json::json!({"x": {"count": 1, "names": {"a": 1}, "chars": 0}});
