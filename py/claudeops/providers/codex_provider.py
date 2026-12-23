@@ -35,7 +35,7 @@ import shlex
 import time
 from typing import Dict, FrozenSet, List, Optional, Sequence
 
-from .base import CliProvider, McpServerSpec, cmd_arg as _arg, _path_part_ok
+from .base import CliProvider, McpServerSpec, cmd_arg as _arg, _live_pids_in, _only_session, _path_part_ok
 from .claude_provider import _lines_newest_first, _parse_row
 from ..effort import sort_levels
 from ..settings import resolved_binary
@@ -110,6 +110,30 @@ def _safe_mtime(p: str) -> float:
         return 0.0
 
 
+def _rollout_sizes() -> Dict[str, int]:
+    out: Dict[str, int] = {}
+    for path in glob.glob(os.path.join(SESSIONS_DIR, "*", "*", "*", "*.jsonl")):
+        try:
+            out[path] = os.path.getsize(path)
+        except OSError:
+            continue
+    return out
+
+
+def _answered_since(path: str, offset: int) -> bool:
+    """Rollout'un `offset`ten sonra eklenen kısmında asistan mesajı var mı (dosya yalnız sona eklenerek büyür)."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(offset)
+            for raw in f:
+                p = _codex_item(_parse_row(raw) or {})
+                if p.get("type") == "message" and p.get("role") == "assistant":
+                    return True
+    except OSError:
+        pass
+    return False
+
+
 def _session_meta(path: str) -> Optional[dict]:
     """Rollout dosyasının İLK satırı (session_meta) — cwd eşleşmesi için tek satır
     okumak yeterli, tüm dosyayı (görüşme geçmişi dahil) parse etmeye gerek yok."""
@@ -126,6 +150,15 @@ def _session_meta(path: str) -> Optional[dict]:
         payload = d.get("payload")
         return payload if isinstance(payload, dict) and payload else None    # nesne olmayan payload aday değil
     return None
+
+
+def _resumable(meta: dict) -> bool:
+    """Rollout bir oturumun kendi (etkileşimli) konuşması olabilir mi: `codex exec`, MCP ve alt ajan / iç koşular olamaz.
+    Tanınmayan ve kaynaksız kayıt elenmez (`cli`, `vscode`, `custom`, eski sürümler)."""
+    source = meta.get("source")
+    if isinstance(source, dict):
+        return "subagent" not in source and "internal" not in source
+    return source not in ("exec", "mcp") and meta.get("thread_source") != "subagent"
 
 
 def _rollout_sid_matches(path: str, sid: str) -> bool:
@@ -191,7 +224,7 @@ class CodexProvider(CliProvider):
         files.sort(key=_safe_mtime, reverse=True)
         for path in files[:_MAX_ROLLOUT_SCAN]:
             payload = _session_meta(path)
-            if not payload:
+            if not payload or not _resumable(payload):
                 continue
             raw_cwd = payload.get("cwd")
             if not raw_cwd or os.path.normpath(os.path.abspath(str(raw_cwd))) != target:
@@ -344,6 +377,29 @@ class CodexProvider(CliProvider):
             pass
         return n
 
+    def snapshot_for_live_sid(self, cwd: str) -> object:
+        return _live_pids_in(self.name, cwd), _rollout_sizes()
+
+    def discover_live_sid(self, cwd: str, snapshot: object) -> Optional[str]:
+        """Anlık görüntüden sonra cevap yazılmış TEK etkileşimli (`source: cli`) rollout. Dosyayı ortak app-server tuttuğu
+        için hangi sürecin olduğu görülemez: aynı cwd'de başka codex oturumu varsa ya da aday tek değilse None."""
+        pids, sizes = snapshot      # type: ignore[misc]
+        target = os.path.normpath(os.path.abspath(cwd))
+        found = []
+        for path, size in _rollout_sizes().items():
+            if size <= sizes.get(path, 0):
+                continue
+            meta = _session_meta(path) or {}
+            raw_cwd = meta.get("cwd")
+            if not raw_cwd or os.path.normpath(os.path.abspath(str(raw_cwd))) != target or meta.get("source", "cli") != "cli":
+                continue
+            if _answered_since(path, sizes.get(path, 0)):
+                found.append(path)
+        if len(found) != 1 or not _only_session(self.name, cwd, pids):
+            return None
+        m = _ROLLOUT_UUID_RE.search(os.path.basename(found[0]))
+        return m.group(1) if m else None
+
     def _exact_rollout(self, sid: Optional[str]) -> Optional[str]:
         """Konuşma kimliği TAM `sid` olan rollout dosyası; yoksa None (cwd'ye ve mtime'a bakmaz)."""
         if _path_part_ok(sid):
@@ -365,7 +421,7 @@ class CodexProvider(CliProvider):
         files.sort(key=_safe_mtime, reverse=True)
         for path in files[:_MAX_ROLLOUT_SCAN]:
             payload = _session_meta(path)
-            raw_cwd = payload.get("cwd") if payload else None
+            raw_cwd = payload.get("cwd") if payload and _resumable(payload) else None
             if raw_cwd and os.path.normpath(os.path.abspath(str(raw_cwd))) == target:
                 return path
         return None

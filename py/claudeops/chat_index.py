@@ -48,7 +48,15 @@ def _iso(v: Any) -> str:
             return datetime.datetime.fromtimestamp(v).strftime("%Y-%m-%dT%H:%M:%S")
         except (OverflowError, OSError, ValueError):   # taşan/geçersiz zaman damgası INDEX üretimini durdurmasın
             return ""
-    return v[:19] if isinstance(v, str) and len(v) >= 10 and v[:4].isdigit() else ""
+    if not (isinstance(v, str) and len(v) >= 10 and v[:4].isdigit()):
+        return ""
+    if len(v) > 10:     # dilimli damga (Claude `...Z` = UTC) sayısal yolla aynı biçime (YEREL saat) çevrilir
+        try:            # kesir atılır: 3.10 `fromisoformat` yalnız 3/6 basamak kabul eder
+            d = datetime.datetime.fromisoformat(re.sub(r"\.\d+", "", v).replace("Z", "+00:00"))
+            return (d.astimezone() if d.tzinfo else d).strftime("%Y-%m-%dT%H:%M:%S")
+        except (OverflowError, OSError, ValueError):
+            pass
+    return v[:19]
 
 
 def _valid_day(d: Any) -> str:
@@ -162,9 +170,9 @@ def render_md(entries: List[Dict[str, Any]], name: str) -> str:
 def write_index(repo: str, files: List[str], host: str) -> List[str]:
     """INDEX.jsonl + INDEX.md yazar; dönüş: göreli yollar (git add için)."""
     ents = build(repo, files, host)
-    with open(os.path.join(repo, "INDEX.jsonl"), "w", encoding="utf-8") as f:
+    with open(os.path.join(repo, "INDEX.jsonl"), "w", encoding="utf-8", errors="backslashreplace") as f:
         for e in ents:
             f.write(json.dumps(e, ensure_ascii=False) + "\n")
-    with open(os.path.join(repo, "INDEX.md"), "w", encoding="utf-8") as f:
+    with open(os.path.join(repo, "INDEX.md"), "w", encoding="utf-8", errors="backslashreplace") as f:
         f.write(render_md(ents, os.path.basename(repo.rstrip("/"))))
     return ["INDEX.jsonl", "INDEX.md"]

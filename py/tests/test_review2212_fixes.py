@@ -56,6 +56,16 @@ class KillParentTests(unittest.TestCase):
         self.assertFalse(self._run(["-bash"]))
         self.assertFalse(self._run(["bash"]))
 
+    def test_current_window_tail_is_killed(self):
+        from claudeops.spawn import WINDOW_TAIL
+        self.assertTrue(self._run(["bash", "-c", "cd '/x y' && FOO=1 claude --model m" + WINDOW_TAIL]))
+
+    def test_someone_elses_bash_c_is_not_killed(self):
+        for argv in (["bash", "-c", "claude"], ["bash", "-c", "cd /x && claude"], ["bash", "-lc", "cd /x && claude; exec bash"],
+                     ["bash", "-c", "claude; exec bash"], ["bash", "-c"], ["bash", "-c", "cd /x && claude; exec bash", "ek"],
+                     ["bash", "/x/run.sh", "-c"], ["sh", "-c", "cd /x && claude; exec bash"], []):
+            self.assertFalse(self._run(argv), argv)
+
 
 class CopyModeQuoteTests(unittest.TestCase):
     def test_target_with_semicolon_is_quoted(self):

@@ -300,19 +300,26 @@ def parent_for_token(token: str) -> Optional[str]:
     return found
 
 
-def revoke_parent(session_name: str) -> None:
-    """Üst oturum kapandı: token dosyası silinir, özet düşer (çocuk kayıtları KALIR: status/result okunabilsin)."""
+def revoke_parent(session_name: str, issued_before: Optional[float] = None) -> bool:
+    """Üst oturum kapandı: token dosyası silinir, özet düşer (çocuk kayıtları KALIR: status/result okunabilsin).
+    `issued_before`: token bu andan SONRA verilmişse dokunulmaz; karşılaştırma kilit altında (tarama ile iptal arasında
+    aynı adla yeniden açılan oturumun token'ı silinmesin). `issued`ı okunamayan kayıt eski sayılır. Dönüş: iptal edildi mi."""
     with _writing():
+        data = _load()
+        rec = data["parents"].get(session_name)
+        if issued_before is not None:
+            issued = rec.get("issued") if isinstance(rec, dict) else None
+            if isinstance(issued, (int, float)) and issued > issued_before:
+                return False
         if _SAFE_NAME_RE.match(session_name or ""):     # güvensiz ad (`../x`) dosya silmeye dönüşmesin
             try:
                 os.remove(token_file(session_name))
             except OSError:
                 pass
-        data = _load()
-        rec = data["parents"].get(session_name)
         if isinstance(rec, dict) and "sha256" in rec:
             rec.pop("sha256", None)
             _save(data)
+    return True
 
 
 def parents() -> List[str]:

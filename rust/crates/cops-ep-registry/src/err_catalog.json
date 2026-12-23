@@ -31,6 +31,10 @@
 "tr": "{new_name}: instance olarak kaydedildi ama başlatılamadı (gnome-terminal/DISPLAY sorunu olabilir) — Geçmiş sekmesinden 'Devam ettir' ile tekrar deneyin — kind={kind}",
 "en": "{new_name}: recorded as an instance but failed to start (could be a gnome-terminal/DISPLAY issue) — retry with 'Resume' in the History tab — kind={kind}"
 },
+"diag_question_not_sent": {
+"tr": "{name}: oturum açıldı ama soru gitmedi ({reason}) — terminalini açıp ekrandaki diyaloğu geçin, soruyu elle yazın",
+"en": "{name}: the session is open but the question was not sent ({reason}) — open its terminal, clear any dialog and type the question by hand"
+},
 "unknown_instance": {
 "tr": "{name}: instance kaydında yok",
 "en": "{name}: not in the instance registry"

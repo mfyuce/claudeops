@@ -11,23 +11,23 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 
 | Küme | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|
-| tanım | 636 | 170 | 466 | 0 |
-| test durumu (167 dosya) | 2125 | 132 | 1993 | 0 |
+| tanım | 663 | 170 | 486 | 7 |
+| test durumu (183 dosya) | 2341 | 135 | 2201 | 5 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|---|
-| `discovery.py` | TAM | 15 | 15 | 0 | 0 |
-| `session.py` | TAM | 20 | 20 | 0 | 0 |
+| `discovery.py` | TAM | 16 | 16 | 0 | 0 |
+| `session.py` | TAM | 21 | 21 | 0 | 0 |
 | `session_usage.py` | TAM | 19 | 19 | 0 | 0 |
 | `mirrors.py` | TAM | 6 | 6 | 0 | 0 |
 | `needs_ho.py` | TAM | 20 | 20 | 0 | 0 |
 | `commands/ls.py` | TAM | 2 | 2 | 0 | 0 |
 | `providers/__init__.py` | KISMİ | 3 | 1 | 2 | 0 |
-| `providers/base.py` | KISMİ | 83 | 6 | 77 | 0 |
-| `providers/claude_provider.py` | KISMİ | 144 | 8 | 136 | 0 |
-| `providers/codex_provider.py` | KISMİ | 44 | 8 | 36 | 0 |
-| `providers/copilot_provider.py` | KISMİ | 40 | 5 | 35 | 0 |
-| `providers/agy_provider.py` | KISMİ | 54 | 10 | 44 | 0 |
+| `providers/base.py` | KISMİ | 87 | 6 | 81 | 0 |
+| `providers/claude_provider.py` | KISMİ | 147 | 8 | 139 | 0 |
+| `providers/codex_provider.py` | KISMİ | 49 | 8 | 41 | 0 |
+| `providers/copilot_provider.py` | KISMİ | 44 | 5 | 39 | 0 |
+| `providers/agy_provider.py` | KISMİ | 63 | 8 | 48 | 7 |
 | `providers/shell_provider.py` | KISMİ | 14 | 6 | 8 | 0 |
 | `providers/ucli_provider.py` | KISMİ | 90 | 10 | 80 | 0 |
 | `commands/usage.py` | KISMİ | 9 | 0 | 9 | 0 |
@@ -39,7 +39,18 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 
 ## EKSİK satırlar
 
-Yok.
+- `providers/agy_provider.py::_NON_SESSION_SUBCOMMANDS`: Rust adı `agy` olan her süreci oturum sayar: `agy --print` ve alt komutlar (`agy models`) elenmez
+- `providers/agy_provider.py::_PRINT_FLAGS`: Rust adı `agy` olan her süreci oturum sayar: `agy --print` ve alt komutlar (`agy models`) elenmez
+- `providers/agy_provider.py::_VALUE_FLAGS`: Rust adı `agy` olan her süreci oturum sayar: `agy --print` ve alt komutlar (`agy models`) elenmez
+- `providers/agy_provider.py::_written_since`: Rust süreç açılışından önce yazılmış önbellek kimliğini de alır, adın kendi kaydına bakmaz, argv'de `--resume`/`-r` tanımaz
+- `providers/agy_provider.py::AgyProvider.needs_process_start`: Rust süreç açılışından önce yazılmış önbellek kimliğini de alır, adın kendi kaydına bakmaz, argv'de `--resume`/`-r` tanımaz
+- `providers/agy_provider.py::AgyProvider.matches_proc`: Rust adı `agy` olan her süreci oturum sayar: `agy --print` ve alt komutlar (`agy models`) elenmez
+- `providers/agy_provider.py::AgyProvider.extract_info`: Rust süreç açılışından önce yazılmış önbellek kimliğini de alır, adın kendi kaydına bakmaz, argv'de `--resume`/`-r` tanımaz
+- `test_agy_live_sid.py::ExtractInfoTest.test_conversation_older_than_process_is_not_adopted`: Rust `AgyState::resolve` süreç açılış anına, adın kendi kaydına ve `--resume`/`-r` bayrağına bakmaz
+- `test_agy_live_sid.py::ExtractInfoTest.test_own_fresh_sid_wins_over_cache`: Rust `AgyState::resolve` süreç açılış anına, adın kendi kaydına ve `--resume`/`-r` bayrağına bakmaz
+- `test_agy_live_sid.py::ExtractInfoTest.test_own_stale_sid_is_not_given_to_fresh_process`: Rust `AgyState::resolve` süreç açılış anına, adın kendi kaydına ve `--resume`/`-r` bayrağına bakmaz
+- `test_agy_live_sid.py::ExtractInfoTest.test_resume_aliases_in_argv`: Rust `AgyState::resolve` süreç açılış anına, adın kendi kaydına ve `--resume`/`-r` bayrağına bakmaz
+- `test_agy_live_sid.py::MatchesProcTest.test_one_shot_and_subcommands_are_not_sessions`: Rust `Cli::detect` bunları oturum sayar
 
 ## Tanımlar
 
@@ -48,20 +59,21 @@ Yok.
 | Python | Tür:satır | Durum | Rust | Parite testi | Not / gerekçe ve iz |
 |---|---|---|---|---|---|
 | `discovery.py::_skipped` | sabit:33 | karşılandı | `discovery.rs::ScanDiag.session_files_bad` | `tests/fake_proc.rs::bad_session_files_are_skipped_and_counted` | Python sayacı süreç geneli, Rust tarama başına. Python düzeltildi: 6ae5da3. Tanılama `diag.skipped`ta görünür (Rust `scan` çıktısında `diag`). Python düzeltildi: 1af088ef |
-| `discovery.py::_sessions_from_json` | işlev:36 | karşılandı | `discovery.rs::sessions_from_json`<br>`discovery.rs::json_pid`<br>`discovery.rs::JsonPid` | `tests/fake_proc.rs::json_source_merges_with_proc_scan`<br>`tests/fake_proc.rs::broken_proc_fields`<br>`tests/fake_proc.rs::bad_session_files_are_skipped_and_counted`<br>`tests/fake_proc.rs::overflowing_pids_are_skipped_and_counted`<br>`run.py:scan_sessions` | sapma 5; bozuk dosya ve sıfır/negatif pid atlanır (TBD#365). Python düzeltildi: 6ae5da3. `pid_t`ye sığmayan pid (2**31+, `Infinity`) atlanır ve sayılır (`Infinity`/`1e400` Rust'ta geçersiz dosya). Python düzeltildi: 35a1eb78 |
-| `discovery.py::fold_background` | işlev:114 | karşılandı | `session.rs::fold_background` | `session.rs::background_folds_into_single_front`<br>`session.rs::background_fold_edge_cases_like_python`<br>`tests/fake_proc.rs::background_session_folds` | yok |
-| `discovery.py::_ancestors` | işlev:142 | karşılandı | `discovery.rs::ancestors` | `tests/real_proc.rs::real_background_subshell_is_one_session` | sapma 2 (başka kullanıcının sürecinde durur) |
-| `discovery.py::fold_subshells` | işlev:156 | karşılandı | `session.rs::fold_subshells` | `session.rs::subshell_tree_like_python`<br>`session.rs::subshells_fold_only_for_shell`<br>`tests/real_proc.rs::real_background_subshell_is_one_session` | yok |
-| `discovery.py::fallback_name` | işlev:169 | karşılandı | `discovery.rs::fallback_name` | `discovery.rs::fallback_names`<br>`golden.rs::names_paths_and_token_format`<br>`tests/fake_proc.rs::discovers_each_cli_and_names` | yok |
-| `discovery.py::terminal_lost` | işlev:175 | karşılandı | `procfs.rs::OwnProc::terminal_lost`<br>`status.rs::Probe::terminal_lost` | `tests/fake_proc.rs::tmux_terminal_and_orphans`<br>`tests/fake_proc.rs::mirrors_terminal_and_ucli_flag_edges`<br>`run.py:scan_sessions` | yok |
-| `discovery.py::IDLE_SPIN_CPU` | sabit:184 | karşılandı | `status.rs::IDLE_SPIN_CPU` | `tests/fake_proc.rs::tmux_terminal_and_orphans` | yok |
-| `discovery.py::idle_spin` | işlev:187 | karşılandı | `status.rs::Probe::idle_spin` | `tests/fake_proc.rs::tmux_terminal_and_orphans`<br>`run.py:scan_sessions` | Rust `tmux`i parametre almaz, kendisi hesaplar |
-| `discovery.py::_SPIN_SINCE` | sabit:192 | karşılandı | `status.rs::OrphanTracker.since` | `tests/fake_proc.rs::tmux_terminal_and_orphans` | modül sözlüğü yerine çağıranın tuttuğu örnek |
-| `discovery.py::SPIN_SECONDS` | sabit:193 | karşılandı | `status.rs::SPIN_SECONDS` | `tests/fake_proc.rs::tmux_terminal_and_orphans` | yok |
-| `discovery.py::orphan_report` | işlev:196 | karşılandı | `status.rs::OrphanTracker::report` | `tests/fake_proc.rs::tmux_terminal_and_orphans`<br>`run.py:scan_orphans` | cpu yeniden yuvarlanmaz (taramada zaten tek ondalık) |
-| `discovery.py::find_sessions` | işlev:219 | karşılandı | `discovery.rs::find_sessions`<br>`discovery.rs::Scan`<br>`discovery.rs::CpuMode` | `tests/fake_proc.rs::json_source_merges_with_proc_scan`<br>`tests/fake_proc.rs::json_sid_merge_rules_like_python`<br>`tests/fake_proc.rs::cpu_from_two_samples`<br>`tests/fake_proc.rs::discovers_each_cli_and_names`<br>`run.py:scan_sessions` | CPU yolu yalnız sahte `/proc` ile sınanır (canlı parite `--no-cpu`); cmdline yalnız kendi süreçte okunur. Python düzeltildi: 6ae5da3 |
-| `discovery.py::find_by_name` | işlev:364 | karşılandı | `discovery.rs::find_by_name` | `tests/fake_proc.rs::find_by_name_is_exact_and_returns_every_process` | yok |
-| `discovery.py::duplicates` | işlev:369 | karşılandı | `session.rs::duplicates` | `session.rs::subshells_fold_only_for_shell`<br>`list.rs::table_matches_python_layout`<br>`run.py:scan_duplicates` | yok |
+| `discovery.py::_create_time` | işlev:36 | karşılandı | `procfs.rs::OwnProc::id` | `tests/fake_proc.rs::sessions_carry_proc_id_and_verify_detects_reuse` | yok |
+| `discovery.py::_sessions_from_json` | işlev:45 | karşılandı | `discovery.rs::sessions_from_json`<br>`discovery.rs::json_pid`<br>`discovery.rs::JsonPid` | `tests/fake_proc.rs::json_source_merges_with_proc_scan`<br>`tests/fake_proc.rs::broken_proc_fields`<br>`tests/fake_proc.rs::bad_session_files_are_skipped_and_counted`<br>`tests/fake_proc.rs::overflowing_pids_are_skipped_and_counted`<br>`run.py:scan_sessions` | sapma 5; bozuk dosya ve sıfır/negatif pid atlanır (TBD#365). Python düzeltildi: 6ae5da3. `pid_t`ye sığmayan pid (2**31+, `Infinity`) atlanır ve sayılır (`Infinity`/`1e400` Rust'ta geçersiz dosya). Python düzeltildi: 35a1eb78 |
+| `discovery.py::fold_background` | işlev:124 | karşılandı | `session.rs::fold_background` | `session.rs::background_folds_into_single_front`<br>`session.rs::background_fold_edge_cases_like_python`<br>`tests/fake_proc.rs::background_session_folds` | yok |
+| `discovery.py::_ancestors` | işlev:152 | karşılandı | `discovery.rs::ancestors` | `tests/real_proc.rs::real_background_subshell_is_one_session` | sapma 2 (başka kullanıcının sürecinde durur) |
+| `discovery.py::fold_subshells` | işlev:166 | karşılandı | `session.rs::fold_subshells` | `session.rs::subshell_tree_like_python`<br>`session.rs::subshells_fold_only_for_shell`<br>`tests/real_proc.rs::real_background_subshell_is_one_session` | yok |
+| `discovery.py::fallback_name` | işlev:179 | karşılandı | `discovery.rs::fallback_name` | `discovery.rs::fallback_names`<br>`golden.rs::names_paths_and_token_format`<br>`tests/fake_proc.rs::discovers_each_cli_and_names` | yok |
+| `discovery.py::terminal_lost` | işlev:185 | karşılandı | `procfs.rs::OwnProc::terminal_lost`<br>`status.rs::Probe::terminal_lost` | `tests/fake_proc.rs::tmux_terminal_and_orphans`<br>`tests/fake_proc.rs::mirrors_terminal_and_ucli_flag_edges`<br>`run.py:scan_sessions` | yok |
+| `discovery.py::IDLE_SPIN_CPU` | sabit:194 | karşılandı | `status.rs::IDLE_SPIN_CPU` | `tests/fake_proc.rs::tmux_terminal_and_orphans` | yok |
+| `discovery.py::idle_spin` | işlev:197 | karşılandı | `status.rs::Probe::idle_spin` | `tests/fake_proc.rs::tmux_terminal_and_orphans`<br>`run.py:scan_sessions` | Rust `tmux`i parametre almaz, kendisi hesaplar |
+| `discovery.py::_SPIN_SINCE` | sabit:202 | karşılandı | `status.rs::OrphanTracker.since` | `tests/fake_proc.rs::tmux_terminal_and_orphans` | modül sözlüğü yerine çağıranın tuttuğu örnek |
+| `discovery.py::SPIN_SECONDS` | sabit:203 | karşılandı | `status.rs::SPIN_SECONDS` | `tests/fake_proc.rs::tmux_terminal_and_orphans` | yok |
+| `discovery.py::orphan_report` | işlev:206 | karşılandı | `status.rs::OrphanTracker::report` | `tests/fake_proc.rs::tmux_terminal_and_orphans`<br>`run.py:scan_orphans` | cpu yeniden yuvarlanmaz (taramada zaten tek ondalık) |
+| `discovery.py::find_sessions` | işlev:229 | karşılandı | `discovery.rs::find_sessions`<br>`discovery.rs::Scan`<br>`discovery.rs::CpuMode` | `tests/fake_proc.rs::json_source_merges_with_proc_scan`<br>`tests/fake_proc.rs::json_sid_merge_rules_like_python`<br>`tests/fake_proc.rs::cpu_from_two_samples`<br>`tests/fake_proc.rs::discovers_each_cli_and_names`<br>`run.py:scan_sessions` | CPU yolu yalnız sahte `/proc` ile sınanır (canlı parite `--no-cpu`); cmdline yalnız kendi süreçte okunur. Python düzeltildi: 6ae5da3 |
+| `discovery.py::find_by_name` | işlev:376 | karşılandı | `discovery.rs::find_by_name` | `tests/fake_proc.rs::find_by_name_is_exact_and_returns_every_process` | yok |
+| `discovery.py::duplicates` | işlev:381 | karşılandı | `session.rs::duplicates` | `session.rs::subshells_fold_only_for_shell`<br>`list.rs::table_matches_python_layout`<br>`run.py:scan_duplicates` | yok |
 
 ### `py/claudeops/session.py`
 
@@ -82,11 +94,12 @@ Yok.
 | `session.py::Session.kind` | sabit:29 | karşılandı | `session.rs::Session.kind` | `run.py:scan_sessions`<br>`tests/fake_proc.rs::background_session_folds` | yok |
 | `session.py::Session.job_id` | sabit:30 | karşılandı | `session.rs::Session.job_id` | `run.py:scan_sessions`<br>`tests/fake_proc.rs::background_session_folds` | yok |
 | `session.py::Session.parked_job_id` | sabit:31 | karşılandı | `session.rs::Session.parked_job_id` | `run.py:scan_sessions`<br>`tests/fake_proc.rs::background_session_folds` | yok |
-| `session.py::Session.bg_pid` | sabit:32 | karşılandı | `session.rs::Session.bg_pid` | `run.py:scan_sessions`<br>`tests/fake_proc.rs::background_session_folds` | yok |
-| `session.py::Session.is_fresh` | işlev:35 | karşılandı | `session.rs::Session::is_fresh` | `run.py:scan_sessions`<br>`tests/fake_proc.rs::json_source_merges_with_proc_scan`<br>`session.rs::is_fresh_flag_and_sid_combinations`<br>`tests/fake_proc.rs::is_fresh_without_json_entry_for_every_cli` | yok |
-| `session.py::Session.base` | işlev:43 | karşılandı | `session.rs::Session::base`<br>`session.rs::base_name` | `session.rs::base_matches_python_regex`<br>`golden.rs::names_paths_and_token_format`<br>`run.py:scan_sessions` | yok |
-| `session.py::Session.model_short` | işlev:53 | karşılandı | `session.rs::Session::model_short` | `session.rs::model_short`<br>`run.py:list_json` | yok |
-| `session.py::Session.active` | işlev:65 | karşılandı | `session.rs::Session::active` | `session.rs::active_above_two_percent`<br>`tests/fake_proc.rs::find_by_name_is_exact_and_returns_every_process` | yok |
+| `session.py::Session.create_time` | sabit:32 | karşılandı | `session.rs::Session.proc_id` | `tests/fake_proc.rs::sessions_carry_proc_id_and_verify_detects_reuse` | yok |
+| `session.py::Session.bg_pid` | sabit:33 | karşılandı | `session.rs::Session.bg_pid` | `run.py:scan_sessions`<br>`tests/fake_proc.rs::background_session_folds` | yok |
+| `session.py::Session.is_fresh` | işlev:36 | karşılandı | `session.rs::Session::is_fresh` | `run.py:scan_sessions`<br>`tests/fake_proc.rs::json_source_merges_with_proc_scan`<br>`session.rs::is_fresh_flag_and_sid_combinations`<br>`tests/fake_proc.rs::is_fresh_without_json_entry_for_every_cli` | yok |
+| `session.py::Session.base` | işlev:44 | karşılandı | `session.rs::Session::base`<br>`session.rs::base_name` | `session.rs::base_matches_python_regex`<br>`golden.rs::names_paths_and_token_format`<br>`run.py:scan_sessions` | yok |
+| `session.py::Session.model_short` | işlev:54 | karşılandı | `session.rs::Session::model_short` | `session.rs::model_short`<br>`run.py:list_json` | yok |
+| `session.py::Session.active` | işlev:66 | karşılandı | `session.rs::Session::active` | `session.rs::active_above_two_percent`<br>`tests/fake_proc.rs::find_by_name_is_exact_and_returns_every_process` | yok |
 
 ### `py/claudeops/session_usage.py`
 
@@ -177,79 +190,83 @@ Yok.
 | `providers/base.py::_Switch.UNCONFIRMED` | sabit:33 | kapsam dışı | yok | yok | canlı model/effort geçişinin sonucu. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
 | `providers/base.py::cmd_arg` | işlev:36 | karşılandı | `providers.rs::arg` | `golden.rs::provider_detect_and_info`<br>`providers.rs::claude_info` | yok |
 | `providers/base.py::_path_part_ok` | işlev:44 | kapsam dışı | yok | yok | oturum adı/kimlik dosya yoluna tek parça olarak eklenebilir mi (sağlayıcı dosya yolları). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::OneshotError` | sınıf:51 | kapsam dışı | yok | yok | tek atımlık model çağrısı. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T10 (değnekçi) |
-| `providers/base.py::_open_private_target` | işlev:55 | kapsam dışı | yok | yok | sır/damga dosyasını 0600 ve bloklamadan yazma (açılış ortamı). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::McpServerSpec` | sınıf:66 | kapsam dışı | yok | yok | MCP kaydı ve açılış argümanları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::McpServerSpec.name` | sabit:77 | kapsam dışı | yok | yok | MCP kaydı ve açılış argümanları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::McpServerSpec.command` | sabit:78 | kapsam dışı | yok | yok | MCP kaydı ve açılış argümanları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::McpServerSpec.args` | sabit:79 | kapsam dışı | yok | yok | MCP kaydı ve açılış argümanları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::McpServerSpec.allowed_tools` | sabit:82 | kapsam dışı | yok | yok | MCP kaydı ve açılış argümanları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider` | sınıf:85 | karşılandı | `providers.rs::Cli` | `providers.rs::detect`<br>`golden.rs::provider_detect_and_info`<br>`tests/fake_proc.rs::discovers_each_cli_and_names` | yalnız tanıma/ayrıştırma yüzeyi; kalan metotlar kendi satırında |
-| `providers/base.py::CliProvider.name` | sabit:86 | karşılandı | `providers.rs::Cli::as_str` | `golden.rs::provider_detect_and_info` | yok |
-| `providers/base.py::CliProvider.accepts_cli_opts` | sabit:90 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.mcp_needs_cwd` | sabit:94 | kapsam dışı | yok | yok | MCP kaydı ve açılış argümanları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.validate_cli_opts` | işlev:96 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.resolve_resume_id` | işlev:103 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/base.py::CliProvider.build_inner_command` | işlev:125 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.has_conversation` | işlev:146 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/base.py::CliProvider.wants_handover_wrapup` | işlev:154 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/base.py::CliProvider.wants_stuck_recovery` | işlev:158 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/base.py::CliProvider.last_exchange` | işlev:162 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/base.py::CliProvider.full_history` | işlev:171 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/base.py::CliProvider.sid_for_stopped_session` | işlev:180 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/base.py::CliProvider.last_message_role` | işlev:195 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/base.py::CliProvider.handover_model_downgrade` | işlev:208 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/base.py::CliProvider.apply_live_model_switch` | işlev:218 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/base.py::CliProvider.handover_effort_downgrade` | işlev:226 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/base.py::CliProvider.apply_live_effort_switch` | işlev:233 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/base.py::CliProvider.prompt_cache_ttl_seconds` | işlev:239 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
-| `providers/base.py::CliProvider.last_request_epoch` | işlev:251 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
-| `providers/base.py::CliProvider.effort_switch_keeps_cache` | işlev:259 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/base.py::CliProvider.dismiss_stray_dialog` | işlev:266 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/base.py::CliProvider.input_settle_delay` | işlev:285 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/base.py::CliProvider.prepare_input` | işlev:297 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/base.py::CliProvider.compact_command` | işlev:302 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/base.py::CliProvider.usage_fresh_argv` | işlev:317 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/base.py::CliProvider.usage_fresh_tui_argv` | işlev:323 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/base.py::CliProvider.usage_auth_missing` | işlev:328 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/base.py::CliProvider.parse_fresh_usage` | işlev:332 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/base.py::CliProvider.usage_command` | işlev:336 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/base.py::CliProvider.parse_usage_text` | işlev:352 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/base.py::CliProvider.context_command` | işlev:363 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/base.py::CliProvider.parse_context_text` | işlev:377 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/base.py::CliProvider.context_needs_dismiss` | işlev:389 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/base.py::CliProvider.usage_needs_dismiss` | işlev:400 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/base.py::CliProvider.extra_file_roots` | işlev:412 | kapsam dışı | yok | yok | dosya gezgini kökleri. İz: T3 (dosya) |
-| `providers/base.py::CliProvider.env_overrides` | işlev:427 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.mcp_launch_args` | işlev:443 | kapsam dışı | yok | yok | MCP kaydı ve açılış argümanları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.mcp_setup_command` | işlev:454 | kapsam dışı | yok | yok | MCP kaydı ve açılış argümanları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.oneshot_argv` | işlev:466 | kapsam dışı | yok | yok | tek atımlık model çağrısı. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T10 (değnekçi) |
-| `providers/base.py::CliProvider.oneshot` | işlev:473 | kapsam dışı | yok | yok | tek atımlık model çağrısı. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T10 (değnekçi) |
-| `providers/base.py::CliProvider.matches_proc` | işlev:503 | karşılandı | `providers.rs::Cli::detect` | `providers.rs::detect`<br>`golden.rs::provider_detect_and_info`<br>`tests/fake_proc.rs::discovers_each_cli_and_names` | yok |
-| `providers/base.py::CliProvider.extract_name` | işlev:507 | karşılandı | `providers.rs::Cli::extract_name` | `tests/fake_proc.rs::discovers_each_cli_and_names`<br>`tests/fake_proc.rs::broken_proc_fields` | yok |
-| `providers/base.py::CliProvider.extract_info` | işlev:512 | karşılandı | `providers.rs::Cli::extract_info`<br>`providers.rs::Info` | `golden.rs::provider_detect_and_info` | yok |
-| `providers/base.py::CliProvider.model_choices` | işlev:524 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.refresh_stored_model` | işlev:527 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.permission_modes` | işlev:536 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.effort_levels` | işlev:540 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.model_effort_levels` | işlev:543 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.effort_levels_for` | işlev:553 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.default_permission_mode` | işlev:559 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.preferred_default_model` | işlev:564 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.default_effort` | işlev:569 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.resolve_effort` | işlev:575 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.mode_status_patterns` | işlev:587 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/base.py::CliProvider.busy_status_pattern` | işlev:594 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/base.py::CliProvider.background_work` | işlev:604 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/base.py::CliProvider.live_busy` | işlev:610 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
-| `providers/base.py::CliProvider.live_tools` | işlev:623 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
-| `providers/base.py::CliProvider.live_context` | işlev:628 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
-| `providers/base.py::CliProvider.live_usage` | işlev:635 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
-| `providers/base.py::CliProvider.live_failed_turns` | işlev:645 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
-| `providers/base.py::CliProvider.live_phase` | işlev:650 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
-| `providers/base.py::CliProvider.cyclable_modes` | işlev:659 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/base.py::CliProvider.snapshot_for_live_sid` | işlev:668 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/base.py::CliProvider.discover_live_sid` | işlev:689 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/base.py::_live_pids_in` | işlev:51 | kapsam dışı | yok | yok | canlı kimlik keşfinde cwd'deki tek oturum denetimi (codex/copilot). Rust karşılığı yok. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/base.py::_only_session` | işlev:61 | kapsam dışı | yok | yok | canlı kimlik keşfinde cwd'deki tek oturum denetimi (codex/copilot). Rust karşılığı yok. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/base.py::OneshotError` | sınıf:66 | kapsam dışı | yok | yok | tek atımlık model çağrısı. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T10 (değnekçi) |
+| `providers/base.py::_open_private_target` | işlev:70 | kapsam dışı | yok | yok | sır/damga dosyasını 0600 ve bloklamadan yazma (açılış ortamı). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::McpServerSpec` | sınıf:81 | kapsam dışı | yok | yok | MCP kaydı ve açılış argümanları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::McpServerSpec.name` | sabit:92 | kapsam dışı | yok | yok | MCP kaydı ve açılış argümanları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::McpServerSpec.command` | sabit:93 | kapsam dışı | yok | yok | MCP kaydı ve açılış argümanları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::McpServerSpec.args` | sabit:94 | kapsam dışı | yok | yok | MCP kaydı ve açılış argümanları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::McpServerSpec.allowed_tools` | sabit:97 | kapsam dışı | yok | yok | MCP kaydı ve açılış argümanları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider` | sınıf:100 | karşılandı | `providers.rs::Cli` | `providers.rs::detect`<br>`golden.rs::provider_detect_and_info`<br>`tests/fake_proc.rs::discovers_each_cli_and_names` | yalnız tanıma/ayrıştırma yüzeyi; kalan metotlar kendi satırında |
+| `providers/base.py::CliProvider.name` | sabit:101 | karşılandı | `providers.rs::Cli::as_str` | `golden.rs::provider_detect_and_info` | yok |
+| `providers/base.py::CliProvider.accepts_cli_opts` | sabit:105 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.mcp_needs_cwd` | sabit:109 | kapsam dışı | yok | yok | MCP kaydı ve açılış argümanları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.validate_cli_opts` | işlev:111 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.resolve_resume_id` | işlev:118 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/base.py::CliProvider.build_inner_command` | işlev:140 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.has_conversation` | işlev:161 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/base.py::CliProvider.wants_handover_wrapup` | işlev:169 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/base.py::CliProvider.wants_stuck_recovery` | işlev:173 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/base.py::CliProvider.last_exchange` | işlev:177 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/base.py::CliProvider.reply_marker` | işlev:186 | kapsam dışı | yok | yok | son asistan mesajının kimliği. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/base.py::CliProvider.full_history` | işlev:192 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/base.py::CliProvider.sid_for_stopped_session` | işlev:201 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/base.py::CliProvider.last_message_role` | işlev:216 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/base.py::CliProvider.handover_model_downgrade` | işlev:229 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/base.py::CliProvider.apply_live_model_switch` | işlev:239 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/base.py::CliProvider.handover_effort_downgrade` | işlev:247 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/base.py::CliProvider.apply_live_effort_switch` | işlev:254 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/base.py::CliProvider.prompt_cache_ttl_seconds` | işlev:260 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
+| `providers/base.py::CliProvider.last_request_epoch` | işlev:272 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
+| `providers/base.py::CliProvider.effort_switch_keeps_cache` | işlev:280 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/base.py::CliProvider.dismiss_stray_dialog` | işlev:287 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/base.py::CliProvider.input_settle_delay` | işlev:306 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/base.py::CliProvider.prepare_input` | işlev:318 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/base.py::CliProvider.compact_command` | işlev:323 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/base.py::CliProvider.usage_fresh_argv` | işlev:338 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/base.py::CliProvider.usage_fresh_tui_argv` | işlev:344 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/base.py::CliProvider.usage_auth_missing` | işlev:349 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/base.py::CliProvider.parse_fresh_usage` | işlev:353 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/base.py::CliProvider.usage_command` | işlev:357 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/base.py::CliProvider.parse_usage_text` | işlev:373 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/base.py::CliProvider.context_command` | işlev:384 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/base.py::CliProvider.parse_context_text` | işlev:398 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/base.py::CliProvider.context_needs_dismiss` | işlev:410 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/base.py::CliProvider.usage_needs_dismiss` | işlev:421 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/base.py::CliProvider.extra_file_roots` | işlev:433 | kapsam dışı | yok | yok | dosya gezgini kökleri. İz: T3 (dosya) |
+| `providers/base.py::CliProvider.env_overrides` | işlev:448 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.mcp_launch_args` | işlev:464 | kapsam dışı | yok | yok | MCP kaydı ve açılış argümanları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.mcp_setup_command` | işlev:475 | kapsam dışı | yok | yok | MCP kaydı ve açılış argümanları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.oneshot_argv` | işlev:487 | kapsam dışı | yok | yok | tek atımlık model çağrısı. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T10 (değnekçi) |
+| `providers/base.py::CliProvider.oneshot` | işlev:494 | kapsam dışı | yok | yok | tek atımlık model çağrısı. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T10 (değnekçi) |
+| `providers/base.py::CliProvider.matches_proc` | işlev:524 | karşılandı | `providers.rs::Cli::detect` | `providers.rs::detect`<br>`golden.rs::provider_detect_and_info`<br>`tests/fake_proc.rs::discovers_each_cli_and_names` | yok |
+| `providers/base.py::CliProvider.extract_name` | işlev:528 | karşılandı | `providers.rs::Cli::extract_name` | `tests/fake_proc.rs::discovers_each_cli_and_names`<br>`tests/fake_proc.rs::broken_proc_fields` | yok |
+| `providers/base.py::CliProvider.extract_info` | işlev:533 | karşılandı | `providers.rs::Cli::extract_info`<br>`providers.rs::Info` | `golden.rs::provider_detect_and_info` | yok |
+| `providers/base.py::CliProvider.model_choices` | işlev:545 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.refresh_stored_model` | işlev:548 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.permission_modes` | işlev:557 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.effort_levels` | işlev:561 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.model_effort_levels` | işlev:564 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.effort_levels_for` | işlev:574 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.default_permission_mode` | işlev:580 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.preferred_default_model` | işlev:585 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.default_effort` | işlev:590 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.resolve_effort` | işlev:596 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.mode_status_patterns` | işlev:608 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/base.py::CliProvider.busy_status_pattern` | işlev:615 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/base.py::CliProvider.background_work` | işlev:625 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/base.py::CliProvider.live_busy` | işlev:631 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
+| `providers/base.py::CliProvider.live_tools` | işlev:644 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
+| `providers/base.py::CliProvider.live_context` | işlev:649 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
+| `providers/base.py::CliProvider.live_usage` | işlev:656 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
+| `providers/base.py::CliProvider.live_failed_turns` | işlev:666 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
+| `providers/base.py::CliProvider.live_phase` | işlev:671 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
+| `providers/base.py::CliProvider.cyclable_modes` | işlev:680 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/base.py::CliProvider.remember_live_sid` | işlev:689 | kapsam dışı | yok | yok | tur sırasında bulunan kimliği ada yazma. İz: T4 (yaşam döngüsü) |
+| `providers/base.py::CliProvider.snapshot_for_live_sid` | işlev:692 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/base.py::CliProvider.discover_live_sid` | işlev:713 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
 
 ### `py/claudeops/providers/claude_provider.py`
 
@@ -260,194 +277,202 @@ Yok.
 | `providers/claude_provider.py::EFFORT_LEVELS` | sabit:31 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
 | `providers/claude_provider.py::_SONNET_PIN_RE` | sabit:35 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
 | `providers/claude_provider.py::_sonnet_version` | işlev:38 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/claude_provider.py::_USAGE_HEADER_RE` | sabit:45 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/claude_provider.py::_USAGE_PERCENT_RE` | sabit:46 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/claude_provider.py::_USAGE_RESETS_RE` | sabit:47 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/claude_provider.py::_USAGE_FRESH_RE` | sabit:49 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/claude_provider.py::_CONTEXT_TOTAL_RE` | sabit:54 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/claude_provider.py::_CONTEXT_CATEGORY_RE` | sabit:55 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/claude_provider.py::MODE_STATUS_PATTERNS` | sabit:67 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/claude_provider.py::CYCLABLE_MODES` | sabit:79 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/claude_provider.py::BUSY_STATUS_PATTERN` | sabit:87 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/claude_provider.py::_SWITCH_CAPTURE_LINES` | sabit:93 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::_SWITCH_TITLES` | sabit:94 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::_SWITCH_YES_RE` | sabit:95 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::_SWITCH_NO_RE` | sabit:96 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::_SWITCH_GUIDE_RE` | sabit:97 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::_SWITCH_GUIDE_MAX` | sabit:98 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::_SWITCH_TITLE_WINDOW` | sabit:99 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::_SCREEN_FRAME` | sabit:100 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::_BOX_FOOTER_MAX` | sabit:101 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::_FOOTER_MENU_RE` | sabit:102 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::_BUSY_TAIL_LINES` | sabit:103 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::_FOOTER_CUT` | sabit:104 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::_screen_rows` | işlev:107 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::_open_switch_dialog` | işlev:113 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::_switch_label_matches` | işlev:135 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::_switch_label_matches::re1` | regex:137 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::_switch_pane_state` | işlev:142 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::_live_switch` | işlev:171 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::_live_switch._count` | işlev:177 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::_live_switch._give_up` | işlev:181 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::_live_switch._look` | işlev:194 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::_encode_cwd` | işlev:224 | karşılandı | `transcript.rs::encode_cwd` | `transcript.rs::encodes_non_ascii_per_char`<br>`golden.rs::names_paths_and_token_format` | yok |
-| `providers/claude_provider.py::_encode_cwd::re1` | regex:240 | karşılandı | `transcript.rs::encode_cwd` | `transcript.rs::encodes_non_ascii_per_char`<br>`golden.rs::names_paths_and_token_format` | yok |
-| `providers/claude_provider.py::_safe_mtime` | işlev:243 | kapsam dışı | yok | yok | cwd'deki en yeni transkript düşüşü BİLEREK taşınmadı (sapma 1); düşüşe dayanan Python çağıranları taşınırken yeniden karar gerekir. İz: T1 (durum); T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::jsonl_path_for` | işlev:251 | karşılandı | `transcript.rs::jsonl_path_for` | `tests/fake_proc.rs::transcript_requires_exact_sid`<br>`run.py:scan_sessions` | sapma 1: yalnız tam sid; en yeni dosyaya düşüş yok; `/`/NUL içeren sid yok sayılır. Python düzeltildi: 6ae5da3. Sid VARKEN Python da yalnız tam dosya, yoksa None (sözleşme: None = transkript yok). Python düzeltildi: 43753998. Kalan kasıtlı fark: sid YOKKEN Python tahmini (koşucu `KNOWN_DEVIATIONS`, `python_guess_without_sid`) |
-| `providers/claude_provider.py::find_latest_jsonl` | işlev:275 | kapsam dışı | yok | yok | cwd'deki en yeni transkript düşüşü BİLEREK taşınmadı (sapma 1); düşüşe dayanan Python çağıranları taşınırken yeniden karar gerekir. İz: T1 (durum); T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::_LAST_MODEL_CHUNK_BYTES` | sabit:294 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
-| `providers/claude_provider.py::_LAST_MODEL_MAX_BYTES` | sabit:295 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
-| `providers/claude_provider.py::_row_epoch` | işlev:298 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
-| `providers/claude_provider.py::_last_assistant_value` | işlev:309 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
-| `providers/claude_provider.py::last_assistant_model` | işlev:360 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
-| `providers/claude_provider.py::_row_model` | işlev:366 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
-| `providers/claude_provider.py::_row_effort` | işlev:376 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
-| `providers/claude_provider.py::_OTHER_MODEL` | sabit:382 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
-| `providers/claude_provider.py::last_assistant_effort` | işlev:385 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
-| `providers/claude_provider.py::last_assistant_effort._effort_of_answering_model` | işlev:398 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
-| `providers/claude_provider.py::PROMPT_CACHE_TTL_SECONDS` | sabit:416 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
-| `providers/claude_provider.py::_real_request_epoch` | işlev:419 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
-| `providers/claude_provider.py::last_real_request_epoch` | işlev:442 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
-| `providers/claude_provider.py::session_file_sid` | işlev:448 | kapsam dışı | yok | yok | oturum kimliği ve devam kimliği. İz: rs/prov (G1, açık); canlı bağlantı T4 |
-| `providers/claude_provider.py::_session_record` | işlev:458 | kapsam dışı | yok | yok | oturum kimliği ve devam kimliği. İz: rs/prov (G1, açık); canlı bağlantı T4 |
-| `providers/claude_provider.py::_EFFORT_BUSTS_CACHE_RE` | sabit:487 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/claude_provider.py::_live_transcript` | işlev:490 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
-| `providers/claude_provider.py::live_or_spawn_model` | işlev:512 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
-| `providers/claude_provider.py::live_or_spawn_effort` | işlev:534 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
-| `providers/claude_provider.py::_META_HEAD_LINES` | sabit:552 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::_RESUME_SCAN_LIMIT` | sabit:555 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::_jsonl_meta` | işlev:558 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::_same_path` | işlev:585 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::_META_CACHE` | sabit:593 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::_META_CACHE_MAX` | sabit:594 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::_jsonl_meta_cached` | işlev:597 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::_STUB_MAX_BYTES` | sabit:612 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::_has_chat_rows` | işlev:615 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::MCP_CONFIG_PATH` | sabit:635 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/claude_provider.py::_mcp_config_path` | işlev:638 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/claude_provider.py::_write_mcp_config_file` | işlev:652 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/claude_provider.py::_extract_text` | işlev:663 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::_row_content` | işlev:675 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::_is_real_user_text` | işlev:681 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::_history_entry` | işlev:692 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::_BACK_CHUNK_BYTES` | sabit:722 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::_ANCHOR_BYTES` | sabit:723 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::_HISTORY_CACHE_MAX` | sabit:724 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::_parse_row` | işlev:727 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::_lines_newest_first` | işlev:744 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::_History` | sınıf:765 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::_History.__init__` | işlev:768 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::_History.reset` | işlev:772 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::_HISTORY_CACHE` | sabit:780 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::_HISTORY_GUARD` | sabit:781 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::_history_of` | işlev:784 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::_entries_of` | işlev:818 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::_HELP_CACHE` | sabit:831 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/claude_provider.py::_HELP_UNREADABLE` | sabit:832 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/claude_provider.py::_HELP_TIMEOUT_SECONDS` | sabit:833 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/claude_provider.py::claude_help_text` | işlev:836 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/claude_provider.py::claude_supports_flag` | işlev:863 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/claude_provider.py::claude_supports_flag::re1` | regex:866 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/claude_provider.py::ClaudeProvider` | sınıf:869 | karşılandı | `providers.rs::Cli` | `providers.rs::detect`<br>`golden.rs::provider_detect_and_info`<br>`tests/fake_proc.rs::discovers_each_cli_and_names` | yalnız tanıma/ayrıştırma; kalan metotlar kendi satırında |
-| `providers/claude_provider.py::ClaudeProvider.name` | sabit:870 | karşılandı | `providers.rs::Cli::as_str` | `golden.rs::provider_detect_and_info` | yok |
-| `providers/claude_provider.py::ClaudeProvider.resolve_resume_id` | işlev:872 | kapsam dışı | yok | yok | oturum kimliği ve devam kimliği. İz: rs/prov (G1, açık); canlı bağlantı T4 |
-| `providers/claude_provider.py::ClaudeProvider.build_inner_command` | işlev:917 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/claude_provider.py::ClaudeProvider.oneshot_argv` | işlev:958 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/claude_provider.py::ClaudeProvider.mcp_launch_args` | işlev:974 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/claude_provider.py::ClaudeProvider.compact_command` | işlev:982 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::ClaudeProvider.usage_command` | işlev:985 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/claude_provider.py::ClaudeProvider.usage_needs_dismiss` | işlev:988 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/claude_provider.py::ClaudeProvider.parse_usage_text` | işlev:996 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/claude_provider.py::ClaudeProvider.usage_fresh_argv` | işlev:1038 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/claude_provider.py::ClaudeProvider.parse_fresh_usage` | işlev:1041 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/claude_provider.py::ClaudeProvider.context_command` | işlev:1052 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/claude_provider.py::ClaudeProvider.context_needs_dismiss` | işlev:1055 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/claude_provider.py::ClaudeProvider.parse_context_text` | işlev:1061 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/claude_provider.py::ClaudeProvider.handover_model_downgrade` | işlev:1120 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::ClaudeProvider._MODEL_SWITCH_TIMEOUT_SECONDS` | sabit:1137 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::ClaudeProvider._MODEL_SWITCH_POLL_SECONDS` | sabit:1138 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::ClaudeProvider.apply_live_model_switch` | işlev:1140 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::ClaudeProvider.handover_effort_downgrade` | işlev:1153 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::ClaudeProvider.prompt_cache_ttl_seconds` | işlev:1166 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
-| `providers/claude_provider.py::ClaudeProvider.last_request_epoch` | işlev:1169 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
-| `providers/claude_provider.py::ClaudeProvider.effort_switch_keeps_cache` | işlev:1194 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::ClaudeProvider._EFFORT_SWITCH_TIMEOUT_SECONDS` | sabit:1197 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::ClaudeProvider._EFFORT_SWITCH_POLL_SECONDS` | sabit:1198 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::ClaudeProvider._EFFORT_SWITCH_DONE_MARKERS` | sabit:1199 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::ClaudeProvider.apply_live_effort_switch` | işlev:1202 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/claude_provider.py::ClaudeProvider._STRAY_DIALOG_TIMEOUT_SECONDS` | sabit:1213 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/claude_provider.py::ClaudeProvider._STRAY_DIALOG_POLL_SECONDS` | sabit:1214 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/claude_provider.py::ClaudeProvider.dismiss_stray_dialog` | işlev:1216 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/claude_provider.py::ClaudeProvider.dismiss_stray_dialog._read` | işlev:1227 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::ClaudeProvider.dismiss_stray_dialog._stuck` | işlev:1231 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
-| `providers/claude_provider.py::ClaudeProvider.matches_proc` | işlev:1254 | karşılandı | `providers.rs::Cli::detect` | `providers.rs::detect`<br>`golden.rs::provider_detect_and_info`<br>`tests/fake_proc.rs::discovers_each_cli_and_names` | yok |
-| `providers/claude_provider.py::ClaudeProvider.extract_name` | işlev:1259 | karşılandı | `providers.rs::Cli::extract_name` | `tests/fake_proc.rs::discovers_each_cli_and_names` | yok |
-| `providers/claude_provider.py::ClaudeProvider.extract_info` | işlev:1262 | karşılandı | `providers.rs::Cli::extract_info` | `golden.rs::provider_detect_and_info`<br>`providers.rs::claude_info` | yok |
-| `providers/claude_provider.py::ClaudeProvider.preferred_default_model` | işlev:1270 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/claude_provider.py::ClaudeProvider.default_effort` | işlev:1276 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/claude_provider.py::ClaudeProvider.model_choices` | işlev:1279 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/claude_provider.py::ClaudeProvider.refresh_stored_model` | işlev:1294 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/claude_provider.py::ClaudeProvider.permission_modes` | işlev:1313 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/claude_provider.py::ClaudeProvider.effort_levels` | işlev:1316 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/claude_provider.py::ClaudeProvider.mode_status_patterns` | işlev:1319 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/claude_provider.py::ClaudeProvider.background_work` | işlev:1322 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/claude_provider.py::ClaudeProvider.busy_status_pattern` | işlev:1336 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/claude_provider.py::ClaudeProvider.cyclable_modes` | işlev:1339 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/claude_provider.py::ClaudeProvider._rows_newest_first` | işlev:1342 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::ClaudeProvider.last_message_role` | işlev:1360 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::ClaudeProvider.last_exchange` | işlev:1381 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::ClaudeProvider.extra_file_roots` | işlev:1408 | kapsam dışı | yok | yok | dosya gezgini kökleri. İz: T3 (dosya) |
-| `providers/claude_provider.py::ClaudeProvider.full_history` | işlev:1413 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::ClaudeProvider.sid_for_stopped_session` | işlev:1424 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::_OPUS_PIN_RE` | sabit:44 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/claude_provider.py::_opus_version` | işlev:47 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/claude_provider.py::_USAGE_HEADER_RE` | sabit:54 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/claude_provider.py::_USAGE_PERCENT_RE` | sabit:55 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/claude_provider.py::_USAGE_RESETS_RE` | sabit:56 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/claude_provider.py::_USAGE_FRESH_RE` | sabit:58 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/claude_provider.py::_CONTEXT_TOTAL_RE` | sabit:63 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/claude_provider.py::_CONTEXT_CATEGORY_RE` | sabit:64 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/claude_provider.py::MODE_STATUS_PATTERNS` | sabit:76 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/claude_provider.py::CYCLABLE_MODES` | sabit:88 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/claude_provider.py::BUSY_STATUS_PATTERN` | sabit:96 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/claude_provider.py::_SWITCH_CAPTURE_LINES` | sabit:102 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::_SWITCH_TITLES` | sabit:103 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::_SWITCH_YES_RE` | sabit:104 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::_SWITCH_NO_RE` | sabit:105 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::_SWITCH_GUIDE_RE` | sabit:106 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::_SWITCH_GUIDE_MAX` | sabit:107 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::_SWITCH_TITLE_WINDOW` | sabit:108 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::_SCREEN_FRAME` | sabit:109 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::_BOX_FOOTER_MAX` | sabit:110 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::_FOOTER_MENU_RE` | sabit:111 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::_BUSY_TAIL_LINES` | sabit:112 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::_FOOTER_CUT` | sabit:113 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::_screen_rows` | işlev:116 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::_open_switch_dialog` | işlev:122 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::_switch_label_matches` | işlev:144 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::_switch_label_matches::re1` | regex:146 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::_switch_pane_state` | işlev:151 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::_live_switch` | işlev:180 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::_live_switch._count` | işlev:186 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::_live_switch._give_up` | işlev:190 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::_live_switch._look` | işlev:203 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::_encode_cwd` | işlev:233 | karşılandı | `transcript.rs::encode_cwd` | `transcript.rs::encodes_non_ascii_per_char`<br>`golden.rs::names_paths_and_token_format` | yok |
+| `providers/claude_provider.py::_encode_cwd::re1` | regex:249 | karşılandı | `transcript.rs::encode_cwd` | `transcript.rs::encodes_non_ascii_per_char`<br>`golden.rs::names_paths_and_token_format` | yok |
+| `providers/claude_provider.py::_safe_mtime` | işlev:252 | kapsam dışı | yok | yok | cwd'deki en yeni transkript düşüşü BİLEREK taşınmadı (sapma 1); düşüşe dayanan Python çağıranları taşınırken yeniden karar gerekir. İz: T1 (durum); T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::jsonl_path_for` | işlev:260 | karşılandı | `transcript.rs::jsonl_path_for` | `tests/fake_proc.rs::transcript_requires_exact_sid`<br>`run.py:scan_sessions` | sapma 1: yalnız tam sid; en yeni dosyaya düşüş yok; `/`/NUL içeren sid yok sayılır. Python düzeltildi: 6ae5da3. Sid VARKEN Python da yalnız tam dosya, yoksa None (sözleşme: None = transkript yok). Python düzeltildi: 43753998. Kalan kasıtlı fark: sid YOKKEN Python tahmini (koşucu `KNOWN_DEVIATIONS`, `python_guess_without_sid`) |
+| `providers/claude_provider.py::find_latest_jsonl` | işlev:284 | kapsam dışı | yok | yok | cwd'deki en yeni transkript düşüşü BİLEREK taşınmadı (sapma 1); düşüşe dayanan Python çağıranları taşınırken yeniden karar gerekir. İz: T1 (durum); T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::_LAST_MODEL_CHUNK_BYTES` | sabit:303 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
+| `providers/claude_provider.py::_LAST_MODEL_MAX_BYTES` | sabit:304 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
+| `providers/claude_provider.py::_row_epoch` | işlev:307 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
+| `providers/claude_provider.py::_last_assistant_value` | işlev:318 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
+| `providers/claude_provider.py::last_assistant_model` | işlev:369 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
+| `providers/claude_provider.py::_row_model` | işlev:375 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
+| `providers/claude_provider.py::_row_effort` | işlev:385 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
+| `providers/claude_provider.py::_OTHER_MODEL` | sabit:391 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
+| `providers/claude_provider.py::last_assistant_effort` | işlev:394 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
+| `providers/claude_provider.py::last_assistant_effort._effort_of_answering_model` | işlev:407 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
+| `providers/claude_provider.py::PROMPT_CACHE_TTL_SECONDS` | sabit:425 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
+| `providers/claude_provider.py::_real_request_epoch` | işlev:428 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
+| `providers/claude_provider.py::last_real_request_epoch` | işlev:451 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
+| `providers/claude_provider.py::session_file_sid` | işlev:457 | kapsam dışı | yok | yok | oturum kimliği ve devam kimliği. İz: rs/prov (G1, açık); canlı bağlantı T4 |
+| `providers/claude_provider.py::_session_record` | işlev:467 | kapsam dışı | yok | yok | oturum kimliği ve devam kimliği. İz: rs/prov (G1, açık); canlı bağlantı T4 |
+| `providers/claude_provider.py::_EFFORT_BUSTS_CACHE_RE` | sabit:496 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/claude_provider.py::_live_transcript` | işlev:499 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
+| `providers/claude_provider.py::live_or_spawn_model` | işlev:521 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
+| `providers/claude_provider.py::live_or_spawn_effort` | işlev:543 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
+| `providers/claude_provider.py::_META_HEAD_LINES` | sabit:561 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::_RESUME_SCAN_LIMIT` | sabit:564 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::_jsonl_meta` | işlev:567 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::_same_path` | işlev:594 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::_META_CACHE` | sabit:602 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::_META_CACHE_MAX` | sabit:603 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::_jsonl_meta_cached` | işlev:606 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::_STUB_MAX_BYTES` | sabit:621 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::_has_chat_rows` | işlev:624 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::MCP_CONFIG_PATH` | sabit:644 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/claude_provider.py::_mcp_config_path` | işlev:647 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/claude_provider.py::_write_mcp_config_file` | işlev:661 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/claude_provider.py::_extract_text` | işlev:672 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::_row_content` | işlev:684 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::_is_real_user_text` | işlev:690 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::_history_entry` | işlev:701 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::_BACK_CHUNK_BYTES` | sabit:731 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::_ANCHOR_BYTES` | sabit:732 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::_HISTORY_CACHE_MAX` | sabit:733 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::_parse_row` | işlev:736 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::_lines_newest_first` | işlev:753 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::_History` | sınıf:774 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::_History.__init__` | işlev:777 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::_History.reset` | işlev:781 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::_HISTORY_CACHE` | sabit:789 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::_HISTORY_GUARD` | sabit:790 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::_history_of` | işlev:793 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::_entries_of` | işlev:827 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::_HELP_CACHE` | sabit:840 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/claude_provider.py::_HELP_UNREADABLE` | sabit:841 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/claude_provider.py::_HELP_TIMEOUT_SECONDS` | sabit:842 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/claude_provider.py::claude_help_text` | işlev:845 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/claude_provider.py::claude_supports_flag` | işlev:872 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/claude_provider.py::claude_supports_flag::re1` | regex:875 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/claude_provider.py::ClaudeProvider` | sınıf:878 | karşılandı | `providers.rs::Cli` | `providers.rs::detect`<br>`golden.rs::provider_detect_and_info`<br>`tests/fake_proc.rs::discovers_each_cli_and_names` | yalnız tanıma/ayrıştırma; kalan metotlar kendi satırında |
+| `providers/claude_provider.py::ClaudeProvider.name` | sabit:879 | karşılandı | `providers.rs::Cli::as_str` | `golden.rs::provider_detect_and_info` | yok |
+| `providers/claude_provider.py::ClaudeProvider.resolve_resume_id` | işlev:881 | kapsam dışı | yok | yok | oturum kimliği ve devam kimliği. İz: rs/prov (G1, açık); canlı bağlantı T4 |
+| `providers/claude_provider.py::ClaudeProvider.build_inner_command` | işlev:926 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/claude_provider.py::ClaudeProvider.oneshot_argv` | işlev:967 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/claude_provider.py::ClaudeProvider.mcp_launch_args` | işlev:983 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/claude_provider.py::ClaudeProvider.compact_command` | işlev:991 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::ClaudeProvider.usage_command` | işlev:994 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/claude_provider.py::ClaudeProvider.usage_needs_dismiss` | işlev:997 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/claude_provider.py::ClaudeProvider.parse_usage_text` | işlev:1005 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/claude_provider.py::ClaudeProvider.usage_fresh_argv` | işlev:1047 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/claude_provider.py::ClaudeProvider.parse_fresh_usage` | işlev:1050 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/claude_provider.py::ClaudeProvider.context_command` | işlev:1061 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/claude_provider.py::ClaudeProvider.context_needs_dismiss` | işlev:1064 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/claude_provider.py::ClaudeProvider.parse_context_text` | işlev:1070 | kapsam dışı | yok | yok | kota/bağlam okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/claude_provider.py::ClaudeProvider.handover_model_downgrade` | işlev:1129 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::ClaudeProvider._MODEL_SWITCH_TIMEOUT_SECONDS` | sabit:1146 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::ClaudeProvider._MODEL_SWITCH_POLL_SECONDS` | sabit:1147 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::ClaudeProvider.apply_live_model_switch` | işlev:1149 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::ClaudeProvider.handover_effort_downgrade` | işlev:1162 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::ClaudeProvider.prompt_cache_ttl_seconds` | işlev:1175 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
+| `providers/claude_provider.py::ClaudeProvider.last_request_epoch` | işlev:1178 | kapsam dışı | yok | yok | transkriptten canlı model/effort ve önbellek yaşı. İz: rs/prov (G3 transkript okuma); canlı bağlantı T1 |
+| `providers/claude_provider.py::ClaudeProvider.effort_switch_keeps_cache` | işlev:1203 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::ClaudeProvider._EFFORT_SWITCH_TIMEOUT_SECONDS` | sabit:1206 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::ClaudeProvider._EFFORT_SWITCH_POLL_SECONDS` | sabit:1207 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::ClaudeProvider._EFFORT_SWITCH_DONE_MARKERS` | sabit:1208 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::ClaudeProvider.apply_live_effort_switch` | işlev:1211 | kapsam dışı | yok | yok | devam kimliği, devir ve canlı model/effort değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/claude_provider.py::ClaudeProvider._STRAY_DIALOG_TIMEOUT_SECONDS` | sabit:1222 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/claude_provider.py::ClaudeProvider._STRAY_DIALOG_POLL_SECONDS` | sabit:1223 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/claude_provider.py::ClaudeProvider.dismiss_stray_dialog` | işlev:1225 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/claude_provider.py::ClaudeProvider.dismiss_stray_dialog._read` | işlev:1236 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::ClaudeProvider.dismiss_stray_dialog._stuck` | işlev:1240 | kapsam dışı | yok | yok | canlı model/effort geçişinde ekran tanıma ve tuş gönderme. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T2 (terminal) |
+| `providers/claude_provider.py::ClaudeProvider.matches_proc` | işlev:1263 | karşılandı | `providers.rs::Cli::detect` | `providers.rs::detect`<br>`golden.rs::provider_detect_and_info`<br>`tests/fake_proc.rs::discovers_each_cli_and_names` | yok |
+| `providers/claude_provider.py::ClaudeProvider.extract_name` | işlev:1268 | karşılandı | `providers.rs::Cli::extract_name` | `tests/fake_proc.rs::discovers_each_cli_and_names` | yok |
+| `providers/claude_provider.py::ClaudeProvider.extract_info` | işlev:1271 | karşılandı | `providers.rs::Cli::extract_info` | `golden.rs::provider_detect_and_info`<br>`providers.rs::claude_info` | yok |
+| `providers/claude_provider.py::ClaudeProvider.preferred_default_model` | işlev:1279 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/claude_provider.py::ClaudeProvider.default_effort` | işlev:1285 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/claude_provider.py::ClaudeProvider.model_choices` | işlev:1288 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/claude_provider.py::ClaudeProvider.refresh_stored_model` | işlev:1303 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/claude_provider.py::ClaudeProvider.permission_modes` | işlev:1321 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/claude_provider.py::ClaudeProvider.effort_levels` | işlev:1324 | kapsam dışı | yok | yok | açılış argv'si, MCP, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/claude_provider.py::ClaudeProvider.mode_status_patterns` | işlev:1327 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/claude_provider.py::ClaudeProvider.background_work` | işlev:1330 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/claude_provider.py::ClaudeProvider.busy_status_pattern` | işlev:1344 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/claude_provider.py::ClaudeProvider.cyclable_modes` | işlev:1347 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/claude_provider.py::ClaudeProvider._rows_newest_first` | işlev:1350 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::ClaudeProvider.last_message_role` | işlev:1368 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::ClaudeProvider.last_exchange` | işlev:1389 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::ClaudeProvider.reply_marker` | işlev:1416 | kapsam dışı | yok | yok | son asistan mesajının kimliği. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::ClaudeProvider.extra_file_roots` | işlev:1424 | kapsam dışı | yok | yok | dosya gezgini kökleri. İz: T3 (dosya) |
+| `providers/claude_provider.py::ClaudeProvider.full_history` | işlev:1429 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::ClaudeProvider.sid_for_stopped_session` | işlev:1440 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
 
 ### `py/claudeops/providers/codex_provider.py`
 
 | Python | Tür:satır | Durum | Rust | Parite testi | Not / gerekçe ve iz |
 |---|---|---|---|---|---|
-| `providers/codex_provider.py::CODEX_HOME` | sabit:43 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/codex_provider.py::SESSIONS_DIR` | sabit:44 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/codex_provider.py::MODELS_CACHE` | sabit:45 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/codex_provider.py::PERMISSION_MODES` | sabit:47 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/codex_provider.py::EFFORT_LEVELS` | sabit:48 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/codex_provider.py::BUSY_STATUS_PATTERN` | sabit:59 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/codex_provider.py::FALLBACK_MODELS` | sabit:63 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/codex_provider.py::_NON_SESSION_SUBCOMMANDS` | sabit:78 | karşılandı | `providers.rs::CODEX_NON_SESSION` | `golden.rs::provider_detect_and_info`<br>`providers.rs::detect` | iki liste 25 öğeyle eşit (elle karşılaştırıldı); testler yalnız birkaç öğeyi sınar |
-| `providers/codex_provider.py::_PERMISSION_FLAGS` | sabit:85 | karşılandı | `providers.rs::codex_mode` | `golden.rs::provider_detect_and_info`<br>`providers.rs::codex_info` | yalnız ters eşleme (argv -> mod); açılış yönü W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/codex_provider.py::_MODELS_TTL` | sabit:92 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/codex_provider.py::_ROLLOUT_UUID_RE` | sabit:93 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/codex_provider.py::_MAX_ROLLOUT_SCAN` | sabit:94 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/codex_provider.py::_config_value` | işlev:97 | karşılandı | `providers.rs::codex_config` | `golden.rs::provider_detect_and_info`<br>`providers.rs::codex_info` | yok |
-| `providers/codex_provider.py::_safe_mtime` | işlev:105 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/codex_provider.py::_session_meta` | işlev:112 | kapsam dışı | yok | yok | devam kimliği ve rollout dosyası tam kimlik eşleşmesi. İz: T4 (yaşam döngüsü) |
-| `providers/codex_provider.py::_rollout_sid_matches` | işlev:130 | kapsam dışı | yok | yok | devam kimliği ve rollout dosyası tam kimlik eşleşmesi. İz: T4 (yaşam döngüsü) |
-| `providers/codex_provider.py::_codex_text` | işlev:141 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/codex_provider.py::_codex_item` | işlev:155 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/codex_provider.py::_is_real_codex_user_text` | işlev:161 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/codex_provider.py::CodexProvider` | sınıf:170 | karşılandı | `providers.rs::Cli` | `providers.rs::detect`<br>`golden.rs::provider_detect_and_info`<br>`tests/fake_proc.rs::discovers_each_cli_and_names` | yalnız tanıma/ayrıştırma |
-| `providers/codex_provider.py::CodexProvider.name` | sabit:171 | karşılandı | `providers.rs::Cli::as_str` | `golden.rs::provider_detect_and_info` | yok |
-| `providers/codex_provider.py::CodexProvider.wants_stuck_recovery` | işlev:173 | kapsam dışı | yok | yok | takılma kurtarması kapalı (TBD#441); Rust eşi cops-providers `Cli::wants_stuck_recovery`. İz: T4 (yaşam döngüsü) |
-| `providers/codex_provider.py::CodexProvider.__init__` | işlev:178 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/codex_provider.py::CodexProvider.resolve_resume_id` | işlev:182 | kapsam dışı | yok | yok | devam kimliği ve rollout dosyası tam kimlik eşleşmesi. İz: T4 (yaşam döngüsü) |
-| `providers/codex_provider.py::CodexProvider.build_inner_command` | işlev:207 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/codex_provider.py::CodexProvider.mcp_launch_args` | işlev:225 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/codex_provider.py::CodexProvider.env_overrides` | işlev:236 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/codex_provider.py::CodexProvider.matches_proc` | işlev:239 | karşılandı | `providers.rs::Cli::detect` | `golden.rs::provider_detect_and_info`<br>`providers.rs::detect` | yok |
-| `providers/codex_provider.py::CodexProvider.extract_name` | işlev:247 | karşılandı | `providers.rs::Cli::extract_name` | `tests/fake_proc.rs::discovers_each_cli_and_names`<br>`tests/fake_proc.rs::broken_proc_fields` | yok |
-| `providers/codex_provider.py::CodexProvider.extract_info` | işlev:254 | karşılandı | `providers.rs::Cli::extract_info` | `golden.rs::provider_detect_and_info`<br>`providers.rs::codex_info` | yok |
-| `providers/codex_provider.py::CodexProvider.model_choices` | işlev:275 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/codex_provider.py::CodexProvider.permission_modes` | işlev:294 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/codex_provider.py::CodexProvider.effort_levels` | işlev:297 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/codex_provider.py::CodexProvider.model_effort_levels` | işlev:300 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/codex_provider.py::CodexProvider.busy_status_pattern` | işlev:321 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/codex_provider.py::CodexProvider.input_settle_delay` | işlev:324 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/codex_provider.py::CodexProvider.background_work` | işlev:335 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/codex_provider.py::CodexProvider._exact_rollout` | işlev:346 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/codex_provider.py::CodexProvider._rollout_path` | işlev:354 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/codex_provider.py::CodexProvider._transcript_lines` | işlev:372 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/codex_provider.py::CodexProvider.live_context` | işlev:401 | kapsam dışı | yok | yok | `/api/status` bağlam alanı. İz: T1 (durum) |
-| `providers/codex_provider.py::CodexProvider.last_message_role` | işlev:430 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/codex_provider.py::CodexProvider.last_exchange` | işlev:440 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/codex_provider.py::CodexProvider.full_history` | işlev:465 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/codex_provider.py::CODEX_HOME` | sabit:44 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/codex_provider.py::SESSIONS_DIR` | sabit:45 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/codex_provider.py::MODELS_CACHE` | sabit:46 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/codex_provider.py::PERMISSION_MODES` | sabit:48 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/codex_provider.py::EFFORT_LEVELS` | sabit:49 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/codex_provider.py::BUSY_STATUS_PATTERN` | sabit:60 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/codex_provider.py::FALLBACK_MODELS` | sabit:64 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/codex_provider.py::_NON_SESSION_SUBCOMMANDS` | sabit:79 | karşılandı | `providers.rs::CODEX_NON_SESSION` | `golden.rs::provider_detect_and_info`<br>`providers.rs::detect` | iki liste 25 öğeyle eşit (elle karşılaştırıldı); testler yalnız birkaç öğeyi sınar |
+| `providers/codex_provider.py::_PERMISSION_FLAGS` | sabit:86 | karşılandı | `providers.rs::codex_mode` | `golden.rs::provider_detect_and_info`<br>`providers.rs::codex_info` | yalnız ters eşleme (argv -> mod); açılış yönü W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/codex_provider.py::_MODELS_TTL` | sabit:93 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/codex_provider.py::_ROLLOUT_UUID_RE` | sabit:94 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/codex_provider.py::_MAX_ROLLOUT_SCAN` | sabit:95 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/codex_provider.py::_config_value` | işlev:98 | karşılandı | `providers.rs::codex_config` | `golden.rs::provider_detect_and_info`<br>`providers.rs::codex_info` | yok |
+| `providers/codex_provider.py::_safe_mtime` | işlev:106 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/codex_provider.py::_rollout_sizes` | işlev:113 | kapsam dışı | yok | yok | tur sırasında canlı konuşma kimliği keşfi. Rust karşılığı yok: `resume.rs` `Live::discover_live_sid` codex için her zaman None döner. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/codex_provider.py::_answered_since` | işlev:123 | kapsam dışı | yok | yok | tur sırasında canlı konuşma kimliği keşfi. Rust karşılığı yok: `resume.rs` `Live::discover_live_sid` codex için her zaman None döner. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/codex_provider.py::_session_meta` | işlev:137 | kapsam dışı | yok | yok | devam kimliği ve rollout dosyası tam kimlik eşleşmesi. İz: T4 (yaşam döngüsü) |
+| `providers/codex_provider.py::_rollout_sid_matches` | işlev:155 | kapsam dışı | yok | yok | devam kimliği ve rollout dosyası tam kimlik eşleşmesi. İz: T4 (yaşam döngüsü) |
+| `providers/codex_provider.py::_codex_text` | işlev:166 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/codex_provider.py::_codex_item` | işlev:180 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/codex_provider.py::_is_real_codex_user_text` | işlev:186 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/codex_provider.py::CodexProvider` | sınıf:195 | karşılandı | `providers.rs::Cli` | `providers.rs::detect`<br>`golden.rs::provider_detect_and_info`<br>`tests/fake_proc.rs::discovers_each_cli_and_names` | yalnız tanıma/ayrıştırma |
+| `providers/codex_provider.py::CodexProvider.name` | sabit:196 | karşılandı | `providers.rs::Cli::as_str` | `golden.rs::provider_detect_and_info` | yok |
+| `providers/codex_provider.py::CodexProvider.wants_stuck_recovery` | işlev:198 | kapsam dışı | yok | yok | takılma kurtarması kapalı (TBD#441); Rust eşi cops-providers `Cli::wants_stuck_recovery`. İz: T4 (yaşam döngüsü) |
+| `providers/codex_provider.py::CodexProvider.__init__` | işlev:203 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/codex_provider.py::CodexProvider.resolve_resume_id` | işlev:207 | kapsam dışı | yok | yok | devam kimliği ve rollout dosyası tam kimlik eşleşmesi. İz: T4 (yaşam döngüsü) |
+| `providers/codex_provider.py::CodexProvider.build_inner_command` | işlev:232 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/codex_provider.py::CodexProvider.mcp_launch_args` | işlev:250 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/codex_provider.py::CodexProvider.env_overrides` | işlev:261 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/codex_provider.py::CodexProvider.matches_proc` | işlev:264 | karşılandı | `providers.rs::Cli::detect` | `golden.rs::provider_detect_and_info`<br>`providers.rs::detect` | yok |
+| `providers/codex_provider.py::CodexProvider.extract_name` | işlev:272 | karşılandı | `providers.rs::Cli::extract_name` | `tests/fake_proc.rs::discovers_each_cli_and_names`<br>`tests/fake_proc.rs::broken_proc_fields` | yok |
+| `providers/codex_provider.py::CodexProvider.extract_info` | işlev:279 | karşılandı | `providers.rs::Cli::extract_info` | `golden.rs::provider_detect_and_info`<br>`providers.rs::codex_info` | yok |
+| `providers/codex_provider.py::CodexProvider.model_choices` | işlev:300 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/codex_provider.py::CodexProvider.permission_modes` | işlev:319 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/codex_provider.py::CodexProvider.effort_levels` | işlev:322 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/codex_provider.py::CodexProvider.model_effort_levels` | işlev:325 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/codex_provider.py::CodexProvider.busy_status_pattern` | işlev:346 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/codex_provider.py::CodexProvider.input_settle_delay` | işlev:349 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/codex_provider.py::CodexProvider.background_work` | işlev:360 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/codex_provider.py::CodexProvider.snapshot_for_live_sid` | işlev:371 | kapsam dışı | yok | yok | tur sırasında canlı konuşma kimliği keşfi. Rust karşılığı yok: `resume.rs` `Live::discover_live_sid` codex için her zaman None döner. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/codex_provider.py::CodexProvider.discover_live_sid` | işlev:374 | kapsam dışı | yok | yok | tur sırasında canlı konuşma kimliği keşfi. Rust karşılığı yok: `resume.rs` `Live::discover_live_sid` codex için her zaman None döner. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/codex_provider.py::CodexProvider._exact_rollout` | işlev:394 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/codex_provider.py::CodexProvider._rollout_path` | işlev:402 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/codex_provider.py::CodexProvider._transcript_lines` | işlev:420 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/codex_provider.py::CodexProvider.live_context` | işlev:449 | kapsam dışı | yok | yok | `/api/status` bağlam alanı. İz: T1 (durum) |
+| `providers/codex_provider.py::CodexProvider.last_message_role` | işlev:478 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/codex_provider.py::CodexProvider.last_exchange` | işlev:488 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/codex_provider.py::CodexProvider.reply_marker` | işlev:513 | kapsam dışı | yok | yok | son asistan mesajının kimliği. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/codex_provider.py::CodexProvider.full_history` | işlev:529 | kapsam dışı | yok | yok | rollout dosyası ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
 
 ### `py/claudeops/providers/copilot_provider.py`
 
@@ -489,10 +514,14 @@ Yok.
 | `providers/copilot_provider.py::CopilotProvider.usage_command` | işlev:404 | kapsam dışı | yok | yok | kota okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
 | `providers/copilot_provider.py::CopilotProvider.parse_usage_text` | işlev:413 | kapsam dışı | yok | yok | kota okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
 | `providers/copilot_provider.py::CopilotProvider.usage_fresh_tui_argv` | işlev:424 | kapsam dışı | yok | yok | kota okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/copilot_provider.py::CopilotProvider._turns` | işlev:428 | kapsam dışı | yok | yok | oturum deposu ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/copilot_provider.py::CopilotProvider.live_context` | işlev:451 | kapsam dışı | yok | yok | `/api/status` bağlam alanı. İz: T1 (durum) |
-| `providers/copilot_provider.py::CopilotProvider.last_exchange` | işlev:474 | kapsam dışı | yok | yok | oturum deposu ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/copilot_provider.py::CopilotProvider.full_history` | işlev:483 | kapsam dışı | yok | yok | oturum deposu ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/copilot_provider.py::CopilotProvider._answered_turns` | işlev:428 | kapsam dışı | yok | yok | tur sırasında canlı konuşma kimliği keşfi. Rust karşılığı yok: `resume.rs` `Live::discover_live_sid` copilot için her zaman None döner. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/copilot_provider.py::CopilotProvider.snapshot_for_live_sid` | işlev:446 | kapsam dışı | yok | yok | tur sırasında canlı konuşma kimliği keşfi. Rust karşılığı yok: `resume.rs` `Live::discover_live_sid` copilot için her zaman None döner. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/copilot_provider.py::CopilotProvider.discover_live_sid` | işlev:449 | kapsam dışı | yok | yok | tur sırasında canlı konuşma kimliği keşfi. Rust karşılığı yok: `resume.rs` `Live::discover_live_sid` copilot için her zaman None döner. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/copilot_provider.py::CopilotProvider._turns` | işlev:459 | kapsam dışı | yok | yok | oturum deposu ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/copilot_provider.py::CopilotProvider.live_context` | işlev:482 | kapsam dışı | yok | yok | `/api/status` bağlam alanı. İz: T1 (durum) |
+| `providers/copilot_provider.py::CopilotProvider.last_exchange` | işlev:505 | kapsam dışı | yok | yok | oturum deposu ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/copilot_provider.py::CopilotProvider.reply_marker` | işlev:514 | kapsam dışı | yok | yok | son asistan mesajının kimliği. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/copilot_provider.py::CopilotProvider.full_history` | işlev:531 | kapsam dışı | yok | yok | oturum deposu ve sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
 
 ### `py/claudeops/providers/agy_provider.py`
 
@@ -514,44 +543,53 @@ Yok.
 | `providers/agy_provider.py::PERMISSION_MODES` | sabit:192 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
 | `providers/agy_provider.py::EFFORT_LEVELS` | sabit:193 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
 | `providers/agy_provider.py::BUSY_STATUS_PATTERN` | sabit:200 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/agy_provider.py::_PERMISSION_FLAGS` | sabit:202 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/agy_provider.py::_MODELS_TTL` | sabit:208 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/agy_provider.py::_load_agy_sids` | işlev:211 | karşılandı | `providers.rs::AgyState::load`<br>`providers.rs::read_object` | `tests/fake_proc.rs::broken_agy_files`<br>`run.py:scan_agy_learned` | sapma 3: DB yerine dosya aynası okunur (DB okuma W0-a) |
-| `providers/agy_provider.py::_ABSENT` | sabit:220 | kapsam dışı | yok | yok | agy_sids yazımından önce katı okuma (bozuk belge ezilmez); yazım rs/prov `agy_resume::remember_agy_sid`. İz: rs/prov (G1, açık); canlı bağlantı T4 |
-| `providers/agy_provider.py::_load_agy_sids_for_write` | işlev:223 | kapsam dışı | yok | yok | agy_sids yazımından önce katı okuma (bozuk belge ezilmez); yazım rs/prov `agy_resume::remember_agy_sid`. İz: rs/prov (G1, açık); canlı bağlantı T4 |
-| `providers/agy_provider.py::_remember_agy_sid` | işlev:242 | karşılandı | `providers.rs::AgyState::resolve`<br>`providers.rs::AgyState.learned` | `providers.rs::agy_sid_rules`<br>`tests/fake_proc.rs::broken_agy_files`<br>`run.py:scan_agy_learned` | yalnız 'yazılacak mı' kararı; KİLİTLİ YAZIM TAŞINMADI (W0-a durum (rs/state); T1 (durum) bağlanmadan şart, sapma 3) |
-| `providers/agy_provider.py::_conversation_db_exists` | işlev:266 | kapsam dışı | yok | yok | agy konuşma veritabanı duruyor mu (devam ve durmuş oturum). İz: rs/prov (G1, açık); canlı bağlantı T4 |
-| `providers/agy_provider.py::_sid_claimed_by_other` | işlev:271 | karşılandı | `providers.rs::AgyState::resolve` | `providers.rs::agy_sid_rules`<br>`tests/fake_proc.rs::broken_agy_files` | yok |
-| `providers/agy_provider.py::AgyProvider` | sınıf:278 | karşılandı | `providers.rs::Cli` | `providers.rs::detect`<br>`golden.rs::provider_detect_and_info`<br>`tests/fake_proc.rs::discovers_each_cli_and_names` | yalnız tanıma/ayrıştırma |
-| `providers/agy_provider.py::AgyProvider.name` | sabit:279 | karşılandı | `providers.rs::Cli::as_str` | `golden.rs::provider_detect_and_info` | yok |
-| `providers/agy_provider.py::AgyProvider.wants_stuck_recovery` | işlev:281 | kapsam dışı | yok | yok | takılma kurtarması kapalı (TBD#441); Rust eşi cops-providers `Cli::wants_stuck_recovery`. İz: T4 (yaşam döngüsü) |
-| `providers/agy_provider.py::AgyProvider.__init__` | işlev:286 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/agy_provider.py::AgyProvider.resolve_resume_id` | işlev:292 | kapsam dışı | yok | yok | devam kimliği ve canlı sid keşfi. İz: T4 (yaşam döngüsü) |
-| `providers/agy_provider.py::AgyProvider.build_inner_command` | işlev:323 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/agy_provider.py::AgyProvider.env_overrides` | işlev:372 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/agy_provider.py::AgyProvider.mcp_setup_command` | işlev:375 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/agy_provider.py::AgyProvider.matches_proc` | işlev:385 | karşılandı | `providers.rs::Cli::detect` | `providers.rs::detect`<br>`golden.rs::provider_detect_and_info`<br>`tests/fake_proc.rs::discovers_each_cli_and_names` | yok |
-| `providers/agy_provider.py::AgyProvider.extract_name` | işlev:388 | karşılandı | `providers.rs::Cli::extract_name` | `tests/fake_proc.rs::discovers_each_cli_and_names` | yok |
-| `providers/agy_provider.py::AgyProvider.extract_info` | işlev:395 | karşılandı | `providers.rs::Cli::extract_info`<br>`providers.rs::AgyState::resolve` | `golden.rs::provider_detect_and_info`<br>`providers.rs::agy_sid_rules`<br>`tests/fake_proc.rs::broken_agy_files` | yok |
-| `providers/agy_provider.py::AgyProvider._fetch_models` | işlev:432 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/agy_provider.py::AgyProvider.model_choices` | işlev:451 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/agy_provider.py::AgyProvider.permission_modes` | işlev:484 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/agy_provider.py::AgyProvider.effort_levels` | işlev:487 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/agy_provider.py::AgyProvider.model_effort_levels` | işlev:490 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/agy_provider.py::AgyProvider.busy_status_pattern` | işlev:503 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/agy_provider.py::AgyProvider.usage_command` | işlev:506 | kapsam dışı | yok | yok | kota okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/agy_provider.py::AgyProvider.usage_fresh_argv` | işlev:517 | kapsam dışı | yok | yok | kota okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/agy_provider.py::AgyProvider.usage_auth_missing` | işlev:522 | kapsam dışı | yok | yok | kota okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/agy_provider.py::AgyProvider.parse_fresh_usage` | işlev:527 | kapsam dışı | yok | yok | kota okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/agy_provider.py::AgyProvider.usage_needs_dismiss` | işlev:530 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/agy_provider.py::AgyProvider.parse_usage_text` | işlev:540 | kapsam dışı | yok | yok | kota okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
-| `providers/agy_provider.py::AgyProvider._transcript_steps` | işlev:572 | kapsam dışı | yok | yok | protobuf sohbet deposu okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/agy_provider.py::AgyProvider._steps_desc` | işlev:603 | kapsam dışı | yok | yok | protobuf sohbet deposu okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/agy_provider.py::AgyProvider.last_exchange` | işlev:632 | kapsam dışı | yok | yok | protobuf sohbet deposu okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/agy_provider.py::AgyProvider.full_history` | işlev:651 | kapsam dışı | yok | yok | protobuf sohbet deposu okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/agy_provider.py::AgyProvider.sid_for_stopped_session` | işlev:669 | kapsam dışı | yok | yok | protobuf sohbet deposu okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/agy_provider.py::AgyProvider.snapshot_for_live_sid` | işlev:679 | kapsam dışı | yok | yok | devam kimliği ve canlı sid keşfi. İz: T4 (yaşam döngüsü) |
-| `providers/agy_provider.py::AgyProvider.discover_live_sid` | işlev:689 | kapsam dışı | yok | yok | devam kimliği ve canlı sid keşfi. İz: T4 (yaşam döngüsü) |
+| `providers/agy_provider.py::_NON_SESSION_SUBCOMMANDS` | sabit:203 | EKSİK | `providers.rs::Cli::detect` | yok | Rust adı `agy` olan her süreci oturum sayar: `agy --print` ve alt komutlar (`agy models`) elenmez |
+| `providers/agy_provider.py::_PRINT_FLAGS` | sabit:207 | EKSİK | `providers.rs::Cli::detect` | yok | Rust adı `agy` olan her süreci oturum sayar: `agy --print` ve alt komutlar (`agy models`) elenmez |
+| `providers/agy_provider.py::_VALUE_FLAGS` | sabit:209 | EKSİK | `providers.rs::Cli::detect` | yok | Rust adı `agy` olan her süreci oturum sayar: `agy --print` ve alt komutlar (`agy models`) elenmez |
+| `providers/agy_provider.py::_PERMISSION_FLAGS` | sabit:212 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/agy_provider.py::_MODELS_FETCH_TIMEOUT` | sabit:218 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/agy_provider.py::_MODELS_TTL` | sabit:219 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/agy_provider.py::_load_agy_sids` | işlev:222 | karşılandı | `providers.rs::AgyState::load`<br>`providers.rs::read_object` | `tests/fake_proc.rs::broken_agy_files`<br>`run.py:scan_agy_learned` | sapma 3: DB yerine dosya aynası okunur (DB okuma W0-a) |
+| `providers/agy_provider.py::_ABSENT` | sabit:231 | kapsam dışı | yok | yok | agy_sids yazımından önce katı okuma (bozuk belge ezilmez); yazım rs/prov `agy_resume::remember_agy_sid`. İz: rs/prov (G1, açık); canlı bağlantı T4 |
+| `providers/agy_provider.py::_load_agy_sids_for_write` | işlev:234 | kapsam dışı | yok | yok | agy_sids yazımından önce katı okuma (bozuk belge ezilmez); yazım rs/prov `agy_resume::remember_agy_sid`. İz: rs/prov (G1, açık); canlı bağlantı T4 |
+| `providers/agy_provider.py::_remember_agy_sid` | işlev:253 | karşılandı | `providers.rs::AgyState::resolve`<br>`providers.rs::AgyState.learned` | `providers.rs::agy_sid_rules`<br>`tests/fake_proc.rs::broken_agy_files`<br>`run.py:scan_agy_learned` | yalnız 'yazılacak mı' kararı; KİLİTLİ YAZIM TAŞINMADI (W0-a durum (rs/state); T1 (durum) bağlanmadan şart, sapma 3) |
+| `providers/agy_provider.py::_conversation_db_exists` | işlev:277 | kapsam dışı | yok | yok | agy konuşma veritabanı duruyor mu (devam ve durmuş oturum). İz: rs/prov (G1, açık); canlı bağlantı T4 |
+| `providers/agy_provider.py::_sid_claimed_by_other` | işlev:282 | karşılandı | `providers.rs::AgyState::resolve` | `providers.rs::agy_sid_rules`<br>`tests/fake_proc.rs::broken_agy_files` | yok |
+| `providers/agy_provider.py::_written_since` | işlev:289 | EKSİK | `providers.rs::Cli::extract_info`<br>`providers.rs::AgyState::resolve` | `providers.rs::agy_sid_rules` | Rust süreç açılışından önce yazılmış önbellek kimliğini de alır, adın kendi kaydına bakmaz, argv'de `--resume`/`-r` tanımaz |
+| `providers/agy_provider.py::AgyProvider` | sınıf:302 | karşılandı | `providers.rs::Cli` | `providers.rs::detect`<br>`golden.rs::provider_detect_and_info`<br>`tests/fake_proc.rs::discovers_each_cli_and_names` | yalnız tanıma/ayrıştırma |
+| `providers/agy_provider.py::AgyProvider.name` | sabit:303 | karşılandı | `providers.rs::Cli::as_str` | `golden.rs::provider_detect_and_info` | yok |
+| `providers/agy_provider.py::AgyProvider.needs_process_start` | sabit:304 | EKSİK | `providers.rs::Cli::extract_info`<br>`providers.rs::AgyState::resolve` | `providers.rs::agy_sid_rules` | Rust süreç açılışından önce yazılmış önbellek kimliğini de alır, adın kendi kaydına bakmaz, argv'de `--resume`/`-r` tanımaz |
+| `providers/agy_provider.py::AgyProvider.remember_live_sid` | işlev:306 | kapsam dışı | yok | yok | tur sırasında bulunan kimliği ada yazma. İz: T4 (yaşam döngüsü) |
+| `providers/agy_provider.py::AgyProvider.wants_stuck_recovery` | işlev:310 | kapsam dışı | yok | yok | takılma kurtarması kapalı (TBD#441); Rust eşi cops-providers `Cli::wants_stuck_recovery`. İz: T4 (yaşam döngüsü) |
+| `providers/agy_provider.py::AgyProvider.__init__` | işlev:315 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/agy_provider.py::AgyProvider.resolve_resume_id` | işlev:321 | kapsam dışı | yok | yok | devam kimliği ve canlı sid keşfi. İz: T4 (yaşam döngüsü) |
+| `providers/agy_provider.py::AgyProvider.build_inner_command` | işlev:352 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/agy_provider.py::AgyProvider.env_overrides` | işlev:401 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/agy_provider.py::AgyProvider.mcp_setup_command` | işlev:404 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/agy_provider.py::AgyProvider.matches_proc` | işlev:414 | EKSİK | `providers.rs::Cli::detect` | yok | Rust adı `agy` olan her süreci oturum sayar: `agy --print` ve alt komutlar (`agy models`) elenmez |
+| `providers/agy_provider.py::AgyProvider.extract_name` | işlev:427 | karşılandı | `providers.rs::Cli::extract_name` | `tests/fake_proc.rs::discovers_each_cli_and_names` | yok |
+| `providers/agy_provider.py::AgyProvider.extract_info` | işlev:434 | EKSİK | `providers.rs::Cli::extract_info`<br>`providers.rs::AgyState::resolve` | `providers.rs::agy_sid_rules` | Rust süreç açılışından önce yazılmış önbellek kimliğini de alır, adın kendi kaydına bakmaz, argv'de `--resume`/`-r` tanımaz |
+| `providers/agy_provider.py::AgyProvider._fetch_models` | işlev:473 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/agy_provider.py::AgyProvider.model_choices` | işlev:493 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/agy_provider.py::AgyProvider.model_choices._bg` | işlev:507 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/agy_provider.py::AgyProvider.permission_modes` | işlev:515 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/agy_provider.py::AgyProvider.effort_levels` | işlev:518 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/agy_provider.py::AgyProvider.model_effort_levels` | işlev:521 | kapsam dışı | yok | yok | açılış argv/env, model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/agy_provider.py::AgyProvider.busy_status_pattern` | işlev:534 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/agy_provider.py::AgyProvider.usage_command` | işlev:537 | kapsam dışı | yok | yok | kota okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/agy_provider.py::AgyProvider.usage_fresh_argv` | işlev:548 | kapsam dışı | yok | yok | kota okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/agy_provider.py::AgyProvider.usage_auth_missing` | işlev:553 | kapsam dışı | yok | yok | kota okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/agy_provider.py::AgyProvider.parse_fresh_usage` | işlev:558 | kapsam dışı | yok | yok | kota okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/agy_provider.py::AgyProvider.usage_needs_dismiss` | işlev:561 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/agy_provider.py::AgyProvider.parse_usage_text` | işlev:571 | kapsam dışı | yok | yok | kota okuma ve ayrıştırma. İz: T7 (periyodik+kullanım) |
+| `providers/agy_provider.py::AgyProvider._transcript_steps` | işlev:603 | kapsam dışı | yok | yok | protobuf sohbet deposu okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/agy_provider.py::AgyProvider._steps_desc` | işlev:634 | kapsam dışı | yok | yok | protobuf sohbet deposu okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/agy_provider.py::AgyProvider.last_exchange` | işlev:663 | kapsam dışı | yok | yok | protobuf sohbet deposu okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/agy_provider.py::AgyProvider.reply_marker` | işlev:682 | kapsam dışı | yok | yok | son asistan mesajının kimliği. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/agy_provider.py::AgyProvider.full_history` | işlev:704 | kapsam dışı | yok | yok | protobuf sohbet deposu okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/agy_provider.py::AgyProvider.sid_for_stopped_session` | işlev:722 | kapsam dışı | yok | yok | protobuf sohbet deposu okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/agy_provider.py::AgyProvider.snapshot_for_live_sid` | işlev:732 | kapsam dışı | yok | yok | devam kimliği ve canlı sid keşfi. İz: T4 (yaşam döngüsü) |
+| `providers/agy_provider.py::AgyProvider.discover_live_sid` | işlev:742 | kapsam dışı | yok | yok | devam kimliği ve canlı sid keşfi. İz: T4 (yaşam döngüsü) |
 
 ### `py/claudeops/providers/shell_provider.py`
 
@@ -763,13 +801,13 @@ Yok.
 
 | Python | Tür:satır | Durum | Rust | Parite testi | Not / gerekçe ve iz |
 |---|---|---|---|---|---|
-| `commands/web.py::_find_gnome_terminal_server` | işlev:1166 | kapsam dışı | yok | yok | gnome-terminal sunucusu araması; uid denetimi cmdline'dan ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı yok (crate'te gnome-terminal araması yok; tüm süreç içeriği `OwnProc` kapısından). İz: T1 (durum) |
-| `commands/web.py::_diag_status` | işlev:1222 | kapsam dışı | yok | yok | Tanılama yükü; `skipped` sözlüğü discovery/needs_ho/session_usage sayaçlarını toplar (Python düzeltildi: 1af088ef); Rust karşılıkları `ScanDiag`, `Usage.skipped_rows`, `Checked.skipped` (JSON'da). İz: T1 (durum) |
-| `commands/web.py::_usage_total` | işlev:1706 | karşılandı | `status.rs::Probe::usage_total` | `tests/fake_proc.rs::probe_usage_total_claude_exact_sid_without_blocking` | sapma 1; durum yükü bağlantısı T1 |
-| `commands/web.py::_process_started_at` | işlev:1758 | karşılandı | `status.rs::Probe::started_at` | `tests/fake_proc.rs::tmux_terminal_and_orphans` | yalnız kendi kullanıcımızın süreci |
-| `commands/web.py::_UCLI_FLAGS_CACHE` | sabit:1765 | kapsam dışı | yok | yok | pid başına önbellek (sapma 9). İz: T1 (durum) |
-| `commands/web.py::_ucli_flags` | işlev:1768 | karşılandı | `status.rs::Probe::ucli_flags`<br>`status.rs::UcliFlags` | `tests/fake_proc.rs::ucli_flags`<br>`tests/fake_proc.rs::ucli_flags_all_set`<br>`tests/fake_proc.rs::ucli_flags_lost_process_is_none_and_not_cached`<br>`tests/fake_proc.rs::mirrors_terminal_and_ucli_flag_edges`<br>`run.py:scan_sessions` | `tools` ve önbellek T1 |
-| `commands/web.py::_with_ucli_tools` | işlev:1797 | kapsam dışı | yok | yok | rozete durum dosyasından araç listesi ekler. İz: T1 (durum) |
+| `commands/web.py::_find_gnome_terminal_server` | işlev:1169 | kapsam dışı | yok | yok | gnome-terminal sunucusu araması; uid denetimi cmdline'dan ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı yok (crate'te gnome-terminal araması yok; tüm süreç içeriği `OwnProc` kapısından). İz: T1 (durum) |
+| `commands/web.py::_diag_status` | işlev:1225 | kapsam dışı | yok | yok | Tanılama yükü; `skipped` sözlüğü discovery/needs_ho/session_usage sayaçlarını toplar (Python düzeltildi: 1af088ef); Rust karşılıkları `ScanDiag`, `Usage.skipped_rows`, `Checked.skipped` (JSON'da). İz: T1 (durum) |
+| `commands/web.py::_usage_total` | işlev:1709 | karşılandı | `status.rs::Probe::usage_total` | `tests/fake_proc.rs::probe_usage_total_claude_exact_sid_without_blocking` | sapma 1; durum yükü bağlantısı T1 |
+| `commands/web.py::_process_started_at` | işlev:1761 | karşılandı | `status.rs::Probe::started_at` | `tests/fake_proc.rs::tmux_terminal_and_orphans` | yalnız kendi kullanıcımızın süreci |
+| `commands/web.py::_UCLI_FLAGS_CACHE` | sabit:1768 | kapsam dışı | yok | yok | pid başına önbellek (sapma 9). İz: T1 (durum) |
+| `commands/web.py::_ucli_flags` | işlev:1771 | karşılandı | `status.rs::Probe::ucli_flags`<br>`status.rs::UcliFlags` | `tests/fake_proc.rs::ucli_flags`<br>`tests/fake_proc.rs::ucli_flags_all_set`<br>`tests/fake_proc.rs::ucli_flags_lost_process_is_none_and_not_cached`<br>`tests/fake_proc.rs::mirrors_terminal_and_ucli_flag_edges`<br>`run.py:scan_sessions` | `tools` ve önbellek T1 |
+| `commands/web.py::_with_ucli_tools` | işlev:1800 | kapsam dışı | yok | yok | rozete durum dosyasından araç listesi ekler. İz: T1 (durum) |
 
 ### `py/claudeops/tmux_backend.py`
 
@@ -777,7 +815,7 @@ Yok.
 |---|---|---|---|---|---|
 | `tmux_backend.py::TMUX_SOCKET` | sabit:26 | karşılandı | `status.rs::TMUX_SOCKET` | `tests/fake_proc.rs::tmux_terminal_and_orphans`<br>`run.py:scan_sessions` | yok |
 | `tmux_backend.py::_ANCESTOR_WALK_LIMIT` | sabit:28 | karşılandı | `status.rs::ANCESTOR_WALK_LIMIT` | `tests/fake_proc.rs::tmux_terminal_and_orphans` | 6 adım sınırının ucu sınanmıyor |
-| `tmux_backend.py::is_tmux_backed` | işlev:948 | karşılandı | `status.rs::Probe::is_tmux_backed` | `tests/fake_proc.rs::tmux_terminal_and_orphans`<br>`tests/fake_proc.rs::other_users_processes_are_never_read`<br>`run.py:scan_sessions` | başka kullanıcının atasında durur, içeriğini okumaz. Python düzeltildi: 6ae5da3 |
+| `tmux_backend.py::is_tmux_backed` | işlev:968 | karşılandı | `status.rs::Probe::is_tmux_backed` | `tests/fake_proc.rs::tmux_terminal_and_orphans`<br>`tests/fake_proc.rs::other_users_processes_are_never_read`<br>`run.py:scan_sessions` | başka kullanıcının atasında durur, içeriğini okumaz. Python düzeltildi: 6ae5da3 |
 
 ## Python test durumları
 
@@ -785,8 +823,8 @@ Yok.
 
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
 |---|---|---|---|---|
-| `test_agy_binary_resolution.py::AgyBinaryTest.test_inner_command_quotes_a_path_with_spaces` | 14 | kapsam dışı | yok | agy ikili yolu ve alıntılama. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_agy_binary_resolution.py::AgyBinaryTest.test_model_choices_uses_the_resolved_binary` | 19 | kapsam dışı | yok | agy ikili yolu ve alıntılama. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_agy_binary_resolution.py::AgyBinaryTest.test_inner_command_quotes_a_path_with_spaces` | 15 | kapsam dışı | yok | agy ikili yolu ve alıntılama. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_agy_binary_resolution.py::AgyBinaryTest.test_model_choices_uses_the_resolved_binary` | 20 | kapsam dışı | yok | agy ikili yolu ve alıntılama. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
 
 ### `py/tests/test_agy_compaction_view.py`
 
@@ -803,11 +841,25 @@ Yok.
 | `test_agy_last_exchange.py::AgyLastExchange.test_checkpoint_between_does_not_break_pairing` | 41 | kapsam dışı | yok | sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
 | `test_agy_last_exchange.py::AgyLastExchange.test_missing_db_is_empty` | 45 | kapsam dışı | yok | sohbet geçmişi. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
 
+### `py/tests/test_agy_live_sid.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_agy_live_sid.py::ExtractInfoTest.test_conversation_older_than_process_is_not_adopted` | 51 | EKSİK | yok | Rust `AgyState::resolve` süreç açılış anına, adın kendi kaydına ve `--resume`/`-r` bayrağına bakmaz |
+| `test_agy_live_sid.py::ExtractInfoTest.test_conversation_written_after_start_is_adopted` | 57 | karşılandı | `providers.rs::agy_sid_rules` | yok |
+| `test_agy_live_sid.py::ExtractInfoTest.test_own_fresh_sid_wins_over_cache` | 63 | EKSİK | yok | Rust `AgyState::resolve` süreç açılış anına, adın kendi kaydına ve `--resume`/`-r` bayrağına bakmaz |
+| `test_agy_live_sid.py::ExtractInfoTest.test_own_stale_sid_is_not_given_to_fresh_process` | 71 | EKSİK | yok | Rust `AgyState::resolve` süreç açılış anına, adın kendi kaydına ve `--resume`/`-r` bayrağına bakmaz |
+| `test_agy_live_sid.py::ExtractInfoTest.test_resume_aliases_in_argv` | 76 | EKSİK | yok | Rust `AgyState::resolve` süreç açılış anına, adın kendi kaydına ve `--resume`/`-r` bayrağına bakmaz |
+| `test_agy_live_sid.py::MatchesProcTest.test_one_shot_and_subcommands_are_not_sessions` | 82 | EKSİK | yok | Rust `Cli::detect` bunları oturum sayar |
+| `test_agy_live_sid.py::MatchesProcTest.test_interactive_session_still_matches` | 87 | karşılandı | `tests/fake_proc.rs::discovers_each_cli_and_names` | yok |
+| `test_agy_live_sid.py::TurnRemembersSidTest.test_sid_discovered_during_turn_is_saved_for_name` | 93 | kapsam dışı | yok | tur sırasında bulunan kimliği ada yazma. İz: T4 (yaşam döngüsü) |
+| `test_agy_live_sid.py::TurnRemembersSidTest.test_sid_of_another_name_is_not_taken` | 103 | kapsam dışı | yok | tur sırasında bulunan kimliği ada yazma. İz: T4 (yaşam döngüsü) |
+
 ### `py/tests/test_agy_models_swr.py`
 
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
 |---|---|---|---|---|
-| `test_agy_models_swr.py::AgyModelsSwr.test_cold_blocks_then_stale_returns_old_immediately_and_refreshes_in_background` | 19 | kapsam dışı | yok | agy model listesi önbelleği. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_agy_models_swr.py::AgyModelsSwr.test_cold_is_background_then_stale_returns_old_immediately_and_refreshes_in_background` | 19 | kapsam dışı | yok | agy model listesi önbelleği: çekim hep arka planda (Rust eşi cops-providers `agy.rs`). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
 
 ### `py/tests/test_agy_sids_store.py`
 
@@ -817,6 +869,13 @@ Yok.
 | `test_agy_sids_store.py::AgySidsStoreTest.test_remember_writes_db_and_mirror` | 34 | kapsam dışı | yok | kilitli DB+ayna yazımı. İz: W0-a durum (rs/state); T1 (durum) |
 | `test_agy_sids_store.py::AgySidsStoreTest.test_unchanged_value_does_not_rewrite` | 42 | karşılandı | `providers.rs::agy_sid_rules` | yalnız 'yeni kayıt yok' kararı; yazım W0-a durum (rs/state) |
 | `test_agy_sids_store.py::AgySidsStoreTest.test_concurrent_remembers_lose_nothing` | 48 | kapsam dışı | yok | kilitli DB+ayna yazımı. İz: W0-a durum (rs/state); T1 (durum) |
+
+### `py/tests/test_anthropic_prices.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_anthropic_prices.py::AnthropicPricesTest.test_current_models` | 13 | kapsam dışı | yok | Claude model fiyat tablosu; bu crate'te yok. Rust tablosu (cops-review-core `targets.rs` `ANTHROPIC_PRICES`) GERİDE: fable-5-2/opus-5-6/sonnet-5-6 yok ve bilinmeyen model opus-5-5 fiyatına düşer (Python: her sütunda en pahalısı). İz: T8 (reviewer); W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_anthropic_prices.py::AnthropicPricesTest.test_unknown_model_never_cheaper_than_any_known` | 19 | kapsam dışı | yok | Claude model fiyat tablosu; bu crate'te yok. Rust tablosu (cops-review-core `targets.rs` `ANTHROPIC_PRICES`) GERİDE: fable-5-2/opus-5-6/sonnet-5-6 yok ve bilinmeyen model opus-5-5 fiyatına düşer (Python: her sütunda en pahalısı). İz: T8 (reviewer); W1-pre sağlayıcı (rs/prov); canlıya T4 |
 
 ### `py/tests/test_base_name_authz.py`
 
@@ -935,6 +994,23 @@ Yok.
 | `test_close_base_name.py::BaseName.test_date_and_conflict_suffixes_reduce` | 16 | karşılandı | `session.rs::base_matches_python_regex`<br>`golden.rs::names_paths_and_token_format` | `close` komutunun kendisi T4 |
 | `test_close_base_name.py::TsvFinder.test_find_and_edit` | 28 | kapsam dışı | yok | roster/models dosyası düzenleme. İz: W0-a durum (rs/state); T4 (yaşam döngüsü) |
 
+### `py/tests/test_codex_copilot_live_sid.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_codex_copilot_live_sid.py::_Cases.test_new_conversation_of_the_only_session_is_read` | 56 | kapsam dışı | yok | codex/copilot turunun yalnız kendi konuşmasından okunması. Rust karşılığı yok: `Live::discover_live_sid` bu iki CLI için None döner; yanıtın okunmadığı durumlar böyle tutar, okunması beklenen durumlar TUTMAZ. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_codex_copilot_live_sid.py::_Cases.test_second_turn_in_the_same_conversation_is_read` | 59 | kapsam dışı | yok | codex/copilot turunun yalnız kendi konuşmasından okunması. Rust karşılığı yok: `Live::discover_live_sid` bu iki CLI için None döner; yanıtın okunmadığı durumlar böyle tutar, okunması beklenen durumlar TUTMAZ. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_codex_copilot_live_sid.py::_Cases.test_sibling_reply_is_not_returned` | 63 | kapsam dışı | yok | codex/copilot turunun yalnız kendi konuşmasından okunması. Rust karşılığı yok: `Live::discover_live_sid` bu iki CLI için None döner; yanıtın okunmadığı durumlar böyle tutar, okunması beklenen durumlar TUTMAZ. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_codex_copilot_live_sid.py::_Cases.test_sibling_that_exits_during_the_turn_is_not_read` | 67 | kapsam dışı | yok | codex/copilot turunun yalnız kendi konuşmasından okunması. Rust karşılığı yok: `Live::discover_live_sid` bu iki CLI için None döner; yanıtın okunmadığı durumlar böyle tutar, okunması beklenen durumlar TUTMAZ. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_codex_copilot_live_sid.py::_Cases.test_sibling_that_starts_during_the_turn_is_not_read` | 71 | kapsam dışı | yok | codex/copilot turunun yalnız kendi konuşmasından okunması. Rust karşılığı yok: `Live::discover_live_sid` bu iki CLI için None döner; yanıtın okunmadığı durumlar böyle tutar, okunması beklenen durumlar TUTMAZ. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_codex_copilot_live_sid.py::_Cases.test_two_answered_conversations_are_ambiguous` | 74 | kapsam dışı | yok | codex/copilot turunun yalnız kendi konuşmasından okunması. Rust karşılığı yok: `Live::discover_live_sid` bu iki CLI için None döner; yanıtın okunmadığı durumlar böyle tutar, okunması beklenen durumlar TUTMAZ. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_codex_copilot_live_sid.py::_Cases.test_old_answer_is_not_returned_before_the_new_one` | 77 | kapsam dışı | yok | codex/copilot turunun yalnız kendi konuşmasından okunması. Rust karşılığı yok: `Live::discover_live_sid` bu iki CLI için None döner; yanıtın okunmadığı durumlar böyle tutar, okunması beklenen durumlar TUTMAZ. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_codex_copilot_live_sid.py::_Cases.test_other_cli_or_other_directory_does_not_block` | 82 | kapsam dışı | yok | codex/copilot turunun yalnız kendi konuşmasından okunması. Rust karşılığı yok: `Live::discover_live_sid` bu iki CLI için None döner; yanıtın okunmadığı durumlar böyle tutar, okunması beklenen durumlar TUTMAZ. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_codex_copilot_live_sid.py::_Cases.test_failed_process_scan_reads_nothing` | 86 | kapsam dışı | yok | codex/copilot turunun yalnız kendi konuşmasından okunması. Rust karşılığı yok: `Live::discover_live_sid` bu iki CLI için None döner; yanıtın okunmadığı durumlar böyle tutar, okunması beklenen durumlar TUTMAZ. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_codex_copilot_live_sid.py::_Cases.test_conversation_in_another_directory_is_ignored` | 90 | kapsam dışı | yok | codex/copilot turunun yalnız kendi konuşmasından okunması. Rust karşılığı yok: `Live::discover_live_sid` bu iki CLI için None döner; yanıtın okunmadığı durumlar böyle tutar, okunması beklenen durumlar TUTMAZ. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_codex_copilot_live_sid.py::CodexTest.test_exec_and_desktop_runs_are_not_the_session` | 117 | kapsam dışı | yok | codex/copilot turunun yalnız kendi konuşmasından okunması. Rust karşılığı yok: `Live::discover_live_sid` bu iki CLI için None döner; yanıtın okunmadığı durumlar böyle tutar, okunması beklenen durumlar TUTMAZ. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_codex_copilot_live_sid.py::CopilotTest.test_unreadable_store_at_snapshot_reads_nothing` | 146 | kapsam dışı | yok | codex/copilot turunun yalnız kendi konuşmasından okunması. Rust karşılığı yok: `Live::discover_live_sid` bu iki CLI için None döner; yanıtın okunmadığı durumlar böyle tutar, okunması beklenen durumlar TUTMAZ. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+
 ### `py/tests/test_context_mask_unknown.py`
 
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
@@ -1020,16 +1096,17 @@ Yok.
 |---|---|---|---|---|
 | `test_discovery_sid.py::CpuSampleTests.test_an_idle_process_is_not_sampled_again_over_a_near_zero_interval` | 74 | karşılandı | `tests/fake_proc.rs::cpu_from_two_samples` | Rust'ta süreç başına tek ölçüm var, ikinci okuma yolu yok |
 | `test_discovery_sid.py::FindSessionsSidTests.test_a_fresh_session_gets_the_live_sid_from_the_json_entry` | 97 | karşılandı | `tests/fake_proc.rs::json_source_merges_with_proc_scan` | yok |
-| `test_discovery_sid.py::FindSessionsSidTests.test_a_resumed_session_keeps_its_sid_and_stays_resumed` | 105 | karşılandı | `tests/fake_proc.rs::json_sid_merge_rules_like_python`<br>`tests/fake_proc.rs::discovers_each_cli_and_names` | yok |
-| `test_discovery_sid.py::FindSessionsSidTests.test_the_live_json_sid_wins_over_a_stale_cmdline_sid` | 112 | karşılandı | `tests/fake_proc.rs::json_sid_merge_rules_like_python` | yok |
-| `test_discovery_sid.py::FindSessionsSidTests.test_without_a_json_entry_the_cmdline_value_is_used_exactly_as_before` | 121 | karşılandı | `tests/fake_proc.rs::is_fresh_without_json_entry_for_every_cli` | yok |
-| `test_discovery_sid.py::FindSessionsSidTests.test_a_json_entry_without_a_sid_never_blanks_the_cmdline_sid` | 126 | karşılandı | `tests/fake_proc.rs::json_sid_merge_rules_like_python` | yok |
-| `test_discovery_sid.py::FindSessionsSidTests.test_a_tui_renamed_session_is_listed_once_under_its_spawn_name` | 130 | karşılandı | `tests/fake_proc.rs::json_source_merges_with_proc_scan` | yok |
-| `test_discovery_sid.py::FindSessionsSidTests.test_each_session_gets_its_own_sid_by_pid` | 136 | karşılandı | `tests/fake_proc.rs::json_sid_merge_rules_like_python` | yok |
-| `test_discovery_sid.py::FindSessionsSidTests.test_a_json_entry_of_another_cli_never_donates_its_sid` | 141 | karşılandı | `tests/fake_proc.rs::json_sid_merge_rules_like_python` | yok |
-| `test_discovery_sid.py::FindSessionsSidTests.test_a_non_claude_cli_keeps_its_cmdline_sid_and_its_old_is_fresh` | 149 | karşılandı | `tests/fake_proc.rs::is_fresh_without_json_entry_for_every_cli` | sahte sağlayıcı yerine ucli ve codex |
-| `test_discovery_sid.py::IsFreshTests.test_flag_unknown_falls_back_to_the_sid` | 158 | karşılandı | `session.rs::is_fresh_flag_and_sid_combinations` | yok |
-| `test_discovery_sid.py::IsFreshTests.test_flag_known_wins_over_the_sid` | 163 | karşılandı | `session.rs::is_fresh_flag_and_sid_combinations` | yok |
+| `test_discovery_sid.py::FindSessionsSidTests.test_the_scanned_identity_is_carried` | 105 | karşılandı | `tests/fake_proc.rs::sessions_carry_proc_id_and_verify_detects_reuse` | yok |
+| `test_discovery_sid.py::FindSessionsSidTests.test_a_resumed_session_keeps_its_sid_and_stays_resumed` | 111 | karşılandı | `tests/fake_proc.rs::json_sid_merge_rules_like_python`<br>`tests/fake_proc.rs::discovers_each_cli_and_names` | yok |
+| `test_discovery_sid.py::FindSessionsSidTests.test_the_live_json_sid_wins_over_a_stale_cmdline_sid` | 118 | karşılandı | `tests/fake_proc.rs::json_sid_merge_rules_like_python` | yok |
+| `test_discovery_sid.py::FindSessionsSidTests.test_without_a_json_entry_the_cmdline_value_is_used_exactly_as_before` | 127 | karşılandı | `tests/fake_proc.rs::is_fresh_without_json_entry_for_every_cli` | yok |
+| `test_discovery_sid.py::FindSessionsSidTests.test_a_json_entry_without_a_sid_never_blanks_the_cmdline_sid` | 132 | karşılandı | `tests/fake_proc.rs::json_sid_merge_rules_like_python` | yok |
+| `test_discovery_sid.py::FindSessionsSidTests.test_a_tui_renamed_session_is_listed_once_under_its_spawn_name` | 136 | karşılandı | `tests/fake_proc.rs::json_source_merges_with_proc_scan` | yok |
+| `test_discovery_sid.py::FindSessionsSidTests.test_each_session_gets_its_own_sid_by_pid` | 142 | karşılandı | `tests/fake_proc.rs::json_sid_merge_rules_like_python` | yok |
+| `test_discovery_sid.py::FindSessionsSidTests.test_a_json_entry_of_another_cli_never_donates_its_sid` | 147 | karşılandı | `tests/fake_proc.rs::json_sid_merge_rules_like_python` | yok |
+| `test_discovery_sid.py::FindSessionsSidTests.test_a_non_claude_cli_keeps_its_cmdline_sid_and_its_old_is_fresh` | 155 | karşılandı | `tests/fake_proc.rs::is_fresh_without_json_entry_for_every_cli` | sahte sağlayıcı yerine ucli ve codex |
+| `test_discovery_sid.py::IsFreshTests.test_flag_unknown_falls_back_to_the_sid` | 164 | karşılandı | `session.rs::is_fresh_flag_and_sid_combinations` | yok |
+| `test_discovery_sid.py::IsFreshTests.test_flag_known_wins_over_the_sid` | 169 | karşılandı | `session.rs::is_fresh_flag_and_sid_combinations` | yok |
 
 ### `py/tests/test_discovery_subshell.py`
 
@@ -1037,6 +1114,34 @@ Yok.
 |---|---|---|---|---|
 | `test_discovery_subshell.py::FoldSubshellTests.test_descendants_drop_independent_and_other_cli_stay` | 22 | karşılandı | `session.rs::subshell_tree_like_python` | yok |
 | `test_discovery_subshell.py::RealSubshellTests.test_background_subshell_is_one_session` | 32 | karşılandı | `tests/real_proc.rs::real_background_subshell_is_one_session` | yok |
+
+### `py/tests/test_disk_clean.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_disk_clean.py::Cargo.test_old_target_removed_recent_kept` | 46 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::Cargo.test_dry_run_deletes_nothing_but_logs` | 59 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::Cargo.test_compiler_running_skips_cargo` | 69 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::Cargo.test_non_cargo_target_dir_untouched` | 76 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::Cargo.test_cargo_target_home_glob` | 81 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::Cargo.test_symlink_not_followed` | 89 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::Cargo.test_foreign_uid_files_block` | 97 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::Scratch.test_old_session_removed_new_and_held_kept` | 109 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::Scratch.test_process_cwd_inside_is_held` | 122 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::Scratch.test_live_session_dir_kept` | 134 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::Scratch.test_unknown_sessions_delete_nothing` | 145 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::Scratch.test_session_resumed_after_scan_kept` | 151 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::LiveSessions.test_ids_from_scan_and_live_pid_files` | 172 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::LiveSessions.test_uncertain_is_none` | 177 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::Held.test_exe_only` | 202 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::Held.test_mmap_only` | 211 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::Held.test_unreadable_process_is_held_except_known_agents` | 216 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::Held.test_process_or_compiler_started_after_scan` | 228 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::Docker.test_off_by_default_and_on_parses` | 238 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::Periodic.test_registered_and_validated` | 250 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::Periodic.test_hot_disk_raises_frequency` | 256 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::Periodic.test_percent_counts_reserved_blocks_like_df` | 267 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
+| `test_disk_clean.py::Periodic.test_summary_shape` | 282 | kapsam dışı | yok | periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`). İz: T7 (periyodik+kullanım) |
 
 ### `py/tests/test_effort_by_model.py`
 
@@ -1179,19 +1284,22 @@ Yok.
 
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
 |---|---|---|---|---|
-| `test_handover_session_wait.py::WebHandover.test_waiting_session_gets_no_keys_even_if_transcript_is_silent` | 53 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
-| `test_handover_session_wait.py::WebHandover.test_other_states_do_not_block` | 60 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
-| `test_handover_session_wait.py::SteerView.test_waiting_for_input_counts_as_open_question` | 72 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
-| `test_handover_session_wait.py::SteerView.test_other_waits_do_not_freeze_the_planner` | 77 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
-| `test_handover_session_wait.py::BatchHandover.test_batch_skips_waiting_session` | 97 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
-| `test_handover_session_wait.py::BatchHandover.test_batch_skips_open_question_in_transcript` | 101 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
-| `test_handover_session_wait.py::EngineDelivery.test_directive` | 131 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
-| `test_handover_session_wait.py::EngineDelivery.test_directive_goes_through_when_idle` | 134 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
-| `test_handover_session_wait.py::EngineDelivery.test_nudges` | 139 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
-| `test_handover_session_wait.py::EngineDelivery.test_brain_tour` | 145 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
-| `test_handover_session_wait.py::EngineDelivery.test_refusal_does_not_use_up_lesson_or_job_attempts` | 150 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
-| `test_handover_session_wait.py::EngineDelivery.test_unregistered_answer_is_kept_and_not_reported` | 163 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
-| `test_handover_session_wait.py::TermInput.test_engine_input_is_refused_but_owner_typing_is_not` | 185 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
+| `test_handover_session_wait.py::WebHandover.test_waiting_session_gets_no_keys_even_if_transcript_is_silent` | 54 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
+| `test_handover_session_wait.py::WebHandover.test_other_states_do_not_block` | 61 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
+| `test_handover_session_wait.py::SteerView.test_waiting_for_input_counts_as_open_question` | 73 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
+| `test_handover_session_wait.py::SteerView.test_other_waits_do_not_freeze_the_planner` | 78 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
+| `test_handover_session_wait.py::BatchHandover.test_batch_skips_waiting_session` | 98 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
+| `test_handover_session_wait.py::BatchHandover.test_batch_skips_open_question_in_transcript` | 102 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
+| `test_handover_session_wait.py::ReadFailure.test_unreadable_transcript_fails_closed` | 110 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
+| `test_handover_session_wait.py::ReadFailure.test_missing_transcript_is_not_a_dialog` | 117 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
+| `test_handover_session_wait.py::ReadFailure.test_single_target_does_not_move_fleet_baseline` | 122 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
+| `test_handover_session_wait.py::EngineDelivery.test_directive` | 154 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
+| `test_handover_session_wait.py::EngineDelivery.test_directive_goes_through_when_idle` | 157 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
+| `test_handover_session_wait.py::EngineDelivery.test_nudges` | 162 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
+| `test_handover_session_wait.py::EngineDelivery.test_brain_tour` | 168 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
+| `test_handover_session_wait.py::EngineDelivery.test_refusal_does_not_use_up_lesson_or_job_attempts` | 173 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
+| `test_handover_session_wait.py::EngineDelivery.test_unregistered_answer_is_kept_and_not_reported` | 186 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
+| `test_handover_session_wait.py::TermInput.test_engine_input_is_refused_but_owner_typing_is_not` | 208 | kapsam dışı | yok | diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript). İz: T4 (yaşam döngüsü); T10 (değnekçi) |
 
 ### `py/tests/test_input_box_typed.py`
 
@@ -1216,6 +1324,20 @@ Yok.
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
 |---|---|---|---|---|
 | `test_kill_access_denied.py::KillAccessDeniedTests.test_access_denied_still_cleans_up` | 30 | kapsam dışı | yok | kill yolu. İz: T4 (yaşam döngüsü) |
+
+### `py/tests/test_kill_scanned_identity.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_kill_scanned_identity.py::ScannedIdentityTests.test_reused_pid_and_its_parent_are_untouched` | 71 | kapsam dışı | yok | kill yolu: taramadaki kimlik öldürmeye taşınır (Rust eşi `cops-ep-session` `kill.rs`). İz: T4 (yaşam döngüsü) |
+| `test_kill_scanned_identity.py::ScannedIdentityTests.test_same_process_is_closed_with_its_window` | 78 | kapsam dışı | yok | kill yolu: taramadaki kimlik öldürmeye taşınır (Rust eşi `cops-ep-session` `kill.rs`). İz: T4 (yaşam döngüsü) |
+| `test_kill_scanned_identity.py::ScannedIdentityTests.test_keep_terminal_closes_background_but_not_the_shell` | 83 | kapsam dışı | yok | kill yolu: taramadaki kimlik öldürmeye taşınır (Rust eşi `cops-ep-session` `kill.rs`). İz: T4 (yaşam döngüsü) |
+| `test_kill_scanned_identity.py::ScannedIdentityTests.test_keep_terminal_skips_reused_pid` | 88 | kapsam dışı | yok | kill yolu: taramadaki kimlik öldürmeye taşınır (Rust eşi `cops-ep-session` `kill.rs`). İz: T4 (yaşam döngüsü) |
+| `test_kill_scanned_identity.py::CallersPassIdentityTests.test_kill_command` | 96 | kapsam dışı | yok | kill yolu: taramadaki kimlik öldürmeye taşınır (Rust eşi `cops-ep-session` `kill.rs`). İz: T4 (yaşam döngüsü) |
+| `test_kill_scanned_identity.py::CallersPassIdentityTests.test_panel_stop` | 102 | kapsam dışı | yok | kill yolu: taramadaki kimlik öldürmeye taşınır (Rust eşi `cops-ep-session` `kill.rs`). İz: T4 (yaşam döngüsü) |
+| `test_kill_scanned_identity.py::CallersPassIdentityTests.test_unknown_identity_is_none` | 112 | kapsam dışı | yok | kill yolu: taramadaki kimlik öldürmeye taşınır (Rust eşi `cops-ep-session` `kill.rs`). İz: T4 (yaşam döngüsü) |
+| `test_kill_scanned_identity.py::ScanFillsIdentityTests.test_own_process` | 119 | kapsam dışı | yok | kill yolu: taramadaki kimlik öldürmeye taşınır (Rust eşi `cops-ep-session` `kill.rs`). İz: T4 (yaşam döngüsü) |
+| `test_kill_scanned_identity.py::ScanFillsIdentityTests.test_vanished_process` | 122 | kapsam dışı | yok | kill yolu: taramadaki kimlik öldürmeye taşınır (Rust eşi `cops-ep-session` `kill.rs`). İz: T4 (yaşam döngüsü) |
 
 ### `py/tests/test_live_model_effort.py`
 
@@ -1488,6 +1610,26 @@ Yok.
 | `test_provider_wants_split.py::WantsSplitTests.test_claude_defaults_follow_has_conversation` | 21 | kapsam dışı | yok | devir/kurtarma bayrakları. İz: T4 (yaşam döngüsü) |
 | `test_provider_wants_split.py::WantsSplitTests.test_shell_wants_nothing` | 26 | kapsam dışı | yok | devir/kurtarma bayrakları. İz: T4 (yaşam döngüsü) |
 
+### `py/tests/test_refresh_stored_opus.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_refresh_stored_opus.py::RefreshStored.test_opus_pin_moves_to_newest_opus` | 16 | kapsam dışı | yok | saklı sonnet/opus model pinini ailenin en yenisine taşıma (Rust eşi cops-providers `claude::refresh_stored_model`). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_refresh_stored_opus.py::RefreshStored.test_sonnet_still_moves` | 21 | kapsam dışı | yok | saklı sonnet/opus model pinini ailenin en yenisine taşıma (Rust eşi cops-providers `claude::refresh_stored_model`). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_refresh_stored_opus.py::RefreshStored.test_never_downgrades_or_crosses_family` | 24 | kapsam dışı | yok | saklı sonnet/opus model pinini ailenin en yenisine taşıma (Rust eşi cops-providers `claude::refresh_stored_model`). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+
+### `py/tests/test_review2212_fixes.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_review2212_fixes.py::KillParentTests.test_spawn_wrapper_bash_c_is_killed` | 52 | kapsam dışı | yok | sarmalayıcı bash'i kapatma. İz: T4 (yaşam döngüsü) |
+| `test_review2212_fixes.py::KillParentTests.test_interactive_bash_is_not_killed` | 55 | kapsam dışı | yok | sarmalayıcı bash'i kapatma. İz: T4 (yaşam döngüsü) |
+| `test_review2212_fixes.py::KillParentTests.test_current_window_tail_is_killed` | 59 | kapsam dışı | yok | sarmalayıcı bash'i kapatma. İz: T4 (yaşam döngüsü) |
+| `test_review2212_fixes.py::KillParentTests.test_someone_elses_bash_c_is_not_killed` | 63 | kapsam dışı | yok | sarmalayıcı bash'i kapatma. İz: T4 (yaşam döngüsü) |
+| `test_review2212_fixes.py::CopyModeQuoteTests.test_target_with_semicolon_is_quoted` | 71 | kapsam dışı | yok | tmux'a yazma. İz: T2 (terminal) |
+| `test_review2212_fixes.py::DedupKeyTests.test_key_differs_per_principal_when_signing` | 87 | kapsam dışı | yok | uzak istek önbelleği. İz: T5 (federasyon) |
+| `test_review2212_fixes.py::TermInputLimitTests.test_oversized_text_refused_before_any_tmux_call` | 98 | kapsam dışı | yok | tmux'a yazma. İz: T2 (terminal) |
+
 ### `py/tests/test_review_fixes_2026_11_04.py`
 
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
@@ -1558,7 +1700,58 @@ Yok.
 | `test_routing_guidance.py::CodexSyncTest.test_write_is_idempotent_keeps_rest_and_backs_up` | 122 | kapsam dışı | yok | model yönergesi ve varsayılanlar. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
 | `test_routing_guidance.py::CodexSyncTest.test_text_change_replaces_block_and_off_removes_it` | 131 | kapsam dışı | yok | model yönergesi ve varsayılanlar. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
 | `test_routing_guidance.py::SonnetMainTextTest.test_routing_md_names_sonnet_medium_main` | 147 | kapsam dışı | yok | model yönergesi ve varsayılanlar. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_routing_guidance.py::SonnetMainTextTest.test_steward_persona_economy_line` | 156 | kapsam dışı | yok | model yönergesi ve varsayılanlar. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_routing_guidance.py::SonnetMainTextTest.test_steward_persona_economy_line` | 157 | kapsam dışı | yok | model yönergesi ve varsayılanlar. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+
+### `py/tests/test_rsproc_base_fallback_registered.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_rsproc_base_fallback_registered.py::RcBaseFallback.test_registered_instance_is_not_killed_for_its_blueprint` | 39 | kapsam dışı | yok | `rc --kill-first`/`close` taban ad yedeği kayıtlı başka oturumu öldürmez (Rust karşılığı yok: `rc`/`close` komutları Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_base_fallback_registered.py::RcBaseFallback.test_roster_entry_with_the_same_base_is_not_killed` | 45 | kapsam dışı | yok | `rc --kill-first`/`close` taban ad yedeği kayıtlı başka oturumu öldürmez (Rust karşılığı yok: `rc`/`close` komutları Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_base_fallback_registered.py::RcBaseFallback.test_unregistered_legacy_name_is_still_found` | 49 | kapsam dışı | yok | `rc --kill-first`/`close` taban ad yedeği kayıtlı başka oturumu öldürmez (Rust karşılığı yok: `rc`/`close` komutları Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_base_fallback_registered.py::RcBaseFallback.test_suffixed_input_still_reaches_the_base_session` | 53 | kapsam dışı | yok | `rc --kill-first`/`close` taban ad yedeği kayıtlı başka oturumu öldürmez (Rust karşılığı yok: `rc`/`close` komutları Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_base_fallback_registered.py::CloseBaseFallback.test_registered_instance_is_not_killed` | 71 | kapsam dışı | yok | `rc --kill-first`/`close` taban ad yedeği kayıtlı başka oturumu öldürmez (Rust karşılığı yok: `rc`/`close` komutları Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_base_fallback_registered.py::CloseBaseFallback.test_roster_entry_with_the_same_base_is_not_killed` | 74 | kapsam dışı | yok | `rc --kill-first`/`close` taban ad yedeği kayıtlı başka oturumu öldürmez (Rust karşılığı yok: `rc`/`close` komutları Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_base_fallback_registered.py::CloseBaseFallback.test_unregistered_legacy_name_is_still_found` | 77 | kapsam dışı | yok | `rc --kill-first`/`close` taban ad yedeği kayıtlı başka oturumu öldürmez (Rust karşılığı yok: `rc`/`close` komutları Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_base_fallback_registered.py::CloseBaseFallback.test_base_session_itself_is_still_found` | 80 | kapsam dışı | yok | `rc --kill-first`/`close` taban ad yedeği kayıtlı başka oturumu öldürmez (Rust karşılığı yok: `rc`/`close` komutları Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+
+### `py/tests/test_rsproc_rc_verifies_open.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_rsproc_rc_verifies_open.py::RcVerifiesOpen.test_session_that_never_appears_is_an_error_and_not_recorded` | 52 | kapsam dışı | yok | `rc` açılışı süreçten doğrular (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_rc_verifies_open.py::RcVerifiesOpen.test_session_that_appears_and_dies_is_an_error` | 57 | kapsam dışı | yok | `rc` açılışı süreçten doğrular (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_rc_verifies_open.py::RcVerifiesOpen.test_opened_session_is_recorded` | 60 | kapsam dışı | yok | `rc` açılışı süreçten doğrular (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_rc_verifies_open.py::RcVerifiesOpen.test_batch_waits_once_and_reports_each_name` | 63 | kapsam dışı | yok | `rc` açılışı süreçten doğrular (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_rc_verifies_open.py::RcVerifiesOpen.test_short_wait_counts_a_live_process` | 67 | kapsam dışı | yok | `rc` açılışı süreçten doğrular (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_rc_verifies_open.py::RcVerifiesOpen.test_zero_wait_skips_the_check` | 70 | kapsam dışı | yok | `rc` açılışı süreçten doğrular (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+
+### `py/tests/test_rsproc_reopen_preflight.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_rsproc_reopen_preflight.py::RcPreflight.test_refused_name_is_not_killed_and_the_batch_goes_on` | 52 | kapsam dışı | yok | `rc --kill-first` ve takılma kurtarması yeniden açılamayacak oturumu öldürmez (Rust karşılığı yok: `rc` ve `stuck --recover` Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_reopen_preflight.py::RcPreflight.test_missing_folder_is_not_killed` | 58 | kapsam dışı | yok | `rc --kill-first` ve takılma kurtarması yeniden açılamayacak oturumu öldürmez (Rust karşılığı yok: `rc` ve `stuck --recover` Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_reopen_preflight.py::RcPreflight.test_refusal_after_the_kill_does_not_stop_the_batch` | 61 | kapsam dışı | yok | `rc --kill-first` ve takılma kurtarması yeniden açılamayacak oturumu öldürmez (Rust karşılığı yok: `rc` ve `stuck --recover` Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_reopen_preflight.py::RcPreflight.test_failed_kill_opens_no_second_session` | 67 | kapsam dışı | yok | `rc --kill-first` ve takılma kurtarması yeniden açılamayacak oturumu öldürmez (Rust karşılığı yok: `rc` ve `stuck --recover` Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_reopen_preflight.py::RcPreflight.test_healthy_run_is_unchanged` | 73 | kapsam dışı | yok | `rc --kill-first` ve takılma kurtarması yeniden açılamayacak oturumu öldürmez (Rust karşılığı yok: `rc` ve `stuck --recover` Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_reopen_preflight.py::RcPreflight.test_dry_run_shows_the_refusal` | 76 | kapsam dışı | yok | `rc --kill-first` ve takılma kurtarması yeniden açılamayacak oturumu öldürmez (Rust karşılığı yok: `rc` ve `stuck --recover` Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_reopen_preflight.py::StuckPreflight.test_refused_session_is_not_killed` | 94 | kapsam dışı | yok | `rc --kill-first` ve takılma kurtarması yeniden açılamayacak oturumu öldürmez (Rust karşılığı yok: `rc` ve `stuck --recover` Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_reopen_preflight.py::StuckPreflight.test_missing_folder_is_not_killed` | 99 | kapsam dışı | yok | `rc --kill-first` ve takılma kurtarması yeniden açılamayacak oturumu öldürmez (Rust karşılığı yok: `rc` ve `stuck --recover` Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_reopen_preflight.py::StuckPreflight.test_refusal_after_the_kill_is_reported` | 104 | kapsam dışı | yok | `rc --kill-first` ve takılma kurtarması yeniden açılamayacak oturumu öldürmez (Rust karşılığı yok: `rc` ve `stuck --recover` Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_reopen_preflight.py::StuckPreflight.test_one_error_does_not_stop_the_batch` | 111 | kapsam dışı | yok | `rc --kill-first` ve takılma kurtarması yeniden açılamayacak oturumu öldürmez (Rust karşılığı yok: `rc` ve `stuck --recover` Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+
+### `py/tests/test_rsproc_stuck_fresh_decision.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_rsproc_stuck_fresh_decision.py::FreshDecision.test_still_stuck_session_is_recovered_with_the_fresh_record` | 60 | kapsam dışı | yok | `stuck --recover` kilit altında taze tarama ve kararla kurtarır (Rust karşılığı yok: `cops-cli` `stuck` yalnız listeler). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_stuck_fresh_decision.py::FreshDecision.test_recovery_that_does_not_open_is_an_error` | 67 | kapsam dışı | yok | `stuck --recover` kilit altında taze tarama ve kararla kurtarır (Rust karşılığı yok: `cops-cli` `stuck` yalnız listeler). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_stuck_fresh_decision.py::FreshDecision.test_nothing_reopened_waits_for_nothing` | 71 | kapsam dışı | yok | `stuck --recover` kilit altında taze tarama ve kararla kurtarır (Rust karşılığı yok: `cops-cli` `stuck` yalnız listeler). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_stuck_fresh_decision.py::FreshDecision.test_session_that_answered_meanwhile_is_left_alone` | 77 | kapsam dışı | yok | `stuck --recover` kilit altında taze tarama ve kararla kurtarır (Rust karşılığı yok: `cops-cli` `stuck` yalnız listeler). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_stuck_fresh_decision.py::FreshDecision.test_gone_reopened_or_duplicated_session_is_left_alone` | 80 | kapsam dışı | yok | `stuck --recover` kilit altında taze tarama ve kararla kurtarır (Rust karşılığı yok: `cops-cli` `stuck` yalnız listeler). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_stuck_fresh_decision.py::FreshDecision.test_busy_guard_lock_kills_nothing` | 86 | kapsam dışı | yok | `stuck --recover` kilit altında taze tarama ve kararla kurtarır (Rust karşılığı yok: `cops-cli` `stuck` yalnız listeler). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_stuck_fresh_decision.py::FreshDecision.test_dry_run_takes_no_lock` | 89 | kapsam dışı | yok | `stuck --recover` kilit altında taze tarama ve kararla kurtarır (Rust karşılığı yok: `cops-cli` `stuck` yalnız listeler). İz: T4 (yaşam döngüsü) |
 
 ### `py/tests/test_rsprov_cap_settings.py`
 
@@ -1721,16 +1914,16 @@ Yok.
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
 |---|---|---|---|---|
 | `test_rsprov_g7_fixes.py::BootTest.test_agy_fetches_right_after_boot` | 34 | kapsam dışı | yok | model kaynakları hata düzeltmeleri (önbellek, çekim günlüğü). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_rsprov_g7_fixes.py::BootTest.test_codex_reads_right_after_boot` | 41 | kapsam dışı | yok | model kaynakları hata düzeltmeleri (önbellek, çekim günlüğü). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_rsprov_g7_fixes.py::CodexDocTest.test_non_utf8_document_keeps_the_old_list` | 51 | kapsam dışı | yok | model kaynakları hata düzeltmeleri (önbellek, çekim günlüğü). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_rsprov_g7_fixes.py::UcliLiveTest.test_deep_body_is_a_failed_fetch` | 73 | kapsam dışı | yok | model kaynakları hata düzeltmeleri (önbellek, çekim günlüğü). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_rsprov_g7_fixes.py::UcliLiveTest.test_non_text_ids_are_skipped` | 77 | kapsam dışı | yok | model kaynakları hata düzeltmeleri (önbellek, çekim günlüğü). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_rsprov_g7_fixes.py::ServiceModelsTest.test_failed_refresh_keeps_the_good_list` | 97 | kapsam dışı | yok | model kaynakları hata düzeltmeleri (önbellek, çekim günlüğü). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_rsprov_g7_fixes.py::ServiceModelsTest.test_unparsable_body_is_a_failure_not_an_empty_list` | 115 | kapsam dışı | yok | model kaynakları hata düzeltmeleri (önbellek, çekim günlüğü). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_rsprov_g7_fixes.py::ServiceModelsTest.test_cache_follows_the_key` | 122 | kapsam dışı | yok | model kaynakları hata düzeltmeleri (önbellek, çekim günlüğü). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_rsprov_g7_fixes.py::AgyColdTest.test_second_caller_waits_for_the_cold_fetch` | 136 | kapsam dışı | yok | model kaynakları hata düzeltmeleri (önbellek, çekim günlüğü). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_rsprov_g7_fixes.py::AgyColdTest.test_failed_fetch_is_logged` | 158 | kapsam dışı | yok | model kaynakları hata düzeltmeleri (önbellek, çekim günlüğü). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_rsprov_g7_fixes.py::AgyColdTest.test_non_zero_exit_keeps_the_old_list_and_is_logged` | 167 | kapsam dışı | yok | model kaynakları hata düzeltmeleri (önbellek, çekim günlüğü). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_g7_fixes.py::BootTest.test_codex_reads_right_after_boot` | 47 | kapsam dışı | yok | model kaynakları hata düzeltmeleri (önbellek, çekim günlüğü). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_g7_fixes.py::CodexDocTest.test_non_utf8_document_keeps_the_old_list` | 57 | kapsam dışı | yok | model kaynakları hata düzeltmeleri (önbellek, çekim günlüğü). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_g7_fixes.py::UcliLiveTest.test_deep_body_is_a_failed_fetch` | 79 | kapsam dışı | yok | model kaynakları hata düzeltmeleri (önbellek, çekim günlüğü). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_g7_fixes.py::UcliLiveTest.test_non_text_ids_are_skipped` | 83 | kapsam dışı | yok | model kaynakları hata düzeltmeleri (önbellek, çekim günlüğü). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_g7_fixes.py::ServiceModelsTest.test_failed_refresh_keeps_the_good_list` | 103 | kapsam dışı | yok | model kaynakları hata düzeltmeleri (önbellek, çekim günlüğü). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_g7_fixes.py::ServiceModelsTest.test_unparsable_body_is_a_failure_not_an_empty_list` | 121 | kapsam dışı | yok | model kaynakları hata düzeltmeleri (önbellek, çekim günlüğü). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_g7_fixes.py::ServiceModelsTest.test_cache_follows_the_key` | 128 | kapsam dışı | yok | model kaynakları hata düzeltmeleri (önbellek, çekim günlüğü). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_g7_fixes.py::AgyColdTest.test_cold_call_never_blocks_and_fills_in_the_background` | 142 | kapsam dışı | yok | model kaynakları hata düzeltmeleri (önbellek, çekim günlüğü). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_g7_fixes.py::AgyColdTest.test_failed_fetch_is_logged` | 163 | kapsam dışı | yok | model kaynakları hata düzeltmeleri (önbellek, çekim günlüğü). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_g7_fixes.py::AgyColdTest.test_non_zero_exit_keeps_the_old_list_and_is_logged` | 176 | kapsam dışı | yok | model kaynakları hata düzeltmeleri (önbellek, çekim günlüğü). İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
 
 ### `py/tests/test_rsprov_g8_spawn_helpers.py`
 
@@ -1822,18 +2015,18 @@ Yok.
 
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
 |---|---|---|---|---|
-| `test_rsprov_s1_own_session.py::OwnSessionRecordTest.test_sibling_newest_transcript_is_never_used` | 69 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
-| `test_rsprov_s1_own_session.py::OwnSessionRecordTest.test_no_pid_means_spawn_values` | 72 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
-| `test_rsprov_s1_own_session.py::OwnSessionRecordTest.test_own_record_resolves_the_conversation` | 76 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
-| `test_rsprov_s1_own_session.py::OwnSessionRecordTest.test_known_sid_wins_over_the_record` | 82 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
-| `test_rsprov_s1_own_session.py::OwnSessionRecordTest.test_untrusted_records_are_refused` | 88 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
-| `test_rsprov_s1_own_session.py::OwnSessionRecordTest.test_dead_process_record_is_refused` | 98 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
-| `test_rsprov_s1_own_session.py::OwnSessionRecordTest.test_transcript_of_another_cwd_with_the_same_folder_name_is_refused` | 104 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
-| `test_rsprov_s1_own_session.py::CallersTest.test_handover_reads_the_own_conversation` | 128 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
-| `test_rsprov_s1_own_session.py::CallersTest.test_handover_without_a_record_uses_spawn_values` | 136 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
-| `test_rsprov_s1_own_session.py::CallersTest.test_effort_wrapper_passes_the_pid` | 142 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
-| `test_rsprov_s1_own_session.py::CallersTest.test_recovery_reads_the_own_record_before_the_kill` | 167 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
-| `test_rsprov_s1_own_session.py::CallersTest.test_recovery_without_a_record_leaves_the_session_alone` | 172 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
+| `test_rsprov_s1_own_session.py::OwnSessionRecordTest.test_sibling_newest_transcript_is_never_used` | 70 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
+| `test_rsprov_s1_own_session.py::OwnSessionRecordTest.test_no_pid_means_spawn_values` | 73 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
+| `test_rsprov_s1_own_session.py::OwnSessionRecordTest.test_own_record_resolves_the_conversation` | 77 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
+| `test_rsprov_s1_own_session.py::OwnSessionRecordTest.test_known_sid_wins_over_the_record` | 83 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
+| `test_rsprov_s1_own_session.py::OwnSessionRecordTest.test_untrusted_records_are_refused` | 89 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
+| `test_rsprov_s1_own_session.py::OwnSessionRecordTest.test_dead_process_record_is_refused` | 99 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
+| `test_rsprov_s1_own_session.py::OwnSessionRecordTest.test_transcript_of_another_cwd_with_the_same_folder_name_is_refused` | 105 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
+| `test_rsprov_s1_own_session.py::CallersTest.test_handover_reads_the_own_conversation` | 129 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
+| `test_rsprov_s1_own_session.py::CallersTest.test_handover_without_a_record_uses_spawn_values` | 137 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
+| `test_rsprov_s1_own_session.py::CallersTest.test_effort_wrapper_passes_the_pid` | 143 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
+| `test_rsprov_s1_own_session.py::CallersTest.test_recovery_reads_the_own_record_before_the_kill` | 168 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
+| `test_rsprov_s1_own_session.py::CallersTest.test_recovery_without_a_record_leaves_the_session_alone` | 173 | kapsam dışı | yok | sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma). İz: rs/prov (G3 transkript okuma); canlı bağlantı T1; T4 (yaşam döngüsü) |
 
 ### `py/tests/test_rsprov_s2_effort_model.py`
 
@@ -1869,39 +2062,50 @@ Yok.
 
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
 |---|---|---|---|---|
-| `test_rsprov_stuck_other_providers.py::_Cases.test_unknown_id_is_never_stuck` | 85 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_other_providers.py::_Cases.test_missing_exact_record_is_never_stuck` | 90 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_other_providers.py::_Cases.test_own_answered_conversation_wins_over_a_stuck_sibling` | 96 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_other_providers.py::_Cases.test_decision_and_resume_use_the_same_conversation` | 101 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_other_providers.py::_Cases.test_hand_built_info_takes_the_id_of_the_process` | 111 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_other_providers.py::_Cases.test_unknown_conversation_is_left_alone` | 115 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_other_providers.py::_Cases.test_conversation_held_by_another_session_is_left_alone` | 121 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_other_providers.py::_Disabled.test_provider_opts_out` | 132 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_other_providers.py::_Disabled.test_exact_unanswered_conversation_is_never_stuck` | 135 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_other_providers.py::_Disabled.test_hand_built_info_is_left_alone` | 139 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_other_providers.py::CodexTest.test_other_readers_still_fall_back_to_the_newest_rollout_of_the_cwd` | 171 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_other_providers.py::AgyTest.test_id_guessed_from_the_cwd_cache_never_decides` | 214 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_other_providers.py::UcliUnchangedTest.test_decision_and_recovery_are_as_before` | 251 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_other_providers.py::SpawnResumeIdTest.test_every_provider_resumes_the_given_conversation_without_guessing` | 267 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_other_providers.py::_Cases.test_unknown_id_is_never_stuck` | 86 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_other_providers.py::_Cases.test_missing_exact_record_is_never_stuck` | 91 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_other_providers.py::_Cases.test_own_answered_conversation_wins_over_a_stuck_sibling` | 97 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_other_providers.py::_Cases.test_decision_and_resume_use_the_same_conversation` | 102 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_other_providers.py::_Cases.test_hand_built_info_takes_the_id_of_the_process` | 112 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_other_providers.py::_Cases.test_unknown_conversation_is_left_alone` | 116 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_other_providers.py::_Cases.test_conversation_held_by_another_session_is_left_alone` | 122 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_other_providers.py::_Disabled.test_provider_opts_out` | 133 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_other_providers.py::_Disabled.test_exact_unanswered_conversation_is_never_stuck` | 136 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_other_providers.py::_Disabled.test_hand_built_info_is_left_alone` | 140 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_other_providers.py::CodexTest.test_other_readers_still_fall_back_to_the_newest_rollout_of_the_cwd` | 172 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_other_providers.py::AgyTest.test_id_guessed_from_the_cwd_cache_never_decides` | 215 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_other_providers.py::UcliUnchangedTest.test_decision_and_recovery_are_as_before` | 252 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_other_providers.py::SpawnResumeIdTest.test_every_provider_resumes_the_given_conversation_without_guessing` | 269 | kapsam dışı | yok | copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441). İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
 
 ### `py/tests/test_rsprov_stuck_own_conversation.py`
 
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
 |---|---|---|---|---|
-| `test_rsprov_stuck_own_conversation.py::FindStuckTest.test_sibling_conversation_never_decides` | 71 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_own_conversation.py::FindStuckTest.test_own_answered_conversation_wins_over_a_stuck_sibling` | 76 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_own_conversation.py::FindStuckTest.test_own_record_decides` | 82 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_own_conversation.py::FindStuckTest.test_untrusted_record_means_not_stuck` | 89 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_own_conversation.py::FindStuckTest.test_own_record_wins_over_the_session_sid` | 95 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_own_conversation.py::FindStuckTest.test_ucli_is_asked_as_before` | 102 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_own_conversation.py::RecoverStuckTest.test_resumes_the_conversation_the_decision_was_made_on` | 113 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_own_conversation.py::RecoverStuckTest.test_hand_built_info_resolves_the_own_record_before_the_kill` | 124 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_own_conversation.py::RecoverStuckTest.test_unknown_conversation_is_left_alone` | 130 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_own_conversation.py::RecoverStuckTest.test_conversation_held_by_another_session_is_left_alone` | 137 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_own_conversation.py::RecoverStuckTest.test_dry_run_reports_the_same_skips_as_the_real_run` | 145 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_own_conversation.py::RecoverStuckTest.test_ucli_keeps_its_own_resume_lookup` | 161 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_own_conversation.py::SpawnResumeIdTest.test_given_conversation_is_resumed_without_guessing` | 174 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_own_conversation.py::SpawnResumeIdTest.test_force_new_wins` | 180 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_own_conversation.py::FindStuckTest.test_sibling_conversation_never_decides` | 72 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_own_conversation.py::FindStuckTest.test_own_answered_conversation_wins_over_a_stuck_sibling` | 77 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_own_conversation.py::FindStuckTest.test_own_record_decides` | 83 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_own_conversation.py::FindStuckTest.test_untrusted_record_means_not_stuck` | 90 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_own_conversation.py::FindStuckTest.test_own_record_wins_over_the_session_sid` | 96 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_own_conversation.py::FindStuckTest.test_ucli_is_asked_as_before` | 103 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_own_conversation.py::RecoverStuckTest.test_resumes_the_conversation_the_decision_was_made_on` | 114 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_own_conversation.py::RecoverStuckTest.test_hand_built_info_resolves_the_own_record_before_the_kill` | 125 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_own_conversation.py::RecoverStuckTest.test_unknown_conversation_is_left_alone` | 131 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_own_conversation.py::RecoverStuckTest.test_conversation_held_by_another_session_is_left_alone` | 138 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_own_conversation.py::RecoverStuckTest.test_dry_run_reports_the_same_skips_as_the_real_run` | 146 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_own_conversation.py::RecoverStuckTest.test_ucli_keeps_its_own_resume_lookup` | 165 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_own_conversation.py::SpawnResumeIdTest.test_given_conversation_is_resumed_without_guessing` | 178 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_own_conversation.py::SpawnResumeIdTest.test_force_new_wins` | 184 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+
+### `py/tests/test_self_protect_background.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_self_protect_background.py::SelfProtectTests.test_rc_on_its_own_session_opens_no_second_one` | 39 | kapsam dışı | yok | `rc`/`handover` kendini koruma, katlanmış arka plan süreci dahil (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_self_protect_background.py::SelfProtectTests.test_same_named_sibling_of_the_own_session_is_left_alone` | 47 | kapsam dışı | yok | `rc`/`handover` kendini koruma, katlanmış arka plan süreci dahil (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_self_protect_background.py::SelfProtectTests.test_rc_from_the_background_process_does_not_kill_itself` | 51 | kapsam dışı | yok | `rc`/`handover` kendini koruma, katlanmış arka plan süreci dahil (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_self_protect_background.py::SelfProtectTests.test_rc_from_the_front_process_does_not_kill_itself` | 54 | kapsam dışı | yok | `rc`/`handover` kendini koruma, katlanmış arka plan süreci dahil (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_self_protect_background.py::SelfProtectTests.test_rc_from_elsewhere_kills` | 57 | kapsam dışı | yok | `rc`/`handover` kendini koruma, katlanmış arka plan süreci dahil (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_self_protect_background.py::SelfProtectTests.test_runs_inside` | 60 | kapsam dışı | yok | `rc`/`handover` kendini koruma, katlanmış arka plan süreci dahil (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
 
 ### `py/tests/test_session_usage.py`
 
@@ -2291,61 +2495,62 @@ Yok.
 | `test_steward_core_b.py::OneLiveSessionPerProjectTest.test_workspace_claude_md_carries_the_permanent_model_rule` | 392 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
 | `test_steward_core_b.py::OneLiveSessionPerProjectTest.test_fable_sessions_use_the_lower_context_threshold` | 402 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
 | `test_steward_core_b.py::OneLiveSessionPerProjectTest.test_context_tokens_from_transcript_tail` | 418 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::StuckBrainTest.test_status_sentence_is_not_a_routine_question_and_tour_is_capped` | 437 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::StuckBrainTest.test_two_failed_tours_restart_the_brain` | 450 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::StuckBrainTest.test_undeliverable_adhoc_answer_is_given_up` | 465 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::DeliveryTargetTest.test_prefers_asking_session_then_main_over_experiment_sessions` | 478 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::ReaskTest.test_similar_answered_question_is_redelivered_not_reopened` | 501 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::ReaskTest.test_repeat_cap_other_project_old_and_clarification_open_new` | 511 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::ReaskTest.test_answered_routine_question_asked_to_owner_opens_new` | 522 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::ReaskTest.test_directive_lists_earlier_answers` | 532 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::QuestionOptionsTest.test_options_normalize_resolve_and_key` | 543 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::QuestionOptionsTest.test_notification_text_and_page_html` | 572 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::SettingsTest.test_defaults_parse_and_clamp` | 597 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::McpTest.test_tools_list_and_dispatch_cover_each_other` | 620 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::McpTest.test_tool_calls_hit_expected_endpoints` | 632 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::JobMarkerParseTest.test_hyphenated_kind_and_malformed_body_are_not_dropped` | 654 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::JobMarkerParseTest.test_prose_mentions_and_placeholders_still_ignored` | 660 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::QuestionPageHttpTest.test_question_page_round_trip` | 694 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::QuestionPageHttpTest.test_notify_phone_sets_click_header` | 717 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::BrainAuthorityAndDeferTest.test_non_routine_question_is_owner_only` | 744 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::BrainAuthorityAndDeferTest.test_routine_owner_only_topics` | 750 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::BrainAuthorityAndDeferTest.test_commit_push_merge_build_deploy_are_not_owner_only` | 757 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::BrainAuthorityAndDeferTest.test_blocked_marker_goes_to_brain_not_owner` | 764 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::BrainAuthorityAndDeferTest.test_rules_text_no_longer_reserves_commit_push_for_owner` | 769 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::BrainAuthorityAndDeferTest.test_readonly_job_request_not_owner_only` | 774 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::BrainAuthorityAndDeferTest.test_held_answer_item_with_owner_words_is_answerable` | 785 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::BrainAuthorityAndDeferTest.test_plain_routine_is_answerable` | 797 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::BrainAuthorityAndDeferTest.test_defer_reason` | 801 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::BrainAuthorityAndDeferTest.test_tour_retry_gap_after_deferral` | 807 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::TourDeliveryTest.test_short_tour_inline` | 812 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::TourDeliveryTest.test_long_tour_goes_to_file_and_old_files_pruned` | 818 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::ShutdownKeepModeTest.test_keep_does_not_stop` | 844 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::ShutdownKeepModeTest.test_default_stops` | 849 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::ShutdownOnlyTest.test_only_closes_selected_project_and_leaves_rest` | 858 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::ShutdownBlockersTest.test_quiet_session_without_blocker_gets_handover` | 881 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::ShutdownBlockersTest.test_blocked_session_waits_and_records_reason` | 885 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::ShutdownBlockersTest.test_blocked_session_left_open_after_wait_max` | 892 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::SmartTickTest.test_count_open_tbd` | 906 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::SmartTickTest.test_count_open_tbd_dash_suffix_heading` | 911 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::SmartTickTest.test_routine_question_skips_tour_interval` | 921 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::SmartTickTest.test_done_confirmed_with_open_tbd_asks_owner` | 936 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::SmartTickTest.test_tbd_only_question_counts_once` | 948 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::SmartTickTest.test_tbd_only_project_not_started_owner_asked_once` | 962 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::SmartTickTest.test_brain_stopped_project_not_restarted_by_cadence_until_cooldown` | 972 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::SmartTickTest.test_idle_session_without_open_todo_not_nudged` | 984 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::AskStatusLineTests.test_status_lines_do_not_open_records` | 997 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::AskBaseTests.test_dated_session_name_collapses_to_base` | 1007 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::DeferAnswerTests.test_is_defer_answer` | 1018 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::DeferAnswerTests.test_digest_hides_deferred_until_expiry` | 1024 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::StartDecisionEventTests.test_event_shape` | 1032 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::ExpiredHandoverNoteTest.test_note_helper` | 1044 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::ExpiredHandoverNoteTest.test_expired_without_marker_carries_note` | 1058 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::ExpiredHandoverNoteTest.test_ready_marker_has_no_card_note` | 1063 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::UcliStuckLadderTest.test_shorten_helper` | 1077 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::UcliStuckLadderTest.test_ladder` | 1084 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::RemoteRespawnNoteTest.test_note_reaches_directive` | 1111 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_core_b.py::RemoteRespawnNoteTest.test_no_note_keeps_empty_directive` | 1116 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::OneLiveSessionPerProjectTest.test_context_tokens_after_compact_boundary` | 435 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::StuckBrainTest.test_status_sentence_is_not_a_routine_question_and_tour_is_capped` | 464 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::StuckBrainTest.test_two_failed_tours_restart_the_brain` | 477 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::StuckBrainTest.test_undeliverable_adhoc_answer_is_given_up` | 492 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::DeliveryTargetTest.test_prefers_asking_session_then_main_over_experiment_sessions` | 505 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::ReaskTest.test_similar_answered_question_is_redelivered_not_reopened` | 528 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::ReaskTest.test_repeat_cap_other_project_old_and_clarification_open_new` | 538 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::ReaskTest.test_answered_routine_question_asked_to_owner_opens_new` | 549 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::ReaskTest.test_directive_lists_earlier_answers` | 559 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::QuestionOptionsTest.test_options_normalize_resolve_and_key` | 570 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::QuestionOptionsTest.test_notification_text_and_page_html` | 599 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::SettingsTest.test_defaults_parse_and_clamp` | 624 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::McpTest.test_tools_list_and_dispatch_cover_each_other` | 648 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::McpTest.test_tool_calls_hit_expected_endpoints` | 660 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::JobMarkerParseTest.test_hyphenated_kind_and_malformed_body_are_not_dropped` | 682 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::JobMarkerParseTest.test_prose_mentions_and_placeholders_still_ignored` | 688 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::QuestionPageHttpTest.test_question_page_round_trip` | 722 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::QuestionPageHttpTest.test_notify_phone_sets_click_header` | 745 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::BrainAuthorityAndDeferTest.test_non_routine_question_is_owner_only` | 773 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::BrainAuthorityAndDeferTest.test_routine_owner_only_topics` | 779 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::BrainAuthorityAndDeferTest.test_commit_push_merge_build_deploy_are_not_owner_only` | 786 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::BrainAuthorityAndDeferTest.test_blocked_marker_goes_to_brain_not_owner` | 793 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::BrainAuthorityAndDeferTest.test_rules_text_no_longer_reserves_commit_push_for_owner` | 798 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::BrainAuthorityAndDeferTest.test_readonly_job_request_not_owner_only` | 803 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::BrainAuthorityAndDeferTest.test_held_answer_item_with_owner_words_is_answerable` | 814 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::BrainAuthorityAndDeferTest.test_plain_routine_is_answerable` | 826 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::BrainAuthorityAndDeferTest.test_defer_reason` | 830 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::BrainAuthorityAndDeferTest.test_tour_retry_gap_after_deferral` | 836 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::TourDeliveryTest.test_short_tour_inline` | 841 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::TourDeliveryTest.test_long_tour_goes_to_file_and_old_files_pruned` | 847 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::ShutdownKeepModeTest.test_keep_does_not_stop` | 873 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::ShutdownKeepModeTest.test_default_stops` | 878 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::ShutdownOnlyTest.test_only_closes_selected_project_and_leaves_rest` | 887 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::ShutdownBlockersTest.test_quiet_session_without_blocker_gets_handover` | 910 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::ShutdownBlockersTest.test_blocked_session_waits_and_records_reason` | 914 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::ShutdownBlockersTest.test_blocked_session_left_open_after_wait_max` | 921 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::SmartTickTest.test_count_open_tbd` | 935 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::SmartTickTest.test_count_open_tbd_dash_suffix_heading` | 940 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::SmartTickTest.test_routine_question_skips_tour_interval` | 950 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::SmartTickTest.test_done_confirmed_with_open_tbd_asks_owner` | 965 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::SmartTickTest.test_tbd_only_question_counts_once` | 977 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::SmartTickTest.test_tbd_only_project_not_started_owner_asked_once` | 991 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::SmartTickTest.test_brain_stopped_project_not_restarted_by_cadence_until_cooldown` | 1001 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::SmartTickTest.test_idle_session_without_open_todo_not_nudged` | 1013 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::AskStatusLineTests.test_status_lines_do_not_open_records` | 1026 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::AskBaseTests.test_dated_session_name_collapses_to_base` | 1036 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::DeferAnswerTests.test_is_defer_answer` | 1047 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::DeferAnswerTests.test_digest_hides_deferred_until_expiry` | 1053 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::StartDecisionEventTests.test_event_shape` | 1061 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::ExpiredHandoverNoteTest.test_note_helper` | 1073 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::ExpiredHandoverNoteTest.test_expired_without_marker_carries_note` | 1087 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::ExpiredHandoverNoteTest.test_ready_marker_has_no_card_note` | 1092 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::UcliStuckLadderTest.test_shorten_helper` | 1106 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::UcliStuckLadderTest.test_ladder` | 1113 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::RemoteRespawnNoteTest.test_note_reaches_directive` | 1140 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_core_b.py::RemoteRespawnNoteTest.test_no_note_keeps_empty_directive` | 1145 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
 
 ### `py/tests/test_steward_ctx.py`
 
@@ -2426,56 +2631,56 @@ Yok.
 | `test_steward_http.py::HttpTest.test_idea_export_appends_under_existing_heading_and_validates` | 123 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
 | `test_steward_http.py::HttpTest.test_running_names_resolve_digit_in_project_name` | 143 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
 | `test_steward_http.py::HttpTest.test_project_ask_answer_idea_note` | 156 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::HttpTest.test_ask_with_options_notifies_with_link_once` | 177 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::HttpTest.test_question_page_auth_and_answer_flow` | 201 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::HttpTest.test_register_creates_folder_goal_and_roster` | 229 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::HttpTest.test_tick_applies_actions_with_mocked_views` | 252 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::HttpTest.test_refresh_card_writes_summary_and_logs` | 290 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::HttpTest.test_refresh_card_failure_keeps_old_card_or_writes_raw` | 303 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::HttpTest.test_refresh_due_cards_rules` | 326 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::HttpTest.test_tick_runs_card_step_unless_disabled` | 349 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::HttpTest.test_respawn_marks_card_stale` | 365 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::HttpTest.test_cards_in_context_projects_and_api` | 378 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::HttpTest.test_observe_tick_records_would_and_touches_nothing` | 421 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::HttpTest.test_observe_still_runs_questions_ideas_and_phase_changes` | 443 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::HttpTest.test_act_mode_applies_and_logs_actions` | 461 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::HttpTest.test_brain_calls_are_dry_in_observe_but_cli_calls_apply` | 470 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::HttpTest.test_brain_cannot_touch_unregistered_session` | 502 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::HttpTest.test_brain_may_touch_brain_and_registered_projects` | 529 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::HttpTest.test_apply_gate_denies_engine_actions_on_unregistered_sessions` | 545 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::HttpTest.test_daily_summary_runs_once_after_hour_and_notifies` | 558 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::HttpTest.test_summary_api_and_cli` | 584 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::HttpTest.test_handover_route_marks_pending` | 609 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::JobRequestGateTest.test_gate_pure` | 622 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::JobRequestGateTest.test_brain_bare_devam_rejected_owner_allowed` | 634 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::JobRequestGateTest.test_brain_red_closes_and_opens_owner_question` | 642 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::JobRequestGateTest.test_red_feedback_to_project_session_and_no_repeat_owner_question` | 654 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::JobRequestGateTest.test_job_kinds_list_shapes` | 678 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::JobRequestGateTest.test_brain_answer_after_submit_ok` | 686 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::SkipMemoryHttpTest.test_skip_records_signature_from_last_tour` | 693 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::SkipMemoryHttpTest.test_close_stale_answer_action_marks_delivered` | 701 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::ActionJournalTest.test_crash_between_state_save_and_apply_replays_once` | 716 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::ActionJournalTest.test_normal_tick_leaves_no_journal_and_no_duplicates` | 734 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::ActionJournalTest.test_replay_skips_duplicate_idea` | 743 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::DryReportTest.test_report_counts_and_window` | 765 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::DryReportTest.test_ask_due_only_known_kip_after_72h_once` | 777 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::DryReportTest.test_maybe_dry_ask_opens_one_question_and_not_again` | 788 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::DryReportTest.test_no_ask_when_kip_already_act` | 798 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::BrainWakeGateTest.test_brain_directive_capped_per_day_separately_from_due` | 808 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::BrainWakeGateTest.test_brain_gate_dry_logs_would_and_sends` | 820 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::WakeGateTest.test_first_send_never_gated_then_repeat_dry_logs_but_sends_act_skips` | 836 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::WakeGateTest.test_gate_is_skipped_when_the_directive_just_opened_the_session` | 847 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::WakeGateTest.test_other_text_other_reason_answer_off_and_window` | 869 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::BigResumeTest.test_oversized_detection` | 904 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::BigResumeTest.test_small_unknown_other_cli_and_off_keep_resume` | 908 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::BigResumeTest.test_ensure_running_starts_fresh_for_big_context` | 919 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::WakeCapPanicTest.test_daily_cap_dry_and_act_and_reset_on_answer` | 935 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::WakeCapPanicTest.test_panic_flag_forces_observe_and_blocks_brain_directive` | 952 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::BlockedEscalationTest.test_blocked_waits_four_hours_routine_thirty_minutes` | 982 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::BlockedEscalationTest.test_owner_only_denial_escalates_routine_immediately` | 989 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::BlockedEscalationTest.test_owner_only_denial_blocks_brain_directive_until_answered` | 997 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::BlockedEscalationTest.test_owner_pending_block_pure` | 1016 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
-| `test_steward_http.py::BlockedEscalationTest.test_protocol_and_guide_derive_from_owner_topics` | 1023 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::HttpTest.test_ask_with_options_notifies_without_link_once` | 177 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::HttpTest.test_question_page_auth_and_answer_flow` | 202 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::HttpTest.test_register_creates_folder_goal_and_roster` | 230 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::HttpTest.test_tick_applies_actions_with_mocked_views` | 253 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::HttpTest.test_refresh_card_writes_summary_and_logs` | 291 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::HttpTest.test_refresh_card_failure_keeps_old_card_or_writes_raw` | 304 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::HttpTest.test_refresh_due_cards_rules` | 327 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::HttpTest.test_tick_runs_card_step_unless_disabled` | 350 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::HttpTest.test_respawn_marks_card_stale` | 366 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::HttpTest.test_cards_in_context_projects_and_api` | 379 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::HttpTest.test_observe_tick_records_would_and_touches_nothing` | 422 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::HttpTest.test_observe_still_runs_questions_ideas_and_phase_changes` | 444 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::HttpTest.test_act_mode_applies_and_logs_actions` | 462 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::HttpTest.test_brain_calls_are_dry_in_observe_but_cli_calls_apply` | 471 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::HttpTest.test_brain_cannot_touch_unregistered_session` | 503 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::HttpTest.test_brain_may_touch_brain_and_registered_projects` | 530 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::HttpTest.test_apply_gate_denies_engine_actions_on_unregistered_sessions` | 546 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::HttpTest.test_daily_summary_runs_once_after_hour_and_notifies` | 559 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::HttpTest.test_summary_api_and_cli` | 585 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::HttpTest.test_handover_route_marks_pending` | 610 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::JobRequestGateTest.test_gate_pure` | 623 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::JobRequestGateTest.test_brain_bare_devam_rejected_owner_allowed` | 635 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::JobRequestGateTest.test_brain_red_closes_and_opens_owner_question` | 643 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::JobRequestGateTest.test_red_feedback_to_project_session_and_no_repeat_owner_question` | 655 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::JobRequestGateTest.test_job_kinds_list_shapes` | 679 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::JobRequestGateTest.test_brain_answer_after_submit_ok` | 687 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::SkipMemoryHttpTest.test_skip_records_signature_from_last_tour` | 694 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::SkipMemoryHttpTest.test_close_stale_answer_action_marks_delivered` | 702 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::ActionJournalTest.test_crash_between_state_save_and_apply_replays_once` | 717 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::ActionJournalTest.test_normal_tick_leaves_no_journal_and_no_duplicates` | 735 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::ActionJournalTest.test_replay_skips_duplicate_idea` | 744 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::DryReportTest.test_report_counts_and_window` | 766 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::DryReportTest.test_ask_due_only_known_kip_after_72h_once` | 778 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::DryReportTest.test_maybe_dry_ask_opens_one_question_and_not_again` | 789 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::DryReportTest.test_no_ask_when_kip_already_act` | 799 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::BrainWakeGateTest.test_brain_directive_capped_per_day_separately_from_due` | 809 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::BrainWakeGateTest.test_brain_gate_dry_logs_would_and_sends` | 821 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::WakeGateTest.test_first_send_never_gated_then_repeat_dry_logs_but_sends_act_skips` | 837 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::WakeGateTest.test_gate_is_skipped_when_the_directive_just_opened_the_session` | 848 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::WakeGateTest.test_other_text_other_reason_answer_off_and_window` | 870 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::BigResumeTest.test_oversized_detection` | 905 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::BigResumeTest.test_small_unknown_other_cli_and_off_keep_resume` | 909 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::BigResumeTest.test_ensure_running_starts_fresh_for_big_context` | 920 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::WakeCapPanicTest.test_daily_cap_dry_and_act_and_reset_on_answer` | 936 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::WakeCapPanicTest.test_panic_flag_forces_observe_and_blocks_brain_directive` | 953 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::BlockedEscalationTest.test_blocked_waits_four_hours_routine_thirty_minutes` | 983 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::BlockedEscalationTest.test_owner_only_denial_escalates_routine_immediately` | 990 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::BlockedEscalationTest.test_owner_only_denial_blocks_brain_directive_until_answered` | 998 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::BlockedEscalationTest.test_owner_pending_block_pure` | 1017 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_http.py::BlockedEscalationTest.test_protocol_and_guide_derive_from_owner_topics` | 1024 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
 
 ### `py/tests/test_steward_job_gate_and_qcap.py`
 
@@ -2646,6 +2851,117 @@ Yok.
 | `test_steward_remote_facts.py::TestClient.test_facts_missing_for_a_session_falls_back_to_term_chat` | 261 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür) ve uzak olgu ucu. İz: T10 (değnekçi); T5 (federasyon) |
 | `test_steward_remote_facts.py::TestClient.test_old_host_keeps_a1_behavior` | 267 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür) ve uzak olgu ucu. İz: T10 (değnekçi); T5 (federasyon) |
 | `test_steward_remote_facts.py::TestClient.test_enriched_view_clears_subagent_unknown` | 274 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür) ve uzak olgu ucu. İz: T10 (değnekçi); T5 (federasyon) |
+
+### `py/tests/test_steward_review_p1.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_steward_review_p1.py::ManualNamesakeTest.test_brain_actions_refused_on_owner_session` | 64 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p1.py::ManualNamesakeTest.test_human_and_own_session_unchanged` | 74 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p1.py::HeldDirectiveTest.test_text_reaches_the_session_opened_after_handover` | 99 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p1.py::HeldDirectiveTest.test_failed_send_keeps_the_text` | 116 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p1.py::HeldDirectiveTest.test_unsaved_text_is_not_reported_ok` | 124 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p1.py::SlowTextReadTest.test_clean_facts_host_not_blamed` | 153 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p1.py::SlowTextReadTest.test_failed_facts_still_blames` | 158 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p1.py::SentButUnrecordedTest.test_disk_full_does_not_resend` | 165 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p1.py::SyntheticUsageTest.test_skips_to_the_last_real_turn` | 186 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p1.py::FreshStartFlagTest.test_failed_start_keeps_the_flag` | 200 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p1.py::StopIsExactTest.test_all_three_stops` | 221 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+
+### `py/tests/test_steward_review_p2.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_steward_review_p2.py::QuotaReopenTest.test_reopens_what_only_the_guard_closed` | 60 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::QuotaReopenTest.test_human_off_after_the_guard_closed_wins` | 65 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::QuotaReopenTest.test_old_human_off_does_not_block_a_later_guard_close` | 79 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::QuotaReopenTest.test_mode_off_forgets_the_stale_list` | 88 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::NoWorkReopenLimitsTest.test_drain_and_no_starts_left` | 157 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::NoWorkReopenLimitsTest.test_per_tick_limit_then_the_rest` | 162 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::NoWorkReopenLimitsTest.test_active_slots_and_closed` | 167 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::NoWorkReopenLimitsTest.test_quota_drain` | 174 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::ShutdownWidenTest.test_full_request_upgrades_and_keeps_running_steps` | 194 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::ShutdownWidenTest.test_quota_stop_really_closes` | 203 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::ShutdownWidenTest.test_second_only_is_added` | 207 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::RemoteHandoverLostTest.test_refused_connection_undoes_and_asks_again` | 237 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::RemoteHandoverLostTest.test_timeout_is_asked_once_more_then_grace_applies` | 244 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::RemoteHandoverLostTest.test_ready_after_a_lost_reply_respawns` | 253 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::RemoteHandoverLostTest.test_gate_refusal_undoes` | 259 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::RemoteHandoverLostTest.test_crash_while_sending_is_unsure` | 267 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::RemoteRespawnRetryTest.test_network_error_on_stop_is_retried` | 292 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::RemoteRespawnRetryTest.test_one_notification_and_permanent_refusals` | 300 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::DeferredCloseTest.test_second_paused_project_stays_paused` | 331 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::DeferredCloseTest.test_pause_reason_survives` | 334 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::NoToolsVerdictTest.test_missing_tools_text_restarts_on_a_timer_tour` | 367 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::NoToolsVerdictTest.test_slow_tick_is_not_counted_as_a_call_free_tour` | 373 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::JournalRetryTest.test_lock_timeout_is_retried_next_tick` | 389 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::JournalRetryTest.test_retry_is_bounded_and_other_errors_are_not_retried` | 400 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::JournalRetryTest.test_passive_scan_survives_a_crash_and_a_lock_timeout` | 412 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::UnsentTourTest.test_refused_and_failed_tours_do_not_count` | 453 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::UnsentTourTest.test_no_tour_while_the_brain_waits_on_a_dialog` | 461 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::ShutdownStartRaceTest.test_tick_in_the_window_does_not_cancel` | 471 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::QuotaDecisionRestoreTest.test_fresh_drain_is_restored_stale_is_not` | 498 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::SummaryOnFullDiskTest.test_one_notification` | 508 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::BrainWaitingNoticeTest.test_one_correct_notification` | 542 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::CloseNoteTest.test_note_and_owner_pause_written_during_the_tick_survive` | 552 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::JobKickStartsNothingTest.test_due_project_waits_for_the_timer_tick` | 567 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p2.py::QuotaModeOffNotBlockingTest.test_no_decision_while_the_mode_is_off` | 583 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+
+### `py/tests/test_steward_review_p3.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_steward_review_p3.py::HumanStopAfterHandoverTest.test_record_failure_is_handover_failed_not_none` | 57 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::HumanStopAfterHandoverTest.test_one_failed_write_is_retried` | 69 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::HumanStopAfterHandoverTest.test_error_inside_http_stop_is_not_none` | 81 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::BrainLateAnswerTest.test_owner_answer_survives` | 92 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::BrainLateAnswerTest.test_red_on_a_closed_job_request_opens_no_owner_question` | 102 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::BrainLateAnswerTest.test_answered_between_the_check_and_the_write` | 108 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::BrainLateAnswerTest.test_open_routine_question_is_still_answered` | 119 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::RegisterExistingTest.test_brain_cannot_set_an_owner_phase` | 135 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::RegisterExistingTest.test_omitted_fields_survive_for_brain_and_human` | 143 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::RegisterExistingTest.test_human_explicit_fields_are_written` | 149 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::RegisterExistingTest.test_same_register_twice_adds_the_goal_once` | 153 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::RegisterExistingTest.test_new_project_defaults_are_unchanged` | 160 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::RegisterExistingRemoteTest.test_remote_adoption_keeps_phase_and_goal` | 167 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::RegisterExistingRemoteTest.test_brain_cannot_move_a_local_project_to_a_host` | 179 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::PanicBrainTest.test_brain_calls_are_dry` | 202 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::PanicBrainTest.test_human_is_not_blocked_and_off_restores_the_brain` | 215 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::BrainRemoteStopTest.test_project_with_work_is_refused` | 228 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::BrainRemoteStopTest.test_done_project_gets_a_handover_then_the_engine_closes_it` | 236 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::BrainRemoteStopTest.test_failed_handover_leaves_no_trace_and_does_not_stop` | 249 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::BrainRemoteStopTest.test_waiting_session_is_untouched` | 258 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::IdeaExportFilesTest.test_symlinked_todo_is_written_through_the_link` | 294 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::IdeaExportFilesTest.test_worktree_without_a_link_uses_the_main_document` | 302 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::IdeaExportFilesTest.test_link_out_of_the_project_is_not_written` | 308 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::IdeaExportFilesTest.test_non_utf8_bytes_survive` | 318 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::IdeaExportFilesTest.test_missing_todo_is_still_created` | 326 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::ChangedAnswerTest.test_both_files_show_the_new_answer` | 344 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::ChangedAnswerTest.test_short_new_answer_updates_the_old_todo_line` | 358 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::ChangedAnswerTest.test_repeated_short_answer_does_not_touch_the_todo` | 365 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::ChangedAnswerTest.test_short_answer_alone_still_opens_no_todo` | 370 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::ChangedAnswerTest.test_a_note_added_by_the_session_is_not_a_new_answer` | 376 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::ChangedAnswerTest.test_closed_todo_line_is_kept_and_a_new_one_opens` | 383 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::PersistWriteErrorTest.test_tbd_failure_still_writes_todo_and_is_queued` | 408 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::PersistWriteErrorTest.test_owner_is_told_when_it_keeps_failing` | 418 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::PersistWriteErrorTest.test_owner_is_told_at_once_when_the_queue_cannot_be_written_either` | 425 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::PersistWriteErrorTest.test_undelivered_answer_write_failure_is_reported` | 432 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::PersistWriteErrorTest.test_non_utf8_bytes_are_kept` | 439 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::PersistWriteErrorTest.test_link_out_of_the_project_is_not_replaced` | 448 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::SameDirectiveIdTest.test_retry_waiting_on_the_lock_is_a_duplicate` | 462 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::AutoReviewVerifyTest.test_active_project_is_verified_as_the_engine` | 511 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::AutoReviewVerifyTest.test_paused_project_panic_and_drain_hold_it` | 515 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::AutoReviewVerifyTest.test_manual_verify_reaches_a_paused_project_without_reopening_it` | 530 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::AutoReviewVerifyTest.test_self_mode_is_not_held` | 535 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::IdentityRemoveDbTest.test_panel_remove` | 572 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::IdentityRemoveDbTest.test_cli_remove` | 585 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::TransferTest.test_running_or_unknown_remote_session_refuses` | 604 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::TransferTest.test_force_and_cli` | 614 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::TransferTest.test_pending_traces_move_with_the_project` | 622 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::QuestionKeyTest.test_ask_and_answer_replies_have_no_key` | 650 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::ResourceBlockTest.test_home_dotfiles_and_system_files` | 668 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::JobKindsPartialTest.test_unreadable_catalogue_lets_the_request_through` | 695 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_review_p3.py::JobKindsPartialTest.test_all_catalogues_read_still_rejects_an_unknown_kind` | 698 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
 
 ### `py/tests/test_steward_summary_stamp.py`
 
@@ -2846,11 +3162,11 @@ Yok.
 |---|---|---|---|---|
 | `test_stuck_kills_parent.py::RecoverStuckTest.test_uses_parent_aware_kill` | 13 | kapsam dışı | yok | takılan oturumu kurtarma. İz: T4 (yaşam döngüsü) |
 | `test_stuck_kills_parent.py::RecoverStuckTest.test_unknown_permission_uses_provider_default` | 30 | kapsam dışı | yok | takılan oturumu kurtarma. İz: T4 (yaşam döngüsü) |
-| `test_stuck_kills_parent.py::RecoverStuckTest.test_box_opened_after_detection_is_not_killed` | 43 | kapsam dışı | yok | takılan oturumu kurtarma. İz: T4 (yaşam döngüsü) |
-| `test_stuck_kills_parent.py::RecoverStuckTest.test_dry_run_kills_nothing` | 57 | kapsam dışı | yok | takılan oturumu kurtarma. İz: T4 (yaşam döngüsü) |
-| `test_stuck_kills_parent.py::RecoverStuckTest.test_recovery_uses_live_model_and_effort_not_spawn_argv` | 66 | kapsam dışı | yok | takılan oturumu kurtarma. İz: T4 (yaşam döngüsü) |
-| `test_stuck_kills_parent.py::NarrowPaneBusyTest.test_cut_interrupt_hint_still_reads_busy` | 84 | kapsam dışı | yok | takılan oturumu kurtarma. İz: T4 (yaşam döngüsü) |
-| `test_stuck_kills_parent.py::NarrowPaneBusyTest.test_other_cut_footers_stay_idle` | 91 | kapsam dışı | yok | takılan oturumu kurtarma. İz: T4 (yaşam döngüsü) |
+| `test_stuck_kills_parent.py::RecoverStuckTest.test_box_opened_after_detection_is_not_killed` | 44 | kapsam dışı | yok | takılan oturumu kurtarma. İz: T4 (yaşam döngüsü) |
+| `test_stuck_kills_parent.py::RecoverStuckTest.test_dry_run_kills_nothing` | 58 | kapsam dışı | yok | takılan oturumu kurtarma. İz: T4 (yaşam döngüsü) |
+| `test_stuck_kills_parent.py::RecoverStuckTest.test_recovery_uses_live_model_and_effort_not_spawn_argv` | 69 | kapsam dışı | yok | takılan oturumu kurtarma. İz: T4 (yaşam döngüsü) |
+| `test_stuck_kills_parent.py::NarrowPaneBusyTest.test_cut_interrupt_hint_still_reads_busy` | 87 | kapsam dışı | yok | takılan oturumu kurtarma. İz: T4 (yaşam döngüsü) |
+| `test_stuck_kills_parent.py::NarrowPaneBusyTest.test_other_cut_footers_stay_idle` | 94 | kapsam dışı | yok | takılan oturumu kurtarma. İz: T4 (yaşam döngüsü) |
 
 ### `py/tests/test_tbd399_control_chars.py`
 
@@ -2860,7 +3176,7 @@ Yok.
 | `test_tbd399_control_chars.py::SendText.test_every_other_control_character_is_removed` | 33 | kapsam dışı | yok | pane'e giden metinde denetim karakterleri ve yalın Enter. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; W0-b tmux (rs/tmux) |
 | `test_tbd399_control_chars.py::SendText.test_text_with_nothing_but_blanks_and_controls_sends_nothing` | 39 | kapsam dışı | yok | pane'e giden metinde denetim karakterleri ve yalın Enter. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; W0-b tmux (rs/tmux) |
 | `test_tbd399_control_chars.py::SendText.test_empty_text_is_still_a_deliberate_enter` | 43 | kapsam dışı | yok | pane'e giden metinde denetim karakterleri ve yalın Enter. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; W0-b tmux (rs/tmux) |
-| `test_tbd399_control_chars.py::SendText.test_ucli_folding_never_turns_newlines_into_an_empty_enter` | 48 | kapsam dışı | yok | pane'e giden metinde denetim karakterleri ve yalın Enter. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; W0-b tmux (rs/tmux) |
+| `test_tbd399_control_chars.py::SendText.test_ucli_folding_never_turns_newlines_into_an_empty_enter` | 49 | kapsam dışı | yok | pane'e giden metinde denetim karakterleri ve yalın Enter. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; W0-b tmux (rs/tmux) |
 
 ### `py/tests/test_tbd399_live_switch.py`
 
@@ -2929,6 +3245,22 @@ Yok.
 | `test_triage_fixes_20261107.py::HandoverDoneUserMessageTest.test_non_assistant_row_types_with_rfh_do_not_count` | 43 | karşılandı | `needs_ho.rs::only_assistant_rows_carry_the_marker`<br>`golden.rs::transcripts_needs_ho` | yok |
 | `test_triage_fixes_20261107.py::HandoverDoneUserMessageTest.test_real_rfh_after_blob_row_counts` | 50 | karşılandı | `needs_ho.rs::only_assistant_rows_carry_the_marker`<br>`golden.rs::transcripts_needs_ho` | yok |
 | `test_triage_fixes_20261107.py::HostsDbNonListTest.test_db_mode_non_list_is_corrupt` | 56 | kapsam dışı | yok | host kaydı okuma. İz: W0-a durum (rs/state); T5 (federasyon) |
+
+### `py/tests/test_turns_same_answer.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_turns_same_answer.py::WaitSameAnswer.test_new_marker_with_identical_text_is_a_reply` | 50 | kapsam dışı | yok | aynı cevabın ikinci kez gelmesini tanıma (`reply_marker`). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_turns_same_answer.py::WaitSameAnswer.test_unchanged_marker_times_out` | 55 | kapsam dışı | yok | aynı cevabın ikinci kez gelmesini tanıma (`reply_marker`). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_turns_same_answer.py::WaitSameAnswer.test_unknown_marker_keeps_old_behaviour` | 59 | kapsam dışı | yok | aynı cevabın ikinci kez gelmesini tanıma (`reply_marker`). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_turns_same_answer.py::WaitSameAnswer.test_provider_without_method` | 63 | kapsam dışı | yok | aynı cevabın ikinci kez gelmesini tanıma (`reply_marker`). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_turns_same_answer.py::WaitSameAnswer.test_marker_moving_during_read_is_not_paired_with_old_text` | 68 | kapsam dışı | yok | aynı cevabın ikinci kez gelmesini tanıma (`reply_marker`). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_turns_same_answer.py::WaitSameAnswer.test_base_default_is_unsupported` | 91 | kapsam dışı | yok | aynı cevabın ikinci kez gelmesini tanıma (`reply_marker`). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_turns_same_answer.py::ClaudeMarker.test_advances_only_on_assistant` | 102 | kapsam dışı | yok | aynı cevabın ikinci kez gelmesini tanıma (`reply_marker`). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_turns_same_answer.py::CodexMarker.test_advances_only_on_assistant` | 125 | kapsam dışı | yok | aynı cevabın ikinci kez gelmesini tanıma (`reply_marker`). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_turns_same_answer.py::AgyMarker.test_advances_only_on_assistant_text` | 146 | kapsam dışı | yok | aynı cevabın ikinci kez gelmesini tanıma (`reply_marker`). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_turns_same_answer.py::CopilotMarker.test_advances_only_on_assistant_response` | 171 | kapsam dışı | yok | aynı cevabın ikinci kez gelmesini tanıma (`reply_marker`). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_turns_same_answer.py::OrchPassesBaselineMarker.test_local_turn_captures_marker_before_send` | 196 | kapsam dışı | yok | aynı cevabın ikinci kez gelmesini tanıma (`reply_marker`). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
 
 ### `py/tests/test_ucli_agents.py`
 
@@ -3725,9 +4057,11 @@ Yok.
 | `test_web_review_runner.py::TestDetached.test_restart_adopts_live_run_and_finishes_it` | 774 | kapsam dışı | yok | reviewer koşucusu. İz: T8 (reviewer) |
 | `test_web_review_runner.py::TestDetached.test_run_finished_while_service_down_is_processed` | 789 | kapsam dışı | yok | reviewer koşucusu. İz: T8 (reviewer) |
 | `test_web_review_runner.py::TestDetached.test_pid_reuse_is_not_adopted_as_alive` | 797 | kapsam dışı | yok | reviewer koşucusu. İz: T8 (reviewer) |
-| `test_web_review_runner.py::TestDetached.test_adopt_keeps_pre_restart_io_log` | 802 | kapsam dışı | yok | reviewer koşucusu. İz: T8 (reviewer) |
-| `test_web_review_runner.py::TestDetached.test_adopt_failure_marks_partial_not_stuck_running` | 813 | kapsam dışı | yok | reviewer koşucusu. İz: T8 (reviewer) |
-| `test_web_review_runner.py::TestDetached.test_without_cfg_old_behavior_partial` | 824 | kapsam dışı | yok | reviewer koşucusu. İz: T8 (reviewer) |
+| `test_web_review_runner.py::TestDetached.test_cancel_does_not_signal_reused_pid` | 802 | kapsam dışı | yok | reviewer koşucusu. İz: T8 (reviewer) |
+| `test_web_review_runner.py::TestDetached.test_copilot_argv_denies_forbidden_reads` | 812 | kapsam dışı | yok | reviewer koşucusu. İz: T8 (reviewer) |
+| `test_web_review_runner.py::TestDetached.test_adopt_keeps_pre_restart_io_log` | 819 | kapsam dışı | yok | reviewer koşucusu. İz: T8 (reviewer) |
+| `test_web_review_runner.py::TestDetached.test_adopt_failure_marks_partial_not_stuck_running` | 830 | kapsam dışı | yok | reviewer koşucusu. İz: T8 (reviewer) |
+| `test_web_review_runner.py::TestDetached.test_without_cfg_old_behavior_partial` | 841 | kapsam dışı | yok | reviewer koşucusu. İz: T8 (reviewer) |
 
 ### `py/tests/test_web_ucli_flags.py`
 

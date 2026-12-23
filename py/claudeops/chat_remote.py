@@ -143,6 +143,10 @@ def _download_parts(tx: "Transport", root: str, parts: List[str], dest: str) -> 
             pass
 
 
+# Devam/REPL istemi (bash PS2 `> `, zsh `heredoc> `, Python `>>> `/`... `): kabuk boşta DEĞİL, yazılan komut yarım işe karışır.
+_CONTINUATION_PROMPT = re.compile(r"^(?:>|>>>|\.\.\.|(?:\w+ )*(?:quote|dquote|bquote|heredoc|cursh|cmdsubst|pipe|for|while|then)>)\s*$")
+
+
 class PanelTransport:
     """Panel API üzerinden canlı uzak shell oturumu (`/api/term/input`, `/api/files/*`, host=<ad>); istek zaman aşımı 90 sn."""
     TO = 90.0
@@ -162,7 +166,9 @@ class PanelTransport:
         r, _s = H.proxy_get("/api/term/output", self.host, {"name": self.session, "lang": "en"}, dedup=False, timeout=self.TO)
         from .tmux_backend import strip_ansi          # renkli prompt'ta kaçış dizileri `$ ` eşleşmesini bozmasın
         lines = [ln for ln in strip_ansi(str(r.get("text", ""))).rstrip().split("\n") if ln.strip()]
-        return bool(r.get("ok")) and bool(lines) and bool(re.search(r"[$#%>] ?$", lines[-1].rstrip() + " "))
+        if not r.get("ok") or not lines or _CONTINUATION_PROMPT.match(lines[-1]):
+            return False
+        return bool(re.search(r"[$#%>] ?$", lines[-1].rstrip() + " "))
 
     def _list(self, path: str = "") -> Dict[str, Any]:
         from .commands import web_hosts as H

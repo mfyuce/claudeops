@@ -64,7 +64,8 @@ class Routes(unittest.TestCase):
 
     def test_invalid_prefixes(self):
         api = ext.ExtensionAPI()
-        for bad in ("", "x/", "/", "/api/", "/api/x/", "/ws", "/v1/x", "/q/", "/assets/"):
+        for bad in ("", "x/", "/", "/api/", "/api/x/", "/ws", "/v1/x", "/q/", "/assets/",
+                    "/api", "/v1", "/a", "/zz", "//", "/x//y/"):
             with self.assertRaises(ValueError, msg=bad):
                 api.register_route(bad, lambda r: None)
 
