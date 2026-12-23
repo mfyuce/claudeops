@@ -1177,18 +1177,30 @@ pub fn fmt_bytes(n: i64) -> String {
 
 // ---------------------------------------------------------------- yapılandırma
 
-/// `float(cfg.get(key) or default)`.
-fn num_or(cfg: &Json, key: &str, default: f64) -> R<f64> {
-    match cfg.get(key) {
-        Some(v) if v.truthy() => match v {
-            Json::Int(i) => Ok(*i as f64),
-            Json::Float(f) => Ok(*f),
-            Json::Bool(b) => Ok(f64::from(u8::from(*b))),
-            Json::Str(s) => s.trim().parse::<f64>().map_err(|_| Unsupported),
-            _ => Err(Unsupported),
-        },
-        _ => Ok(default),
+/// Python `_idle_days`: boşta gün eşiği. Yok/boş = varsayılan; sonlu ve > 0 olmayan ya da sayı olmayan değer `None` (o tür taranmaz,
+/// silinmez) + not: negatif ya da NaN eşikte her dosya "eski" görünür.
+fn idle_days_of(cfg: &Json, key: &str, default: f64, notes: &mut Vec<String>) -> Option<f64> {
+    let v = match cfg.get(key) {
+        None | Some(Json::Null) => return Some(default),
+        Some(Json::Str(s)) if s.is_empty() => return Some(default),
+        Some(v) => v,
+    };
+    let days = match v {
+        Json::Int(i) => Some(*i as f64),
+        Json::Float(f) => Some(*f),
+        Json::BigInt(t) => pycompat::parse_float(t),
+        Json::Str(s) => pycompat::parse_float(s),
+        _ => None,
+    };
+    if let Some(d) = days.filter(|d| d.is_finite() && *d > 0.0) {
+        return Some(d);
     }
+    let shown = pycompat::str_of(v);
+    notes.push(format!(
+        "{key} geçersiz ({}): bu eşiği kullanan türler silinmedi",
+        pycompat::repr_str(pycompat::prefix_chars(&shown, 40))
+    ));
+    None
 }
 
 // ---------------------------------------------------------------- glob
@@ -1399,26 +1411,42 @@ pub fn run(ctx: &Ctx, cfg: &Json, apply: bool, now: f64) -> R<RunResult> {
         scratch_root: ctx.scratch_root(),
         cargo_roots: roots.clone(),
     };
-    let idle = num_or(cfg, "cargo_idle_days", 14.0)?;
-    if active(cargo) {
+    let cargo_days = if active(cargo) || active(sweep) {
+        idle_days_of(cfg, "cargo_idle_days", 14.0, &mut notes)
+    } else {
+        None
+    };
+    if let Some(idle) = cargo_days.filter(|_| active(cargo)) {
         if ctx.compilers_running() {
             notes.push("cargo/rustc çalışıyor: cargo target atlandı".into());
         } else {
             items.extend(dry(cargo, cargo_candidates(ctx, &roots, idle, now)));
         }
     }
-    if active(sweep) && !ctx.compilers_running() {
-        for mut it in dry(sweep, cargo_sweep_candidates(ctx, &roots, idle, now)) {
-            it.eligible_dry = it.dry_only;
-            items.push(it);
+    if let Some(idle) = cargo_days.filter(|_| active(sweep)) {
+        if !ctx.compilers_running() {
+            for mut it in dry(sweep, cargo_sweep_candidates(ctx, &roots, idle, now)) {
+                it.eligible_dry = it.dry_only;
+                items.push(it);
+            }
         }
     }
-    if active(sweep) && !ctx.compilers_running() {
-        let days = num_or(cfg, "scratch_cargo_idle_days", 1.0)?;
-        items.extend(dry(sweep, scratch_cargo_candidates(ctx, days, now)?));
+    let scargo_days = if active(sweep) {
+        idle_days_of(cfg, "scratch_cargo_idle_days", 1.0, &mut notes)
+    } else {
+        None
+    };
+    if let Some(days) = scargo_days {
+        if !ctx.compilers_running() {
+            items.extend(dry(sweep, scratch_cargo_candidates(ctx, days, now)?));
+        }
     }
-    if active(scratch) {
-        let days = num_or(cfg, "scratch_idle_days", 3.0)?;
+    let scratch_days = if active(scratch) {
+        idle_days_of(cfg, "scratch_idle_days", 3.0, &mut notes)
+    } else {
+        None
+    };
+    if let Some(days) = scratch_days {
         items.extend(dry(scratch, scratch_candidates(ctx, days, now)?));
     }
     let (mut freed, mut removed) = (0i64, 0i64);
