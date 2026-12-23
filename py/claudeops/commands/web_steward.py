@@ -7479,6 +7479,10 @@ def http_question_page(qid: str, key: str, token_ok: bool, form: Optional[Dict[s
         return 200, sw.question_page_html(q, lang, "already", action=action)
     if form is None:
         return 200, sw.question_page_html(q, lang, "ask", action=action)
+    if engine_of(found_sid) == "rust":      # K1: `http_post` ile aynı kapı; Python bu kimliğe cevap/`persist_retry`/olay YAZMAZ
+        return 503, sw.question_page_html(q, lang, "ask", action=action, error=(
+            "The answer was NOT saved: another engine (rust) runs this steward." if lang == "en" else
+            "Cevap KAYDEDİLMEDİ: bu değnekçiyi başka motor (rust) işletiyor."))
     try:
         answered = sw.answer_question(q.id, str(form.get("answer") or ""), found_sid, by="owner_phone")
     except ValueError:
