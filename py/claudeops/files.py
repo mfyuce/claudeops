@@ -16,13 +16,14 @@ Path-traversal/arbitrary-file-read'e karşı TEK kapı noktası:
 atlayamaz/unutamaz (fonksiyonların KENDİSİ doğruluyor)."""
 from __future__ import annotations
 import errno
+from contextlib import contextmanager
 import io
 import os
 import stat
 import shutil
 import threading
 import uuid
-from typing import BinaryIO, List, Optional, Tuple
+from typing import BinaryIO, Iterator, List, Optional, Tuple
 
 from .paths import CLAUDEOPS_DIR
 from .providers import get_provider
@@ -288,6 +289,28 @@ def _fsync_dir(path: str) -> None:
         os.close(dfd)
 
 
+@contextmanager
+def _pinned_parent(real: str) -> Iterator[Optional[str]]:
+    """Yazma yollarında doğrula-sonra-aç yarışı (F4): `real`in üst dizini BİR KEZ açılır, yolu denetlenir ve yazımın
+    tamamı `/proc/self/fd/<n>/<ad>` üzerinden yapılır; sonradan symlink'e çevrilen ara dizin yazımı kök dışına
+    götüremez. Dizin artık doğrulanan yerde değilse None. /proc yoksa `real` (eski davranış)."""
+    parent = os.path.dirname(real)
+    try:
+        dfd = os.open(parent, getattr(os, "O_PATH", os.O_RDONLY) | getattr(os, "O_DIRECTORY", 0)
+                      | getattr(os, "O_NOFOLLOW", 0) | os.O_CLOEXEC)
+    except OSError:
+        yield None
+        return
+    try:
+        opened = _fd_path(dfd)
+        if (opened if opened is not None else os.path.realpath(parent)) != parent:
+            yield None
+        else:
+            yield real if opened is None else f"/proc/self/fd/{dfd}/{os.path.basename(real)}"
+    finally:
+        os.close(dfd)
+
+
 def write_upload(dest: str, rfile, length: int, chunk_size: int, overwrite: bool = True) -> Optional[str]:
     """Gövdeyi `dest`e yazar: aynı dizinde O_EXCL|O_NOFOLLOW geçici dosyaya, TAM `length` bayt geldiyse `os.replace`.
     Hata kodu ya da None. Yarım gövde (istemci koptu) `incomplete`: geçici dosya silinir, mevcut hedef bozulmaz;
@@ -296,6 +319,13 @@ def write_upload(dest: str, rfile, length: int, chunk_size: int, overwrite: bool
     (`resolve_upload_target`in varlık denetimi ile yazım arası yarış, review 2026-11-04 E13)."""
     if length <= 0:
         return "empty_body"         # sıfır baytlı gövde mevcut dosyayı boşaltmasın (uç zaten 400 verir; savunma derinliği, review cliops 2 Kas)
+    with _pinned_parent(dest) as at:
+        if at is None:
+            return "forbidden"
+        return _write_upload_at(at, rfile, length, chunk_size, overwrite)
+
+
+def _write_upload_at(dest: str, rfile, length: int, chunk_size: int, overwrite: bool) -> Optional[str]:
     tmp = _tmp_name(dest, "upload")
     try:
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o644)
@@ -512,6 +542,15 @@ def write_text(s: Session, path: str, content: str, create: bool = False) -> dic
     real = _resolve_within_roots(path, roots)
     if real is None:
         return {"ok": False, "error": "forbidden"}
+    if not os.path.isdir(os.path.dirname(real)):
+        return {"ok": False, "error": "not_found"}
+    with _pinned_parent(real) as at:
+        if at is None:
+            return {"ok": False, "error": "forbidden"}
+        return _write_text_at(at, content, create)
+
+
+def _write_text_at(real: str, content: str, create: bool) -> dict:
     if not os.path.isfile(real):
         if not (create and os.path.basename(real) in CREATABLE_DOCS and os.path.isdir(os.path.dirname(real))
                 and not os.path.lexists(real)):

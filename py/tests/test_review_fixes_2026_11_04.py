@@ -123,9 +123,10 @@ class UploadNoOverwriteRace(unittest.TestCase):
     def test_dir_is_fsynced_after_write(self):
         with tempfile.TemporaryDirectory() as d:
             dest = os.path.join(d, "a.txt")
-            with mock.patch.object(files, "_fsync_dir") as fd:
+            seen = []   # yol sabitlenmiş tanıtıcıdan (/proc/self/fd) gelir: çağrı ANINDA çözülür
+            with mock.patch.object(files, "_fsync_dir", side_effect=lambda p: seen.append(os.path.realpath(p))):
                 self.assertIsNone(files.write_upload(dest, io.BytesIO(b"yeni"), 4, 2))
-            fd.assert_called_once_with(d)                                        # 4B R-6
+            self.assertEqual(seen, [os.path.realpath(d)])                        # 4B R-6
 
 
 class CliStatusOverride(unittest.TestCase):
