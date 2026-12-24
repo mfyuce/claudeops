@@ -303,8 +303,15 @@ impl crate::compose::SessionBinder for RealSessionBinder {
         let sessions =
             cops_procscan::find_sessions(self.live.scan_config(), cops_procscan::CpuMode::Skip)
                 .sessions;
+        let diag = cops_providers::real::diaglog::DiagLog::from_env(
+            self.live.paths(),
+            &cops_providers::real::Env::process(),
+        );
         let io = cops_steward_engine::realports_handover::RealHandoverIo::new(
-            &self.live, &self.pane, sessions,
+            self.live.refs(),
+            &self.pane,
+            diag,
+            sessions,
         );
         self.svc.with_ctx(lang, &mut |ctx, host| {
             f(&crate::compose::SessionWorld {

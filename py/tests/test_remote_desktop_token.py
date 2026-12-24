@@ -112,6 +112,7 @@ class WebProxyTest(_Base):
 
         class FakeSock:
             def settimeout(self, t): pass
+            def setsockopt(self, *a): pass
             def sendall(self, b): sent.append(b)
             def recv(self, n): return b""
             def shutdown(self, h): pass
@@ -138,6 +139,7 @@ class WebProxyTest(_Base):
 
         class FakeSock:
             def settimeout(self, t): pass
+            def setsockopt(self, *a): pass
             def sendall(self, b): sent.append(b)
             def recv(self, n): return b""
             def shutdown(self, h): pass
