@@ -8685,7 +8685,7 @@ def http_restart(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
             return http_directive(dict(data, start_if_stopped=True, queue=False, reason="restart: " + str(data.get("reason") or "")), sid, _checked=True)
         live = _live_sessions(name, sid)
         if live:
-            res = _act("stop", live[0].name if len(live) == 1 else name, lang=cfg.lang)
+            res = _act("stop", live[0].name if len(live) == 1 else name, lang=cfg.lang, exact=True)      # F11-7: ad benzeri oturuma düşme
             if not res.get("ok"):
                 return res
         sw.log_event("restart", paths=sid, name=name, reason=str(data.get("reason") or ""))
@@ -8769,7 +8769,7 @@ def http_stop(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
                 if res.get("ok"):
                     res = _record_stop_handover(res, real, proj.name, sid)
             else:
-                res = _act("stop", real, lang=cfg.lang)
+                res = _act("stop", real, lang=cfg.lang, exact=True)      # F11-7: `real` çözülmüş addır; benzer ada düşme
     sw.log_event("stop", paths=sid, name=name, reason=str(data.get("reason") or ""), ok=bool(res.get("ok")),
                  **({"host": host} if host else {}))
     if res.get("ok") and str(data.get("actor") or "") == "brain":
