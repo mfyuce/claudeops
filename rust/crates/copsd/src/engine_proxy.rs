@@ -14,7 +14,7 @@ use bytes::Bytes;
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_ep_steward::store::settings;
 use cops_proxy::engine_route::{self, Route};
-use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse};
+use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse, WakeSink};
 use cops_proxy::routes::RouteTable;
 use cops_proxy::upstream_guard::Guard;
 use cops_state::{Json, StateDir, StateDocs};
@@ -28,7 +28,10 @@ use std::time::Duration;
 pub const PATTERN: &str = "/api/steward/*";
 pub const PASS_HEADER: &str = "x-cops-stewardd";
 const SECRET_HEADER: &str = "x-cops-front-secret";
-const BODY_LIMIT: usize = 1 << 20;
+/// web.py `MAX_JSON_BODY_BYTES` (`cops-stewardd` gövde sınırı da bu).
+const BODY_LIMIT: usize = 2 << 20;
+/// Gövdesindeki `host` alanı yönlendirme değil projenin makinesi olan uçlar (`cops-stewardd` ile aynı liste).
+const PROJECT_HOST_PATHS: [&str; 2] = ["/api/steward/project", "/api/steward/register"];
 const REPLY_LIMIT: usize = 16 << 20;
 /// `tick`/`tour` uzun sürer.
 const TIMEOUT: Duration = Duration::from_secs(600);
@@ -41,6 +44,8 @@ struct EngineProxy {
     addr: SocketAddr,
     secret: String,
     rust: Sids,
+    /// Başarılı yazımdan sonra `/ws` yayını (Python `_json_notify`).
+    wake: Arc<dyn WakeSink>,
 }
 
 /// `engine=rust` olan kimlikler; `settings.json` okunamıyorsa `None` (son iyi küme kalır).
@@ -109,7 +114,12 @@ pub(crate) fn register(table: &mut RouteTable, ctx: &RouteCtx) {
             *w = new;
         };
     });
-    let hook: Arc<dyn RouteHook> = Arc::new(EngineProxy { addr, secret, rust });
+    let hook: Arc<dyn RouteHook> = Arc::new(EngineProxy {
+        addr,
+        secret,
+        rust,
+        wake: ctx.wake.clone(),
+    });
     table.first("GET", PATTERN, hook.clone());
     table.first("POST", PATTERN, hook);
     eprintln!("copsd: {PATTERN} rust kimlikleri cops-stewardd'ye ({addr})");
@@ -121,6 +131,12 @@ fn without_token(raw: &str) -> String {
         .filter(|kv| !kv.is_empty() && *kv != "token" && !kv.starts_with("token="))
         .collect::<Vec<_>>()
         .join("&")
+}
+
+/// Yanıt `{"ok": true, ...}` mi.
+fn reply_ok(body: &[u8]) -> bool {
+    serde_json::from_slice::<serde_json::Value>(body)
+        .is_ok_and(|v| v.get("ok") == Some(&serde_json::Value::Bool(true)))
 }
 
 const SECRET_MISMATCH: &str =
@@ -276,17 +292,25 @@ impl RouteHook for EngineProxy {
                 return Some(RouteResponse::error(413, "body too large"));
             };
             // Uzak `host` yazımı Python'un (bozuk JSON'da da karar Python'un).
-            if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&body) {
-                let host = v.get("host").and_then(|h| h.as_str()).unwrap_or("").trim();
-                if !host.is_empty() && host != "local" {
-                    return None;
+            if !PROJECT_HOST_PATHS.contains(&req.view.path.as_str()) {
+                if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&body) {
+                    let host = v.get("host").and_then(|h| h.as_str()).unwrap_or("").trim();
+                    if !host.is_empty() && host != "local" {
+                        return None;
+                    }
                 }
             }
             if !self.goes_to_engine(&req.view, Some(&body)) {
                 return None;
             }
             match self.forward(&req.view, body).await {
-                Ok(r) => r,
+                Ok(Some(r)) => {
+                    if reply_ok(&r.body) {
+                        self.wake.wake();
+                    }
+                    Some(r)
+                }
+                Ok(None) => None,
                 Err(Fail::Connect(e)) => {
                     eprintln!("copsd: {}: cops-stewardd: {e}", req.view.path);
                     None

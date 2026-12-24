@@ -193,13 +193,13 @@ pub fn precheck(reader: &Reader, sid: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// `engine=rust` kimlikte panelin ve beynin yazımlarını yapan var mı. Bugün YOK (R1-04): Python kapısı `engine_rust` ile reddeder,
-/// `cops-stewardd` POST sunmaz; devir sahibin cevabını, kapatmayı ve beynin araçlarını kilitlerdi.
+/// `engine=rust` kimlikte panelin ve beynin BÜTÜN yazımlarını yapan var mı. Bugün YOK (R1-04): Python kapısı `engine_rust` ile reddeder,
+/// `cops-stewardd` yalnız bir kısmını sunar; devir sahibin cevabını, kapatmayı ve beynin araçlarını kilitlerdi.
 fn writes_served() -> Result<(), String> {
     if crate::httpface::SERVES_WRITES {
         Ok(())
     } else {
-        Err("cops-stewardd yazma uçlarını (POST /api/steward/*) henüz sunmuyor: panel cevabı, açma/kapatma ve beyin araçları çalışmazdı".into())
+        Err("cops-stewardd yazma uçlarının (POST /api/steward/*) hepsini henüz sunmuyor: panel cevabı, açma/kapatma ve beyin araçları çalışmazdı".into())
     }
 }
 

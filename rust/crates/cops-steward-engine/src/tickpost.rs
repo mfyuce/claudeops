@@ -60,6 +60,11 @@ fn recents() -> &'static Mutex<HashMap<String, Vec<Value>>> {
     M.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+/// py `_remember_dry` bellek yarısı, HTTP ucundan (`http_job_submit`).
+pub fn remember_entry(store: &StoreWriter, entry: Value) {
+    recent_push(&store.root_str(), entry);
+}
+
 fn recent_push(root: &str, entry: Value) {
     let mut m = recents().lock().unwrap_or_else(|e| e.into_inner());
     let v = m.entry(root.to_string()).or_default();

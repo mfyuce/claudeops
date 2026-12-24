@@ -400,6 +400,197 @@ fn jfields(f: Vec<(&str, Value)>) -> Vec<(&str, Json)> {
         .collect()
 }
 
+/// `sj.submit_job` girdisi: çağıran sahiplik/yol kapılarını GEÇMİŞTİR; `files` doğrulanmış mutlak yollar.
+pub struct Outgoing<'a> {
+    pub sid: &'a str,
+    pub project: &'a str,
+    pub kind: &'a str,
+    pub params: &'a Value,
+    pub spec_text: &'a str,
+    pub files: &'a [String],
+    pub service: &'a str,
+    pub priority: Option<i64>,
+    pub approval_ref: &'a str,
+    pub host: &'a str,
+}
+
+impl HttpVaraka {
+    /// py `steward_jobs.submit_job`: yerel tekilleştirme, `POST /api/jobs`, `jobs.json` kaydı, günlük.
+    pub fn send_job(&self, store: &StoreWriter, now: f64, o: &Outgoing<'_>) -> Value {
+        let err = |e: &str| json!({"ok": false, "error": e});
+        let (service, files) = (o.service, o.files);
+        let Some(rec) = self.record(service) else {
+            return err(&format!(
+                "service {} is not registered (human: py/cops steward service add)",
+                cops_state::pycompat::repr_str(service)
+            ));
+        };
+        let shas: Vec<String> = files.iter().filter_map(|f| sha256_file(f)).collect();
+        if shas.len() != files.len() {
+            return err("unreadable file");
+        }
+        let key =
+            jobs2::make_idempotency_key(o.sid, o.project, o.kind, o.params, o.spec_text, &shas);
+        let (dup, tried) = match store.job_dedup(service, &key) {
+            Ok(x) => x,
+            Err(e) => return err(&e),
+        };
+        if let Some(j) = dup {
+            // kapanmış ve iletilmiş/iletilemeyen eski kayıt: oturuma yeni sonuç gitmeyecek (P5-01)
+            let will_deliver = cops_steward_core::jobs::is_open(&j)
+                || cops_steward_core::jobs::pending_stage(&j).is_ok_and(|s| !s.is_empty());
+            return json!({"ok": true, "id": j.get("id").cloned().unwrap_or(Value::Null), "state": j.get("state").cloned().unwrap_or(Value::Null), "deduplicated": true, "will_deliver": will_deliver, "job": job_view(&j)});
+        }
+        let key = if tried > 0 {
+            format!("{key}:r{tried}")
+        } else {
+            key
+        };
+        let mut meta = Map::new();
+        meta.insert("kind".into(), json!(o.kind));
+        meta.insert("requester".into(), json!(o.project));
+        meta.insert("params".into(), o.params.clone());
+        meta.insert("idempotency_key".into(), json!(key));
+        meta.insert(
+            "meta".into(),
+            json!({"steward": o.sid, "host": o.host, "project": o.project}),
+        );
+        if !o.spec_text.is_empty() {
+            meta.insert("spec_text".into(), json!(o.spec_text));
+        }
+        if let Some(p) = o.priority {
+            meta.insert("priority".into(), json!(p));
+        }
+        if !o.approval_ref.is_empty() {
+            let r: String = o.approval_ref.chars().take(400).collect();
+            meta.insert("approval_ref".into(), json!(r));
+        }
+        let meta_bytes = serde_json::to_vec(&Value::Object(meta.clone())).unwrap_or_default();
+        let fail = |kind: &str, msg: &str| {
+            store.log(
+                "job_submit_failed",
+                jfields(vec![
+                    ("service", json!(service)),
+                    ("project", json!(o.project)),
+                    ("kind", json!(o.kind)),
+                    ("error", json!(kind)),
+                ]),
+                now,
+            );
+            json!({"ok": false, "error": format!("{service}: {msg}"), "kind": kind})
+        };
+        let Some(mut target) = rec.get("url").and_then(Value::as_str).and_then(split_url) else {
+            return fail("config", "servis kaydında url yok");
+        };
+        target.cfg = self.tls_config();
+        let Some(tok) = token(&rec) else {
+            return fail("config", "token dosyası okunamadı");
+        };
+        let path = format!("{}/api/jobs", target.prefix);
+        let (ctype, body): (String, Vec<Seg>) = if files.is_empty() {
+            ("application/json".into(), vec![Seg::Bytes(meta_bytes)])
+        } else {
+            let boundary = format!("cops{}", key_hex(&key, now));
+            let mut segs = vec![Seg::Bytes(
+                format!("--{boundary}\r\nContent-Disposition: form-data; name=\"meta\"\r\nContent-Type: application/json\r\n\r\n").into_bytes(),
+            )];
+            segs.push(Seg::Bytes(meta_bytes));
+            segs.push(Seg::Bytes(b"\r\n".to_vec()));
+            for f in files {
+                let name = jobs2::safe_filename(f);
+                segs.push(Seg::Bytes(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\nContent-Type: {}\r\n\r\n", guess_type(f)).into_bytes()));
+                segs.push(Seg::File(PathBuf::from(f)));
+                segs.push(Seg::Bytes(b"\r\n".to_vec()));
+            }
+            segs.push(Seg::Bytes(format!("--{boundary}--\r\n").into_bytes()));
+            (format!("multipart/form-data; boundary={boundary}"), segs)
+        };
+        let (status, resp) = match request(
+            "POST",
+            &target,
+            &path,
+            &tok,
+            Some(&ctype),
+            &body,
+            SUBMIT_TIMEOUT,
+        ) {
+            Ok(x) => x,
+            Err((k, m)) => return fail(k, &m),
+        };
+        let id = resp
+            .get("id")
+            .filter(|v| !v.is_null() && v.as_str() != Some(""));
+        let Some(id) = (matches!(status, 200 | 201) && resp.is_object())
+            .then_some(id)
+            .flatten()
+        else {
+            let code = resp
+                .get("error")
+                .map(crate::storewrite::py_str)
+                .unwrap_or_default();
+            let detail = resp
+                .get("detail")
+                .map(crate::storewrite::py_str)
+                .unwrap_or_default();
+            store.log(
+                "job_submit_rejected",
+                jfields(vec![
+                    ("service", json!(service)),
+                    ("project", json!(o.project)),
+                    ("kind", json!(o.kind)),
+                    ("status", json!(status)),
+                    ("code", json!(code.chars().take(200).collect::<String>())),
+                ]),
+                now,
+            );
+            let d: String = detail.chars().take(200).collect();
+            return json!({"ok": false, "error": format!("{service}: HTTP {status} {code} {d}").trim().to_string(), "status": status});
+        };
+        let state = resp
+            .get("state")
+            .map(crate::storewrite::py_str)
+            .filter(|s| !s.is_empty() && s != "None")
+            .unwrap_or_else(|| "queued".into());
+        let mut r = Map::new();
+        r.insert("id".into(), id.clone());
+        r.insert("service".into(), json!(service));
+        r.insert("project".into(), json!(o.project));
+        r.insert("requester".into(), json!(o.project));
+        r.insert("kind".into(), json!(o.kind));
+        r.insert("state".into(), json!(state));
+        r.insert("created_at".into(), json!(now));
+        r.insert("last_polled".into(), json!(0.0));
+        r.insert("delivered".into(), json!(false));
+        r.insert("idempotency_key".into(), json!(key));
+        r.insert("result_summary".into(), json!(""));
+        r.insert("notified".into(), json!([]));
+        r.insert("attempts".into(), json!(0));
+        let saved = match store.job_save_record(r) {
+            Ok(x) => x,
+            // iş varaka'da AÇILDI, yalnız yerel kayıt düştü (Python burada istisna verirdi)
+            Err(e) => return err(&e),
+        };
+        let dedup = resp
+            .get("deduplicated")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        store.log(
+            "job_submit",
+            jfields(vec![
+                ("service", json!(service)),
+                ("id", id.clone()),
+                ("project", json!(o.project)),
+                ("kind", json!(o.kind)),
+                ("state", saved.get("state").cloned().unwrap_or(Value::Null)),
+                ("deduplicated", json!(dedup)),
+                ("files", json!(files.len())),
+            ]),
+            now,
+        );
+        json!({"ok": true, "id": id, "state": saved.get("state").cloned().unwrap_or(Value::Null), "deduplicated": dedup, "job": job_view(&saved)})
+    }
+}
+
 impl Varaka for HttpVaraka {
     fn services(&mut self) -> Vec<String> {
         let Ok(t) = std::fs::read_to_string(&self.services_file) else {
@@ -472,14 +663,11 @@ impl Varaka for HttpVaraka {
         } else {
             String::new()
         };
-        let Some(rec) = (!service.is_empty())
-            .then(|| self.record(&service))
-            .flatten()
-        else {
+        if service.is_empty() || self.record(&service).is_none() {
             return err(
                 "no such registered service (a human registers one: py/cops steward service add)",
             );
-        };
+        }
         let files = if req.files.is_empty() {
             vec![]
         } else {
@@ -488,168 +676,22 @@ impl Varaka for HttpVaraka {
                 Err(e) => return err(&e),
             }
         };
-        // py steward_jobs.submit_job
-        let shas: Vec<String> = files.iter().filter_map(|f| sha256_file(f)).collect();
-        if shas.len() != files.len() {
-            return err("unreadable file");
-        }
-        let key = jobs2::make_idempotency_key(
-            &ctx.sid,
-            &req.project,
-            &req.kind,
-            &req.params,
-            &req.spec_text,
-            &shas,
-        );
-        let (dup, tried) = match ctx.store.job_dedup(&service, &key) {
-            Ok(x) => x,
-            Err(e) => return err(&e),
-        };
-        if let Some(j) = dup {
-            // kapanmış ve iletilmiş/iletilemeyen eski kayıt: oturuma yeni sonuç gitmeyecek (P5-01)
-            let will_deliver = cops_steward_core::jobs::is_open(&j)
-                || cops_steward_core::jobs::pending_stage(&j).is_ok_and(|s| !s.is_empty());
-            return json!({"ok": true, "id": j.get("id").cloned().unwrap_or(Value::Null), "state": j.get("state").cloned().unwrap_or(Value::Null), "deduplicated": true, "will_deliver": will_deliver, "job": job_view(&j)});
-        }
-        let key = if tried > 0 {
-            format!("{key}:r{tried}")
-        } else {
-            key
-        };
-        let mut meta = Map::new();
-        meta.insert("kind".into(), json!(req.kind));
-        meta.insert("requester".into(), json!(req.project));
-        meta.insert("params".into(), req.params.clone());
-        meta.insert("idempotency_key".into(), json!(key));
-        meta.insert(
-            "meta".into(),
-            json!({"steward": ctx.sid, "host": ctx.host, "project": req.project}),
-        );
-        if !req.spec_text.is_empty() {
-            meta.insert("spec_text".into(), json!(req.spec_text));
-        }
-        let meta_bytes = serde_json::to_vec(&Value::Object(meta.clone())).unwrap_or_default();
-        let fail = |kind: &str, msg: &str| {
-            ctx.store.log(
-                "job_submit_failed",
-                jfields(vec![
-                    ("service", json!(service)),
-                    ("project", json!(req.project)),
-                    ("kind", json!(req.kind)),
-                    ("error", json!(kind)),
-                ]),
-                now,
-            );
-            json!({"ok": false, "error": format!("{service}: {msg}"), "kind": kind})
-        };
-        let Some(mut target) = rec.get("url").and_then(Value::as_str).and_then(split_url) else {
-            return fail("config", "servis kaydında url yok");
-        };
-        target.cfg = self.tls_config();
-        let Some(tok) = token(&rec) else {
-            return fail("config", "token dosyası okunamadı");
-        };
-        let path = format!("{}/api/jobs", target.prefix);
-        let (ctype, body): (String, Vec<Seg>) = if files.is_empty() {
-            ("application/json".into(), vec![Seg::Bytes(meta_bytes)])
-        } else {
-            let boundary = format!("cops{}", key_hex(&key, now));
-            let mut segs = vec![Seg::Bytes(
-                format!("--{boundary}\r\nContent-Disposition: form-data; name=\"meta\"\r\nContent-Type: application/json\r\n\r\n").into_bytes(),
-            )];
-            segs.push(Seg::Bytes(meta_bytes));
-            segs.push(Seg::Bytes(b"\r\n".to_vec()));
-            for f in &files {
-                let name = jobs2::safe_filename(f);
-                segs.push(Seg::Bytes(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\nContent-Type: {}\r\n\r\n", guess_type(f)).into_bytes()));
-                segs.push(Seg::File(PathBuf::from(f)));
-                segs.push(Seg::Bytes(b"\r\n".to_vec()));
-            }
-            segs.push(Seg::Bytes(format!("--{boundary}--\r\n").into_bytes()));
-            (format!("multipart/form-data; boundary={boundary}"), segs)
-        };
-        let (status, resp) = match request(
-            "POST",
-            &target,
-            &path,
-            &tok,
-            Some(&ctype),
-            &body,
-            SUBMIT_TIMEOUT,
-        ) {
-            Ok(x) => x,
-            Err((k, m)) => return fail(k, &m),
-        };
-        let id = resp
-            .get("id")
-            .filter(|v| !v.is_null() && v.as_str() != Some(""));
-        let Some(id) = (matches!(status, 200 | 201) && resp.is_object())
-            .then_some(id)
-            .flatten()
-        else {
-            let code = resp
-                .get("error")
-                .map(crate::storewrite::py_str)
-                .unwrap_or_default();
-            let detail = resp
-                .get("detail")
-                .map(crate::storewrite::py_str)
-                .unwrap_or_default();
-            ctx.store.log(
-                "job_submit_rejected",
-                jfields(vec![
-                    ("service", json!(service)),
-                    ("project", json!(req.project)),
-                    ("kind", json!(req.kind)),
-                    ("status", json!(status)),
-                    ("code", json!(code.chars().take(200).collect::<String>())),
-                ]),
-                now,
-            );
-            let d: String = detail.chars().take(200).collect();
-            return json!({"ok": false, "error": format!("{service}: HTTP {status} {code} {d}").trim().to_string(), "status": status});
-        };
-        let state = resp
-            .get("state")
-            .map(crate::storewrite::py_str)
-            .filter(|s| !s.is_empty() && s != "None")
-            .unwrap_or_else(|| "queued".into());
-        let mut r = Map::new();
-        r.insert("id".into(), id.clone());
-        r.insert("service".into(), json!(service));
-        r.insert("project".into(), json!(req.project));
-        r.insert("requester".into(), json!(req.project));
-        r.insert("kind".into(), json!(req.kind));
-        r.insert("state".into(), json!(state));
-        r.insert("created_at".into(), json!(now));
-        r.insert("last_polled".into(), json!(0.0));
-        r.insert("delivered".into(), json!(false));
-        r.insert("idempotency_key".into(), json!(key));
-        r.insert("result_summary".into(), json!(""));
-        r.insert("notified".into(), json!([]));
-        r.insert("attempts".into(), json!(0));
-        let saved = match ctx.store.job_save_record(r) {
-            Ok(x) => x,
-            Err(e) => return err(&e),
-        };
-        let dedup = resp
-            .get("deduplicated")
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
-        ctx.store.log(
-            "job_submit",
-            jfields(vec![
-                ("service", json!(service)),
-                ("id", id.clone()),
-                ("project", json!(req.project)),
-                ("kind", json!(req.kind)),
-                ("state", saved.get("state").cloned().unwrap_or(Value::Null)),
-                ("deduplicated", json!(dedup)),
-                ("files", json!(files.len())),
-            ]),
+        let mut out = self.send_job(
+            &ctx.store,
             now,
+            &Outgoing {
+                sid: &ctx.sid,
+                project: &req.project,
+                kind: &req.kind,
+                params: &req.params,
+                spec_text: &req.spec_text,
+                files: &files,
+                service: &service,
+                priority: None,
+                approval_ref: "",
+                host: &ctx.host,
+            },
         );
-        let mut out = json!({"ok": true, "id": id, "state": saved.get("state").cloned().unwrap_or(Value::Null), "deduplicated": dedup, "job": job_view(&saved)});
         if out["state"] == json!("awaiting_approval") {
             out["awaiting_approval"] = json!(true);
             out["message"] = json!("job is awaiting approval by a HUMAN admin in varaka: do not approve/reject it yourself; the owner has been notified and the project session will be told");

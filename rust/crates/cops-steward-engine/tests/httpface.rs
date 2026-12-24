@@ -1,7 +1,9 @@
 //! C8d dilim 10: `cops-stewardd` HTTP yüzü. Saf `route` + gerçek loopback soketi (gizli başlık, yalnız GET, loopback dışı bağlanmaz).
+use cops_ep_steward::post::EngineOut;
 use cops_steward_core::types::World;
-use cops_steward_engine::httpface::{bind, read_endpoint, route, serve, Ctx};
-use cops_steward_engine::realports_get::{factory, GetEnv, RemoteReads, RuntimeBook};
+use cops_steward_engine::httpface::{bind, read_endpoint, route, serve, write_endpoint, Ctx};
+use cops_steward_engine::realports_get::{factory, GetEnv, HostSeen, RemoteReads, RuntimeBook};
+use cops_steward_engine::realports_post::{PostFace, RealPosts};
 use cops_steward_engine::shadowdb::{ShadowDb, ShadowRow};
 use cops_steward_engine::tickloop::TickReport;
 use serde_json::{json, Map, Value};
@@ -31,6 +33,7 @@ fn ctx(d: &std::path::Path, secret: &str) -> Ctx {
         db_path: d.join("steward_engine.db"),
         secret: secret.into(),
         plus: None,
+        post: None,
     }
 }
 
@@ -194,6 +197,17 @@ impl RemoteReads for FakeRemote {
         assert_eq!(hosts, ["yuhem".to_string()]);
         json!({"yuhem": {"state": "ok", "api": null, "age": 3}})
     }
+    fn seen(&self, host: &str) -> Option<HostSeen> {
+        Some(HostSeen {
+            known: host == "yuhem",
+            fresh: true,
+            backing_off: false,
+            rows: vec![
+                json!({"name": "uzak", "registered": true}),
+                json!({"name": "adhoc", "registered": false}),
+            ],
+        })
+    }
 }
 
 /// Gerçek kapılar, tamamı geçici dizinde (`/proc` yerine boş dizin; tmux'a gidilmez).
@@ -341,4 +355,173 @@ fn plus_endpoints_use_real_ports_and_pass_when_unknown() {
     w("settings.json", RUST);
     book.forget("default");
     assert!(get(&r, "/api/steward/state").is_none());
+}
+
+/// Dilim 75 POST: gerçek kapılar, tamamı geçici dizinde (boş `/proc`, tmux/ağ/beyin yok).
+fn posting(c: &Ctx, tmp: &Path, book: &Arc<RuntimeBook>, remote: bool) -> Ctx {
+    let mut scan = cops_procscan::Config::for_dirs(&tmp.join("home"), &c.state_dir);
+    scan.proc_root = tmp.join("proc");
+    std::fs::create_dir_all(&scan.proc_root).unwrap();
+    Ctx {
+        post: Some(Arc::new(RealPosts {
+            state_dir: c.state_dir.clone(),
+            scan,
+            book: book.clone(),
+            remote: remote.then(|| Arc::new(FakeRemote) as Arc<dyn RemoteReads>),
+            brain: None,
+        })),
+        ..c.clone()
+    }
+}
+
+fn post(c: &Ctx, target: &str, body: &str) -> Option<(u16, Value)> {
+    let (code, _, out) = write_endpoint(c, "POST", target, Some("k"), Some(body.as_bytes()))?;
+    Some((code, serde_json::from_slice(&out).unwrap()))
+}
+
+#[test]
+fn posts_are_applied_only_by_the_lock_holder_of_a_rust_identity() {
+    let tmp = tempfile::tempdir().unwrap();
+    let state = tmp.path().join("state");
+    std::fs::create_dir_all(state.join("steward")).unwrap();
+    let base = ctx(&state, "k");
+    let w = |rel: &str, text: &str| std::fs::write(state.join(rel), text).unwrap();
+    let read = |rel: &str| -> Value {
+        serde_json::from_str(&std::fs::read_to_string(state.join(rel)).unwrap()).unwrap()
+    };
+    w("settings.json", RUST);
+    w(
+        "steward/projects.json",
+        r#"{"p1": {"phase": "planned", "priority": 1}}"#,
+    );
+    w("roster.tsv", "name\tcwd\tmodel\np1\t/yok\tm\n");
+    w("models.tsv", "name\tmodel\np1\tm\n");
+    let note = r#"{"name": "p1", "text": "yeni not"}"#;
+    let book = Arc::new(RuntimeBook::default());
+    assert!(post(&base, "/api/steward/note", note).is_none(), "kapı yok");
+    let c = posting(&base, tmp.path(), &book, false);
+    assert!(post(&c, "/api/steward/note", note).is_none(), "kilit yok");
+    assert!(read("steward/projects.json")["p1"].get("notes").is_none());
+    book.set_held(["default".to_string()].into());
+    let (code, r) = post(&c, "/api/steward/note", note).unwrap();
+    assert_eq!((code, &r["ok"]), (200, &json!(true)), "{r}");
+    assert_eq!(read("steward/projects.json")["p1"]["notes"], "yeni not");
+    // `skip` canlı oturum çözücüsüyle; `enable` yalnız kendi anahtarını değiştirir, motor bayrağı kalır
+    assert_eq!(
+        post(&c, "/api/steward/skip", r#"{"name": "p1"}"#)
+            .unwrap()
+            .1["ok"],
+        true
+    );
+    assert!(read("steward/state.json")["skip_at"]["p1"].is_number());
+    post(&c, "/api/steward/enable", r#"{"enabled": false}"#).unwrap();
+    let s = read("settings.json");
+    assert_eq!(
+        (&s["steward"]["enabled"], &s["steward"]["engine"]),
+        (&json!("off"), &json!("rust"))
+    );
+    // roster'da olmayan projenin kaydı klasör açılmadan Python'a
+    let fresh = tmp.path().join("yeni");
+    let reg = json!({"name": "yeni", "cwd": fresh}).to_string();
+    assert!(post(&c, "/api/steward/register", &reg).is_none());
+    assert!(!fresh.exists());
+    // beyin kapısı yok; gizlisiz; GET; bozuk/nesne olmayan/eksik gövde; yönlendirme `host`u
+    assert!(post(&c, "/api/steward/brain", "{}").is_none());
+    assert!(write_endpoint(&c, "POST", "/api/steward/note", None, Some(note.as_bytes())).is_none());
+    assert!(write_endpoint(
+        &c,
+        "GET",
+        "/api/steward/note",
+        Some("k"),
+        Some(note.as_bytes())
+    )
+    .is_none());
+    assert!(write_endpoint(&c, "POST", "/api/steward/note", Some("k"), None).is_none());
+    for bad in ["{bozuk", "[1]"] {
+        assert!(post(&c, "/api/steward/note", bad).is_none(), "{bad}");
+    }
+    assert!(post(
+        &c,
+        "/api/steward/note",
+        r#"{"name": "p1", "text": "x", "host": "yuhem"}"#
+    )
+    .is_none());
+    // `project`te `host` projenin makinesi: önbellek yoksa Python'a, varsa taze roster satırına bakılır
+    let remote = r#"{"name": "uzak", "phase": "planned", "host": "yuhem"}"#;
+    assert!(post(&c, "/api/steward/project", remote).is_none());
+    let r = posting(&base, tmp.path(), &book, true);
+    let adhoc = remote.replace("uzak", "adhoc");
+    assert_eq!(
+        post(&r, "/api/steward/project", &adhoc).unwrap().1["ok"],
+        false
+    );
+    let (_, got) = post(&r, "/api/steward/project", remote).unwrap();
+    assert_eq!(got["ok"], true, "{got}");
+    assert_eq!(read("steward/projects.json")["uzak"]["host"], "yuhem");
+    // bayrak Python'a dönünce kilit bırakılmadan önce bile yazılmaz
+    w("settings.json", r#"{"steward": {"enabled": true}}"#);
+    assert!(post(&c, "/api/steward/note", note).is_none());
+}
+
+/// Yazdıktan sonra vazgeçen ya da düşen işleyici: "Python'a" işareti YOK (istek yinelenmez).
+#[test]
+fn unfinished_post_is_an_error_not_a_pass() {
+    struct Fake;
+    impl PostFace for Fake {
+        fn post(&self, path: &str, _: &str, body: &cops_state::Json) -> EngineOut {
+            match path {
+                "/api/steward/up" => EngineOut::Partial,
+                "/api/steward/note" => panic!("deneme"),
+                "/api/steward/idea" => EngineOut::Reply(body.clone()),
+                _ => EngineOut::Pass,
+            }
+        }
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let c = Ctx {
+        post: Some(Arc::new(Fake)),
+        ..ctx(tmp.path(), "k")
+    };
+    let l = bind("127.0.0.1:0").unwrap();
+    let addr = l.local_addr().unwrap();
+    std::thread::spawn(move || serve(l, c));
+    let send = |path: &str, length: &str, body: &str| {
+        let mut s = TcpStream::connect(addr).unwrap();
+        write!(
+            s,
+            "POST {path} HTTP/1.1\r\nHost: x\r\nX-Cops-Front-Secret: k\r\n{length}\r\n\r\n{body}"
+        )
+        .unwrap();
+        s.shutdown(std::net::Shutdown::Write).unwrap();
+        let mut out = String::new();
+        s.read_to_string(&mut out).unwrap();
+        out
+    };
+    for p in ["/api/steward/up", "/api/steward/note"] {
+        let out = send(p, "Content-Length: 2", "{}");
+        assert!(out.starts_with("HTTP/1.1 500"), "{out}");
+        assert!(!out.contains("x-cops-stewardd"), "{out}");
+    }
+    let big = format!(r#"{{"a": "{}"}}"#, "x".repeat(1_500_000));
+    let out = send(
+        "/api/steward/idea",
+        &format!("Content-Length: {}", big.len()),
+        &big,
+    );
+    assert!(out.starts_with("HTTP/1.1 200"));
+    assert!(out.len() > 1_500_000);
+    // sunulmayan yol, eksik gelen gövde, uzunluğu bilinmeyen gövde: işlenmez, Python'a
+    for out in [
+        send("/api/steward/answer", "Content-Length: 2", "{}"),
+        send("/api/steward/up", "Content-Length: 9", "{}"),
+        send(
+            "/api/steward/up",
+            "Transfer-Encoding: chunked",
+            "2\r\n{}\r\n0\r\n\r\n",
+        ),
+        send("/api/steward/up", "Content-Length: x", "{}"),
+    ] {
+        assert!(out.starts_with("HTTP/1.1 404"), "{out}");
+        assert!(out.contains("x-cops-stewardd: pass"), "{out}");
+    }
 }
