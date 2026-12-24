@@ -89,8 +89,8 @@ impl GetPorts for DocsOnlyPorts {
     fn runtime(&self, _sid: &str) -> Option<Runtime> {
         None
     }
-    fn cards_busy(&self) -> bool {
-        false
+    fn cards_busy(&self) -> Option<bool> {
+        None
     }
     fn git_short(&self, _cwd: &str) -> Option<String> {
         None
