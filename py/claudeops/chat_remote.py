@@ -147,6 +147,10 @@ def _download_parts(tx: "Transport", root: str, parts: List[str], dest: str) -> 
 _CONTINUATION_PROMPT = re.compile(r"^(?:>|>>>|\.\.\.|(?:\w+ )*(?:quote|dquote|bquote|heredoc|cursh|cmdsubst|pipe|for|while|then)>)\s*$")
 
 
+# Son sözcüğü yalnız sayı olan satır ("Total 5$", "50%") program çıktısıdır, istem değil ("sh-5.1$" etkilenmez).
+_NUMBER_TAIL = re.compile(r"(?:^|\s)\d[\d.,]*\s?[$%#>]\s*$")
+
+
 class PanelTransport:
     """Panel API üzerinden canlı uzak shell oturumu (`/api/term/input`, `/api/files/*`, host=<ad>); istek zaman aşımı 90 sn."""
     TO = 90.0
@@ -166,7 +170,7 @@ class PanelTransport:
         r, _s = H.proxy_get("/api/term/output", self.host, {"name": self.session, "lang": "en"}, dedup=False, timeout=self.TO)
         from .tmux_backend import strip_ansi          # renkli prompt'ta kaçış dizileri `$ ` eşleşmesini bozmasın
         lines = [ln for ln in strip_ansi(str(r.get("text", ""))).rstrip().split("\n") if ln.strip()]
-        if not r.get("ok") or not lines or _CONTINUATION_PROMPT.match(lines[-1]):
+        if not r.get("ok") or not lines or _CONTINUATION_PROMPT.match(lines[-1]) or _NUMBER_TAIL.search(lines[-1]):
             return False
         return bool(re.search(r"[$#%>] ?$", lines[-1].rstrip() + " "))
 
