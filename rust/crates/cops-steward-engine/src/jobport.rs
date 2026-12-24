@@ -37,14 +37,15 @@ pub struct KindsCache {
 }
 
 impl KindsCache {
-    /// py `_registered_job_kinds`: (servis kayıtlı mı, tüm servislerin türleri birleşimi | `None` = hiçbirine ulaşılamadı). Sıralı.
+    /// py `_registered_job_kinds`: (servis kayıtlı mı, tüm servislerin türleri birleşimi | `None` = en az birine ulaşılamadı: eksik
+    /// birleşim geçerli bir türü "yok" gösterirdi). Sıralı.
     pub fn registered(&mut self, port: &mut dyn Varaka, now: f64) -> (bool, Option<Vec<String>>) {
         let svcs = port.services();
         if svcs.is_empty() {
             return (false, None);
         }
         let mut union = BTreeSet::new();
-        let mut got = false;
+        let mut missing = false;
         for n in svcs {
             let fresh = self
                 .hit
@@ -58,12 +59,12 @@ impl KindsCache {
                 });
                 self.hit.insert(n.clone(), (now, kinds));
             }
-            if let Some((_, Some(k))) = self.hit.get(&n) {
-                got = true;
-                union.extend(k.iter().cloned());
+            match self.hit.get(&n) {
+                Some((_, Some(k))) => union.extend(k.iter().cloned()),
+                _ => missing = true,
             }
         }
-        (true, got.then(|| union.into_iter().collect()))
+        (true, (!missing).then(|| union.into_iter().collect()))
     }
 }
 

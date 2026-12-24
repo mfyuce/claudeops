@@ -136,7 +136,8 @@ pub trait UcliEnv {
     /// başlatır, beklemez. Planlayıcı sürdürmeyi kendisi koşmaz.
     fn start_resume(&self, run_key: &str, approval_id: &str);
     /// PROC-07: `any(s.cli == cli and s.name == name for s in find_sessions(measure_cpu=False))` (canlı filo oturumu).
-    fn live_session_exists(&self, cli: &str, name: &str) -> bool;
+    /// Süreç tablosu okunamazsa `Err` ("canlı oturum yok" SAYILMAZ; Python'da psutil istisnası).
+    fn live_session_exists(&self, cli: &str, name: &str) -> Result<bool, Raised>;
     /// `UcliIoProvider.ask` -> `ucli_chat_once(..., timeout=90.0)`: `Ok` = cevap nesnesi, `Err` = `UcliError` metni (anahtar
     /// metinden silinmiş). Yavaş (90 sn'ye dek): çağıran bloke olur.
     fn io_chat_once(&self, req: &IoAsk) -> Result<Py, String>;

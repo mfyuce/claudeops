@@ -257,13 +257,16 @@ fn last_assistant_matches_python() {
             .collect();
         let cl = clock.clone();
         let mut mono = move || cl.get();
+        let mut ok = BTreeSet::new();
         let out = remote_last_assistant(
             &mut io,
             &targets,
             c["budget"].as_f64().unwrap(),
             &mut failed,
+            &mut ok,
             &mut mono,
         );
+        assert_eq!(json!(ok), c["ok"], "{name}: temiz okuma");
         let got_out: Vec<Value> = out.iter().map(|((h, n), t)| json!([h, n, t])).collect();
         assert_eq!(Value::Array(got_out), c["out"], "{name}: metinler");
         assert_eq!(
@@ -362,6 +365,7 @@ fn enriched_views_match_python() {
                 .collect::<Vec<_>>(),
             "{name}: read_failed"
         );
+        assert_eq!(json!(out.read_ok), c["read_ok"], "{name}: read_ok");
         // zaman aşımı gerçek saate bağlı (Python): yalnız host/yol/parametre
         let strip = |gets: &[Value]| -> Vec<String> {
             sorted_texts(

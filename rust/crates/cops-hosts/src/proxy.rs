@@ -20,7 +20,7 @@ use crate::record::{self, HostRecord};
 use crate::sign::{self, Caller, OutboundSigner, Principal, SignRequest};
 
 pub const MAX_JSON_BODY: usize = 64 * 1024 * 1024;
-pub const MAX_RAW_BODY: usize = 1024 * 1024 * 1024;
+pub const MAX_RAW_BODY: usize = 201 * 1024 * 1024;
 /// İmzaya giren en büyük gövde (enterprise tasarımı); üstü gövdesiz imzalanmaz, vekil çağıranı zaten sınırlar.
 pub const MAX_ACTION_BODY: usize = 64 * 1024 * 1024;
 
@@ -233,6 +233,7 @@ impl HostClient {
                     let idempotent = c.method == Method::GET || c.method == Method::HEAD;
                     if f.from_pool && (!f.sent || idempotent) {
                         last = f.message;
+                        self.pool.drop_idle(&ep.pool_key());
                         continue;
                     }
                     return Err(CallError::Transport(f.message));

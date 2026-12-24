@@ -35,7 +35,9 @@ fn scan_todo_vectors() {
 /// py: web_steward._oldest_open_of
 #[test]
 fn oldest_open_vectors() {
-    run_c8a("web_steward._oldest_open_of", |c| json!(oldest_open_text(&c.str("text"))));
+    run_c8a("web_steward._oldest_open_of", |c| {
+        json!(oldest_open_text(&c.str("text"), &c.str("proj"), c.arg("shared")))
+    });
 }
 
 /// py: web_steward._todo_owned_by_other

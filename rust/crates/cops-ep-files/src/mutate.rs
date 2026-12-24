@@ -10,7 +10,9 @@
 //!
 //! İnce noktalar: yol mutlak olmalı (Python göreli yolu süreç cwd'sine göre çözer, Rust'ın cwd'si başka olabilir);
 //! `rename` dosyada `link`+`unlink` (hedef VARSA ezmez), dizinde `renameat2(RENAME_NOREPLACE)`; `write` mevcut dosyada aynı
-//! dizinde geçici dosya + fsync + chmod + `rename` + dizin fsync, izinler korunur, tutarlı CRLF dosya CRLF kalır.
+//! dizinde geçici dosya + fsync + chmod + `rename` + dizin fsync, izinler korunur, tutarlı CRLF dosya CRLF kalır. `create`
+//! de geçici dosya + fsync + üzerine YAZMAYAN rename. TEK istisna yukarıdaki `None` kuralına: `create` yarışında hedef
+//! arada oluşmuşsa Rust Python'un `io_error` yanıtını (500) kendisi verir; `None` olsa Python yeniden dener ve ezerdi.
 use crate::hooks::{normpath, signed_forward, FilesCfg};
 use crate::resolve::{realpath, within_roots};
 use cops_auth::authz::{BoxFut, RequestView};
@@ -228,13 +230,73 @@ fn fsync_dir(p: &Path) {
     }
 }
 
+/// `files.write_text` `create` dalı: hedef ya TAM görünür ya hiç. `Ok(false)` = hedef arada oluşmuş (dokunulmadı).
+/// Her başarısız yolda geçici dosya silinir.
+fn create_atomic(dst: &Path, content: &[u8]) -> std::io::Result<bool> {
+    let tmp = tmp_name(dst);
+    let res = (|| -> std::io::Result<bool> {
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o644)
+            .open(&tmp)?;
+        f.write_all(content)?;
+        f.sync_all()?;
+        rename_noreplace(&tmp, dst)
+    })();
+    if matches!(res, Ok(true)) {
+        if let Some(d) = dst.parent() {
+            fsync_dir(d);
+        }
+    } else {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    res
+}
+
+/// Python `repr(str)` (yol adları için yeterli alt küme).
+fn py_repr(s: &str) -> String {
+    let q = if s.contains('\'') && !s.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
+    let mut out = String::from(q);
+    for c in s.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c == q => {
+                out.push('\\');
+                out.push(c);
+            }
+            c if c.is_ascii_control() => out.push_str(&format!("\\x{:02x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push(q);
+    out
+}
+
+/// `web._files_mutation_err` `io_error` kolu (`FileExistsError` metniyle), durum 500.
+fn exists_race(name: &str, dst: &Path) -> Option<(u16, Json)> {
+    let detail = format!("[Errno 17] File exists: {}", py_repr(dst.to_str()?));
+    let mut m = Map::new();
+    m.insert("ok".into(), Json::Bool(false));
+    m.insert("error".into(), Json::Str(format!("{name}: {detail}")));
+    m.insert("code".into(), Json::Str("files_io_error".into()));
+    Some((500, Json::Object(m)))
+}
+
 pub fn do_write(
     cfg: &FilesCfg,
     name: &str,
     path: &str,
     content: &str,
     create: bool,
-) -> Option<Json> {
+) -> Option<(u16, Json)> {
     if !path.starts_with('/') || path.starts_with("//") || !clean(path) {
         return None;
     }
@@ -250,14 +312,10 @@ pub fn do_write(
         if content.len() > MAX_VIEW_BYTES {
             return None;
         }
-        let mut f = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o644)
-            .open(&real)
-            .ok()?;
-        f.write_all(content.as_bytes()).ok()?;
-        return Some(ok_obj(&[("created", Json::Bool(true))]));
+        return match create_atomic(&real, content.as_bytes()).ok()? {
+            true => Some((200, ok_obj(&[("created", Json::Bool(true))]))),
+            false => exists_race(name, &real),
+        };
     }
     // mevcut dosya: eski içerik (en çok MAX+1 bayt) UTF-8 olmalı
     let old = {
@@ -291,7 +349,7 @@ pub fn do_write(
     if content.len() > MAX_VIEW_BYTES {
         return None;
     }
-    let mode = std::fs::metadata(&real).ok()?.mode() & 0o7777;
+    let mode = std::fs::metadata(&real).ok()?.mode() & 0o777; // setuid/setgid/sticky taşınmaz (Python 5b5ed2d7 sonrası ile aynı)
     let tmp = tmp_name(&real);
     let res = (|| -> std::io::Result<()> {
         let mut f = std::fs::OpenOptions::new()
@@ -313,7 +371,7 @@ pub fn do_write(
         let _ = std::fs::remove_file(&tmp);
         return None;
     }
-    Some(ok_obj(&[]))
+    Some((200, ok_obj(&[])))
 }
 
 fn tmp_name(dest: &Path) -> PathBuf {
@@ -367,6 +425,7 @@ fn serve(cfg: &FilesCfg, path: &str, view: &RequestView, body: &[u8]) -> Option<
     if name.is_empty() {
         return None;
     }
+    let mut status = 200;
     let out = match path {
         DELETE_PATH => {
             let p = text(m, "path")?;
@@ -399,10 +458,14 @@ fn serve(cfg: &FilesCfg, path: &str, view: &RequestView, body: &[u8]) -> Option<
                 return None;
             }
             let create = m.get("create") == Some(&Json::Bool(true));
-            do_write(cfg, &name, &p, content, create)?
+            let (st, out) = do_write(cfg, &name, &p, content, create)?;
+            status = st;
+            out
         }
     };
-    Some(cops_ep_state::json_response(&out))
+    let mut resp = cops_ep_state::json_response(&out);
+    resp.status = status;
+    Some(resp)
 }
 
 /// Dört yazan uçtan biri (yol başına bir örnek).
@@ -440,5 +503,31 @@ impl RouteHook for MutateHook {
                 .ok()
                 .flatten()
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn create_atomic_writes_whole_and_never_clobbers() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("TODO.md");
+        assert!(create_atomic(&p, "icerik ş\n".as_bytes()).unwrap());
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "icerik ş\n");
+        assert!(!create_atomic(&p, b"baska").unwrap());
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "icerik ş\n");
+        assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn exists_race_matches_python_error() {
+        let (st, v) = exists_race("s", Path::new("/a/it's/TODO.md")).unwrap();
+        assert_eq!(st, 500);
+        assert_eq!(
+            cops_ep_state::json_response(&v).body,
+            br#"{"ok": false, "error": "s: [Errno 17] File exists: \"/a/it's/TODO.md\"", "code": "files_io_error"}"#
+        );
     }
 }

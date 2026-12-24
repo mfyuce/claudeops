@@ -3,7 +3,7 @@
 //! `summarize_projects`, `loop_paused`, `api_error_brief`). Dosya/DB'den okunanlar burada; süreç belleği/canlı tarama/uzak
 //! host verisi [`GetPorts`] kapılarından gelir. `cops-steward-core`a BAĞLANMAZ. Her `None` = Python'a.
 use crate::getports::{GetPorts, LiveSession};
-use crate::lists::{records, IDEA, QUESTION};
+use crate::lists::{question_views, records, IDEA};
 use crate::post::normalize_project;
 use crate::resolver::build_ctx;
 use crate::store::{self, unsafe_number};
@@ -210,7 +210,7 @@ pub fn cards(docs: &StateDocs, ports: &dyn GetPorts, raw_query: &str) -> Option<
             "missing",
             Json::Array(missing.into_iter().map(|n| s(n)).collect()),
         ),
-        ("busy", Json::Bool(ports.cards_busy())),
+        ("busy", Json::Bool(ports.cards_busy()?)),
     ]))
 }
 
@@ -318,7 +318,7 @@ fn summary(
     let rt = ports.runtime(sid)?;
     let state = load_state(docs, sid)?;
     let root = store::root(docs, sid);
-    let questions = records(store::load(docs, &root.join("questions.json"))?, QUESTION)?;
+    let questions = question_views(store::load(docs, &root.join("questions.json"))?)?;
     let ideas = records(store::load(docs, &root.join("ideas.json"))?, IDEA)?;
     let brain = cfg.str_of("brain_name").to_string();
     let brain_running = ports.brain_running(&brain)?;
@@ -471,7 +471,7 @@ pub fn state(docs: &StateDocs, ports: &dyn GetPorts, raw_query: &str) -> Option<
     let running = cx.running_names(&live_names, &phosts, &remote_names)?;
     let cards = load_cards(docs)?;
     let root = store::root(docs, &sid);
-    let all_q = records(store::load(docs, &root.join("questions.json"))?, QUESTION)?;
+    let all_q = question_views(store::load(docs, &root.join("questions.json"))?)?;
     let mut questions = Vec::new();
     for mut q in all_q.into_iter().filter(|q| status_is(q, "open")) {
         let host = cx.host_of(&str_field(&q, "project"));

@@ -174,14 +174,14 @@ impl RegistryHook {
     }
 }
 
-fn json_reply(status: u16, body: &Json) -> RouteResponse {
+pub(crate) fn json_reply(status: u16, body: &Json) -> RouteResponse {
     let mut r = cops_ep_state::json_response(body);
     r.status = status;
     r
 }
 
 /// Gövde `{"ok": false, "error": ...}` (Python `_json(..., status)`).
-fn fail(status: u16, msg: &str) -> RouteResponse {
+pub(crate) fn fail(status: u16, msg: &str) -> RouteResponse {
     json_reply(
         status,
         &Json::parse(&format!(
@@ -197,7 +197,7 @@ fn serde_json_str(s: &str) -> String {
 }
 
 /// `_host_from_body`: `str(data.get("host") or "local").strip() or "local"` yerel mi.
-fn local_host(body: &Json) -> bool {
+pub(crate) fn local_host(body: &Json) -> bool {
     let h = match body.get("host") {
         None => return true,
         Some(v) if !v.truthy() => return true,

@@ -58,7 +58,7 @@ yollarında yok. B3a-1'de hiç üretilmez; B3a-3'te `/api/stop` `ho:true` Python
 Ortak: `host` = `_host_from_qs` (`parse_qs` ilk dolu değer, `str.strip`, boş = `local`); yerel ya da istekte `X-Cops-Fwd*`
 başlığı varsa kanca üstlenmez (Python). `name` = `(qs.get("name") or [""])[0].strip()`; `lang` yalnız tam `en` İngilizce,
 gerisi `tr`. Uzağa giden sorgu Python'daki gibi AÇIK listeyle kurulur (istemcinin sorgusu AKTARILMAZ), sonra `cops-hosts`
-kayıtlı `token`ı ekler, `host`/`token`/`ticket` uzağa gitmez. Zaman aşımı: JSON `TERM_READ` 12 sn, indirme `ACTION` 200 sn.
+kayıtlı token'ı `Authorization: Bearer` başlığında gönderir (sorguda DEĞİL), istemcinin `host`/`token`/`ticket`ı uzağa gitmez. Zaman aşımı: JSON `TERM_READ` 12 sn, indirme `ACTION` 200 sn.
 
 | Uç | Python (web.py) | Önce yerel doğrulama | Uzağa giden sorgu (sırayla) | dedup | Sonradan |
 |---|---|---|---|---|---|
@@ -144,7 +144,7 @@ Rust karşılığı: `rust/crates/cops-ep-hosts/src/plan.rs` (`Endpoint::plan`),
    `may_pass` yolu isteği PYTHON'A bırakır (GET, yan etkisiz: uzak isteği bir kez daha alır). Sayaçta `fallback` olarak görünür.
 4. Bağlantı havuzu ve dedup önbelleği Python'dan AYRI (iki süreç): aynı uzağa bir havuz daha (en çok 4 boşta bağlantı/host).
 5. `instances` dizi değil de sayı/mantıksal ise Python `TypeError` (500); Rust dokunmadan geçer.
-6. İndirme en çok 1 GiB (`cops-hosts::MAX_RAW_BODY`; Python sınırsız, uzak 200 MiB'ta keser); bellekte tamponlanır (Python da).
+6. İndirme en çok 201 MiB (`cops-hosts::MAX_RAW_BODY`; uzak 200 MiB'ta keser, pay çerçeve için); bellekte tamponlanır (Python da).
 
 ## 9. `/api/front/stats` sayacı (karar önerisi)
 
@@ -213,7 +213,7 @@ Testler:
   kaynağından ve `cops-hosts::consts`tan okunup kıyaslanır; `path_required` metni `web.py`dan okunur.
 - `cops-ep-hosts/tests/fake_remote.rs` (6, ağsız: gerçek `Proxy` + sahte uzak + sahte Python): hata gövdeleri ve kodları (§4:
   unknown_host 200, host_unreachable 200, JSON değil, uzak 404 aynen, 400'ler, 401, imza reddi 502, indirme 502); uzağa giden
-  sorgu (istemcinin `host`/`token`/fazlası gitmez, kayıtlı token gider); eski uzaktan `lite`; `instances` etiketi; İKİ GERÇEK
+  sorgu (istemcinin `host`/`token`/fazlası gitmez, kayıtlı token `Authorization: Bearer` başlığında gider); eski uzaktan `lite`; `instances` etiketi; İKİ GERÇEK
   İSTEMCİ eşzamanlı aynı okuma (uzağa tek istek; ilkinde `busy`, sonra son başarılı yanıt); indirme başlık/gövde/durum;
   takılı imzalayıcının başlığı (`owner` = Python `LEGACY.uid`); şalterler (fwd başlığı, fwd dosyaları, etkinleştirme
   dosyası silinmesi, `force_proxy` yeniden yükleme) ve `/api/front/stats` (`local` 3, `remote` 5, `forced` 1).
@@ -253,7 +253,7 @@ B3a uçları `/api/status`'tan bağımsız.
 
 ## 15. B3a-2: uzak `host` akışlı yükleme (11 Ara, rstmux; TBD#483 s.2)
 
-- `cops-ep-hosts::upload::RemoteUploadHook` (`StreamHook`): `POST /api/files/upload` uzak `host`u. Gövde tamponlanmaz; vekilin parçaları `http_body_util::channel` (4 parça) üzerinden `HostClient::proxy_post_raw`a akar (Python `web_hosts.proxy_post_raw(self.rfile)` eşi). Sorgu Python gibi normalleşir (`name`, `lang`, `filename`, `overwrite=0|1`, `path`; `host` düşer, uzak token eklenir), `Content-Type` aktarılır.
+- `cops-ep-hosts::upload::RemoteUploadHook` (`StreamHook`): `POST /api/files/upload` uzak `host`u. Gövde tamponlanmaz; vekilin parçaları `http_body_util::channel` (4 parça) üzerinden `HostClient::proxy_post_raw`a akar (Python `web_hosts.proxy_post_raw(self.rfile)` eşi). Sorgu Python gibi normalleşir (`name`, `lang`, `filename`, `overwrite=0|1`, `path`; `host` düşer, uzak token `Authorization: Bearer` başlığında), `Content-Type` aktarılır.
 - Karar gövdeden ÖNCE; şunlar `Pass` (Python aynı yanıtı verir, gövde okunmamış): `front_hosts_local` yok, `fwd_keys.json`/`ent_fwd_policy` var ve imzalayıcı takılı değil, gelen `X-Cops-Fwd*`, host listesi okunamadı, bilinmeyen host, `name`/`filename` eksik, boş ya da 200 MiB üstü `Content-Length`.
 - Uzak yanıtı gövde bitmeden verirse (ör. 413) o yanıt döner; istemci yarıda keserse uzağa eksik gövde bitirilmez (görev iptal, bağlantı düşer; istemciye 400).
 - Tek yola tek kanca kaydedilebildiğinden `copsd::routes::register_upload` yerel (`front_upload_local`) ve uzak (`front_upload_remote`) dalı tek kancada birleştirir; anahtarlar bağımsız, ikisi de VARSAYILAN KAPALI, çok kullanıcıda kayıt yok. Geri dönüş: dosyayı sil + SIGHUP/restart.

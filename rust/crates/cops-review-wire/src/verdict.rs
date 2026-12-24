@@ -43,7 +43,10 @@ impl VerdictReader for WireVerdictReader {
         let inst = cops_state::instances::Instances::new(&docs);
         let blueprint_of = |n: &str| -> Option<String> {
             inst.get(n)
-                .and_then(|j| j.get("blueprint").and_then(|b| b.as_str().map(str::to_string)))
+                .and_then(|j| {
+                    j.get("blueprint")
+                        .and_then(|b| b.as_str().map(str::to_string))
+                })
                 .filter(|b| !b.is_empty())
         };
         let none = HashSet::new();
@@ -59,7 +62,8 @@ impl VerdictReader for WireVerdictReader {
             blueprint_of: &blueprint_of,
             now: 0.0,
         };
-        let scan_cfg = cops_procscan::Config::for_dirs(std::path::Path::new(self.core_home()), &dir);
+        let scan_cfg =
+            cops_procscan::Config::for_dirs(std::path::Path::new(self.core_home()), &dir);
         let scan = find_sessions(&scan_cfg, CpuMode::Skip);
         let mine: Vec<_> = scan
             .sessions

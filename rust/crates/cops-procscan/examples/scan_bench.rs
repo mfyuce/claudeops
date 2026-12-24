@@ -53,5 +53,7 @@ fn main() {
         let s = cops_procscan::find_sessions_cached(&cfg, CpuMode::Skip, Some(&cache));
         (s.sessions.len(), s.gnome_terminal)
     });
-    measure("find_sessions(Skip)", 10, || find_sessions(&cfg, CpuMode::Skip).sessions.len());
+    measure("find_sessions(Skip)", 10, || {
+        find_sessions(&cfg, CpuMode::Skip).sessions.len()
+    });
 }

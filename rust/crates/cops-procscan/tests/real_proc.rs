@@ -57,6 +57,7 @@ fn cfg(tmp: &TempDir) -> Config {
         claude_dir: t.join("claude"),
         agy_cache: t.join("agy_cache.json"),
         agy_sids: t.join("agy_sids.json"),
+        agy_conversations: t.join("agy_conversations"),
         uid: live.uid,
         clk_tck: live.clk_tck,
     }

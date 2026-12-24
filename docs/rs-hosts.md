@@ -340,7 +340,8 @@ Python ile aynı indirgeme). `map_err(|_| ...)` yalnız URL/token taşıyan iç 
 - Dedup anahtarında kullanıcı kimliği var (Python yalnız URL).
 - Peer denetimi bağlanmadan ÖNCE, REST/WS/gRPC aynı kurucudan.
 - URL'de `user@`, sorgu, parça reddedilir. Özel ağ http istisnası yalnız RFC1918 + IPv6 ULA.
-- Vekil `token`/`ticket`/`host` sorgu parametrelerini uzağa taşımaz.
+- Vekil `token`/`ticket`/`host` sorgu parametrelerini uzağa taşımaz; kayıtlı token `Authorization: Bearer` başlığında gider (22 Ara).
+- Adres seçimi, yedek adres terfisi ve aday süzgeci https tabanlı host'u düz http'ye düşürmez; terfi yazımı `spawn_blocking`de.
 - `/api/status` yoklamasında 2xx dışı yanıt hata.
 - `extra_urls` seçimi (`probe_choice`) kayıtlı adaylarla ve https düşürmeme kuralıyla sınırlı.
 - WS en büyük mesaj 16 MiB (Python varsayılanı 1 MiB). Uzak WS URL'si taban yolunu korur (Python düşürüyordu).

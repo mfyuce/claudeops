@@ -4,17 +4,16 @@
 use crate::remote_wait::{wait_for_reply_remote, RemoteIo};
 use crate::runner::{Index, OrchHost, Target, WaitCall};
 use cops_ep_term::lite::viewport_text;
-use cops_ep_v1::real_host::V1Env;
+use cops_ep_v1::real_host::{blocked_reason, V1Env};
 use cops_ep_v1::real_turn::PaneTurnIo;
 use cops_providers::bg_work::Clock;
 use cops_providers::chat::Exchange;
 use cops_providers::pyjson::Py;
 use cops_providers::settings::Settings;
 use cops_providers::tui::{strip_ansi, Pane};
-use cops_providers::{Cli, Live, LiveProbe, Paths};
+use cops_providers::{Cli, Live, LiveProbe, LiveSnapshot, Paths};
 use cops_state::{Json, Map};
 use cops_turns::{wait_for_reply, TurnIo, WaitOpts};
-use std::collections::BTreeSet;
 use std::sync::atomic::AtomicBool;
 
 /// `REMOTE_FATAL_STATUSES`.
@@ -167,6 +166,18 @@ pub fn remote_busy_now(env: &dyn OrchEnv, host: &str, name: &str, pattern: &str)
     }
 }
 
+/// `_remote_dialog_open`: uzak oturum izin/soru kutusunda mı. Host'a ulaşılamazsa `true` (sonraki yoklamayı bekle); ucu
+/// tanımayan eski host'ta bilinmez, `false`.
+pub fn remote_dialog_open(env: &dyn OrchEnv, host: &str, name: &str) -> bool {
+    let (res, _) = env.proxy_get("/api/session/facts", host, &[("names", name)]);
+    if !truthy(res.get("ok")) {
+        return res.get("code").and_then(Json::as_str) == Some("host_unreachable");
+    }
+    res.get("sessions")
+        .and_then(|s| s.get(name))
+        .is_some_and(|f| truthy(f.get("question_open")) || truthy(f.get("waiting_for")))
+}
+
 struct RemoteWait<'a, P: Pane> {
     env: &'a dyn OrchEnv,
     pane: &'a P,
@@ -187,6 +198,9 @@ impl<P: Pane> RemoteIo for RemoteWait<'_, P> {
     }
     fn busy_now(&self, pattern: &str) -> bool {
         remote_busy_now(self.env, self.host, self.name, pattern)
+    }
+    fn dialog_open(&self) -> bool {
+        remote_dialog_open(self.env, self.host, self.name)
     }
     fn push_check(&self) -> Option<String> {
         (self.push)()
@@ -216,11 +230,26 @@ impl<P: Pane> TurnIo for PushIo<'_, P> {
     fn discover_live_sid(&self) -> Option<String> {
         self.inner.discover_live_sid()
     }
+    fn reply_marker(&self, sid: Option<&str>) -> Option<String> {
+        self.inner.reply_marker(sid)
+    }
+    fn live_sid_discovered(&self, sid: &str) {
+        self.inner.live_sid_discovered(sid);
+    }
+    fn live_sid_unknown(&self) {
+        self.inner.live_sid_unknown();
+    }
+    fn remember_live_sid(&self, sid: &str) {
+        self.inner.remember_live_sid(sid);
+    }
     fn last_exchange(&self, sid: Option<&str>) -> Option<Exchange> {
         self.inner.last_exchange(sid)
     }
     fn busy_now(&self, pattern: &str) -> bool {
         self.inner.busy_now(pattern)
+    }
+    fn dialog_open(&self, sid: Option<&str>) -> bool {
+        self.inner.dialog_open(sid)
     }
     fn assistant(ex: &Exchange) -> String {
         PaneTurnIo::<P>::assistant(ex)
@@ -231,7 +260,7 @@ impl<P: Pane + Sync> OrchHost for RealOrchHost<'_, P>
 where
     Self: Sync,
 {
-    type Snap = BTreeSet<String>;
+    type Snap = LiveSnapshot;
 
     fn wall(&self) -> f64 {
         self.env.wall()
@@ -285,11 +314,30 @@ where
     }
 
     fn live_snapshot(&self, t: &Target) -> Option<Self::Snap> {
-        self.live().snapshot_for_live_sid(Cli::parse(&t.cli))
+        self.live()
+            .snapshot_for_live_sid(Cli::parse(&t.cli), &t.cwd, &|| self.v1.scan().ok())
+    }
+
+    fn reply_marker(&self, t: &Target) -> Option<String> {
+        self.live()
+            .reply_marker_text(Cli::parse(&t.cli), &t.cwd, t.sid.as_deref())
     }
 
     fn send_prompt(&self, host: &str, name: &str, cli: &str, prompt: &str) -> Result<bool, String> {
         if host == "local" {
+            // açık diyaloğa tuş gitmesin (uzak yol `/api/term/input` `auto` ile aynı kural)
+            let blocked = blocked_reason(self.v1, name);
+            if !blocked.is_empty() {
+                self.env.diag(
+                    "send_refused_dialog",
+                    vec![
+                        ("name", Json::from(name)),
+                        ("reason", Json::from(blocked.as_str())),
+                        ("via", Json::from("orch")),
+                    ],
+                );
+                return Ok(false);
+            }
             let c = Cli::parse(cli);
             return Ok(self
                 .pane
@@ -340,10 +388,9 @@ where
             ));
         }
         let live = self.live();
-        let io = PushIo {
-            inner: PaneTurnIo::new(self.pane, &live, cli, name, &t.cwd, snap, Some(cancel)),
-            push,
-        };
+        let mut inner = PaneTurnIo::new(self.pane, &live, cli, name, &t.cwd, snap, Some(cancel));
+        inner.env = Some(self.v1);
+        let io = PushIo { inner, push };
         let opts = WaitOpts {
             pattern,
             sid: t.sid.clone(),
@@ -352,6 +399,7 @@ where
             poll: call.poll,
             stable_polls: call.stable_polls,
             require_marker: marker,
+            baseline_marker: call.baseline_marker.clone(),
         };
         Ok(wait_for_reply(&io, &exchange_of(baseline), &opts))
     }
@@ -367,6 +415,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cops_ep_v1::real_turn::local_dialog_open;
     use std::cell::RefCell;
     use std::collections::VecDeque;
 
@@ -449,6 +498,107 @@ mod tests {
         assert!(remote_busy_now(&e, "h", "n", "esc to interrupt"));
         let e = env(vec![(out, 200)]);
         assert!(!remote_busy_now(&e, "h", "n", "never"));
+    }
+
+    #[test]
+    fn remote_dialog_from_facts() {
+        let facts = |f: Json| {
+            let sessions = obj(&[("n", f)]);
+            obj(&[("ok", Json::Bool(true)), ("sessions", sessions)])
+        };
+        let calm = [
+            ("question_open", Json::Bool(false)),
+            ("waiting_for", Json::from("")),
+        ];
+        let unreachable = [
+            ("ok", Json::Bool(false)),
+            ("code", Json::from("host_unreachable")),
+        ];
+        let old_host = [
+            ("ok", Json::Bool(false)),
+            ("error", Json::from("not found")),
+        ];
+        for (body, want) in [
+            (facts(obj(&calm)), false),
+            (facts(obj(&[("question_open", Json::Bool(true))])), true),
+            (
+                facts(obj(&[("waiting_for", Json::from("permission prompt"))])),
+                true,
+            ),
+            (facts(Json::Null), false),
+            (obj(&[("ok", Json::Bool(true))]), false),
+            (obj(&unreachable), true),
+            (obj(&old_host), false),
+        ] {
+            let text = body.to_compact();
+            let e = env(vec![(body, 200)]);
+            assert_eq!(remote_dialog_open(&e, "h", "n"), want, "{text}");
+            assert_eq!(*e.calls.borrow(), ["h/api/session/facts"]);
+        }
+    }
+
+    /// Tarama sonucu + `open_dialog`a verilen `(pid, cwd, sid)`; yalnız `asked` sid'li oturumda diyalog açık.
+    struct Dialogs {
+        scan: Result<Vec<cops_procscan::Session>, String>,
+        asked: std::sync::Mutex<Vec<(u32, String, Option<String>)>>,
+    }
+    impl V1Env for Dialogs {
+        fn scan(&self) -> Result<Vec<cops_procscan::Session>, String> {
+            self.scan.clone()
+        }
+        fn registered(&self, _: &str) -> bool {
+            true
+        }
+        fn tmux_backed(&self, _: u32) -> bool {
+            true
+        }
+        fn has_session(&self, _: &str) -> bool {
+            true
+        }
+        fn open_dialog(&self, s: &cops_procscan::Session) -> String {
+            let mut asked = self.asked.lock().unwrap();
+            asked.push((s.pid, s.cwd.clone(), s.sid.clone()));
+            if s.sid.as_deref() == Some("live") {
+                "transcript".into()
+            } else {
+                String::new()
+            }
+        }
+    }
+
+    #[test]
+    fn local_dialog_uses_the_live_sid() {
+        let row = cops_procscan::Session {
+            name: "n".into(),
+            pid: 7,
+            cwd: "/w".into(),
+            cli: "claude".into(),
+            ..Default::default()
+        };
+        let world = |scan| Dialogs {
+            scan,
+            asked: Default::default(),
+        };
+        let live = Some("live".to_string());
+        let e = world(Ok(vec![row]));
+        assert!(local_dialog_open(&e, Cli::Claude, "n", "/w", Some("live")));
+        assert!(!local_dialog_open(&e, Cli::Claude, "n", "/w", Some("s")));
+        assert!(!local_dialog_open(&e, Cli::Codex, "n", "/w", Some("live")));
+        let asked = e.asked.lock().unwrap().clone();
+        assert_eq!(
+            asked,
+            [
+                (7, "/w".to_string(), live.clone()),
+                (7, "/w".to_string(), Some("s".to_string()))
+            ]
+        );
+        // kapanmış oturum: yalnız transkript
+        let e = world(Ok(vec![]));
+        assert!(local_dialog_open(&e, Cli::Claude, "n", "/w", Some("live")));
+        assert_eq!(*e.asked.lock().unwrap(), [(0, "/w".to_string(), live)]);
+        // tarama yok: bilinmiyor, bekle
+        let e = world(Err("proc".into()));
+        assert!(local_dialog_open(&e, Cli::Claude, "n", "/w", Some("s")));
     }
 
     #[test]

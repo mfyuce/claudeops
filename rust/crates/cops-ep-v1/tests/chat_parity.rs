@@ -21,6 +21,7 @@ for c in sc:
         def has_conversation(self): calls.append("has"); return c["has"]
         def last_exchange(self, cwd, sid): calls.append("base"); return {"a": 1} if c["base"] else None
         def snapshot_for_live_sid(self, cwd): calls.append("snap"); return "SNAP"
+        def reply_marker(self, cwd, sid): calls.append("marker:%s:%s" % (cwd, sid)); return "M"
         def prepare_input(self, t): return "P:" + t
         def input_settle_delay(self): return 0.1
     s = types.SimpleNamespace(name="sess", cli="claude", cwd="/w", sid=c["sid"])
@@ -29,11 +30,11 @@ for c in sc:
         return (None, {"error": c["err"]}) if c["err"] is not None else (s, None)
     def send(name, text, settle_delay=None):
         calls.append("send:%s:%s:%s" % (name, text, settle_delay)); return c["send"]
-    def wait(s_, p, b, snap):
-        calls.append("wait:%s:%s" % (b, snap)); return c["reply"]
+    def wait(s_, p, b, snap, baseline_marker=None):
+        calls.append("wait:%s:%s:%s" % (b, snap, baseline_marker)); return c["reply"]
     with mock.patch.object(web, "_term_resolve", resolve), mock.patch.object(web, "get_provider", lambda cli: P()), \
-         mock.patch.object(web, "tmux_send_keys", send), mock.patch.object(web.turns, "wait_for_reply", wait), \
-         mock.patch.object(web, "diag_log", lambda *a, **k: None), mock.patch.object(web.secrets, "token_hex", lambda n: "cd" * n), \
+         mock.patch.object(web, "tmux_send_keys", send), mock.patch.object(web, "open_dialog_reason", lambda *a, **k: c.get("blocked", "")), mock.patch.object(web.turns, "wait_for_reply", wait), \
+         mock.patch.object(web, "diag_log", lambda ev, **k: calls.append("diag:%s:%s" % (ev, json.dumps(k)))), mock.patch.object(web.secrets, "token_hex", lambda n: "cd" * n), \
          mock.patch.object(web.time, "time", lambda: 1700000001.5):
         b, st = web._v1_chat_completion(c["data"])
     out.append({"b": json.dumps(b), "s": st, "calls": calls})
@@ -71,21 +72,42 @@ impl V1Host for H<'_> {
     fn snapshot(&self, _: &Sess) {
         self.calls.borrow_mut().push("snap".into());
     }
+    fn blocked(&self, _: &Sess) -> String {
+        self.c["blocked"].as_str().unwrap_or_default().to_string()
+    }
+    fn reply_marker(&self, s: &Sess) -> Option<String> {
+        let sid = s.sid.as_deref().unwrap_or("None");
+        self.calls.borrow_mut().push(format!("marker:{}:{sid}", s.cwd));
+        Some("M".into())
+    }
     fn send(&self, s: &Sess, text: &str) -> bool {
         self.calls
             .borrow_mut()
             .push(format!("send:{}:P:{text}:0.1", s.name));
         self.c["send"].as_bool().unwrap()
     }
-    fn wait(&self, _: &Sess, _: &(), snap: Option<&()>) -> Option<String> {
+    fn wait(&self, _: &Sess, _: &(), snap: Option<&()>, marker: Option<String>) -> Option<String> {
         self.calls.borrow_mut().push(format!(
-            "wait:{{'a': 1}}:{}",
-            if snap.is_some() { "SNAP" } else { "None" }
+            "wait:{{'a': 1}}:{}:{}",
+            if snap.is_some() { "SNAP" } else { "None" },
+            marker.as_deref().unwrap_or("None")
         ));
         self.c["reply"].as_str().map(String::from)
     }
-    fn lock(&self, _: &str) -> Box<dyn std::any::Any> {
-        Box::new(())
+    fn lock(&self, _: &str) -> Option<Box<dyn std::any::Any>> {
+        (self.c["locked"] != true).then(|| Box::new(()) as Box<dyn std::any::Any>)
+    }
+    fn too_late(&self) -> bool {
+        self.c["late"] == true
+    }
+    fn log(&self, event: &'static str, fields: Vec<(&'static str, Py)>) {
+        let fields = fields
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v))
+            .collect();
+        self.calls
+            .borrow_mut()
+            .push(format!("diag:{event}:{}", Py::Object(fields).dumps()));
     }
     fn new_id(&self) -> String {
         format!("chatcmpl-{}", "cd".repeat(12))
@@ -114,7 +136,18 @@ fn chat_completion_matches_python() {
         }
         o
     };
+    let mut blocked = mk(
+        d(json!({})),
+        json!(null),
+        true,
+        true,
+        json!("S"),
+        true,
+        json!("r"),
+    );
+    blocked["blocked"] = json!("transcript");
     let sc = vec![
+        blocked,
         mk(
             json!([1]),
             json!(null),
@@ -284,4 +317,85 @@ fn chat_completion_matches_python() {
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Kilit süresinde alınamazsa ya da istek geciktiyse 429 döner ve hiçbir şey gönderilmez (Rust'a özgü).
+#[test]
+fn a_late_request_is_refused_before_send() {
+    for case in [
+        json!({"has": true, "base": true, "sid": "s", "locked": true}),
+        json!({"has": true, "base": true, "sid": "s", "late": true}),
+    ] {
+        let host = H {
+            c: &case,
+            calls: RefCell::new(Vec::new()),
+        };
+        let data =
+            Py::parse(r#"{"model":"m","messages":[{"role":"user","content":"hi"}]}"#).unwrap();
+        let Out::Json(reply) = chat_completion(&host, &data) else {
+            panic!("akış beklenmiyordu")
+        };
+        assert_eq!(reply.status, 429, "{case}");
+        let calls = host.calls.borrow();
+        assert!(!calls.iter().any(|c| c.starts_with("send:")), "{calls:?}");
+    }
+}
+
+/// Açık diyalogda (ya da denetlenemiyorsa) 409 döner ve hiçbir şey gönderilmez.
+#[test]
+fn open_dialog_refuses_before_send() {
+    struct Blocked<'a>(H<'a>);
+    impl V1Host for Blocked<'_> {
+        type Exchange = ();
+        type Snap = ();
+        fn resolve(&self, m: &str) -> Result<Sess, String> {
+            self.0.resolve(m)
+        }
+        fn has_conversation(&self, s: &Sess) -> bool {
+            self.0.has_conversation(s)
+        }
+        fn baseline(&self, s: &Sess) -> Option<()> {
+            self.0.baseline(s)
+        }
+        fn snapshot(&self, s: &Sess) {
+            self.0.snapshot(s)
+        }
+        fn blocked(&self, _: &Sess) -> String {
+            "transcript".into()
+        }
+        fn reply_marker(&self, s: &Sess) -> Option<String> {
+            self.0.reply_marker(s)
+        }
+        fn send(&self, _: &Sess, _: &str) -> bool {
+            panic!("açık diyaloğa gönderildi")
+        }
+        fn wait(&self, _: &Sess, _: &(), _: Option<&()>, _: Option<String>) -> Option<String> {
+            panic!("gönderilmeden beklendi")
+        }
+        fn lock(&self, n: &str) -> Option<Box<dyn std::any::Any>> {
+            self.0.lock(n)
+        }
+        fn log(&self, event: &'static str, fields: Vec<(&'static str, Py)>) {
+            self.0.log(event, fields)
+        }
+        fn new_id(&self) -> String {
+            self.0.new_id()
+        }
+        fn now(&self) -> i64 {
+            self.0.now()
+        }
+    }
+    let case = json!({"has": true, "base": true, "sid": "s"});
+    let host = Blocked(H {
+        c: &case,
+        calls: RefCell::new(Vec::new()),
+    });
+    let data = cops_providers::pyjson::Py::parse(
+        r#"{"model":"m","messages":[{"role":"user","content":"hi"}]}"#,
+    )
+    .unwrap();
+    let cops_ep_v1::chat::Out::Json(reply) = cops_ep_v1::chat::chat_completion(&host, &data) else {
+        panic!("akış beklenmiyordu")
+    };
+    assert_eq!(reply.status, 409);
 }

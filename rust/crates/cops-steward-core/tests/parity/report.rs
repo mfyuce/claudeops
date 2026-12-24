@@ -50,6 +50,34 @@ parity!("dry_report_text", dry_report_text_vectors, |c| result(
     dry_report_text(&c.arg::<Doc>("rep"), c.or("hours", 72.0), &c.or("lang", "tr".to_string()))
 ));
 
+/// `hours` kenarları JSON vektörüne sığmaz (NaN/sonsuz). Beklenen: `python3 -c 'print(sw.dry_report_text(rep, h))'`.
+#[test]
+fn dry_report_text_formats_hours_like_python_int() {
+    let rep = serde_json::json!({"x": {"count": 1, "names": {"a": 1}, "chars": 0}});
+    let (rep, empty) = (rep.as_object().expect("sözlük").clone(), Doc::new());
+    for (hours, want) in [
+        (-0.4, "0"),
+        (-0.0, "0"),
+        (1.9, "1"),
+        (-1.9, "-1"),
+        (1e16, "10000000000000000"),
+        (1e20, "100000000000000000000"),
+    ] {
+        assert_eq!(
+            dry_report_text(&empty, hours, "tr").expect("metin"),
+            format!("Son {want} saatte `would:*` olayı yok.\n")
+        );
+        assert_eq!(
+            dry_report_text(&rep, hours, "tr").expect("metin"),
+            format!("Ölçüm (dry) kipleri, son {want} saat:\n- would:x: 1 olay (a×1)\n")
+        );
+    }
+    for hours in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert!(dry_report_text(&empty, hours, "tr").is_err(), "{hours}");
+        assert!(dry_report_text(&rep, hours, "en").is_err(), "{hours}");
+    }
+}
+
 parity!("dry_ask_due", dry_ask_due_vectors, |c| result(
     c,
     dry_ask_due(&c.arg::<Doc>("rep"), c.args.get("asked").unwrap_or(&Value::Null), c.arg("now"), c.or("hours", 72.0))

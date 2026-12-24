@@ -2,6 +2,7 @@
 use crate::docs::py_len;
 use crate::topkeys;
 use crate::{load_json, object, StatusError};
+use cops_state::statedocs::{read_file, Read};
 use cops_state::{pycompat, Json, StateDocs};
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
@@ -114,27 +115,63 @@ pub fn orphan_summary(docs: &StateDocs) -> Result<Json, StatusError> {
     ]))
 }
 
+/// `periodic.JOBS` adları.
+const JOB_NAMES: [&str; 7] = [
+    "disk_clean",
+    "chat_backup",
+    "memory_prv",
+    "usage_refresh",
+    "model_watch",
+    "host_probe",
+    "orphan_watch",
+];
+
+/// `_read_raw`ın biçim şartı: kök ve `jobs`/`custom` sözlük; bilinen işin kaydı sözlük.
+fn config_ok(raw: &Json) -> bool {
+    let dict = |v: Option<&Json>| v.is_none_or(|v| matches!(v, Json::Object(_)));
+    matches!(raw, Json::Object(_))
+        && dict(raw.get("jobs"))
+        && dict(raw.get("custom"))
+        && raw
+            .get("jobs")
+            .is_none_or(|jobs| JOB_NAMES.iter().all(|n| dict(jobs.get(n))))
+}
+
 /// `disk_summary()`; `disk` = [`root_disk_usage`].
 pub fn disk_summary(docs: &StateDocs, disk: Option<DiskUsage>) -> Result<Json, StatusError> {
-    // int(round(used * 100 / total)): yarım değer çifte
-    let (pct, free) = match disk.filter(|d| d.total > 0) {
-        Some(d) => (
-            Json::Int((d.used as f64 * 100.0 / d.total as f64).round_ties_even() as i64),
+    // `_used_pct`: `df` yüzdesi used/(used+free); int(round()): yarım değer çifte
+    let (pct, free) = match disk.map(|d| (d, d.used.saturating_add(d.free))) {
+        Some((d, room)) if room > 0 => (
+            Json::Int((d.used as f64 * 100.0 / room as f64).round_ties_even() as i64),
             Json::Int(i64::try_from(d.free).unwrap_or(i64::MAX)),
         ),
-        None => (Json::Null, Json::Null),
+        _ => (Json::Null, Json::Null),
     };
-    let stored = load_json(&docs.dir().join("periodic.json"))
-        .and_then(|raw| raw.get("jobs")?.get("disk_clean").cloned());
+    // `_read_raw`: ayar bozuksa (`_ConfigError`) hiçbir iş koşmaz: boş sözlük, "açık" gösterilmez
+    let (stored, broken) = match read_file(&docs.dir().join("periodic.json")) {
+        Read::Missing => (None, false),
+        Read::Value(raw) | Read::Lossy(raw) if config_ok(&raw) => (
+            raw.get("jobs").and_then(|j| j.get("disk_clean")).cloned(),
+            false,
+        ),
+        Read::Value(_) | Read::Lossy(_) | Read::Corrupt => (None, true),
+    };
     // `DEFAULT_DISK_CLEAN`in özetteki üç alanı (parite testi denetler)
     let cfg = |key: &str, default: &str| {
+        if broken {
+            return Json::Null;
+        }
         stored
             .as_ref()
             .and_then(|s| s.get(key))
             .cloned()
             .unwrap_or_else(|| default.into())
     };
-    let enabled = pycompat::str_of(&cfg("enabled", "on"));
+    let enabled = if broken {
+        "off".to_string()
+    } else {
+        pycompat::str_of(&cfg("enabled", "on"))
+    };
     let enabled = !OFF_WORDS.contains(&pycompat::lower(pycompat::strip(&enabled)).as_str());
     let st = dict_or_empty(&load_state(docs), "disk_clean", "disk_clean")?;
     Ok(object([

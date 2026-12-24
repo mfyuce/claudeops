@@ -300,6 +300,11 @@ impl<'a> Tick<'a> {
         let mut reasked = self.st.get("ho_reasked").and_then(Value::as_object).cloned().unwrap_or_default();
         reasked.retain(|name, _| self.ho_pending.contains_key(name));
         self.put_or_pop("ho_reasked", Value::Object(reasked));
+        if self.st.contains_key("ho_unsure") {
+            let mut unsure = self.st.get("ho_unsure").and_then(Value::as_object).cloned().unwrap_or_default();
+            unsure.retain(|name, _| self.ho_pending.contains_key(name));
+            self.put_or_pop("ho_unsure", Value::Object(unsure));
+        }
         self.st.insert("ho_pending".into(), Value::Object(std::mem::take(&mut self.ho_pending)));
         self.put_or_pop("ho_dialog", Value::Object(ho_dialog));
         let ho_close = Value::Object(std::mem::take(&mut self.ho_close));

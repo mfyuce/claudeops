@@ -236,6 +236,12 @@ impl DirPorts for Fake<'_> {
         let waiting = rq["waiting_for"].as_str().unwrap_or("");
         (open || !waiting.is_empty()).then(|| sstr(&rq["name"]))
     }
+    fn remote_waiting(&mut self, host: &str, name: &str, actor: &str) -> Option<(String, String)> {
+        self.logs.rsess.push(json!([host, name, actor, "stop"]));
+        let rq = &self.spec["rq"];
+        let waiting = sstr(&rq["waiting_for"]);
+        (!waiting.is_empty()).then(|| (sstr(&rq["name"]), waiting))
+    }
     fn session_waiting(&mut self, s: &LocalSess) -> String {
         sstr(&self.spec["waiting"][&s.name])
     }
@@ -499,4 +505,74 @@ fn directive_in_matches_python() {
             .collect();
         assert_eq!(Value::Array(dd), c["did_done"], "{name}: did_done");
     }
+}
+
+/// P3-01: devir gittikten sonra kapatma izi yazılamazsa panel Durdur `None` (düz öldürme) DEĞİL `handover_failed` alır.
+#[test]
+fn human_stop_record_failure_is_handover_failed() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    // `state.json` yerinde dizin: okuma da yazım da düşer (disk dolu/izin benzeri)
+    std::fs::create_dir_all(d.join("steward/state.json")).unwrap();
+    std::fs::write(d.join("settings.json"), "{}").unwrap();
+    std::fs::write(
+        d.join("steward/projects.json"),
+        r#"{"p1": {"name": "p1", "phase": "planned"}}"#,
+    )
+    .unwrap();
+    let spec = json!({"live": {"p1": [{"name": "p120261215", "pid": 101}]}, "hosts": {}, "ho_res": {"ok": true}});
+    let store = StoreWriter::new(d, "default");
+    let reader = store.reader();
+    let settings = reader.settings().unwrap();
+    let mut cfg = reader.config(&settings, "default").unwrap();
+    cfg.enabled = true;
+    cfg.mode = "act".into();
+    cfg.brain_name = "degnekci".into();
+    let index = reader.ownership_index(&settings).unwrap();
+    let world = reader.world("default", &cfg, &index, &Map::new(), None);
+    let none = HashSet::new();
+    let gate = GateOwned {
+        sid: "default".into(),
+        cfg: cfg.clone(),
+        role: cfg.role.clone(),
+        world: world.clone(),
+        known_hosts: none.clone(),
+        fresh_auto: none.clone(),
+        fresh_human: none.clone(),
+        blueprints: HashMap::new(),
+    };
+    let owned = Map::new();
+    let env = DocEnv {
+        world: &world,
+        remote_actions: false,
+        known_hosts: &none,
+        owned: &owned,
+    };
+    let ctx = DirCtx {
+        dir: d,
+        sid: "default",
+        now: 1700000000.0,
+        gate: &gate,
+        env: &env,
+        cwd_of: &|_| String::new(),
+    };
+    let (mut qn, mut un) = (0u64, 0u64);
+    let mut fake = Fake {
+        spec: &spec,
+        dir: d,
+        sid: "default".into(),
+        now: 1700000000.0,
+        qn: &mut qn,
+        un: &mut un,
+        logs: Logs::default(),
+        pending: vec![],
+        io: NoRemote,
+    };
+    let r = human_stop_with_ho(&ctx, &mut fake, "p1").expect("None = düz öldürme");
+    assert_eq!(
+        (&r["ok"], &r["code"], &r["suggest"]),
+        (&json!(false), &json!("handover_failed"), &json!("force"))
+    );
+    assert_eq!(fake.logs.ho.len(), 1);
+    assert!(fake.logs.stop.is_empty());
 }

@@ -296,12 +296,7 @@ pub fn todo_record_directive(env: &DocEnv<'_>, io: &mut dyn RemoteIo, r: &TodoRe
     {
         return "skipped:nudge".into();
     }
-    let flat = cops_steward_core::pyc::collapse_ws(r.text);
-    let summary = if flat.chars().count() <= 400 {
-        flat
-    } else {
-        format!("{}...", flat.chars().take(397).collect::<String>())
-    };
+    let summary = cops_steward_core::pyc::collapse_ws(r.text); // tam metin (kesilmez)
     if !p.host.is_empty() {
         let res = remote_edit_doc(env, io, &p.host, &p.name, "TODO.md", &|t| {
             cops_steward_core::inserts::todo_insert_directive(t, r.did, &summary, r.date)

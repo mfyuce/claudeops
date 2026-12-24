@@ -7,6 +7,7 @@ use cops_ep_session::ho_stop::{
     wait_local_via_turns, HoProc, HoSpawn, HoStopIo, HoStopJob, HoStopJobs, Kind, PyExc, R,
 };
 use cops_ho_stop_hook::{HoStopHook, NeverDefer};
+use cops_providers::LiveSnapshot;
 use cops_state::{pycompat, Json};
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
@@ -220,19 +221,34 @@ impl HoStopIo for Fake {
         let v = val(&cur)?;
         Ok(if v.is_null() { None } else { Some(jv(&v)) })
     }
+    fn reply_marker(&self, p: &HoProc, sid: Option<&str>) -> R<Option<String>> {
+        if !self.waiting() {
+            self.l(format!("reply_marker|{}|{}", p.cwd, pyopt(&sid)));
+        }
+        let mut cur = &self.spec["marker"];
+        if self.waiting() {
+            for e in self.spec["markers"].as_array().into_iter().flatten() {
+                if e[0].as_f64().unwrap() <= self.t() {
+                    cur = &e[1];
+                }
+            }
+        }
+        Ok(cur.as_str().map(String::from))
+    }
     fn handover(&self, name: &str, lang: &str, exact: bool) -> R<Json> {
         self.l(format!("handover|{name}|{lang}|exact={}", pyb(exact)));
         Ok(jv(&val(&self.nxt("handover", &self.spec["handover"]))?))
     }
-    fn snapshot_for_live_sid(&self, cwd: &str, _cli: &str) -> R<bool> {
+    fn snapshot_for_live_sid(&self, cwd: &str, _cli: &str) -> R<Option<LiveSnapshot>> {
         self.l(format!("snapshot_for_live_sid|{cwd}"));
-        Ok(self.spec["live_snapshot"].as_bool().unwrap())
+        let live = self.spec["live_snapshot"].as_bool().unwrap();
+        Ok(live.then(|| LiveSnapshot::Agy(Default::default())))
     }
     fn busy_pattern(&self, cli: &str) -> R<Option<String>> {
         self.l(format!("busy_pattern|{cli}"));
         Ok(self.spec["pattern"].as_str().map(String::from))
     }
-    fn discover_live_sid(&self, p: &HoProc) -> R<Option<String>> {
+    fn discover_live_sid(&self, p: &HoProc, _s: &LiveSnapshot) -> R<Option<String>> {
         self.l(format!("discover|{}", p.cwd));
         Ok(self.spec["discover"].as_str().map(String::from))
     }
@@ -243,21 +259,23 @@ impl HoStopIo for Fake {
         &self,
         p: &HoProc,
         baseline: &Json,
-        live: bool,
+        live: Option<&LiveSnapshot>,
         timeout: f64,
         poll: f64,
         stable_polls: u32,
         marker: &str,
+        baseline_marker: Option<&str>,
     ) -> R<Option<String>> {
         self.l(format!(
-            "wait|{}|timeout={}|poll={}|stable={stable_polls}|marker={marker}|live={}|cancel=None",
+            "wait|{}|timeout={}|poll={}|stable={stable_polls}|marker={marker}|live={}|cancel=None|base={}",
             p.name,
             g(timeout),
             g(poll),
-            pyb(live)
+            pyb(live.is_some()),
+            pyopt(&baseline_marker)
         ));
         self.set_waiting(true);
-        let r = wait_local_via_turns(self, p, baseline, live, timeout, poll, stable_polls, marker);
+        let r = wait_local_via_turns(self, p, baseline, live, timeout, poll, stable_polls, marker, baseline_marker);
         self.set_waiting(false);
         let r = r?;
         self.l(format!(

@@ -157,6 +157,16 @@ def reopen(projects, state, ctx=None, todo_sha=None, now=NOW):
     return ret
 
 
+def reopen_limited(projects, state, ctx, c, views=(), actions=(), world=None, now=NOW):
+    """`cfg` verilen çağrı: yeniden açma `plan_tick`in başlatma sınırlarına uyar (P2-04)."""
+    args = {"projects": projects, "state": state, "now": now, "ctx": ctx, "cfg": cfg_enc(c), "views": list(views),
+            "actions": list(actions), "world": world}
+    ret = add("plan_no_work_reopen", args, lambda live: snw.plan_no_work_reopen(
+        projects, state, now, ctx, None, cfg=c, views=list(views), actions=list(actions), world=world))
+    tally_reopen(ret)
+    return ret
+
+
 def stale(rec, now=NOW):
     add("verified_is_stale", {"rec": rec, "now": now}, lambda _: snw.verified_is_stale(rec, now))
 
@@ -422,6 +432,41 @@ NAMES = ["b", "a", "ç", "Z", "z", "a-2", "İ", "p"]
 reopen({n: P(name=n, phase="paused") for n in NAMES}, {"no_work_paused": {n: {"sha": "a"} for n in NAMES}}, CTX, sha_all("b", NAMES))
 reopen({n: P(name=n, phase="paused") for n in NAMES}, {"no_work_paused": {n: {"sha": "a"} for n in NAMES}},
        ctx_with(answer_pending={"z": "q1", "a": "q2"}, review={"ç": "bulgu:approved"}), sha_all("a", NAMES))
+
+# ── plan_no_work_reopen: başlatma sınırları (drain, tick başına, etkin/makine geneli slot, kota, kapalı) ──
+SIX = [f"p{c}" for c in "abcdef"]
+SIXP = dict({n: P(name=n, phase="paused") for n in SIX}, run=P(name="run", phase="planned"), run2=P(name="run2", phase="planned"))
+SIXS = {"no_work_paused": {n: {"sha": "x"} for n in SIX}}
+SIXC = ctx_with(review={n: "bulgu:approved" for n in SIX})
+
+
+def run_view(name, busy=True, **kw):
+    return sw.SessionView(name=name, **dict(dict(running=True, cwd="/w", cli="claude", busy=busy, tmux=True, started_at=1.0,
+                                                 last_activity=1.0), **kw))
+
+
+def lim_world(**kw):
+    return sw.World(**dict(dict(owners=dict({n: "default" for n in [*SIX, "run", "run2"]}, dis="iso")), **kw))
+
+
+LIM = [dict(), dict(drain=True), dict(max_starts_per_tick=3), dict(max_starts_per_tick=9, max_active=2),
+       dict(max_starts_per_tick=9, max_active=9, max_active_total=3), dict(max_starts_per_tick=9, max_active=1),
+       dict(max_starts_per_tick=9, max_active=9, max_active_total=0), dict(max_starts_per_tick=0)]
+VIEWS_L = [(), (run_view("run"),), (run_view("run", busy=False),), (run_view("run"), run_view("dis"), run_view("run2", busy=False)),
+           (run_view("run20261222"), run_view("x", blueprint="dis"), run_view("run", running=False))]
+WORLDS = [None, lim_world(), lim_world(starts_left=0), lim_world(starts_left=2), lim_world(closed=frozenset({"pa", "pc"})),
+          lim_world(quota_held=frozenset({"pb"}), unavailable=frozenset({"pd"})), lim_world(owned={"run": "run20261110"}),
+          lim_world(sid="iso")]
+for kw in LIM:
+    for vs in VIEWS_L:
+        for w in WORLDS:
+            reopen_limited(SIXP, SIXS, SIXC, dataclasses.replace(cfg(), **kw), vs, world=w)
+WIDE = dataclasses.replace(cfg(), max_starts_per_tick=4, max_active=9, max_active_total=4)
+for st in ({"last_directive_at": {"run": NOW - 5}}, {"ho_pending": {"run": 1.0}}, {"last_directive_at": {"run": "abc"}},
+           {"last_directive_at": 5}, {"last_directive_at": {"run": None}}):
+    reopen_limited(SIXP, dict(SIXS, **st), SIXC, WIDE, (run_view("run", busy=False),), world=lim_world())
+for n in (1, 2, 5):
+    reopen_limited(SIXP, SIXS, SIXC, WIDE, actions=[sw.Action("start", f"s{i}", "due") for i in range(n)] + [sw.Action("stop", "z", "x")])
 
 # ── tohumlu rastgele sahneler ──
 LAST = [NONE_TXT, NONE_TXT, NONE_TXT, "", "Devam ediyorum.", "Çalışıyorum.\nSTEWARD-NEXT: PE2 ölçüm betiği", OWNER_TXT,

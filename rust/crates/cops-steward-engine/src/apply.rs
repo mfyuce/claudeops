@@ -32,7 +32,8 @@ pub trait Effects {
     /// `sw.add_idea(text, source=)`: yeni fikir kimliği.
     fn add_idea(&mut self, text: &str, source: &str) -> String;
     /// `sw.upsert_project(name, phase=)`.
-    fn set_phase(&mut self, project: &str, phase: &str);
+    /// `Err` = depo yazılamadı (kayıt eylemi günlükte kalır, yeniden denenir).
+    fn set_phase(&mut self, project: &str, phase: &str) -> Result<(), String>;
     /// Yerel çalışan tmux destekli oturum var mı (`_running` + `is_tmux_backed`).
     fn local_tmux_session(&mut self, name: &str) -> bool;
     /// `_dialog_refusal`: açık diyalog varsa Python'un döndürdüğü sonuç.
@@ -102,6 +103,12 @@ pub trait Effects {
     fn session_kind(&mut self, _action: &Action) -> Value {
         json!({"ok": false, "error": "unbound: session_kind"})
     }
+    /// `_remote_snapshot(set(world.hosts.values()), now)`: uzak host devre kesicisi bu tick'i saymaya başlar.
+    fn remote_tick_begin(&mut self, _now: f64) {}
+    /// `_remote_tick_done(rt, paths)`.
+    fn remote_tick_end(&mut self, _now: f64) {}
+    /// `_persist_retry_step(sid)`: sahip cevabının kuyrukta bekleyen uzak yazımından vadesi gelmiş bir maddeyi dener.
+    fn persist_retry_step(&mut self) {}
     /// `_target(name, "engine", ...)` kapısı: `Some(sonuç)` = reddedildi.
     fn target_denied(&mut self, name: &str, kind: &str) -> Option<Value>;
 }
@@ -125,6 +132,8 @@ pub struct QuestionRec {
     pub text: String,
     pub status: String,
     pub routine: bool,
+    /// son ek metin ("" = yok): ertelenmiş soruya yeni ek gelince bildirimde görünür
+    pub extra: String,
 }
 
 /// `_already_sent`/`_mark_after_send` işaretçisi (Python'daki `mark` kapanışı).
@@ -137,6 +146,7 @@ pub enum SentMark {
     },
     Lesson {
         hashes: Vec<String>,
+        lines: Vec<String>,
     },
     Advance {
         ids: Vec<String>,
@@ -234,6 +244,13 @@ fn guarded_send(
     Ok(fx.send(name, text))
 }
 
+/// Kayıt eylemi depoya yazılamadı (kilit, disk): `tickpost` girdiyi günlükte tutar, sonraki tick yeniden dener.
+pub const STORE_FAILED: &str = "store_failed";
+
+fn store_failed(error: &str) -> Value {
+    json!({"ok": false, "error": error, "code": STORE_FAILED})
+}
+
 /// Tek eylemi uygula (yerel hedef). Uzak (`host`) yollar sonraki dilim.
 pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
     let k = action.kind.as_str();
@@ -301,6 +318,9 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
                 detail: s(pl, "detail").to_string(),
             };
             let (q, outcome) = fx.add_question_ex(&req);
+            if outcome == "error" {
+                return store_failed(&q.text); // soru YAZILMADI: "yeniden soruldu" sayılmaz, günlükte kalır
+            }
             if outcome == "new" && q.status == "open" && !q.routine {
                 fx.auto_detail(&q.id);
             }
@@ -318,8 +338,13 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
             if outcome == "same" || outcome == "merged" {
                 return json!({"ok": true, "id": q.id, "notified": false, "merged": true});
             }
+            let extra = if q.extra.is_empty() {
+                String::new()
+            } else {
+                format!("\n+ {}", q.extra)
+            };
             let text = format!(
-                "{} {}\n→ {}",
+                "{} {}{extra}\n→ {}",
                 fx.ask_prefix(&q.project),
                 q.text,
                 ask_hint(&q.id, &cfg.sid)
@@ -619,6 +644,7 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
             let mut ident = hashes.join(",");
             let mut mark = SentMark::Lesson {
                 hashes: hashes.clone(),
+                lines: lines.clone(),
             };
             if fx.already_sent(&mark, "lesson", &ident) {
                 return json!({"ok": true, "skipped": "already sent"});
@@ -639,6 +665,7 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
                 ident = hashes.join(",");
                 mark = SentMark::Lesson {
                     hashes: hashes.clone(),
+                    lines: lines.clone(),
                 };
             }
             let text = lessons::build_lesson_message(&lines, &cfg.lang, Some(&hashes));
@@ -802,12 +829,15 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
         }
         "idea" => {
             let id = fx.add_idea(s(pl, "text"), name);
+            if id.is_empty() {
+                return store_failed("idea was not saved");
+            }
             json!({"ok": true, "id": id})
         }
-        "set_phase" => {
-            fx.set_phase(name, s(pl, "phase"));
-            json!({"ok": true})
-        }
+        "set_phase" => match fx.set_phase(name, s(pl, "phase")) {
+            Ok(()) => json!({"ok": true}),
+            Err(e) => store_failed(&e),
+        },
         "keepwarm" => {
             let text = match s(pl, "text") {
                 "" => KEEPWARM_TEXT,
@@ -1098,6 +1128,8 @@ pub struct Recorder {
     pub notify_ok: bool,
     /// `add_question_ex` sonucu: (durum, routine, sonuç).
     pub ask_result: Option<(String, bool, String)>,
+    /// sorunun son ek metni
+    pub ask_extra: String,
     pub gate: Option<Value>,
     pub fast: Option<Value>,
     pub escalate_text: Option<String>,
@@ -1174,6 +1206,7 @@ impl Recorder {
                     a[2].as_str().unwrap_or("").into(),
                 )
             }),
+            ask_extra: v["ask_extra"].as_str().unwrap_or("").into(),
             gate: opt("gate"),
             fast: opt("fast"),
             escalate_text: v["escalate_text"].as_str().map(String::from),
@@ -1242,9 +1275,10 @@ impl Effects for Recorder {
         self.calls.push(format!("add_idea {text} {source}"));
         "i1".into()
     }
-    fn set_phase(&mut self, project: &str, phase: &str) {
+    fn set_phase(&mut self, project: &str, phase: &str) -> Result<(), String> {
         self.j.push(json!(["phase", project, phase]));
         self.calls.push(format!("phase {project} {phase}"));
+        Ok(())
     }
     fn local_tmux_session(&mut self, name: &str) -> bool {
         self.tmux_sessions.iter().any(|n| n == name)
@@ -1398,6 +1432,7 @@ impl Effects for Recorder {
                 text: req.text.clone(),
                 status,
                 routine,
+                extra: self.ask_extra.clone(),
             },
             out,
         )
@@ -1424,6 +1459,7 @@ impl Effects for Recorder {
             text: t,
             status: "open".into(),
             routine: false,
+            extra: String::new(),
         })
     }
     fn undelivered_answer(&mut self, _id: &str) -> bool {

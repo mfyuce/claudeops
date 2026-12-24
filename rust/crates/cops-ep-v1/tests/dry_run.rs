@@ -105,6 +105,9 @@ impl V1Env for Env1<'_> {
             .status
             .success()
     }
+    fn open_dialog(&self, _: &cops_procscan::Session) -> String {
+        String::new()
+    }
 }
 
 fn sess(name: &str, pid: u32, cwd: &str, cli: &str, sid: Option<&str>) -> cops_procscan::Session {
@@ -188,10 +191,12 @@ fn v1_dry_run_on_private_tmux() {
     let cat = sb.start("vcl", "cat");
     let sh = sb.start("vsh", "bash --norc");
     let uc = sb.start("vuc", "cat");
+    let ns = sb.start("vns", "cat");
     let sessions = vec![
         sess("vcl", cat, &workdir, "claude", Some("sid1")),
         sess("vsh", sh, &workdir, "shell", None),
         sess("vuc", uc, &workdir, "ucli", None),
+        sess("vns", ns, &workdir, "claude", None),
         sess("vghost", 999_999, &workdir, "claude", Some("sid2")),
     ];
     let env = Env1 { sb: &sb, sessions };
@@ -210,6 +215,7 @@ fn v1_dry_run_on_private_tmux() {
         live: &live,
         locks: &locks,
         lock_dir: Some(&lock_dir),
+        send_deadline: std::time::Instant::now() + cops_ep_v1::real_host::LOCK_WAIT,
         new_id: &new_id,
         now: &now,
     };
@@ -225,6 +231,16 @@ fn v1_dry_run_on_private_tmux() {
     assert_eq!(s, 404, "{t}");
     assert!(t.contains("plain shell"), "{t}");
     assert!(!sb.screen("vsh").contains("typed-in-shell"));
+
+    // süresi dolmuş istek: 429, mesaj pane'e GİTMEZ (istemci cevabı artık beklemiyor olabilir)
+    let late = RealV1Host {
+        send_deadline: std::time::Instant::now(),
+        ..host
+    };
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    let (s, t) = status_and_text(&chat_completion(&late, &body("vcl", "typed-too-late")));
+    assert_eq!(s, 429, "{t}");
+    assert!(!sb.screen("vcl").contains("typed-too-late"));
 
     // V4: transkript okunamaz (ucli, sid yok): 404, mesaj GÖNDERİLMEZ
     let (s, t) = status_and_text(&chat_completion(&host, &body("vuc", "typed-in-ucli")));
@@ -265,6 +281,25 @@ fn v1_dry_run_on_private_tmux() {
     assert!(files
         .iter()
         .all(|f| f.metadata().unwrap().permissions().mode() & 0o777 == 0o600));
+
+    // kimliği bilinmeyen claude (canlı keşif yok: cwd'nin en yenisi okunur) + aynı soruya aynı cevap: yalnız `uuid` değişir
+    let answer = |uuid: &str| {
+        serde_json::json!({"type": "assistant", "uuid": uuid, "message": {"role": "assistant", "content": "same-a"}})
+            .to_string()
+            + "\n"
+    };
+    append(&jsonl, &(row("user", "same-q") + &answer("A1")));
+    let writer = {
+        let (jsonl, rows) = (jsonl.clone(), row("user", "same-q") + &answer("A2"));
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(1800));
+            append(&jsonl, &rows);
+        })
+    };
+    let (s, t) = status_and_text(&chat_completion(&host, &body("vns", "same-q")));
+    writer.join().unwrap();
+    assert_eq!(s, 200, "{t}");
+    assert!(t.contains("same-a"), "{t}");
 }
 
 fn append(p: &Path, text: &str) {

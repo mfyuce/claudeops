@@ -2,7 +2,8 @@
 //! `_open_tbd_of`, `_claim_check_of`, `_ready_check_of`, `_fresh_note_project`) için SALT OKUNUR dosya sistemi ucu (C8b dilim 3a).
 //!
 //! Saf kararlar `cops-steward-core`da (`todoscan`, `tickctx`, `idletext`, `markers`); burada yalnız G/Ç: proje adı -> cwd çözümü
-//! (çağıran verir), git worktree ana klasörü (`.git` dosyası okunur, süreç AÇILMAZ), 2 MB sınırı, okuma. Hiçbir şey yazılmaz.
+//! (çağıran verir), git worktree ana klasörü (`.git` dosyası okunur, süreç AÇILMAZ), `TODO_MAX_BYTES` sınırı, okuma. Yazan tek işlev
+//! [`write_doc`] (proje belgesi; `persist`/`realfx`/`ideaexport` çağırır).
 //! Uzak proje (`host` dolu) her yerde Python'daki gibi "bilinmiyor" döner (uzak okuma dilim 3c).
 use cops_steward_core::markers::count_open_tbd;
 use cops_steward_core::pyc;
@@ -17,7 +18,7 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
 /// `steward_advance.TODO_MAX_BYTES`
-pub const TODO_MAX_BYTES: u64 = 2_000_000;
+pub const TODO_MAX_BYTES: u64 = cops_steward_core::advance::TODO_MAX_BYTES;
 
 pub type CwdOf<'a> = &'a dyn Fn(&str) -> String;
 
@@ -33,49 +34,145 @@ fn real(p: &Path) -> Option<PathBuf> {
 }
 
 /// `git rev-parse --git-common-dir` karşılığı, süreçsiz: `cwd` ve üst klasörlerde `.git` aranır; dosyaysa (worktree)
-/// `gitdir:` + `commondir` izlenir. Sonuç `/.git` ile bitiyorsa ana worktree klasörü.
-fn common_root(cwd: &Path) -> Option<PathBuf> {
+/// `gitdir:` + `commondir` izlenir. Sonuç `/.git` ile bitiyorsa ana worktree klasörü. `Ok(None)` = git deposu değil (ya da ana
+/// klasörü yok); `Err` = BAKILAMADI (klasör yok/okunamıyor, `.git` okunamıyor ya da biçimi tanınmıyor).
+fn common_root(cwd: &Path) -> Result<Option<PathBuf>, ()> {
+    if !std::fs::metadata(cwd).map_err(drop)?.is_dir() {
+        return Err(());
+    }
     let mut dir = Some(cwd);
     while let Some(d) = dir {
         let dot = d.join(".git");
-        if dot.is_dir() {
-            return Some(d.to_path_buf());
+        let meta = match std::fs::metadata(&dot) {
+            Ok(m) => m,
+            Err(e) if is_absent(&e) => {
+                dir = d.parent();
+                continue;
+            }
+            Err(_) => return Err(()),
+        };
+        if meta.is_dir() {
+            return Ok(Some(d.to_path_buf()));
         }
-        if dot.is_file() {
-            let text = std::fs::read_to_string(&dot).ok()?;
-            let gd = text.lines().find_map(|l| l.strip_prefix("gitdir:"))?.trim();
-            let gd = d.join(gd);
-            let common = std::fs::read_to_string(gd.join("commondir"))
-                .ok()
-                .map(|c| gd.join(c.trim()))
-                .unwrap_or(gd);
-            let common = real(&common)?;
-            return (common.file_name()? == ".git")
-                .then(|| common.parent().map(Path::to_path_buf))?;
-        }
-        dir = d.parent();
+        let text = std::fs::read_to_string(&dot).map_err(drop)?;
+        let gd = text.lines().find_map(|l| l.strip_prefix("gitdir:"));
+        let gd = d.join(gd.ok_or(())?.trim());
+        let common = match std::fs::read_to_string(gd.join("commondir")) {
+            Ok(c) => gd.join(c.trim()),
+            Err(e) if is_absent(&e) => gd,
+            Err(_) => return Err(()),
+        };
+        let common = match std::fs::canonicalize(&common) {
+            Ok(c) => c,
+            Err(e) if is_absent(&e) => return Ok(None), // git: "not a git repository: <yol>"
+            Err(_) => return Err(()),
+        };
+        let main = common.file_name().is_some_and(|n| n == ".git");
+        return Ok(common.parent().filter(|_| main).map(Path::to_path_buf));
     }
-    None
+    Ok(None)
 }
 
-/// py: web_steward._doc_path
-pub fn doc_path(cwd: &str, fname: &str) -> Option<PathBuf> {
+fn is_absent(e: &std::io::Error) -> bool {
+    use std::io::ErrorKind::{NotADirectory, NotFound};
+    matches!(e.kind(), NotFound | NotADirectory)
+}
+
+/// [`doc_lookup`] sonucu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DocLookup {
+    Found(PathBuf),
+    /// Dosya gerçekten yok.
+    Missing,
+    /// BAKILAMADI (klasör bilinmiyor/yok, git bilgisi okunamadı): "yok" sayılmaz.
+    Unknown,
+}
+
+/// py: web_steward._doc_lookup. Python git'i çalıştırır, burada `.git` okunur: git'in kendi reddi ("dubious ownership") burada yoktur.
+pub fn doc_lookup(cwd: &str, fname: &str) -> DocLookup {
     if cwd.is_empty() {
-        return None;
+        return DocLookup::Unknown;
     }
+    let common = common_root(Path::new(cwd));
+    let looked = common.is_ok();
     let mut roots = vec![PathBuf::from(cwd)];
-    if let Some(r) = common_root(Path::new(cwd)) {
-        roots.push(r);
-    }
+    roots.extend(common.ok().flatten());
     for root in roots {
         let (Some(rp), Some(rr)) = (real(&root.join(fname)), real(&root)) else {
             continue;
         };
         if rp.starts_with(&rr) && rp != rr && rp.is_file() {
-            return Some(rp);
+            return DocLookup::Found(rp);
         }
     }
-    None
+    if looked {
+        DocLookup::Missing
+    } else {
+        DocLookup::Unknown
+    }
+}
+
+/// py: web_steward._doc_path. Bulunamadı ile bakılamadıyı ayırmayan çağıranlar için ikisi de `None`.
+pub fn doc_path(cwd: &str, fname: &str) -> Option<PathBuf> {
+    match doc_lookup(cwd, fname) {
+        DocLookup::Found(p) => Some(p),
+        DocLookup::Missing | DocLookup::Unknown => None,
+    }
+}
+
+/// py: web_steward._doc_write_path. Belgenin YAZILACAK gerçek yolu: symlink (worktree belge bağı) çözülür ki atomik yazım bağı kopyayla
+/// değiştirmesin. Dosya hiçbir yerde yoksa klasördeki yeni yol; var ama proje kökü dışına çıkıyorsa (ya da kırık bağ) `None` = yazma.
+pub fn doc_write_path(cwd: &str, fname: &str) -> Option<PathBuf> {
+    doc_path(cwd, fname).or_else(|| {
+        let p = Path::new(cwd).join(fname);
+        std::fs::symlink_metadata(&p).is_err().then_some(p)
+    })
+}
+
+/// UTF-8 olmayan `0x80..=0xFF` baytının metindeki karşılığı (Python `surrogateescape` U+DC80.. kullanır, Rust `String` taşıyamaz):
+/// özel kullanım alanının sonundaki `ESC + bayt`. Belgede bu karakterler ZATEN varsa okuma `Err` (belirsiz geri yazım yapılmaz).
+const ESC: u32 = 0x10_F700;
+
+fn escaped_byte(c: char) -> Option<u8> {
+    let b = (c as u32).checked_sub(ESC)?;
+    u8::try_from(b).ok().filter(|b| *b >= 0x80)
+}
+
+/// py: web_steward._read_doc. TAMAMI geri yazılacak belgenin metni (yoksa ""): UTF-8 olmayan baytlar [`write_doc`]ta aynen geri
+/// yazılır; satır sonları Python metin kipi gibi (`\r\n`/`\r` -> `\n`).
+pub fn read_doc(path: &Path) -> Result<String, String> {
+    let raw = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(String::new()),
+        Err(e) => return Err(e.to_string()),
+    };
+    let mut out = String::with_capacity(raw.len());
+    for chunk in raw.utf8_chunks() {
+        if chunk.valid().chars().any(|c| escaped_byte(c).is_some()) {
+            return Err("ambiguous private-use characters in document".into());
+        }
+        out.push_str(chunk.valid());
+        out.extend(
+            chunk
+                .invalid()
+                .iter()
+                .filter_map(|b| char::from_u32(ESC + u32::from(*b))),
+        );
+    }
+    Ok(out.replace("\r\n", "\n").replace('\r', "\n"))
+}
+
+/// py: web_steward._write_doc.
+pub fn write_doc(path: &Path, text: &str) -> Result<(), String> {
+    let mut raw: Vec<u8> = Vec::with_capacity(text.len());
+    let mut buf = [0u8; 4];
+    for c in text.chars() {
+        match escaped_byte(c) {
+            Some(b) => raw.push(b),
+            None => raw.extend_from_slice(c.encode_utf8(&mut buf).as_bytes()),
+        }
+    }
+    cops_state::fsutil::atomic_write_bytes(path, &raw, None).map_err(|e| e.to_string())
 }
 
 fn sha_hex(bytes: &[u8]) -> String {
@@ -107,14 +204,14 @@ pub fn pid_alive(pid: i64) -> Option<bool> {
 
 /// py: web_steward._gate_ahead (`git rev-list --count main..HEAD`; salt okuma)
 pub fn gate_ahead(cwd: &str) -> Option<i64> {
-    let out = std::process::Command::new("git")
-        .args(["-C", cwd, "rev-list", "--count", "main..HEAD"])
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    String::from_utf8_lossy(&out.stdout).trim().parse().ok()
+    crate::persist::git_line(
+        cwd,
+        &["rev-list", "--count", "main..HEAD"],
+        std::time::Duration::from_secs(10),
+    )?
+    .trim()
+    .parse()
+    .ok()
 }
 
 impl<'a> TodoFs<'a> {
@@ -208,11 +305,33 @@ impl<'a> TodoFs<'a> {
         gated_open_work(real_n, all, tbd)
     }
 
+    /// py: web_steward._open_work_close_of. "İş yok" kapatmasının sayısı: `None` = TODO.md var ama okunamıyor (sınır üstü, izin,
+    /// kırık bağ) ya da bakılamadı (klasör bilinmiyor, git bilgisi okunamadı); dosya gerçekten yoksa ya da paylaşılan dosyada bu
+    /// projeye etiketli satır yoksa 0.
+    pub fn open_work_close(&self, proj: &str) -> Option<i64> {
+        if let Some(n) = self.open_work_gated(proj) {
+            return Some(n);
+        }
+        let cwd = (self.cwd_of)(proj);
+        let path = match doc_lookup(&cwd, "TODO.md") {
+            DocLookup::Found(p) => p,
+            DocLookup::Unknown => return None,
+            DocLookup::Missing => {
+                let there = std::fs::symlink_metadata(Path::new(&cwd).join("TODO.md")).is_ok();
+                return (!there).then_some(0);
+            }
+        };
+        let small = std::fs::metadata(&path).is_ok_and(|m| m.len() <= TODO_MAX_BYTES);
+        // okunabilir dosyada `open_work_gated` `None` = paylaşılan dosyada etiketli satır yok; değilse ilk bakış geçici bir hatayla düştü
+        (small && std::fs::File::open(&path).is_ok() && self.shared(proj, &cwd, &path)).then_some(0)
+    }
+
     /// py: web_steward._oldest_open_of ("" = yok)
     pub fn oldest_open(&self, proj: &str) -> String {
-        self.read(proj, "TODO.md")
-            .map(|(t, ..)| oldest_open_text(&t))
-            .unwrap_or_default()
+        let Some((text, cwd, path)) = self.read(proj, "TODO.md") else {
+            return String::new();
+        };
+        oldest_open_text(&text, proj, self.shared(proj, &cwd, &path))
     }
 
     /// py: web_steward._todo_sha_of (başkasının dosyası/uzak/okunamayan = "")

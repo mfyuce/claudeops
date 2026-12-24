@@ -9,6 +9,7 @@ use cops_ep_session::ho_stop::{
     wait_local_via_turns, Code, HoProc, HoSpawn, HoStopIo, HoStopJob, HoStopJobs, HoStopReq, Kind,
     PyExc, R,
 };
+use cops_providers::LiveSnapshot;
 use cops_state::{pycompat, Json};
 use serde_json::{json, Value};
 use std::cell::{Cell, RefCell};
@@ -209,19 +210,34 @@ impl HoStopIo for Fake {
         let v = val(&cur)?;
         Ok(if v.is_null() { None } else { Some(jv(&v)) })
     }
+    fn reply_marker(&self, p: &HoProc, sid: Option<&str>) -> R<Option<String>> {
+        if !self.waiting.get() {
+            self.l(format!("reply_marker|{}|{}", p.cwd, pyopt(&sid)));
+        }
+        let mut cur = &self.spec["marker"];
+        if self.waiting.get() {
+            for e in self.spec["markers"].as_array().into_iter().flatten() {
+                if e[0].as_f64().unwrap() <= self.t.get() {
+                    cur = &e[1];
+                }
+            }
+        }
+        Ok(cur.as_str().map(String::from))
+    }
     fn handover(&self, name: &str, lang: &str, exact: bool) -> R<Json> {
         self.l(format!("handover|{name}|{lang}|exact={}", pyb(exact)));
         Ok(jv(&val(&self.nxt("handover", &self.spec["handover"]))?))
     }
-    fn snapshot_for_live_sid(&self, cwd: &str, _cli: &str) -> R<bool> {
+    fn snapshot_for_live_sid(&self, cwd: &str, _cli: &str) -> R<Option<LiveSnapshot>> {
         self.l(format!("snapshot_for_live_sid|{cwd}"));
-        Ok(self.spec["live_snapshot"].as_bool().unwrap())
+        let live = self.spec["live_snapshot"].as_bool().unwrap();
+        Ok(live.then(|| LiveSnapshot::Agy(Default::default())))
     }
     fn busy_pattern(&self, cli: &str) -> R<Option<String>> {
         self.l(format!("busy_pattern|{cli}"));
         Ok(self.spec["pattern"].as_str().map(String::from))
     }
-    fn discover_live_sid(&self, p: &HoProc) -> R<Option<String>> {
+    fn discover_live_sid(&self, p: &HoProc, _s: &LiveSnapshot) -> R<Option<String>> {
         self.l(format!("discover|{}", p.cwd));
         Ok(self.spec["discover"].as_str().map(String::from))
     }
@@ -232,21 +248,23 @@ impl HoStopIo for Fake {
         &self,
         p: &HoProc,
         baseline: &Json,
-        live: bool,
+        live: Option<&LiveSnapshot>,
         timeout: f64,
         poll: f64,
         stable_polls: u32,
         marker: &str,
+        baseline_marker: Option<&str>,
     ) -> R<Option<String>> {
         self.l(format!(
-            "wait|{}|timeout={}|poll={}|stable={stable_polls}|marker={marker}|live={}|cancel=None",
+            "wait|{}|timeout={}|poll={}|stable={stable_polls}|marker={marker}|live={}|cancel=None|base={}",
             p.name,
             g(timeout),
             g(poll),
-            pyb(live)
+            pyb(live.is_some()),
+            pyopt(&baseline_marker)
         ));
         self.waiting.set(true);
-        let r = wait_local_via_turns(self, p, baseline, live, timeout, poll, stable_polls, marker);
+        let r = wait_local_via_turns(self, p, baseline, live, timeout, poll, stable_polls, marker, baseline_marker);
         self.waiting.set(false);
         let r = r?;
         self.l(format!(
@@ -713,6 +731,19 @@ fn vectors() -> Vec<(String, Value)> {
         "l-aninda-ready-degisim-yok",
         json!({"exchanges": [[0.0, {"user": "u0", "assistant": "eski"}]], "steps": local(false, "tr", 30.0)}),
     ));
+    // aynı cevap ikinci kez: metin değişmez, işaret ilerler
+    let same = json!({"user": "u0", "assistant": READY});
+    for (id, markers) in [
+        ("ilerler", json!([[10.0, "m2"]])),
+        ("ayni", json!([])),
+        ("kaybolur", json!([[4.0, null]])),
+    ] {
+        v.push(mk(
+            &format!("l-ayni-cevap-isaret-{id}"),
+            json!({"baseline": same, "exchanges": [], "marker": "m1", "markers": markers,
+                   "steps": local(false, "tr", 30.0)}),
+        ));
+    }
     v.push(mk(
         "l-bekleme-istisna",
         json!({"exchanges": [[4.0, {"raise": "RuntimeError: okuma bozuk"}]]}),

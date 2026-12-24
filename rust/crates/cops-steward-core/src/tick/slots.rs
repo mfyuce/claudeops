@@ -10,7 +10,7 @@ use crate::questions::{paused_sweep_muted, paused_sweep_text, undelivered_answer
 use crate::types::{Project, SessionView};
 use crate::world::{holds_total_slot, pick_delivery_view};
 use serde_json::{json, Map, Value};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const DAY: f64 = 24.0 * 3600.0;
 
@@ -200,9 +200,9 @@ impl<'a> Tick<'a> {
 
     /// TODO'ya duyarlı açılış: TODO.md içeriği değişince (ya da done/paused projede günlük süpürmede) açık iş varsa
     /// aktif proje cadence beklemeden açılır, done proje planned'a çekilir, paused projeye günde 1 soru. Dönen: TODO'su
-    /// değişen aktif projeler.
-    fn todo_triggers(&mut self) -> Result<BTreeSet<String>, BadValue> {
-        let mut changed = BTreeSet::new();
+    /// değişen aktif projeler -> değişimden önceki sha.
+    fn todo_triggers(&mut self) -> Result<BTreeMap<String, String>, BadValue> {
+        let mut changed = BTreeMap::new();
         let Some(todo_sha) = self.inp.todo_sha else { return Ok(changed) };
         let now = self.now;
         let mut todo_seen: Map<String, Value> =
@@ -245,7 +245,7 @@ impl<'a> Tick<'a> {
             let ow = self.inp.open_work_real.or(self.inp.open_work);
             let Some(ow) = ow.filter(|f| f(&p.name).unwrap_or(0) != 0) else { continue };
             if active_phase(p) {
-                changed.insert(p.name.clone());
+                changed.insert(p.name.clone(), prev.as_ref().map(pyc::str_of).unwrap_or_default());
             } else if p.phase == "done" {
                 todo_swept.insert(p.name.clone(), Value::from(now));
                 // done projenin TODO'suna açık iş düştü: planned'a çek, sonraki tick açar
@@ -305,7 +305,7 @@ impl<'a> Tick<'a> {
             }
             let visit = visit_of(p)?;
             let due_now = visit == 0.0
-                || todo_changed.contains(&p.name)
+                || todo_changed.contains_key(&p.name)
                 || (now - visit) >= p.cadence_minutes.saturating_mul(60) as f64;
             if !due_now {
                 continue;
@@ -347,6 +347,14 @@ impl<'a> Tick<'a> {
                 self.act("start", &p.name, "due", &[("phase", Value::from(p.phase.as_str()))]);
                 free -= 1;
                 self.started(&p.name);
+            }
+        }
+        // sınır/drain/kota yüzünden açılamadı: değişim "görüldü" sayılmaz, tetik sonraki tick'e kalır (P5-10)
+        for (name, prev) in todo_changed {
+            if !self.busy.contains(&name) && !self.running_projects.contains(&name) {
+                if let Some(Value::Object(seen)) = self.st.get_mut("todo_seen") {
+                    seen.insert(name, Value::from(prev));
+                }
             }
         }
         let tbd_asked = Value::Object(tbd_asked);
@@ -413,9 +421,10 @@ impl<'a> Tick<'a> {
         Ok(())
     }
 
-    /// Aşama 6: Slot baskısı: bekleyen varsa uzun süredir boşta duran proje oturumları durdurulur.
+    /// Aşama 6: Slot baskısı: bekleyen varsa uzun süredir boşta duran proje oturumları durdurulur; yalnız yer açılınca
+    /// başlatma olacaksa (`auto_start` kapalı ya da `drain` iken oturum boşuna ölürdü) ve alt ajanı olmayan oturumda (P5-04).
     pub(super) fn slot_pressure(&mut self, waiting: bool, free: i64) -> Result<(), BadValue> {
-        if !waiting || free > 0 {
+        if !waiting || free > 0 || !self.cfg.auto_start || self.max_starts <= 0 {
             return Ok(());
         }
         let (cfg, now) = (self.cfg, self.now);
@@ -433,6 +442,8 @@ impl<'a> Tick<'a> {
             if v.busy == Some(false)
                 && !v.question_open
                 && v.waiting_for.is_empty()
+                && !v.subagent_active
+                && !v.subagent_unknown
                 && idle_since != 0.0
                 && (now - idle_since) >= cfg.stop_idle_minutes.saturating_mul(60) as f64
             {

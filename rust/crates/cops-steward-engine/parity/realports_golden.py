@@ -84,11 +84,13 @@ class H(http.server.BaseHTTPRequestHandler):
             body = json.loads(raw) if raw else None
         except ValueError:
             body = "<bad-json>"
+        auth = self.headers.get("Authorization") or ""
+        bearer = auth[7:] if auth.startswith("Bearer ") else None
         with LOCK:
-            LOG.append({"method": method, "path": u.path, "query": q, "body": body, "ctype": self.headers.get("Content-Type")})
+            LOG.append({"method": method, "path": u.path, "query": q, "body": body, "ctype": self.headers.get("Content-Type"), "bearer": bearer})
         spec = ROUTES.get(f"{method} {u.path}")
         if spec and "by_token" in spec:
-            spec = spec["by_token"].get(q.get("token"), spec["default"])
+            spec = spec["by_token"].get(q.get("token") or bearer, spec["default"])
         spec = spec or {"status": 404, "body": {"error": "no route"}}
         if spec.get("drop"):
             self.connection.close()

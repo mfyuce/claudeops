@@ -81,3 +81,56 @@ Doğrulama: `rust/crates/copsd/Cargo.toml` bu crate'lerin hiçbirine bağlı de�
 7. **Büyük transkript:** `/v1` 0,5 sn'de bir `last_exchange` okur; sondan okuma kuralı (CLAUDE.md 29 Kas) Rust `chat.rs`te doğrulanmalı.
 8. **Derleme/birleştirme:** her Bash çağrısında `CARGO_TARGET_DIR=~/.cargo-target/rs-prov`, `CARGO_BUILD_JOBS=4`; `rust/Cargo.toml` üye satırları
    birleşmede çakışabilir; `post_endpoints_match_python` ~3,5 dk (arka planda); sahte `ucli` betiği ETXTBSY verebilir (serileştir).
+
+## 5. Dalga 4 bağ dilimleri (22 Ara 2026, rs/prov-w4)
+
+Durum ölçümü (22 Ara, `origin/main` 65cfb192): §1 tablosundaki saf + gerçek çekirdekler kodda; `copsd` bunların HİÇBİRİNE bağlı değildi
+(`copsd/Cargo.toml`'da `cops-ep-ucli|v1|orch` yoktu). Bağ dilimleri, her biri kapalı anahtarlı ve ayrı commit:
+
+1. **`/api/ucli/*` + `/api/io/*` GET okumaları** (`copsd/src/ucli_hook.rs`, anahtar `front_ucli_read`, KAPALI): `cops_ep_ucli::GET_PATHS`
+   11 yol. `RealUcliEnv` paylaşılan `SessionSvc`in üstüne kurulur (`rt.probe()`, `rt.models` süreç başına TEK model önbelleği, yazılabilir
+   `StateDocs`); `Paths` `session_hook::paths_of` ile ortak. Python'a bırakılanlar: `host=<uzak>` (yalnız Python'un `proxy_get` yaptığı beş yol:
+   `checks`, `checks-mode`, `metrics`, `metrics/sessions`, `compare`), imzalı iletim (`x-cops-fwd*`), çok kullanıcı kipi (`approvals` görünürlüğü
+   kişiye bağlı), `--dist`/HOME yok. Test: `copsd/tests/ucli_read_route.rs` (kapalıyken davranış aynı dahil) + `ucli_hook` birim testleri;
+   planlayıcıların Python paritesi `cops-ep-ucli` testlerinde. Geri dönüş: dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
+   `/api/status/{metrics,metrics/sessions,compare}` (Rust'a özgü eşler) bu kancada DEĞİL.
+2. **`POST /api/ucli/{ask,checks,checks-mode}`** (aynı `front_ucli_read` anahtarı, `ucli_hook::UcliWriteHook`, `may_pass_body`): gövde 2 MiB sınırlı JSON
+   NESNESİ olmalı (değilse Python 400 verir: kanca `None`); `checks`/`checks-mode`te gövdede `host` uzaksa ya da metin olmayan doğru değerse Python
+   (`proxy`); imzalı iletim Python. Çağıran `uid="panel"` (tek kullanıcı, Python `p is None`), `ip` = istemci adresi. `approvals` POST, `io/ask` bağlı DEĞİL
+   (§2 dilim 2-4: sürdürme koşucusu + `with_scan` önce). Test: `copsd/tests/ucli_read_route.rs` `post_*` (kapalıyken aynı davranış dahil).
+3. **`POST /api/ucli/approvals` + `ucli-resume` + açılış kurtarması** (AYRI anahtar `front_ucli_approvals`, KAPALI; `ucli_hook::register_approvals`):
+   `plan_approvals_post` cevabı yazar, `RealUcliEnv::start_resume` `ResumeRunner`ı arka plan iş parçacığında koşar (1800 sn, kendi süreç grubu).
+   Kayıt koşulları: tek kullanıcı, oturum çekirdeği kurulabilir ve `ResumeOwner::claim` (durum dizininde beklemesiz `flock`, süreç ömrü boyunca)
+   alınabilir; alınamazsa (başka süreç tutuyor) Python cevaplar. Kayıtta `recover_approvals_at_boot` bir kez koşar (canlı sürdürme ya da `/proc` okunamazsa koşmaz).
+   **KillMode ölçümü (22 Ara):** `claudeops-front.service` `KillMode=control-group` (Python web birimindeki `process` DEĞİL): front restart'ı sürdürme
+   çocuğunu öldürür; kayıt `resuming`de kalır, sonraki açılışta kurtarma `suspended`a geri alır, cevap diskte durur (yeniden cevaplanabilir). Birimi
+   değiştirmedim (canlı). Açma ön koşulları (copsdev): `guards::open_resumes` boş olmalı; Python web restart'ı `resuming` satırı yazılmışken ama
+   çocuk henüz başlamamışken denk gelirse Python kurtarması aynı onayı geri alabilir (pencere milisaniye; Rust tarafı `ResumeOwner` ile tek).
+   Test: `copsd/tests/ucli_read_route.rs` `approvals_*` (kapalıyken Python, okuma anahtarından bağımsız, 409 `run is not suspended`, sahiplik çakışması).
+4. **`POST /api/io/ask`** (AYRI anahtar `front_ucli_ask`, KAPALI; `UcliWriteHook::io_ask`): `RealUcliEnv::build_env` artık `with_scan(cops_procscan::Config::for_dirs(home, durum))`
+   verir (PROC-07: aynı adlı canlı filo oturumu reddi `/proc` taramasıyla; verilmezse hiç canlı oturum görülmezdi). Doğrulama (provider/cwd/prompt/PROC-07) alt süreçten ÖNCE ve
+   200 + `ok:false`; `api_key` gövdeden hemen `ApiKey`e sarılır, hiçbir yanıtta geçmez (testle doğrulandı). Alt süreç en çok 90 sn: kanca `timeout()` 120 sn (vekil varsayılanı 60).
+   Python'a bırakılanlar dilim 2 ile aynı (nesne olmayan gövde, imzalı iletim, çok kullanıcı, `--dist` yok). Gerçek `ucli` ile uçtan uca deneme YAPILMADI (anahtar/ağ gerektirir;
+   `OneShot::chat_once` parite testleri `cops-providers`te); canlıya almadan önce sahte `ucli` ile kuru koşu önerilir.
+   Test: `ucli_read_route.rs` `io_ask_*` (kapalıyken Python, kendi anahtarı, doğrulama alt süreçsiz, anahtar sızmaz).
+5. **`/v1/chat/completions` + `/v1/models`** (`copsd/src/v1_hook.rs`, anahtar `front_v1_local`, KAPALI) — **DOĞRULANMADI (22 Ara, devir anı):** kod + `copsd/tests/v1_route.rs`
+   yazıldı, `cargo check` sıradaydı, testler HİÇ koşmadı. Tasarım: `RealV1Host` (kuru koşusu cops-ep-v1/tests/dry_run.rs'te var, süreçler arası `flock` var) üstüne
+   `CopsdV1Env` (procscan + Instances + cops-tmux); `pass_unauthorized()` ile kimliksiz istek Python'a düşer (OpenAI 401 zarfı Python'da, C6c riski (2) böylece kapanır);
+   nesne olmayan/bozuk gövde ve imzalı iletim Python'a; kanca süresi 420 sn (tur 180 + kilit bekleme 210).
+   Kilit isteğin gelişinden 210 sn içinde alınamazsa mesaj GÖNDERİLMEDEN 429 (Python sınırsız bekler); aynı anda en çok 128 sohbet iş parçacığı tutar. Açma ön koşulu: `guards::open_runs` boş.
+
+## 6. `/api/orch/*` copsd bağı (`copsd::orch_hook`) — YAZILDI, henüz DERLENMEDİ (22 Ara)
+
+- Altı uç birlikte: `GET runs|run`, `POST start|cancel|draft|result`. Etkinleştirme `front_orch` (varsayılan KAPALI).
+- Ön koşullar (biri eksikse hiçbir şey kaydedilmez): tek kullanıcı, `front_status`, `front_poller_shadow`, `--dist` + HOME.
+- `/api/status` `orch.active`: Python dilimi `OrchSlice` ile ezilir (`cops_ep_orch::active_summary`, paylaşılan
+  `RouteCtx::orch_state`). Status o an Python'a düşerse `active` `null` görünür.
+- `cops-orch-core` artık `cops-steward-core`e bağlı değil (`pyfold.rs`): `preserve_order` copsd'ye girmez.
+- Python farkı (bilinen): tek vekil kod birimli ya da 512'den derin JSON Rust'ta ayrışmaz ve Python'a gider; `start` orada koşu açabilir.
+- Geri dönüş: açık koşu yokken (`guards::open_runs`) `front_orch` sil + restart.
+- copsd restart'ı: port alındıktan sonra `orch_hook::recover_at_boot` (`front_orch` KAPALI olsa da) yarım koşuları `failed` yapar, YALNIZ `runs/<id>/copsd.owner` işaretli
+  (copsd'nin başlattığı) olanları; Python'a düşen koşulara dokunmaz. Python'un kendi `recover_at_boot`ı da
+  işaretli koşuyu atlar: web restart'ı copsd'nin canlı koşusunu `failed` yazmaz.
+- Açmadan önce: derleme + `tests/orch_route.rs`, sonra gerçek tmux'ta yalıtılmış bir `start` denemesi (rota testi koşu BAŞLATMAZ).
+- `start`, diskte canlı görünen koşuyu (Python'un başlattığı; son kaydı `worker_timeout` + 300 sn'den yeni) de etkin sayar. Tersi YOK: Python
+  copsd'nin koşusunu bilmez, `front_force_proxy` sonrası süren Rust koşusu iptal edilemez ve itilen sonucu reddedilir; geçişten önce `guards::open_runs` boş olmalı.

@@ -24,6 +24,9 @@ parity!("_mask_credentials", mask_credentials_vectors, |c| { mask_credentials(&c
 parity!("_secret_like", secret_like_vectors, |c| { secret_like(&c.str("value")) });
 parity!("resolve_answer", resolve_answer_vectors, |c| { resolve_answer(&c.arg::<Question>("q"), &c.str("raw")) });
 parity!("is_defer_answer", is_defer_answer_vectors, |c| { is_defer_answer(&c.str("raw")) });
+parity!("_own_source", p_own_source, |c| own_source(c.arg::<Question>("q")));
+parity!("_ident_tokens", p_ident_tokens, |c| as_set(c, ident_tokens(&c.str("text"))));
+parity!("_is_reworded", p_is_reworded, |c| is_reworded(&c.str("old"), &c.str("new")));
 parity!("_words", p_words, |c| as_set(c, words(&c.str("text"))));
 parity!("_salient", p_salient, |c| as_set(c, salient(&c.str("text"))));
 parity!("topic_tokens", topic_tokens_vectors, |c| as_set(c, topic_tokens(&c.str("text"))));

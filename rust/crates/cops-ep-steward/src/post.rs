@@ -64,10 +64,31 @@ pub struct Clock {
     pub id_suffix: String,
 }
 
+/// İsteği işleyen süreç (K1, `web_steward.http_post`): bayrağı `rust` olan kimlik yalnız motorun, öteki yalnız ön kapının/Python'un.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Side {
+    /// `copsd` kancaları (Python'un yerine).
+    Front,
+    /// `cops-stewardd` ([`handle_engine`]): "motor benim".
+    Engine,
+}
+
+thread_local! {
+    /// Bu iş parçacığındaki istek bir şey yazdı mı ([`handle_engine`] sıfırlar): yazdıktan sonra `None` "Python'a" SAYILMAZ.
+    static APPLIED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Yan etki işareti: belge/ayar/günlük yazımı ve gerçek kapıların (beyin gibi) kendi yan etkileri.
+pub fn mark_applied() {
+    APPLIED.with(|a| a.set(true));
+}
+
 mod control;
+mod engine;
 mod export;
 mod project;
 mod setting;
+pub use engine::{engine_serves, engine_sid, handle_engine, EngineOut, EnginePorts};
 pub use export::{export_findings_local, AutoRules};
 mod transfer;
 
@@ -95,18 +116,34 @@ pub fn handle(
     body: &Json,
     clock: &Clock,
 ) -> Option<Json> {
+    handle_as(docs, path, raw_query, body, clock, Side::Front)
+}
+
+fn handle_as(
+    docs: &StateDocs,
+    path: &str,
+    raw_query: &str,
+    body: &Json,
+    clock: &Clock,
+    side: Side,
+) -> Option<Json> {
     if !D_PATHS.contains(&path) {
         return None;
     }
     let empty = Map::new();
     let data = body.as_object().unwrap_or(&empty);
-    let sid = resolve_sid(docs, data, raw_query)?;
-    let cx = Cx {
-        docs,
-        clock,
-        root: store::root(docs, &sid),
-        sid,
-        scan: None,
+    let cx = if path == "/api/steward/panic" {
+        // ACİL DURDURMA makine geneli: K1 kapısı yok (Python `http_post` istisnası)
+        let sid = resolve_sid(docs, data, raw_query)?;
+        Cx {
+            docs,
+            clock,
+            root: store::root(docs, &sid),
+            sid,
+            scan: None,
+        }
+    } else {
+        cx_for(docs, raw_query, body, clock, side)?
     };
     match path {
         "/api/steward/loop-reset" => cx.loop_reset(data),
@@ -146,18 +183,37 @@ pub fn handle_plus_scan(
     resolve: &dyn Fn(&str, &str) -> Option<String>,
     scan: Option<&cops_procscan::Config>,
 ) -> Option<Json> {
+    handle_plus_as(
+        docs,
+        path,
+        raw_query,
+        body,
+        clock,
+        resolve,
+        scan,
+        Side::Front,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn handle_plus_as(
+    docs: &StateDocs,
+    path: &str,
+    raw_query: &str,
+    body: &Json,
+    clock: &Clock,
+    resolve: &dyn Fn(&str, &str) -> Option<String>,
+    scan: Option<&cops_procscan::Config>,
+    side: Side,
+) -> Option<Json> {
     if !D_PLUS_PATHS.contains(&path) {
         return None;
     }
     let empty = Map::new();
     let data = body.as_object().unwrap_or(&empty);
-    let sid = resolve_sid(docs, data, raw_query)?;
     let cx = Cx {
-        docs,
-        clock,
-        root: store::root(docs, &sid),
-        sid,
         scan,
+        ..cx_for(docs, raw_query, body, clock, side)?
     };
     match path {
         "/api/steward/skip" => cx.skip(data, resolve),
@@ -172,24 +228,31 @@ pub fn handle_plus_scan(
     }
 }
 
-/// `http_post` önsözü: kimlik çözümü + K1 (`engine: rust` kimlik Python'a) + bağlam. `None` = Python'a.
+/// Kimliğin motor bayrağı `rust` mı (`steward_engine.engine_of`). `None` = ayar okunamadı.
+fn engine_is_rust(docs: &StateDocs, sid: &str) -> Option<bool> {
+    let settings = store::settings(docs)?;
+    let blk = if sid == "default" {
+        settings.get("steward")
+    } else {
+        settings.get("stewards").and_then(|m| m.get(sid))
+    };
+    Some(blk.and_then(|b| b.get("engine")).and_then(Json::as_str) == Some("rust"))
+}
+
+/// `http_post` önsözü: kimlik çözümü + K1 (`engine: rust` kimlik yalnız [`Side::Engine`]in, öteki yalnız [`Side::Front`]un) +
+/// bağlam. `None` = Python'a.
 fn cx_for<'a>(
     docs: &'a StateDocs,
     raw_query: &str,
     body: &Json,
     clock: &'a Clock,
+    side: Side,
 ) -> Option<Cx<'a>> {
     let empty = Map::new();
     let data = body.as_object().unwrap_or(&empty);
     let sid = resolve_sid(docs, data, raw_query)?;
-    // K1: bu kimliği Rust motoru işliyorsa Python `engine_rust` yanıtı verir
-    let settings = store::settings(docs)?;
-    let blk = if sid == "default" {
-        settings.get("steward")
-    } else {
-        settings.get("stewards").and_then(|m| m.get(&sid))
-    };
-    if blk.and_then(|b| b.get("engine")).and_then(Json::as_str) == Some("rust") {
+    // K1: ön kapıda bu kimliği Rust motoru işliyorsa Python `engine_rust` yanıtı verir
+    if engine_is_rust(docs, &sid)? != (side == Side::Engine) {
         return None;
     }
     Some(Cx {
@@ -211,10 +274,22 @@ pub fn handle_set(
     clock: &Clock,
     ports: &dyn crate::setports::SetPorts,
 ) -> Option<Json> {
+    handle_set_as(docs, path, raw_query, body, clock, ports, Side::Front)
+}
+
+fn handle_set_as(
+    docs: &StateDocs,
+    path: &str,
+    raw_query: &str,
+    body: &Json,
+    clock: &Clock,
+    ports: &dyn crate::setports::SetPorts,
+    side: Side,
+) -> Option<Json> {
     if !SET_PATHS.contains(&path) {
         return None;
     }
-    let cx = cx_for(docs, raw_query, body, clock)?;
+    let cx = cx_for(docs, raw_query, body, clock, side)?;
     let empty = Map::new();
     let data = body.as_object().unwrap_or(&empty);
     match path {
@@ -240,10 +315,22 @@ pub fn handle_ctl(
     clock: &Clock,
     ports: &dyn crate::ctlports::CtlPorts,
 ) -> Option<Json> {
+    handle_ctl_as(docs, path, raw_query, body, clock, ports, Side::Front)
+}
+
+fn handle_ctl_as(
+    docs: &StateDocs,
+    path: &str,
+    raw_query: &str,
+    body: &Json,
+    clock: &Clock,
+    ports: &dyn crate::ctlports::CtlPorts,
+    side: Side,
+) -> Option<Json> {
     if !CTL_PATHS.contains(&path) {
         return None;
     }
-    let cx = cx_for(docs, raw_query, body, clock)?;
+    let cx = cx_for(docs, raw_query, body, clock, side)?;
     let empty = Map::new();
     let data = body.as_object().unwrap_or(&empty);
     match path {
@@ -314,6 +401,64 @@ pub fn cli_service_add(docs: &StateDocs, clock: &Clock, data: &Map) -> Option<Js
     cx.service_add_inner(data, false)
 }
 
+/// `steward._retire_identity_dir`: silinen kimliğin dizinini `.removed/`a taşır (çağıran `.ownership.lock` altında). Belgelerin DB
+/// satırları da silinir: yoksa aynı adla yaratılan kimlik eski soru/durum/fikirlerle açılırdı. Satırlar silinmeden ÖNCE dosyaya
+/// yazılır. `stamp` = `%Y%m%d_%H%M%S`. `Some("")` = dizin yoktu; `None` = Python'a (dizin yerinde; satır silinmişse dosyası güncel).
+pub fn retire_identity_dir(docs: &StateDocs, root: &Path, stamp: &str) -> Option<String> {
+    use cops_state::statedocs::Read;
+    use cops_state::Backend;
+    let prefix = format!("{}/", docs.name_for(root));
+    let store = match docs.backend() {
+        Backend::Files => None,
+        _ => Some(docs.store().ok()?),
+    };
+    let names = match &store {
+        Some(st) => st.list_docs(&prefix).ok()?,
+        None => Vec::new(),
+    };
+    if names.is_empty() && !root.is_dir() {
+        return Some(String::new());
+    }
+    let base = root.file_name()?.to_str()?;
+    let removed = root.parent()?.join(".removed");
+    let dest = removed.join(format!("{base}-{stamp}"));
+    if dest.exists() {
+        return None; // `shutil.move` var olan dizinin İÇİNE taşır
+    }
+    let _l = FileLock::exclusive_within(&root.join(".lock"), LOCK_WAIT).ok()?;
+    mark_applied();
+    if let Some(st) = &store {
+        for n in &names {
+            let path = root.join(format!("{}.json", n.strip_prefix(&prefix)?));
+            if path.exists() && docs.effective_backend(n) != Backend::Db {
+                continue;
+            }
+            let Read::Value(v) = docs.read(n, &path) else {
+                return None;
+            };
+            cops_state::fsutil::atomic_write_json(&path, &v, Some(0o600)).ok()?;
+        }
+        for n in &names {
+            st.delete_doc(n).ok()?;
+        }
+    }
+    std::fs::create_dir_all(&removed).ok()?;
+    std::fs::rename(root, &dest).ok()?;
+    Some(dest.to_string_lossy().into_owned())
+}
+
+/// CLI (`steward transfer`): proje uzak host'lu mu (oturumunun durumu CLI'dan bilinmez). `None` = okunamadı.
+pub fn cli_transfer_is_remote(docs: &StateDocs, clock: &Clock, name: &str) -> Option<bool> {
+    let cx = Cx {
+        docs,
+        clock,
+        sid: "default".into(),
+        root: store::root(docs, "default"),
+        scan: None,
+    };
+    cx.transfer_is_remote(name)
+}
+
 /// CLI (`steward transfer`): `steward.transfer_project` (kilitler, taşıma, iki günlük olayı). Canlı oturum denetimi
 /// ÇAĞIRANIN işi. `ids` = `steward_ids()`, `reviewers` = reviewer kimlikleri. `None` = Python'a (yazım yok ya da geri alındı).
 pub fn cli_transfer_project(
@@ -378,6 +523,7 @@ impl Cx<'_> {
     /// `_save_json`: dosya 0600, DB kipinde satır. Hata `None`.
     fn save(&self, path: &Path, obj: &Json) -> Option<()> {
         let name = self.docs.name_for(path);
+        mark_applied();
         self.docs
             .write(&name, path, obj, Some(0o600))
             .ok()
@@ -1372,10 +1518,15 @@ impl Cx<'_> {
         }
     }
 
-    /// `review.decide_finding(paths, fid, action, now, by="owner")` sonucu; `None` = Python'a.
-    fn decide_finding(&self, fid: &str, action: &str) -> Option<Json> {
+    /// `review.decide_finding(paths, fid, action, now, by="owner")` sonuçları (`fids` sırasıyla): TEK kilit altında tek okuma ve
+    /// (değişen varsa) tek yazım. `None` = Python'a, hiçbir karar yazılmadı.
+    fn decide_findings(&self, fids: &[String], action: &str) -> Option<Vec<Json>> {
         if !["approve", "reject", "undup"].contains(&action) {
-            return Some(store::error("action must be approve, reject or undup"));
+            let e = store::error("action must be approve, reject or undup");
+            return Some(vec![e; fids.len()]);
+        }
+        if fids.is_empty() {
+            return Some(Vec::new()); // Python da depoya ve kilide dokunmaz
         }
         let path = self.file("findings.json");
         // bozuk depoyu kilit dosyası bile yaratmadan Python'a bırak (kanıt yedeğini o alır)
@@ -1386,8 +1537,20 @@ impl Cx<'_> {
             Some(Json::Object(m)) => m,
             Some(_) => return None, // `_refuse_corrupt`: sözlük olmayan depo Python'da
         };
+        let out: Vec<Json> = fids
+            .iter()
+            .map(|fid| self.decide_in(&mut data, fid, action))
+            .collect();
+        if out.iter().any(|r| r.get("ok").is_some_and(Json::truthy)) {
+            self.save(&path, &Json::Object(data))?;
+        }
+        Some(out)
+    }
+
+    /// Tek bulgunun kararı, bellekteki depoda (yazım ve kilit çağıranda). `ok: true` = `data` değişti.
+    fn decide_in(&self, data: &mut Map, fid: &str, action: &str) -> Json {
         let Some(Json::Object(rec)) = data.get_mut(fid) else {
-            return Some(store::error(&format!("unknown finding: {fid}")));
+            return store::error(&format!("unknown finding: {fid}"));
         };
         let st = rec.get("state").cloned();
         let shown = pycompat::repr(st.as_ref().unwrap_or(&Json::Null));
@@ -1395,7 +1558,7 @@ impl Cx<'_> {
         let in_set = |set: &[&str]| matches!(&st, Some(Json::Str(x)) if set.contains(&x.as_str()));
         let new_state = if action == "undup" {
             if !in_set(&["dup"]) {
-                return Some(store::object([
+                return store::object([
                     ("ok", Json::Bool(false)),
                     (
                         "error",
@@ -1404,7 +1567,7 @@ impl Cx<'_> {
                         )),
                     ),
                     ("state", state_json),
-                ]));
+                ]);
             }
             rec.shift_remove("dup_of");
             "new"
@@ -1415,7 +1578,7 @@ impl Cx<'_> {
                 &["new", "verify_sent", "verified", "refuted", "unclear"]
             };
             if !in_set(allowed) {
-                return Some(store::object([
+                return store::object([
                     ("ok", Json::Bool(false)),
                     (
                         "error",
@@ -1425,7 +1588,7 @@ impl Cx<'_> {
                         )),
                     ),
                     ("state", state_json),
-                ]));
+                ]);
             }
             if in_set(&["verified", "refuted", "unclear"]) {
                 rec.insert("verdict_state".into(), state_json);
@@ -1439,12 +1602,11 @@ impl Cx<'_> {
         rec.insert("state".into(), s(new_state));
         rec.insert("decided_by".into(), s("owner"));
         rec.insert("decided_at".into(), Json::Float(self.clock.now));
-        self.save(&path, &Json::Object(data))?;
-        Some(store::object([
+        store::object([
             ("ok", Json::Bool(true)),
             ("id", s(fid)),
             ("state", s(new_state)),
-        ]))
+        ])
     }
 
     fn review_finding(&self, data: &Map) -> Option<Json> {
@@ -1459,7 +1621,9 @@ impl Cx<'_> {
             return Some(store::error("finding id required"));
         }
         let action = text(data, "action");
-        let r = self.decide_finding(&fid, &action)?;
+        let r = self
+            .decide_findings(std::slice::from_ref(&fid), &action)?
+            .pop()?;
         if r.get("ok").is_some_and(Json::truthy) {
             let state = r.get("state").cloned().unwrap_or(Json::Null);
             self.log(
@@ -1521,12 +1685,13 @@ impl Cx<'_> {
             }
         };
         let (mut done, mut skipped) = (Vec::new(), Vec::new());
-        for fid in targets {
-            let r = self.decide_finding(&fid, &action)?;
+        // tek kilit + tek yazım: yarıda `None` dönüp yazılmış kararları günlüksüz bırakmak mümkün değil
+        let results = self.decide_findings(&targets, &action)?;
+        for (fid, r) in targets.iter().zip(results) {
             if r.get("ok").is_some_and(Json::truthy) {
-                done.push(s(&fid));
+                done.push(s(fid));
             } else {
-                skipped.push(s(&fid));
+                skipped.push(s(fid));
             }
         }
         if !done.is_empty() {
@@ -1614,11 +1779,21 @@ impl Cx<'_> {
             d.shift_remove(hid);
             st.insert(k.into(), Json::Object(d));
         }
+        if let Some(Json::Object(m)) = st.get("lessons_sent_sig") {
+            let mut d = m.clone();
+            d.shift_remove(hid);
+            st.insert("lessons_sent_sig".into(), Json::Object(d));
+        }
         self.save(&path, &Json::Object(st))?;
         Some(true)
     }
 
     // ── panic ────────────────────────────────────────────────────────────────────
+
+    /// `sw.panic_active()`: makine geneli bayrak dosyası.
+    fn panic_active(&self) -> bool {
+        self.docs.dir().join("steward/PANIC").exists()
+    }
 
     fn panic(&self, data: &Map) -> Option<Json> {
         if data.get("actor").and_then(Json::as_str) == Some("brain") {

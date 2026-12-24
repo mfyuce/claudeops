@@ -43,16 +43,16 @@ fn obj(pairs: Vec<(&str, Json)>) -> Json {
     Json::Object(pairs.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
 }
 
-/// `shutil.disk_usage("/")` yüzdesi (kullanılan*100/toplam), okunamazsa `None`.
+/// `periodic._used_pct`: `df` yüzdesi used/(used+free) (ayrılmış bloklar sayılmaz), okunamazsa `None`.
 pub fn disk_used_pct() -> Option<f64> {
     // SAFETY: sıfırlanmış `statvfs` geçerli başlangıç; yol NUL'lu sabit.
     let mut s: libc::statvfs = unsafe { std::mem::zeroed() };
     if unsafe { libc::statvfs(c"/".as_ptr(), &mut s) } != 0 {
         return None;
     }
-    let total = s.f_blocks as f64 * s.f_frsize as f64;
     let used = (s.f_blocks as f64 - s.f_bfree as f64) * s.f_frsize as f64;
-    (total > 0.0).then(|| used * 100.0 / total)
+    let room = used + s.f_bavail as f64 * s.f_frsize as f64;
+    (room > 0.0).then(|| used * 100.0 / room)
 }
 
 pub struct Ctx<'a> {

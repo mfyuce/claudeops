@@ -130,11 +130,12 @@ fn session_arms_match_python() {
     for c in g["cases"].as_array().unwrap() {
         let name = c["name"].as_str().unwrap();
         let now = c["now"].as_f64().unwrap();
-        std::fs::write(
-            d.join("steward/state.json"),
-            c["pre_state"].as_str().unwrap(),
-        )
-        .unwrap();
+        let state = d.join("steward/state.json");
+        match c["pre_state"].as_str().unwrap() {
+            // altın dosyada "" = belge YOK (boş dosya bozuk belge sayılırdı)
+            "" => drop(std::fs::remove_file(&state)),
+            t => std::fs::write(&state, t).unwrap(),
+        }
         let st = &c["st"];
         let strs = |k: &str| -> Vec<String> {
             st.get(k)
@@ -216,6 +217,13 @@ fn session_arms_match_python() {
             true
         }))
         .with_sess(Box::new(Ops(script.clone())));
+        if let Some(p) = c["mid"]["project"].as_str() {
+            // tick başladıktan SONRA sahip not/faz yazdı: `projects` kopyası bayat
+            let fields = c["mid"]["fields"].as_object().unwrap().clone();
+            cops_steward_engine::storewrite::StoreWriter::new(d, "default")
+                .upsert_project_fields(p, fields, now)
+                .unwrap();
+        }
         let action = Action {
             kind: c["kind"].as_str().unwrap().into(),
             name: c["tname"].as_str().unwrap().into(),

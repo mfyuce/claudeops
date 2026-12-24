@@ -103,6 +103,14 @@ impl DirPorts for RealDirPorts {
     fn remote_question_open(&mut self, _host: &str, _name: &str, _actor: &str) -> Option<String> {
         None
     }
+    fn remote_waiting(
+        &mut self,
+        _host: &str,
+        _name: &str,
+        _actor: &str,
+    ) -> Option<(String, String)> {
+        None
+    }
     fn session_waiting(&mut self, s: &LocalSess) -> String {
         SessOps::session_waiting(&mut self.sess, s)
     }

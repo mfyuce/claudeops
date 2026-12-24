@@ -32,6 +32,9 @@ type SameProjectFn = Box<dyn FnMut(&str, &str) -> bool + Send>;
 type JsonlFn = Box<dyn FnMut(&LocalSess) -> Option<PathBuf> + Send>;
 type ModelEffortFn = Box<dyn FnMut(&str, &str) -> (String, String) + Send>;
 type ResumeFn = Box<dyn FnMut(&str, bool) -> ResumePolicy + Send>;
+type BackgroundFn = Box<dyn FnMut(&LocalSess) -> bool + Send>;
+type StartRefusalFn = Box<dyn FnMut(&str, bool) -> Option<Value> + Send>;
+type NoteStartFn = Box<dyn FnMut(&str, bool) + Send>;
 type HandoverFn = Box<dyn FnMut(&str, &str) -> Value + Send>;
 
 /// `--resume`/devir/aşırı bağlam kararı sonucu (py `_ensure_running` başı: `_resume_lacks_ho` / `_resume_ho_done` / `_oversized_resume`).
@@ -52,8 +55,14 @@ pub type StartBodyFn = Box<dyn FnMut(&str, &str, &str, bool) -> Value + Send>;
 pub struct SessHooks {
     /// `session_name`in `target` (oturum ya da PROJE adı) projesine ait olup olmadığı (`_project_for_session` + blueprint/taban ad kuralı).
     pub same_project: SameProjectFn,
-    /// Oturumun konuşma jsonl yolu (`resolve_resume_id` + `jsonl_path_for`); yoksa `None`.
+    /// BOŞTAKİ oturumun KENDİ konuşmasının jsonl yolu (süreç kaydı `idle` + `jsonl_path_for`); bilinmiyorsa `None`.
     pub jsonl_of: JsonlFn,
+    /// `subagent_active_for`: oturumun arka plan işi var mı; bilinmiyorsa `true`.
+    pub background_active: BackgroundFn,
+    /// `_start_refusal(name, sid, exact)`: şu an başlatılamayacaksa ret belgesi.
+    pub start_refusal: StartRefusalFn,
+    /// `_start_backoff_note(name, ok)`.
+    pub note_start: NoteStartFn,
     /// `_main_model_effort(project, cfg, name, "", model, effort)`.
     pub main_model_effort: ModelEffortFn,
     /// `--resume`/devir/aşırı bağlam kararı.
@@ -203,7 +212,7 @@ impl Core {
         (t * 100.0).round() / 100.0
     }
 
-    /// py `_live_ho_done(s)`: bilinmiyor/hata = false.
+    /// py `_live_ho_done(s)`: süreç kaydı boşta, KENDİ konuşması RFH ile bitmiş, arka plan işi yok; bilinmiyor/hata = false.
     fn live_ho_done(&mut self, s: &LocalSess) -> bool {
         if s.cli != "claude" {
             return false;
@@ -221,9 +230,10 @@ impl Core {
         }
         cops_procscan::needs_ho::has_real_user_turn(&path).value
             && cops_procscan::needs_ho::handover_done(&path).value
+            && !(self.hooks.background_active)(s)
     }
 
-    /// py `_ensure_running` yerel kolu (L2 `manual`/`api_blocked`/backoff kapıları ENGİNE ait: çağıran önceden denetler).
+    /// py `_ensure_running` yerel kolu: L2 `manual`/`api_blocked`/geri çekilme kapıları `start_refusal` kancasında.
     fn ensure_running(
         &mut self,
         target: &str,
@@ -238,7 +248,11 @@ impl Core {
             self.live_sessions(target)
         };
         if let Some(s) = live.first() {
+            (self.hooks.note_start)(target, true); // geç görünen oturum: eski "başlatılamadı" kaydı artık geçersiz
             return json!({"ok": true, "started": false, "cli": s.cli});
+        }
+        if let Some(refused) = (self.hooks.start_refusal)(target, exact) {
+            return refused;
         }
         let policy = (self.hooks.resume_policy)(target, fresh);
         let body = (self.hooks.start_body)(target, model, effort, policy.fresh);
@@ -247,14 +261,14 @@ impl Core {
         };
         let res = match self.svc.run(Kind::Start, &j) {
             Some((_, r)) => from_json(&r),
-            None => {
-                return err_doc(
-                    "start_python_only",
-                    &format!("{target}: bu açılış Rust'ta karşılanmıyor (ucli ya da dolu cli_opts); açılmadı"),
-                )
-            }
+            None => err_doc(
+                "start_python_only",
+                &format!("{target}: bu açılış Rust'ta karşılanmıyor (ucli ya da dolu cli_opts); açılmadı"),
+            ),
         };
-        if !res.get("ok").is_some_and(cops_steward_core::pyc::truthy) {
+        let ok = res.get("ok").is_some_and(cops_steward_core::pyc::truthy);
+        (self.hooks.note_start)(target, ok);
+        if !ok {
             return res;
         }
         let name = res
@@ -362,6 +376,9 @@ impl DirectivePorts for RealDirectivePorts {
     }
     fn live_ho_done(&mut self, s: &LocalSess) -> bool {
         self.core.live_ho_done(s)
+    }
+    fn start_refusal(&mut self, target: &str) -> Option<Value> {
+        (self.core.hooks.start_refusal)(target, false)
     }
     fn stop_exact_and_wait(&mut self, name: &str, target: &str) -> Option<Value> {
         self.core.stop_exact_and_wait(name, target)

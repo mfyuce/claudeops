@@ -62,6 +62,7 @@ parity!("respawn_note", respawn_note_vectors, |c| respawn_note(
 parity!("_clip", p_clip, |c| {
     clip(&c.opt::<String>("text").unwrap_or_default(), usize::try_from(c.arg::<i64>("n")).unwrap_or(0))
 });
+parity!("_quote_lines", p_quote_lines, |c| quote_lines(&c.arg::<String>("text")));
 parity!("card_lines", card_lines_vectors, |c| card_lines(
     &c.arg("card"),
     c.or("tr", true),

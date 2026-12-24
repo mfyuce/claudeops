@@ -2,6 +2,7 @@
 //! `compact_log` + `rotate_log`, kaçan günler önce) ve `maybe_pending_digest` (günde 2 dilimde bekleyen sahip soruları özeti).
 //! Saf mantık `cops-steward-core` (`report`, `notify`); burada yalnız dosya/durum yapıştırıcısı. Bildirim enjekte edilir (`notify`).
 use crate::storewrite::StoreWriter;
+use cops_state::fsutil::FileLock;
 use cops_state::Json;
 use cops_steward_core::consts_gen::{PENDING_DIGEST_HOURS, SUMMARY_CATCHUP_DAYS};
 use cops_steward_core::report;
@@ -136,8 +137,17 @@ fn write_summary(
     path_s
 }
 
+/// py `_log_guard`: `log.jsonl.lock` (ekleyen `logwrite` ile AYNI kilit); alınamazsa Python gibi kilitsiz sürer. Dosyayı yeniden
+/// yazan/devreden adım kilitsiz koşarsa araya eklenen satır kaybolur.
+fn log_guard(log: &Path) -> Option<FileLock> {
+    let mut p = log.to_path_buf().into_os_string();
+    p.push(".lock");
+    FileLock::exclusive_within(Path::new(&p), std::time::Duration::from_secs(2)).ok()
+}
+
 /// py `compact_log`: katlanan tick sayısı (0 = dosyaya dokunulmadı).
 fn compact_log(store: &StoreWriter, date: &str) -> i64 {
+    let _guard = log_guard(&log_path(store));
     let Ok(bytes) = std::fs::read(log_path(store)) else {
         return 0;
     };
@@ -153,6 +163,7 @@ fn compact_log(store: &StoreWriter, date: &str) -> i64 {
 /// py `rotate_log`: `log.jsonl` eşiği aşınca `log.jsonl.1`e devir (tek nesil).
 fn rotate_log(store: &StoreWriter, max_bytes: u64) -> bool {
     let log = log_path(store);
+    let _guard = log_guard(&log);
     match std::fs::metadata(&log) {
         Ok(m) if m.len() > max_bytes => {
             let mut to = log.clone().into_os_string();

@@ -214,6 +214,16 @@ KULTUR = """# TOBEDECIDED
 ## Bağlanamayan sahip cevapları (TBD maddesi bulunamadı)
 - Sahip cevabı (2026-12-05, değnekçi) [q1] (soru: Q25. A5 dayanıklılık): evet
 """
+
+# G10: içeriği sonradan aynılaşan ikinci projenin açık sorusu madde kapanınca kapanır
+put([])
+_D = "- Q1. **Biçim:** (a) (b). Öneri: a.\n"
+run_sync(["a", "b"], {"a": _D, "b": "- Q0. not\n" + _D})
+run_sync(["a", "b"], {"a": _D, "b": _D})
+_D2 = _D.replace("- Q1. ", "- Q1. KAPANDI ") + "- Q2. **Yeni:** x? Öneri: a.\n"
+run_sync(["a", "b"], {"a": _D2, "b": _D2})
+put([])
+
 BUWEB = """# To Be Decided
 
 ## Raised

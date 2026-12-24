@@ -54,9 +54,13 @@ async fn remote(seen: Seen, reply: &'static str) -> SocketAddr {
                     }
                     buf.extend_from_slice(&tmp[..n]);
                 }
+                let auth = head
+                    .lines()
+                    .find(|l| l.to_ascii_lowercase().starts_with("authorization:"))
+                    .unwrap_or("");
                 seen.lock()
                     .unwrap()
-                    .push((target, buf[head_end..].to_vec()));
+                    .push((format!("{target} {auth}"), buf[head_end..].to_vec()));
                 let out = format!(
                     "HTTP/1.1 200 X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",
                     reply.len()
@@ -152,10 +156,11 @@ async fn streams_body_to_remote_with_normalised_query() {
         "filename=a.txt",
         "overwrite=0",
         "path=%2Fr",
-        "token=tok-NOT-REAL",
+        "Bearer tok-NOT-REAL",
     ] {
         assert!(target.contains(want), "{target} lacks {want}");
     }
+    assert!(!target.contains("token="), "{target}");
     assert_eq!(b, &data);
 }
 

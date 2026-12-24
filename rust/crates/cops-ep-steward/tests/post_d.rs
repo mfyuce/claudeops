@@ -488,6 +488,106 @@ fn d_class_parity_with_python() {
     }
 }
 
+/// R2-05: toplu karar TEK yazımdır (yarıda kalan bulgu bulgu yazım, Rust'ın verdiği kararları günlüksüz bırakıyordu) ve
+/// yazılan bütün kararlar günlükte geçer.
+#[test]
+fn review_bulk_is_one_write() {
+    let findings = r#"{"f1": {"project": "p", "state": "verified"}, "f2": {"project": "p", "state": "verified"},
+ "f3": {"project": "p", "state": "verified"}, "f4": {"project": "p", "state": "new"}}"#;
+    let sc = Sc {
+        name: "rb tek yazım",
+        path: "/api/steward/review/bulk",
+        query: "steward=rev",
+        body: r#"{"action": "approve", "fids": ["f1", "f2", "f3", "f4", "f1"]}"#,
+        files: vec![("steward/stewards/rev/findings.json", findings)],
+    };
+    let e = fresh(Backend::Db, &sc);
+    let docs = StateDocs::isolated(e.dir(), Some(Backend::Db), "");
+    let name = "steward/stewards/rev/findings";
+    // satırı içe aktar (ilk okuma DB'ye yazar), sonra sürüm farkını ölç
+    let path = e.state.join("steward/stewards/rev/findings.json");
+    let _ = docs.read(name, &path);
+    let before = docs.store().unwrap().doc_version(name).unwrap();
+    assert_eq!(before, 1);
+    let out = rust_side(&e, Backend::Db, &sc).unwrap();
+    assert_eq!(
+        out,
+        r#"{"ok": true, "action": "approve", "done": ["f1", "f2", "f3"], "skipped": ["f4", "f1"]}"#
+    );
+    assert_eq!(docs.store().unwrap().doc_version(name).unwrap(), before + 1);
+    let log = std::fs::read_to_string(e.state.join("steward/stewards/rev/log.jsonl")).unwrap();
+    assert!(log.contains(r#""findings": ["f1", "f2", "f3"]"#), "{log}");
+}
+
+/// R2-05: yazım düşerse HİÇBİR karar yazılmamıştır (`None` = Python baştan işler).
+#[test]
+fn review_bulk_failed_write_leaves_nothing_decided() {
+    use std::os::unix::fs::PermissionsExt;
+    let findings = r#"{"f1": {"project": "p", "state": "verified"}, "f2": {"project": "p", "state": "verified"}}"#;
+    let sc = Sc {
+        name: "rb yazılamaz",
+        path: "/api/steward/review/bulk",
+        query: "steward=rev",
+        body: r#"{"action": "approve"}"#,
+        files: vec![
+            ("steward/stewards/rev/findings.json", findings),
+            ("steward/stewards/rev/.lock", ""),
+        ],
+    };
+    let e = fresh(Backend::Files, &sc);
+    let dir = e.state.join("steward/stewards/rev");
+    let mode = |m: u32| std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(m)).unwrap();
+    mode(0o500);
+    let out = rust_side(&e, Backend::Files, &sc);
+    mode(0o700);
+    assert_eq!(out, None);
+    assert_eq!(
+        std::fs::read_to_string(dir.join("findings.json")).unwrap(),
+        findings
+    );
+}
+
+/// R2-03: gövde sınırı Python'un `MAX_JSON_BODY_BYTES`ı; 100 KB'lık istek vekilde 413 olmaz, uçta işlenir.
+#[test]
+fn hook_accepts_bodies_python_accepts() {
+    use cops_auth::authz::RequestView;
+    use cops_ep_steward::posthook::StewardPostHook;
+    use cops_proxy::gate::{RouteHook, RouteRequest, WakeSink};
+    use std::sync::Arc;
+    struct NoWake;
+    impl WakeSink for NoWake {
+        fn wake(&self) {}
+    }
+    let e = env(Backend::Files);
+    e.write("settings.json", SETTINGS);
+    let docs = Arc::new(StateDocs::isolated(e.dir(), Some(Backend::Files), ""));
+    let hook = StewardPostHook::new(docs, Arc::new(NoWake), false, None);
+    let view = RequestView {
+        method: "POST".into(),
+        path: "/api/steward/idea".into(),
+        raw_query: String::new(),
+        headers: vec![],
+        client_ip: "127.0.0.1".parse().unwrap(),
+        peer_loopback: true,
+    };
+    let body = format!(r#"{{"text": "{}"}}"#, "x".repeat(100_000));
+    let limit = hook.route(&view).unwrap();
+    assert_eq!(limit, 2 * 1024 * 1024);
+    assert!(body.len() < limit);
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+    let resp = rt
+        .block_on(hook.handle_or_pass_body(RouteRequest {
+            view,
+            body: Ok(body.into()),
+            https: false,
+        }))
+        .expect("Rust cevaplamalı");
+    assert_eq!(resp.status, 200);
+    assert!(String::from_utf8_lossy(&resp.body).starts_with(r#"{"ok": true"#));
+}
+
 /// Python'a bırakma sözleşmesi: bilinmeyen kimlik `unknown steward` yanıtını Python verir (Rust `None`), hiçbir şey yazılmaz.
 #[test]
 fn unknown_steward_passes_without_writing() {

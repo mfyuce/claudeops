@@ -106,7 +106,14 @@ fn context_hit(tail: &str) -> TailHit {
                     + n("cache_creation_input_tokens")?,
             )
         };
-        return TailHit::Usage(sum());
+        let total = sum();
+        // hata/iptal satırı (`<synthetic>`, token'lar 0): gerçek ölçüm bir önceki turda (P1-05)
+        if total.is_some_and(|t| {
+            t <= 0 || m.get("model").and_then(Value::as_str) == Some("<synthetic>")
+        }) {
+            continue;
+        }
+        return TailHit::Usage(total);
     }
     TailHit::Nothing
 }
@@ -348,5 +355,32 @@ mod tests {
         assert!(subagent_dir_active(&p, now, 90.0));
         assert!(!subagent_dir_active(&p, now + 1000.0, 90.0));
         assert!(!subagent_dir_active("/x/y.txt", now, 90.0));
+    }
+}
+
+#[cfg(test)]
+mod synthetic_usage_tests {
+    use super::*;
+
+    fn row(model: &str, n: i64) -> String {
+        serde_json::json!({"type": "assistant", "message": {"role": "assistant", "model": model, "usage": {
+            "input_tokens": n, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}}})
+        .to_string()
+    }
+
+    /// py `SyntheticUsageTest`: `<synthetic>`/sıfır satır atlanır, bir önceki gerçek tur ya da sınır okunur.
+    #[test]
+    fn synthetic_zero_usage_is_skipped() {
+        let (real, zero) = (row("claude-opus-5-6", 234_892), row("<synthetic>", 0));
+        assert_eq!(
+            context_tokens_from(&format!("{real}\n{zero}")),
+            Some(234_892)
+        );
+        assert_eq!(context_tokens_from(&zero), None);
+        let cut = serde_json::json!({"type": "system", "subtype": "compact_boundary", "compactMetadata": {"postTokens": 20270}});
+        assert_eq!(
+            context_tokens_from(&format!("{real}\n{cut}\n{zero}")),
+            Some(20_270)
+        );
     }
 }

@@ -9,30 +9,15 @@ use regex::Regex;
 use std::path::{Component, Path, PathBuf};
 use std::sync::OnceLock;
 
-const SECRET_DIRS: [&str; 15] = [
-    ".ssh",
-    ".gnupg",
-    ".aws",
-    ".kube",
-    ".docker",
-    ".config/gh",
-    ".config/glab-cli",
-    ".netrc",
-    ".pgpass",
-    ".claude",
-    ".codex",
-    ".copilot",
-    ".gemini",
-    ".local/share/keyrings",
-    ".password-store",
-];
+/// py `_SYSTEM_DIRS`: `/proc/self/environ` düzenli dosya görünür (servis ortamı).
+const SYSTEM_DIRS: [&str; 3] = ["/proc/", "/sys/", "/dev/"];
 
 /// Python `_SECRET_NAME_RE` (`re.I`); `$` Python'da sondaki `\n`den önce de eşleşir: `\n?\z`.
 fn secret_name() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| {
         Regex::new(
-            r"(?i)(^\.env(\..*)?\n?\z|\.(pem|key|p12|pfx|kdbx|keystore|jks)\n?\z|^id_(rsa|dsa|ecdsa|ed25519)|credential|secret|token|passw|api[_-]?key|\.credentials\.json\n?\z)",
+            r"(?i)(^\.env(\..*)?\n?\z|^\.(npmrc|pypirc|netrc|pgpass)\n?\z|\.(pem|key|p12|pfx|kdbx|keystore|jks)\n?\z|^id_(rsa|dsa|ecdsa|ed25519)|credential|secret|token|passw|api[_-]?key|\.credentials\.json\n?\z)",
         )
         .expect("regex")
     })
@@ -105,14 +90,6 @@ fn realpath(p: &str, cwd: &Path) -> Option<String> {
     }
 }
 
-/// `os.path.relpath(cand, home)` yalnız `cand == home` ya da `home/` altında çağrılır: bağıl yol ya da `.`.
-fn rel_under(cand: &str, home: &str) -> Option<String> {
-    if cand == home {
-        return Some(".".into());
-    }
-    cand.strip_prefix(&format!("{home}/")).map(str::to_string)
-}
-
 /// `_resource_blocked(src)`. `home` = `realpath(expanduser("~"))`, `cwd` = süreç dizini. `None` = Python'a (UTF-8 dışı yol).
 pub fn resource_blocked(src: &str, home: &str, cwd: &Path) -> Option<bool> {
     let mut cands = vec![abspath(src, cwd), realpath(src, cwd)?];
@@ -122,14 +99,10 @@ pub fn resource_blocked(src: &str, home: &str, cwd: &Path) -> Option<bool> {
         if secret_name().is_match(base) {
             return Some(true);
         }
-        if let Some(rel) = rel_under(cand, home) {
-            if !rel.starts_with("..") {
-                for d in SECRET_DIRS {
-                    if rel == d || rel.starts_with(&format!("{d}/")) {
-                        return Some(true);
-                    }
-                }
-            }
+        // ev dizinindeki BÜTÜN nokta-dosyaları/dizinleri + sistem dosyaları
+        if cand.starts_with(&format!("{home}/.")) || SYSTEM_DIRS.iter().any(|d| cand.starts_with(d))
+        {
+            return Some(true);
         }
     }
     Some(false)

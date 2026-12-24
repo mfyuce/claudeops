@@ -258,6 +258,15 @@ impl Runner {
             }
             let msg =
                 build_verify_message(rows, &cfg.lang).map_err(|e| format!("KeyError({e})"))?;
+            // gönderimden ÖNCEKİ son yanıt: aynı metin yeni karar sayılmaz
+            let baseline = match io.last_assistant(host, &name)? {
+                Some(t) => t,
+                // yeni açılan oturumun henüz transkripti yok (`supported: false`): eski karar da yok
+                None if opened => String::new(),
+                None => {
+                    return Err(runtime_repr("baseline unreadable: verification not sent"));
+                }
+            };
             let res = io.send(host, &name, &msg)?;
             if !res.get("ok").is_some_and(Json::truthy) {
                 let e = if res.get("error").is_some_and(Json::truthy) {
@@ -284,6 +293,9 @@ impl Runner {
             {
                 io.sleep(REMOTE_VERIFY_POLL);
                 let text = io.last_assistant(host, &name)?;
+                if text.as_deref() == Some(baseline.as_str()) {
+                    continue;
+                }
                 for v in scan_verdicts(&text.unwrap_or_default()) {
                     if fids.contains(&v.fid) {
                         let rec = (v.fid.clone(), v.verdict.clone(), v.reason.clone());
@@ -306,7 +318,16 @@ impl Runner {
                 let hash = text_hash(&got_repr(&got));
                 let _g = self.store.lock().map_err(|e| format!("{e:?}"))?;
                 let mut cur = self.store.load_findings().map_err(|e| format!("{e:?}"))?;
-                done = apply_verdicts(&mut cur, project, &vs, &hash, &name, io.now(), "");
+                done = apply_verdicts(
+                    &mut cur,
+                    project,
+                    &vs,
+                    &hash,
+                    &name,
+                    io.now(),
+                    "",
+                    REMOTE_VERIFY_SESSION,
+                );
                 if !done.is_empty() {
                     let states: Map = done
                         .iter()

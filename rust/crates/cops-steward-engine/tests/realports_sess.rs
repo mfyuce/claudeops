@@ -46,6 +46,9 @@ fn hooks(sleeps: Arc<Mutex<Vec<f64>>>) -> SessHooks {
         // proje "alfa" oturumları: tarihli ad "alfa2026..." ya da tam proje adı
         same_project: Box::new(|target, name| name.starts_with(target)),
         jsonl_of: Box::new(|_| None),
+        background_active: Box::new(|_| false),
+        start_refusal: Box::new(|_, _| None),
+        note_start: Box::new(|_, _| {}),
         main_model_effort: Box::new(|p, n| (format!("m-{p}"), format!("e-{n}"))),
         resume_policy: Box::new(|_, fresh| ResumePolicy {
             fresh,
@@ -258,6 +261,65 @@ fn live_ho_done_is_false_for_non_claude_missing_or_fresh_files() {
         !p.live_ho_done(&sess("a", "claude", 1)),
         "dosya taze (<5 dk)"
     );
+}
+
+/// F11-1/F11-2: konuşma RFH ile bitmiş ve eski olsa da arka plan işi süren oturum "devri bitmiş" sayılmaz.
+#[test]
+fn live_ho_done_needs_a_finished_conversation_and_no_background_work() {
+    let d = tempfile::tempdir().unwrap();
+    let f = d.path().join("c.jsonl");
+    let done = |busy: bool, last: &str| {
+        let rows = [
+            json!({"type": "user", "message": {"role": "user", "content": "işi ilerlet"}}),
+            json!({"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": last}]}}),
+        ];
+        std::fs::write(&f, rows.map(|r| r.to_string() + "\n").concat()).unwrap();
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+        std::fs::File::options().write(true).open(&f).unwrap().set_modified(old).unwrap();
+        let mut h = hooks(Arc::default());
+        let fp = f.clone();
+        h.jsonl_of = Box::new(move |_| Some(fp.clone()));
+        h.background_active = Box::new(move |_| busy);
+        let cfg = cops_procscan::Config::for_dirs(d.path(), d.path());
+        let tmux = cops_tmux::Tmux::with_socket("cops-test-none");
+        let fake = Arc::new(Fake::default());
+        RealDirectivePorts::with_runner(fake, Box::new(Vec::new), cfg, tmux, h)
+            .live_ho_done(&sess("a", "claude", 1))
+    };
+    assert!(done(false, "READY FOR HANDOVER"));
+    assert!(!done(true, "READY FOR HANDOVER"));
+    assert!(!done(false, "çalışıyorum"));
+}
+
+/// F11-3: ret belgesi varken başlatma denenmez; canlı oturum görülünce ve her başlatmadan sonra geri çekilme kaydı güncellenir.
+#[test]
+fn ensure_running_asks_the_start_gate_and_keeps_the_backoff_record() {
+    let notes: Arc<Mutex<Vec<(String, bool)>>> = Arc::default();
+    let fake = Arc::new(Fake::default());
+    *fake.start_reply.lock().unwrap() = Some((200, json!({"ok": false, "error": "boom"})));
+    let scan = Arc::new(Mutex::new(vec![sess("alfa20261215", "claude", 2)]));
+    let dir = tempfile::tempdir().unwrap();
+    let mut h = hooks(Arc::default());
+    let n = notes.clone();
+    h.note_start = Box::new(move |name, ok| n.lock().unwrap().push((name.into(), ok)));
+    h.start_refusal = Box::new(|name, exact| (name == "beta").then(|| json!({"ok": false, "code": "x", "exact": exact})));
+    let sc = scan.clone();
+    let mut d = RealDirectivePorts::with_runner(
+        fake.clone(),
+        Box::new(move || sc.lock().unwrap().clone()),
+        cops_procscan::Config::for_dirs(dir.path(), dir.path()),
+        cops_tmux::Tmux::with_socket("cops-test-none"),
+        h,
+    );
+    assert_eq!(d.ensure_running("alfa", "", "", false)["started"], false);
+    scan.lock().unwrap().clear();
+    assert_eq!(d.ensure_running("alfa", "", "", false)["error"], "boom");
+    assert_eq!(*notes.lock().unwrap(), [("alfa".to_string(), true), ("alfa".to_string(), false)]);
+    let calls = fake.calls.lock().unwrap().len();
+    assert_eq!(d.ensure_running("beta", "", "", false)["exact"], false);
+    assert_eq!(fake.calls.lock().unwrap().len(), calls, "ret varken başlatma YOK");
+    assert!(d.start_refusal("beta").is_some());
+    assert!(d.start_refusal("alfa").is_none());
 }
 
 #[test]

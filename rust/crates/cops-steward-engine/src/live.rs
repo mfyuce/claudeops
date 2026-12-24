@@ -56,7 +56,7 @@ impl LiveFacts {
             home: home.to_string(),
             repo_dir: String::new(),
         };
-        let docs = Arc::new(StateDocs::new(StateDir::at(state_dir)));
+        let docs = Arc::new(StateDocs::new(StateDir::at(state_dir)).into_read_only());
         let probe = RealProbe::new(
             paths.clone(),
             Env::process(),
@@ -177,6 +177,42 @@ impl LiveFacts {
         now - last >= cops_steward_core::consts_gen::MANUAL_HOLD_ASK_SECONDS as f64
     }
 
+    /// py `_live_ho_done` konuşma kimliği: sürecin KENDİ kaydındaki konuşma, yalnız kayıt `idle` iken (kabuk açık `shell` de değil).
+    /// Kayıt yok/doğrulanamıyor = `None`.
+    pub fn idle_own_sid(&self, pid: u32, now: f64) -> Option<String> {
+        let live = self.live(now);
+        let sid = live
+            .session_file_sid(i64::from(pid))
+            .filter(|c| !c.is_empty())?;
+        (live.session_record_status(Some(&sid)).as_deref() == Some("idle")).then_some(sid)
+    }
+
+    /// py `subagent_active_for(cwd, sid, name=, cli=)`: ekran/transkript arka plan işi ya da (claude) taze alt ajan transkripti.
+    pub fn background_active(
+        &self,
+        name: &str,
+        cli: &str,
+        cwd: &str,
+        sid: Option<&str>,
+        now: f64,
+    ) -> bool {
+        let screen = self.tmux.capture_plain(name, 20).unwrap_or_default();
+        self.live(now)
+            .background_work(Cli::parse(cli), &screen, cwd, sid)
+            .unwrap_or(0)
+            > 0
+            || (cli == "claude"
+                && cops_procscan::transcript::jsonl_path_for(&self.cfg, cwd, sid).is_some_and(
+                    |p| {
+                        facts::subagent_dir_active(
+                            &p.to_string_lossy(),
+                            now,
+                            SUBAGENT_QUIET_SECONDS,
+                        )
+                    },
+                ))
+    }
+
     #[allow(clippy::field_reassign_with_default)]
     fn one(&self, s: &Session, now: f64) -> LocalFacts {
         let live = self.live(now);
@@ -211,12 +247,7 @@ impl LiveFacts {
             f.waiting_for = waiting;
             f.waiting_since = since;
         }
-        let screen = self.tmux.capture_plain(&s.name, 20).unwrap_or_default();
-        f.subagent_active = live.background_work(cli, &screen, &s.cwd, sid).unwrap_or(0) > 0
-            || (s.cli == "claude"
-                && jsonl.as_ref().is_some_and(|p| {
-                    facts::subagent_dir_active(&p.to_string_lossy(), now, SUBAGENT_QUIET_SECONDS)
-                }));
+        f.subagent_active = self.background_active(&s.name, &s.cli, &s.cwd, sid, now);
         f.shell_only_stale = s.cli == "claude"
             && sid.is_some_and(|x| !x.is_empty())
             && live.shell_only_stale(sid, now);

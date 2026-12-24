@@ -853,7 +853,7 @@ mod tests {
 mod engine_tests {
     use super::*;
 
-    /// `cops steward engine`: bayrak yazımı yalnız geçici durum dizininde; Python'a devir YOK (Err dönmez).
+    /// `cops steward engine`: Python'a devir YOK (Err dönmez); `rust` bayrağı yazma uçları sunulana dek reddedilir (R1-04).
     #[test]
     fn engine_cli_runs_without_python() {
         let tmp = tempfile::tempdir().unwrap();
@@ -873,12 +873,13 @@ mod engine_tests {
         assert_eq!(c, 0, "{t}");
         assert!(t.contains("default") && t.contains("python"), "{t}");
         let (t, c) = run(&["default", "rust"]);
-        assert_eq!(c, 0, "{t}");
+        assert_eq!(c, 1, "{t}");
+        assert!(t.contains("devir yapılmadı"), "{t}");
         let v: serde_json::Value = serde_json::from_str(
             &std::fs::read_to_string(tmp.path().join("settings.json")).unwrap(),
         )
         .unwrap();
-        assert_eq!(v["steward"]["engine"], "rust");
+        assert!(v["steward"].get("engine").is_none(), "{v}");
         assert_eq!(v["steward"]["enabled"], true);
     }
 }

@@ -113,12 +113,16 @@ def case(name, now, kind, tname, payload=None, reason="r", prime=None, **st):
     hex_n = N[0]
     projects = sw.load_projects(None)
     world = ws._world("default", cfg)
+    if MID:      # tick başladıktan SONRA sahip not/faz yazdı: `projects` kopyası bayat
+        sw.upsert_project(MID["project"], **MID["fields"])
     res = ws._apply(sw.Action(kind, tname, reason, dict(payload or {})), cfg, projects, world)
     cases.append({"name": name, "now": now, "kind": kind, "tname": tname, "payload": payload or {}, "reason": reason,
                   "st": {k: v for k, v in st.items()}, "pre_state": pre, "hex_n": hex_n, "res": res, "calls": [list(c) for c in CALLS],
-                  "notes": list(NOTES), "files": snap()})
+                  "notes": list(NOTES), "files": snap(), "mid": dict(MID)})
+    MID.clear()
 
 
+MID = {}
 R = lambda *names: {n: True for n in names}
 case("handover_ok_with_open_question", T, "handover", "p120261214", running=R("p120261214"), resolved={"p120261214": "p120261214"})
 case("handover_resolves_project_name", T + 1, "handover", "p1", resolved={"p1": "p120261214"})
@@ -147,6 +151,15 @@ case("idle_close_handover", T + 40, "idle_close", "p120261214", {"mode": "handov
 case("idle_close_stop_pause", T + 41, "idle_close", "p320261214", {"mode": "stop", "project": "p3", "pause": {"project": "p3", "reason": "iş yok"}}, running=R("p320261214"))
 case("idle_close_stop_turn_failed_asks", T + 42, "idle_close", "p120261214", {"mode": "stop", "project": "p1", "marker": "turn_failed", "pause": True, "n": 3}, running=R("p120261214"))
 case("idle_close_unsupported", T + 43, "idle_close", "p120261214", {"mode": "nope"})
+# P2-01: mesajın gitmediği kesin olan retler izi geri alır; oturumun bulunamadığı ve gönderimin yarım kaldığı ret almaz
+HO3 = {"ho_pending": {"p120261214": 5.0, "x": 1.0}, "ho_close": {"p120261214": "p1"}, "ho_pause": {"p120261214": "r"}}
+for i, code in enumerate(("not_tmux_backed", "no_conversation", "ambiguous_name", "not_running", "handover_send_failed", "handover_switch_blocked")):
+    case(f"handover_{code}", T + 50 + i, "handover", "p120261214", act={"handover": {"ok": False, "code": code, "error": code}}, prime=HO3)
+case("handover_gate_denied_undoes", T + 57, "handover", "zzz", prime={"ho_pending": {"zzz": 5.0, "x": 1.0}, "ho_close": {}, "ho_pause": {}, "pause_close": {}})
+# P2-15: kapanış notu tick başındaki kopyadan değil, güncel kayıttan yazılır
+sw.upsert_project("p3", phase="planned", notes="eski")
+MID.update(project="p3", fields={"notes": "sahibin yeni notu", "phase": "paused"})
+case("stop_pause_note_written_during_tick", T + 60, "stop", "p320261214", {"pause": {"project": "p3", "reason": "iş yok"}}, running=R("p320261214"), prime={"no_work_paused": {}})
 shutil.rmtree(ROOT, ignore_errors=True)
 json.dump({"seed": SEED, "cases": cases}, open(OUT, "w"), ensure_ascii=False, indent=1)
 print("ok", len(cases), [(c["name"][:22], c["res"].get("code") or c["res"].get("error") or ("ok" if c["res"].get("ok") else c["res"])) for c in cases])

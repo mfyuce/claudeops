@@ -275,7 +275,7 @@ impl Side {
             let (done, states) = {
                 let _g = self.store.lock()?;
                 let mut cur = self.store.load_findings()?;
-                let done = apply_verdicts(&mut cur, &proj, &verdicts, &h, &session, now, "");
+                let done = apply_verdicts(&mut cur, &proj, &verdicts, &h, &session, now, "", "");
                 let mut states = Map::new();
                 for f in &done {
                     let st = cur

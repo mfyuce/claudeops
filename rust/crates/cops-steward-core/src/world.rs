@@ -8,23 +8,12 @@ use crate::prompts::object_of;
 use crate::pyc;
 use crate::tour::OpenWork;
 use crate::types::{Action, Config, Project, Question, SessionView, World};
-use chrono::{Datelike, Local, NaiveDate, TimeZone};
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeSet;
-use std::sync::LazyLock;
 
 type Doc = Map<String, Value>;
-type Fancy = LazyLock<Option<fancy_regex::Regex>>;
-
-/// `time.strptime(s, "%Y-%m-%dT%H:%M:%S")` deseni (`_strptime`: büyük/küçük harf duyarsız, tek haneli alanlar geçerli).
-static STAMP_RE: Fancy = LazyLock::new(|| {
-    pyc::py_regex(concat!(
-        r"(?i)^(\d\d\d\d)-(1[0-2]|0[1-9]|[1-9])-(3[01]|[12]\d|0[1-9]|[1-9]| [1-9])",
-        r"T(2[0-3]|[0-1]\d|\d):([0-5]\d|\d):(6[01]|[0-5]\d|\d)$"
-    ))
-});
 
 impl World {
     /// Proje bu tick'te başlatılamaz mı (host erişilemez ya da kota tutuyor).
@@ -88,10 +77,31 @@ impl World {
             }
         }
         let names = self.owners.keys().chain(self.conflicts.iter()).map(String::as_str);
-        match identity::project_key(name, names) {
-            "" => ("", String::new()),
-            key => ("project", key.to_string()),
+        let key = match identity::project_key(name, names) {
+            "" => self.registered_project(name, None),
+            key => key.to_string(),
+        };
+        if key.is_empty() {
+            ("", key)
+        } else {
+            ("project", key)
         }
+    }
+
+    /// Adı hiçbir projeden TÜREMEYEN ama `owned`da kayıtlı oturumun (bu kimliğin) projesi, yoksa "". Blueprint'i kayıtlı bir
+    /// projeyi gösteren oturum o projenindir.
+    ///
+    /// py: World.registered_project
+    pub fn registered_project(&self, name: &str, blueprint: Option<&str>) -> String {
+        let names = self.owners.keys().chain(self.conflicts.iter()).map(String::as_str);
+        if name.is_empty()
+            || blueprint.is_some_and(|b| self.owners.contains_key(b) || self.conflicts.contains(b))
+            || !identity::project_key(name, names).is_empty()
+        {
+            return String::new();
+        }
+        let hits = self.owned.iter().filter(|(p, o)| o.as_str() == name && self.owns(p));
+        hits.map(|(p, _)| p.as_str()).min().unwrap_or_default().to_string()
     }
 
     /// py: World._class
@@ -223,26 +233,6 @@ fn text_of(d: &Map<String, Value>, key: &str) -> String {
     d.get(key).filter(|v| pyc::truthy(v)).map(pyc::str_of).unwrap_or_default()
 }
 
-/// Yerel saatli olay damgasının epoch karşılığı (`time.mktime(time.strptime(..))`); biçim bozuksa `None`.
-fn local_epoch(stamp: &str) -> Option<f64> {
-    let caps = STAMP_RE.as_ref()?.captures(stamp).ok()??;
-    let field = |i: usize| caps.get(i).and_then(|m| pyc::to_int(&Value::from(m.as_str())));
-    let small = |i: usize| field(i).and_then(|v| u32::try_from(v).ok());
-    let date = NaiveDate::from_ymd_opt(i32::try_from(field(1)?).ok()?, small(2)?, small(3)?)?;
-    if date.year() < 1 {
-        return None;
-    }
-    let second = field(6)?;
-    let extra = (second - 59).max(0);
-    let naive = date.and_hms_opt(small(4)?, small(5)?, u32::try_from(second - extra).ok()?)?;
-    let local = Local.from_local_datetime(&naive).earliest().map(|t| t.timestamp()).or_else(|| {
-        // yaz saati boşluğu: bir saat sonrasından geri hesapla
-        let later = naive.checked_add_signed(chrono::TimeDelta::hours(1))?;
-        Local.from_local_datetime(&later).earliest().map(|t| t.timestamp() - 3600)
-    })?;
-    Some((local + extra) as f64)
-}
-
 /// Değnekçi bu oturumu kendisi açtı ya da sürdü mü (olay günlüğünde kanıt)?
 ///
 /// py: owned_evidence
@@ -267,7 +257,7 @@ pub fn owned_evidence(events: &[Map<String, Value>], name: &str, project: &str, 
         }
         if n == project && started_at != 0.0 {
             let ts = text_of(e, "ts");
-            if local_epoch(pyc::head(&ts, 19)).is_some_and(|ts| ts >= started_at) {
+            if pyc::mktime_iso_seconds(pyc::head(&ts, 19)).is_some_and(|ts| ts >= started_at) {
                 return true;
             }
         }

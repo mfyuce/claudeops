@@ -136,13 +136,22 @@ pub fn claude_runner(prompt: &str) -> Result<String, String> {
         .env("OMP_NUM_THREADS", "4")
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null()) // okunmayan stderr borusu dolunca çocuk yazmada kilitlenirdi
         .spawn()
         .map_err(|e| e.to_string())?;
+    // stdout beklerken boşaltılır (64 KB'yi aşan çıktı da kilitlemez)
+    let (tx, rx) = std::sync::mpsc::channel();
+    if let Some(mut pipe) = child.stdout.take() {
+        std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            let _ = std::io::Read::read_to_end(&mut pipe, &mut buf);
+            let _ = tx.send(buf);
+        });
+    }
     let start = Instant::now();
-    loop {
+    let status = loop {
         match child.try_wait() {
-            Ok(Some(_)) => break,
+            Ok(Some(st)) => break st,
             Ok(None) if start.elapsed() > Duration::from_secs(TIMEOUT_SECS) => {
                 let _ = child.kill(); // yalnız kendi çocuğumuz
                 let _ = child.wait();
@@ -151,13 +160,12 @@ pub fn claude_runner(prompt: &str) -> Result<String, String> {
             Ok(None) => std::thread::sleep(Duration::from_millis(100)),
             Err(e) => return Err(e.to_string()),
         }
+    };
+    if !status.success() {
+        return Err(format!("claude: {status}"));
     }
-    let out = child.wait_with_output().map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        return Err(String::from_utf8_lossy(&out.stderr)
-            .chars()
-            .take(200)
-            .collect());
-    }
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    let out = rx
+        .recv_timeout(Duration::from_secs(5))
+        .map_err(|e| e.to_string())?;
+    Ok(String::from_utf8_lossy(&out).into_owned())
 }

@@ -5,6 +5,7 @@
 //! (`OrchEnv::cached_hosts` boş; uzak bekleme `remote_wait_parity`de). Python kehaneti yok: karşılaştırılan, gerçek tmux ve
 //! transkriptle gözlenen davranıştır (çağrı günlüğü eşitliği `runner_parity`de).
 
+use cops_ep_orch::dispatch::Dispatch;
 use cops_ep_orch::guards::open_runs;
 use cops_ep_orch::host::{OrchEnv, RealOrchHost, RemoteRow};
 use cops_ep_orch::runner::{run_thread, run_turn, Index, OrchHost, RunSpec};
@@ -109,6 +110,9 @@ impl V1Env for V1<'_> {
             .tmux(&["has-session", "-t", &format!("={name}")])
             .status
             .success()
+    }
+    fn open_dialog(&self, _: &cops_procscan::Session) -> String {
+        String::new()
     }
 }
 
@@ -257,7 +261,7 @@ fn orch_local_dry_run_on_private_tmux() {
         1,
         "work",
         &index,
-        "never-typed-prompt",
+        &Dispatch::inline("never-typed-prompt"),
         5.0,
         &cancel,
         "",
@@ -290,7 +294,7 @@ fn orch_local_dry_run_on_private_tmux() {
             2,
             "work",
             &index,
-            "push-prompt",
+            &Dispatch::inline("push-prompt"),
             30.0,
             &cancel,
             "",
@@ -323,7 +327,7 @@ fn orch_local_dry_run_on_private_tmux() {
             3,
             "work",
             &index,
-            "mid-prompt",
+            &Dispatch::inline("mid-prompt"),
             30.0,
             &cancel,
             "",
@@ -371,7 +375,13 @@ fn orch_local_dry_run_on_private_tmux() {
         sc.spawn(|| {
             std::thread::sleep(std::time::Duration::from_millis(2500));
             append(&jsonl, &row("user", "do the thing"));
-            append(&jsonl, &row("assistant", "worker-reply-text\nCOPS-VERDICT: yes\nCOPS-END"));
+            append(
+                &jsonl,
+                &row(
+                    "assistant",
+                    "worker-reply-text\nCOPS-VERDICT: yes\nCOPS-END",
+                ),
+            );
         });
         run_thread(&host, &state_o, &store, &spec);
     });
@@ -384,7 +394,9 @@ fn orch_local_dry_run_on_private_tmux() {
         "ilerleme bildirimi gitmeli"
     );
     assert!(
-        state_o.reserve(&store, &|| "next".into()).is_ok(),
+        state_o
+            .reserve(&store, &|| "next".into(), 1_700_000_000.0)
+            .is_ok(),
         "etkin koşu serbest"
     );
 }

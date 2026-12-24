@@ -70,6 +70,8 @@ pub struct RouteCtx {
     pub steward_up: Option<crate::up_route::UpFactory>,
     /// Süreç başına TEK oturum çekirdeği (`session_hook` + `ho_stop` paylaşır): [`RouteCtx::shared_session_svc`].
     pub session_svc: Arc<SessionSvcCell>,
+    /// `/api/orch` koşu durumu: rotalar (`orch_hook`) ve status `orch.active` katmanı paylaşır.
+    pub orch_state: Arc<cops_ep_orch::OrchState>,
 }
 
 /// Oturum çekirdeğinin tembel, tek seferlik kurulumu (`ShadowCell` kalıbı).
@@ -128,7 +130,7 @@ pub fn owner_shadow(ctx: &RouteCtx) -> Option<Arc<cops_ep_hosts::shadow::Shadow>
 }
 
 /// Gölge yoklayıcı: `front_poller_shadow` varken, tek kullanıcıda ve imzalı iletim dosyaları YOKken (imzacı B3a-2).
-fn shadow_of(ctx: &RouteCtx) -> Option<Arc<cops_ep_hosts::shadow::Shadow>> {
+pub(crate) fn shadow_of(ctx: &RouteCtx) -> Option<Arc<cops_ep_hosts::shadow::Shadow>> {
     ctx.shadow
         .0
         .get_or_init(|| {
@@ -264,6 +266,7 @@ impl RouteCtx {
             steward_brain: None,
             steward_up: None,
             session_svc: Arc::default(),
+            orch_state: Arc::default(),
             ws: WsWiring {
                 tickets: Arc::new(cops_proxy::ws_ticket::TicketStore::new()),
                 token_file: state_dir.join("web.token"),
@@ -387,6 +390,22 @@ impl cops_ep_status::SliceSource for PySlice {
     }
 }
 
+/// C6c dilim 6: orch Rust'tayken Python dilimindeki `orch_active` Rust durumundan yazılır.
+struct OrchSlice(PySlice, Arc<crate::orch_hook::ActiveSource>);
+
+impl cops_ep_status::SliceSource for OrchSlice {
+    fn fetch(&self, path_and_query: String) -> BoxFut<'_, Option<Vec<u8>>> {
+        Box::pin(async move {
+            let body = self.0.fetch(path_and_query).await?;
+            // belge okuması (db kipinde SQLite, 5 sn'ye dek bekler) tokio iş parçacığını tutmasın; panik = dilim yok
+            let orch = self.1.clone();
+            tokio::task::spawn_blocking(move || orch.apply(body))
+                .await
+                .ok()
+        })
+    }
+}
+
 const SLICE_LIMIT: usize = 4 * 1024 * 1024;
 const SLICE_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -489,10 +508,7 @@ fn register_files_rest(table: &mut RouteTable, ctx: &RouteCtx) {
     }
     if on(cops_ep_files::DOWNLOAD_ACTIVATION_FILE) {
         if let Some(cfg) = files_cfg(ctx, "/api/files/download") {
-            table.get(
-                download::DOWNLOAD_PATH,
-                Arc::new(download::DownloadHook(cfg)),
-            );
+            table.stream_get(download::DOWNLOAD_PATH, Arc::new(download::DownloadHook(cfg)));
             eprintln!("copsd: GET /api/files/download (yerel) Rust'ta");
         }
     }
@@ -655,7 +671,10 @@ fn register_status(table: &mut RouteTable, ctx: &RouteCtx) {
             &ctx.state_dir,
             std::env::var_os("CLAUDEOPS_DIAG_LOG"),
         ),
-        slice: Arc::new(PySlice(w.clone())),
+        slice: match crate::orch_hook::active_source(ctx) {
+            Some(orch) => Arc::new(OrchSlice(PySlice(w.clone()), Arc::new(orch))),
+            None => Arc::new(PySlice(w.clone())),
+        },
         remote,
     });
     match hook {
@@ -753,6 +772,34 @@ fn register_steward(table: &mut RouteTable, ctx: &RouteCtx) {
             )),
         );
     }
+}
+
+/// G7 (`cops-ep-steward::getplus`): salt dosyadan cevaplanan `GET /api/steward/{projects,jobs,services}`. VARSAYILAN KAPALI:
+/// YALNIZ durum dizininde [`cops_ep_steward::getplus::ACTIVATION_FILE`] varsa (açılışta bakılır) ve çok kullanıcı kipinde DEĞİLKEN.
+/// Geri dönüş: dosyayı sil + restart, ya da `front_force_proxy`ye `/api/steward/<uç>` + SIGHUP.
+fn register_steward_get(table: &mut RouteTable, ctx: &RouteCtx) {
+    if ctx.multi_user
+        || !ctx
+            .state_dir
+            .join(cops_ep_steward::getplus::ACTIVATION_FILE)
+            .is_file()
+    {
+        return;
+    }
+    let ports: Arc<dyn cops_ep_steward::getports::GetPorts> =
+        Arc::new(cops_ep_steward::getports::DocsOnlyPorts);
+    for e in cops_ep_steward::getplus::PlusEndpoint::DOCS_ONLY {
+        table.get(
+            e.path(),
+            Arc::new(cops_ep_steward::getplus::StewardPlusHook::new(
+                e,
+                ctx.state.clone(),
+                ports.clone(),
+                ctx.multi_user,
+            )),
+        );
+    }
+    eprintln!("copsd: steward GET (projects/jobs/services) Rust'ta");
 }
 
 /// C4 (`cops-ep-steward::posthook`): D sınıfı `/api/steward/*` POST uçları. VARSAYILAN KAPALI: YALNIZ durum dizininde
@@ -878,6 +925,7 @@ pub fn register_hosts(table: &mut RouteTable, ctx: &RouteCtx) {
             cops_ep_hosts::Endpoint::FilesList
                 | cops_ep_hosts::Endpoint::FilesRead
                 | cops_ep_hosts::Endpoint::FilesDownload
+                | cops_ep_hosts::Endpoint::CliStatus
         );
         if ep.has_local_hook() || local_optional {
             table.get_also(ep.path(), hook);
@@ -889,6 +937,27 @@ pub fn register_hosts(table: &mut RouteTable, ctx: &RouteCtx) {
         "copsd: uzak host vekili (B3a-1) açık: {} uç",
         cops_ep_hosts::Endpoint::ALL.len()
     );
+}
+
+/// rsremote: `GET /api/cli/status` YEREL dalı (`cops_ep_hosts::cli_status`, salt okuma). `front_cli_status_local` dosyası varsa
+/// (açılışta; varsayılan KAPALI) ve çok kullanıcıda DEĞİLKEN kaydedilir; uzak `host` B3a vekiline (`get_also`) kalır, bu yüzden
+/// [`register_hosts`]tan ÖNCE çağrılır. Geri dönüş dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
+fn register_cli_status(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !cops_ep_hosts::cli_status::enabled(&ctx.state_dir) {
+        return;
+    }
+    if ctx.multi_user {
+        eprintln!("copsd: GET /api/cli/status Python'da: yerel uç yetki kancası takılı");
+        return;
+    }
+    table.get(
+        cops_ep_hosts::cli_status::PATH,
+        Arc::new(cops_ep_hosts::cli_status::CliStatusHook::new(
+            ctx.state_dir.clone(),
+            ctx.env.home.clone(),
+        )),
+    );
+    eprintln!("copsd: GET /api/cli/status (rsremote, yerel) Rust'ta");
 }
 
 /// C5a (`registry_hook`): `POST /api/register|edit|labels`. YALNIZ durum dizininde [`crate::registry_hook::ACTIVATION_FILE`] varsa
@@ -913,6 +982,23 @@ fn register_registry(table: &mut RouteTable, ctx: &RouteCtx) {
         table.post(p, h.clone());
     }
     eprintln!("copsd: /api/register|edit|labels (C5a) Rust'ta");
+}
+
+/// rsremote (`forget_hook`): `POST /api/instances/forget`. YALNIZ durum dizininde [`crate::forget_hook::ACTIVATION_FILE`] varsa
+/// (açılışta bakılır; varsayılan KAPALI). Geri dönüş dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
+fn register_instances_forget(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !ctx
+        .state_dir
+        .join(crate::forget_hook::ACTIVATION_FILE)
+        .is_file()
+    {
+        return;
+    }
+    let Some(h) = crate::forget_hook::ForgetHook::new(ctx) else {
+        return;
+    };
+    table.post(crate::forget_hook::PATH, Arc::new(h));
+    eprintln!("copsd: POST /api/instances/forget (rsremote) Rust'ta");
 }
 
 /// C5b/C5c (`session_hook`): `POST /api/start|new-chat|adopt` ([`crate::session_hook::OPEN_ACTIVATION_FILE`]) ve `POST /api/stop`
@@ -1085,6 +1171,107 @@ fn register_hosts_test(table: &mut RouteTable, ctx: &RouteCtx) {
     eprintln!("copsd: POST /api/hosts/test (W91) Rust'ta");
 }
 
+/// rsremote: `POST /api/hosts/remove` Rust'ta (`cops_ep_hosts::hosts_remove`). `front_hosts_remove` dosyası varsa (açılışta;
+/// varsayılan KAPALI) ve çok kullanıcıda DEĞİLKEN kaydedilir. Yazım `hosts.json.lock` altında; poller yazıcı kipi GEREKMEZ
+/// (Python da yalnız belgeyi yazar, poller her turda yeniden okur). Geri dönüş dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
+fn register_hosts_remove(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !cops_ep_hosts::hosts_remove::enabled(&ctx.state_dir) {
+        return;
+    }
+    if ctx.multi_user {
+        eprintln!("copsd: POST /api/hosts/remove Python'da: yerel uç yetki kancası takılı");
+        return;
+    }
+    let dir = StateDir::at(&ctx.state_dir);
+    let docs = StateDocs::new(dir.clone()).with_logger(|m| eprintln!("copsd: statedocs {m}"));
+    let docs = if ctx.db != dir.db() {
+        docs.with_db_path(&ctx.db)
+    } else {
+        docs
+    };
+    table.post(
+        cops_ep_hosts::hosts_remove::PATH,
+        Arc::new(cops_ep_hosts::hosts_remove::HostsRemoveHook::new(
+            Arc::new(docs),
+            ctx.state_dir.join("hosts.json"),
+            ctx.wake.clone(),
+        )),
+    );
+    eprintln!("copsd: POST /api/hosts/remove (rsremote) Rust'ta");
+}
+
+/// rsremote: `POST /api/hosts` (upsert) Rust'ta (`cops_ep_hosts::hosts_save`). `front_hosts_save` dosyası varsa (açılışta;
+/// varsayılan KAPALI) ve çok kullanıcıda DEĞİLKEN kaydedilir. Geri dönüş dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
+fn register_hosts_save(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !cops_ep_hosts::hosts_save::enabled(&ctx.state_dir) {
+        return;
+    }
+    if ctx.multi_user {
+        eprintln!("copsd: POST /api/hosts Python'da: yerel uç yetki kancası takılı");
+        return;
+    }
+    let dir = StateDir::at(&ctx.state_dir);
+    let docs = StateDocs::new(dir.clone()).with_logger(|m| eprintln!("copsd: statedocs {m}"));
+    let docs = if ctx.db != dir.db() {
+        docs.with_db_path(&ctx.db)
+    } else {
+        docs
+    };
+    table.post(
+        cops_ep_hosts::hosts_save::PATH,
+        Arc::new(cops_ep_hosts::hosts_save::HostsSaveHook::new(
+            ctx.state_dir.clone(),
+            Arc::new(docs),
+            ctx.wake.clone(),
+        )),
+    );
+    eprintln!("copsd: POST /api/hosts (rsremote) Rust'ta");
+}
+
+/// rsremote: `POST /api/cli/install` YEREL dalı (`cops_ep_hosts::cli_install`; npm/nvm/betik çalıştırır). `front_cli_install`
+/// dosyası varsa (açılışta; varsayılan KAPALI) ve çok kullanıcıda DEĞİLKEN kaydedilir; uzak `host` Python'a geçer. Komutlar
+/// copsd'nin ortamını (`PATH`, `HOME`) görür. Geri dönüş dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
+fn register_cli_install(table: &mut RouteTable, ctx: &RouteCtx) {
+    use cops_ep_hosts::cli_install as ci;
+    if !ci::enabled(&ctx.state_dir) {
+        return;
+    }
+    if ctx.multi_user {
+        eprintln!("copsd: POST /api/cli/install Python'da: yerel uç yetki kancası takılı");
+        return;
+    }
+    let Some(home) = ctx.env.home.clone().filter(|h| !h.is_empty()) else {
+        eprintln!("copsd: POST /api/cli/install Python'da: HOME yok");
+        return;
+    };
+    let dir = StateDir::at(&ctx.state_dir);
+    let docs = StateDocs::new(dir.clone()).with_logger(|m| eprintln!("copsd: statedocs {m}"));
+    let docs = if ctx.db != dir.db() {
+        docs.with_db_path(&ctx.db)
+    } else {
+        docs
+    };
+    let env = ci::Env {
+        state_dir: ctx.state_dir.clone(),
+        home,
+        path: std::env::var("PATH").ok(),
+        nvm_sha256: ci::NVM_INSTALL_SCRIPT_SHA256.to_string(),
+    };
+    let runner = ci::ProcessRunner {
+        scratch: ctx.state_dir.join("bin"),
+    };
+    table.post(
+        ci::PATH,
+        Arc::new(ci::CliInstallHook::new(
+            env,
+            Arc::new(docs),
+            Arc::new(runner),
+            ctx.wake.clone(),
+        )),
+    );
+    eprintln!("copsd: POST /api/cli/install (rsremote) Rust'ta");
+}
+
 /// W93: `POST /api/snapshot/list` Rust'ta (`cops_ep_status::snaplist`, salt okuma). `front_snapshot_list` dosyası varsa (açılışta;
 /// varsayılan KAPALI) ve çok kullanıcıda DEĞİLKEN kaydedilir. Geri dönüş dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
 fn register_snapshot_list(table: &mut RouteTable, ctx: &RouteCtx) {
@@ -1189,10 +1376,12 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_desktop(table, ctx);
     register_audio(table, ctx);
     register_steward(table, ctx);
+    register_steward_get(table, ctx);
     let steward_post = register_steward_post(table, ctx);
     register_review(table, ctx, steward_post);
     crate::brain_route::register(table, ctx);
     crate::up_route::register(table, ctx);
+    crate::engine_proxy::register(table, ctx);
     register_index(table, ctx);
     register_settings(table, ctx);
     register_periodic(table, ctx);
@@ -1202,11 +1391,19 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
         cops_ep_state::DIAG_LOG_PATH,
         Arc::new(cops_ep_state::DiagLogHook::new(diag)),
     );
+    register_cli_status(table, ctx);
     register_hosts(table, ctx);
     register_poller_shadow(table, ctx);
     register_hosts_list(table, ctx);
     register_hosts_test(table, ctx);
+    register_hosts_remove(table, ctx);
+    register_hosts_save(table, ctx);
+    register_cli_install(table, ctx);
+    register_instances_forget(table, ctx);
     register_snapshot_list(table, ctx);
+    crate::ucli_hook::register(table, ctx);
+    crate::v1_hook::register(table, ctx);
+    crate::orch_hook::register(table, ctx);
     register_registry(table, ctx);
     let ho_front = crate::ho_stop::active(ctx);
     let stop_session = register_session(table, ctx, ho_front.is_some());

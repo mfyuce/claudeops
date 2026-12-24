@@ -107,7 +107,20 @@ class World:
             doc["last_ok_at"] = self.vt.time() - age
         return doc
 
+    def reject_on_read(self, path):
+        """Uzak okuma sırasında sahip bulguyu reddeder (yazımdan hemen önce durum yeniden okunmalı)."""
+        spec = self.spec.get("reject_on_read")
+        if not spec or path != "/api/files/read":
+            return
+        with open(spec["path"], encoding="utf-8") as f:
+            data = json.load(f)
+        for fid in spec["ids"]:
+            data[fid]["state"] = "rejected"
+        with open(spec["path"], "w", encoding="utf-8") as f:
+            json.dump(data, f)
+
     def pick(self, kind, path, args):
+        self.reject_on_read(path)
         rules = (self.spec.get(kind) or {}).get(path) or []
         for i, rule in enumerate(rules):
             if not match(rule.get("match"), args):
@@ -656,6 +669,9 @@ V("export: uzak çakışma yeniden denenir",
                                                          "seq": [ok({"ok": True, "text": "a\n"}), ok({"ok": True, "text": "b\n"}), ok({"ok": True, "text": "b\n"}),
                                                                  ok({"ok": True, "text": "b\n"}), ok({"ok": True, "text": "c\n"})]}]})), [EX()])
 V("export: başka kimlik yolu", W(findings=FA, **EXW), [dict(EX(), sid="default", states=["approved", "unclear"])])
+RJ = lambda *ids: {"path": "{ROOT}/state/steward/findings.json", "ids": list(ids)}  # noqa: E731
+V("export: arada reddedilen yazılmaz", W(findings=FA, reject_on_read=RJ("fa"), **EXW), [EX()])
+V("export: arada hepsi reddedilirse bulgu yok", W(findings=FA, reject_on_read=RJ("fa", "fb"), **EXW), [EX()])
 V("export: iki durum birlikte", W(findings=FA, **EXW), [EX(states=["approved", "unclear"])])
 
 # ── çalıştır ─────────────────────────────────────────────────────────────────────────────────────

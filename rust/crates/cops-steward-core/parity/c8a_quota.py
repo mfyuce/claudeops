@@ -497,6 +497,12 @@ for d in EDETAILS:
 for lab in ELABELS:
     for p in EPCTS:
         entries([{"label": lab, "percent": p, "detail": EDETAILS[0]}], ENOW)
+# P5-06: "resets day N of 7 ·" ekli yeni biçim: satırdaki SON `resets` okunur
+for d in ("Resets day 2 of 7 · resets Nov 25, 6pm (Europe/Istanbul)", "Resets day 2 of 7 · RESETS Nov 25, 6pm (UTC)", "day 2 of 7 · resets Nov 25, 6pm (UTC)",
+          "Resets day 2 of 7 (x) · resets Nov 25, 6pm (UTC)", "Resets day 2 of 7", "Resets day 2 of 7 · xresets Nov 25, 6pm (UTC)", "Resets a · resets b · resets Nov 25, 6pm (UTC)"):
+    entries([{"label": ELABELS[0], "percent": "50", "detail": d}], ENOW)
+    pusage(W + "50% used · " + d, ENOW)
+    pusage(W + "50% used · x\nCurrent week (Fable): 1% used · " + d, ENOW)
 entries([{"percent": "50", "detail": "x"}], ENOW)
 entries([{"label": ELABELS[0], "detail": EDETAILS[0]}], ENOW)
 entries([{"label": ELABELS[0], "percent": "50"}], ENOW)

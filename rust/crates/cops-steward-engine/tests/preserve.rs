@@ -111,6 +111,13 @@ fn written_already_no_folder_remote() {
     assert!(notes.borrow()[1].contains("uzak proje"));
     assert_eq!(f3.preserve_undelivered_answer("yok"), "failed");
 
+    // proje kökü dışına çıkan bağ: yazılmaz, sahibe nedeniyle bildirilir (P3-08)
+    std::fs::remove_file(repo.join("TOBEDECIDED.md")).unwrap();
+    std::fs::write(d.path().join("disari.md"), "x\n").unwrap();
+    std::os::unix::fs::symlink(d.path().join("disari.md"), repo.join("TOBEDECIDED.md")).unwrap();
+    assert_eq!(f.preserve_undelivered_answer(&id), "failed");
+    assert!(notes.borrow()[2].contains("dosya yazılamadı"));
+
     let log = std::fs::read_to_string(state.join("steward/log.jsonl")).unwrap();
     for r in ["written", "already", "no_folder", "remote"] {
         assert!(

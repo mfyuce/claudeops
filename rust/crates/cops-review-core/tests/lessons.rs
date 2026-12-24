@@ -193,6 +193,7 @@ fn decision_keeps_verdict_fields() {
         "s",
         20.0,
         "",
+        "",
     );
     assert_eq!(applied.len(), 2);
     st.save_findings(data).unwrap();
@@ -339,6 +340,12 @@ fn export_root_routes_and_never_follows_deleted_worktree() {
         format!("gitdir: {}/.git/worktrees/w\n", s("main")),
     )
     .unwrap();
+    // ana deponun geri işareti: olmadan worktree kabul edilmez
+    std::fs::write(
+        d.join("main/.git/worktrees/w/gitdir"),
+        format!("{}\n", s("combo/wt/.git")),
+    )
+    .unwrap();
     std::fs::write(
         d.join("combo/gone/.git"),
         format!("gitdir: {}/.git/worktrees/w\n", s("silindi")),
@@ -376,15 +383,10 @@ fn export_root_routes_and_never_follows_deleted_worktree() {
         s("reg"),
         "kayıtlı yol yoksa git'li cwd"
     );
-    // bozuk (UTF-8 olmayan) .git dosyası: Python UnicodeDecodeError, Rust Err
+    // bozuk (UTF-8 olmayan) .git dosyası: worktree sayılmaz; önekli dizin var, cwd git değil -> çözülemedi
     std::fs::create_dir_all(d.join("combo/bin")).unwrap();
     std::fs::write(d.join("combo/bin/.git"), b"gitdir: \xff\n").unwrap();
-    assert!(
-        export::export_root(&row(&[("where", "bin/a.py")]), "combo", &combo, |_| {
-            String::new()
-        })
-        .is_err()
-    );
+    assert_eq!(root("bin/a.py", &combo), "");
 }
 
 /// Bölüm 3 madde 2/7: depo yazımları Python ile aynı `<kök>/.lock` flock'u altında; bekleme süreyle sınırlı, 0600.

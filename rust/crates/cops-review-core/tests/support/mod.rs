@@ -507,6 +507,7 @@ pub fn call(req: &Map, lenses: &mut LensRegistry) -> R {
                 &a.s("session"),
                 a.f("now")?,
                 &a.s("verifier"),
+                &a.s("verify_session"),
             );
             arr([strs(r), Json::Object(fs)])
         }

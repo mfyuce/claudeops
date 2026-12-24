@@ -125,7 +125,10 @@ fn prefetch_busy(t: &Turn, c: &mut RowCaches) {
             cli.busy_status_pattern().is_some()
                 && t.probe.is_tmux_backed(s.pid)
                 && t.src.live.live_busy(cli, &s.cwd, sid(s)).is_none()
-                && !c.busy.get(&s.name).is_some_and(|(until, _)| *until > t.mono)
+                && !c
+                    .busy
+                    .get(&s.name)
+                    .is_some_and(|(until, _)| *until > t.mono)
         })
         .collect();
     if due.len() < 2 {

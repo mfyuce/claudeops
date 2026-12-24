@@ -579,7 +579,7 @@ pub fn status(
         ));
     }
     let cards = b::load_cards(docs).ok_or("kart belgesi")?;
-    let qs: Vec<Question> = e::records(docs, sid, "questions.json").ok_or("soru belgesi")?;
+    let qs: Vec<Question> = e::questions(docs, sid).ok_or("soru belgesi")?;
     let ideas: Vec<Idea> = e::records(docs, sid, "ideas.json").ok_or("fikir belgesi")?;
     let (st_json, st) = state_doc(docs, sid).ok_or("state.json okunamadı/bozuk")?;
     if store::has_big_int(&st_json) {

@@ -18,7 +18,7 @@ pub trait SessOps {
     fn resolved_local_name(&mut self, name: &str) -> String;
     /// `_act("handover", real, lang=, extra=)`.
     fn act_handover(&mut self, name: &str, extra: &str) -> Value;
-    /// `_act("stop", name, lang=[, exact=True])`.
+    /// `_act("stop", name, lang=, exact=True)`.
     fn act_stop(&mut self, name: &str, exact: bool) -> Value;
     /// `brain_start(cfg, fresh=True)`.
     fn brain_start_fresh(&mut self) -> Value;
@@ -148,6 +148,9 @@ impl RealEffects {
         }
         if matches!(k, "handover" | "respawn" | "stop") {
             if let Some(d) = Effects::target_denied(self, name, k) {
+                if k == "handover" {
+                    self.undo_handover(name); // kapı reddetti: mesaj gitmedi
+                }
                 return d;
             }
         }
@@ -208,12 +211,26 @@ impl RealEffects {
         }
     }
 
-    /// py `_undo_refused_handover`.
+    /// py `_undo_refused_handover` (yerel kol; uzak devir Python'da). Oturumun bulunamadığı ret (`not_running`) burada YOK:
+    /// iz kalır, sonraki tick "oturum gitti" kolundan yeniden açar. `handover_send_failed` de yok (metin kutuda olabilir).
     fn undo_refused_handover(&mut self, name: &str, res: &Value) {
         let code = res.get("code").and_then(Value::as_str).unwrap_or("");
-        if !matches!(code, "question_open" | "handover_switch_blocked") {
-            return;
+        if matches!(
+            code,
+            "question_open"
+                | "handover_switch_blocked"
+                | "not_tmux_backed"
+                | "no_conversation"
+                | "ambiguous_name"
+                | "ambiguous_sessions"
+                | "manual_session_running"
+        ) {
+            self.undo_handover(name);
         }
+    }
+
+    /// Devir mesajı gitmedi: planlayıcının bekleme izi silinir (yoksa süre dolunca notsuz yeniden açılırdı).
+    fn undo_handover(&mut self, name: &str) {
         let now = (self.clock)();
         let _ = self.w.edit_state(|st| {
             let closing = st
@@ -242,7 +259,7 @@ impl RealEffects {
         now: f64,
     ) -> Value {
         if ops.running(name).is_some() {
-            let res = ops.act_stop(name, false);
+            let res = ops.act_stop(name, true);
             if !truthy(&res, "ok") {
                 let mut o = res.as_object().cloned().unwrap_or_default();
                 o.insert("stop_failed".into(), json!(true));
@@ -367,7 +384,8 @@ impl RealEffects {
     fn stop_arm(&mut self, ops: &mut dyn SessOps, a: &Action, now: f64) -> Value {
         let name = a.name.as_str();
         let pz = a.payload.get("pause").and_then(Value::as_object).cloned();
-        let res = ops.act_stop(name, pz.is_some());
+        // ad görünümden gelen TAM oturum adıdır: ad benzeri (`unique_base`) oturum durdurulmasın
+        let res = ops.act_stop(name, true);
         let Some(pz) = pz else {
             return res;
         };
@@ -376,7 +394,12 @@ impl RealEffects {
             return res;
         }
         let reason = s_of(&Value::Object(pz), "reason");
-        let cur = self.projects.get(&pproj).cloned();
+        // tick başındaki kopya bayat olabilir (sahip bu arada not/faz yazmış olabilir): yazmadan hemen önce yeniden oku
+        let fresh = self.w.reader().projects(&self.sid).ok();
+        let cur = match &fresh {
+            Some(m) => m.get(&pproj).cloned(),
+            None => self.projects.get(&pproj).cloned(),
+        };
         let no_work = reason == cops_steward_core::nowork::NO_WORK_REASON;
         let periodic = no_work
             && cur.as_ref().is_some_and(|c| {

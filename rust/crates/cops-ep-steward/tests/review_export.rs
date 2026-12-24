@@ -297,53 +297,123 @@ fn scenarios() -> Vec<Sc> {
 
     // ── by="auto" (otomatik dışa aktarım; `web_review.export_findings(by="auto")`) ──
     let auto = |states: &str, file: &str| {
-        format!(r#"{{"project": "proj", "__by": "auto", "states": ["{states}"], "file": "{file}"}}"#)
+        format!(
+            r#"{{"project": "proj", "__by": "auto", "states": ["{states}"], "file": "{file}"}}"#
+        )
     };
-    v.push(same("auto: temiz bulgular yazılır, exported_by", vec![req(&auto("approved", "TODO.md"))], |e| {
-        simple_world(
-            e,
-            &[row("r1", e, "approved", "`alpha` eksik", "a.py:1"), row("r2", e, "approved", "ikinci", "README:1")],
-            &[],
-        )
-    }));
-    v.push(same("auto: gerçek gizli değer atlanır, diğeri yazılır", vec![req(&auto("approved", "TODO.md"))], |e| {
-        simple_world(
-            e,
-            &[
-                row("r1", e, "approved", "config password=hunter2hunter2xyz sızıyor", "a.py:1"),
-                row("r2", e, "approved", "`alpha` temiz", "a.py:1"),
-            ],
-            &[],
-        )
-    }));
-    v.push(same("auto: tüm bulgular gizli -> yazılacak yok", vec![req(&auto("approved", "TODO.md"))], |e| {
-        simple_world(
-            e,
-            &[row("r1", e, "approved", "api_key=sk-abcdef0123456789abcdef0123 var", "a.py:1")],
-            &[],
-        )
-    }));
-    v.push(same("auto: gövdede gizli desen -> gövde çıkar", vec![req(&auto("approved", "TODO.md"))], |e| {
-        let rf = report(e, "proj");
-        let rows = [(
-            "r1",
-            f("proj", "approved", "high", "a.py:1", "`alpha` temiz başlık", "token password: hunter2hunter2xyz burada", &rf),
-        )];
-        simple_world(e, &rows, &[])
-    }));
-    v.push(same("auto: yalnız sözcük (değer yok) maskeleme no-op, yazılır", vec![req(&auto("approved", "TODO.md"))], |e| {
-        simple_world(
-            e,
-            &[row("r1", e, "approved", "`alpha` parola sıfırlama akışı eksik", "a.py:1")],
-            &[],
-        )
-    }));
-    v.push(same("auto: unclear -> TOBEDECIDED.md", vec![req(&auto("unclear", "TOBEDECIDED.md"))], |e| {
-        simple_world(e, &[row("r1", e, "unclear", "`alpha` belirsiz", "a.py:1")], &[])
-    }));
-    v.push(same("auto: ikinci çağrı already (çift yazma yok)", vec![req(&auto("approved", "TODO.md")), req(&auto("approved", "TODO.md"))], |e| {
-        simple_world(e, &[row("r1", e, "approved", "`alpha` eksik", "a.py:1")], &[])
-    }));
+    v.push(same(
+        "auto: temiz bulgular yazılır, exported_by",
+        vec![req(&auto("approved", "TODO.md"))],
+        |e| {
+            simple_world(
+                e,
+                &[
+                    row("r1", e, "approved", "`alpha` eksik", "a.py:1"),
+                    row("r2", e, "approved", "ikinci", "README:1"),
+                ],
+                &[],
+            )
+        },
+    ));
+    v.push(same(
+        "auto: gerçek gizli değer atlanır, diğeri yazılır",
+        vec![req(&auto("approved", "TODO.md"))],
+        |e| {
+            simple_world(
+                e,
+                &[
+                    row(
+                        "r1",
+                        e,
+                        "approved",
+                        "config password=hunter2hunter2xyz sızıyor",
+                        "a.py:1",
+                    ),
+                    row("r2", e, "approved", "`alpha` temiz", "a.py:1"),
+                ],
+                &[],
+            )
+        },
+    ));
+    v.push(same(
+        "auto: tüm bulgular gizli -> yazılacak yok",
+        vec![req(&auto("approved", "TODO.md"))],
+        |e| {
+            simple_world(
+                e,
+                &[row(
+                    "r1",
+                    e,
+                    "approved",
+                    "api_key=sk-abcdef0123456789abcdef0123 var",
+                    "a.py:1",
+                )],
+                &[],
+            )
+        },
+    ));
+    v.push(same(
+        "auto: gövdede gizli desen -> gövde çıkar",
+        vec![req(&auto("approved", "TODO.md"))],
+        |e| {
+            let rf = report(e, "proj");
+            let rows = [(
+                "r1",
+                f(
+                    "proj",
+                    "approved",
+                    "high",
+                    "a.py:1",
+                    "`alpha` temiz başlık",
+                    "token password: hunter2hunter2xyz burada",
+                    &rf,
+                ),
+            )];
+            simple_world(e, &rows, &[])
+        },
+    ));
+    v.push(same(
+        "auto: yalnız sözcük (değer yok) maskeleme no-op, yazılır",
+        vec![req(&auto("approved", "TODO.md"))],
+        |e| {
+            simple_world(
+                e,
+                &[row(
+                    "r1",
+                    e,
+                    "approved",
+                    "`alpha` parola sıfırlama akışı eksik",
+                    "a.py:1",
+                )],
+                &[],
+            )
+        },
+    ));
+    v.push(same(
+        "auto: unclear -> TOBEDECIDED.md",
+        vec![req(&auto("unclear", "TOBEDECIDED.md"))],
+        |e| {
+            simple_world(
+                e,
+                &[row("r1", e, "unclear", "`alpha` belirsiz", "a.py:1")],
+                &[],
+            )
+        },
+    ));
+    v.push(same(
+        "auto: ikinci çağrı already (çift yazma yok)",
+        vec![
+            req(&auto("approved", "TODO.md")),
+            req(&auto("approved", "TODO.md")),
+        ],
+        |e| {
+            simple_world(
+                e,
+                &[row("r1", e, "approved", "`alpha` eksik", "a.py:1")],
+                &[],
+            )
+        },
+    ));
     v.push(same("bulgu yok", vec![req(proj)], |e| {
         simple_world(e, &[], &[])
     }));
@@ -693,7 +763,7 @@ fn scenarios() -> Vec<Sc> {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(pdir(e, "proj"), std::fs::Permissions::from_mode(0o555)).unwrap();
     }));
-    v.push(defer("hedef UTF-8 değil", false, vec![req(proj)], |e| {
+    v.push(same("hedef UTF-8 değil", vec![req(proj)], |e| {
         simple_world(e, &[row("r1", e, "approved", "`alpha` x", "a.py:1")], &[]);
         std::fs::write(pdir(e, "proj").join("TODO.md"), [0xffu8, 0xfe, b'x']).unwrap();
     }));
@@ -1147,7 +1217,8 @@ fn rust(e: &Env, b: Backend, sc: &Sc) -> Vec<Option<String>> {
         .map(|r| {
             let body = Json::parse(&r.body).unwrap();
             if let Some(by) = body.get("__by").and_then(Json::as_str) {
-                let states: Vec<String> = body.get("states")
+                let states: Vec<String> = body
+                    .get("states")
                     .unwrap()
                     .as_array()
                     .unwrap()
@@ -1156,9 +1227,7 @@ fn rust(e: &Env, b: Backend, sc: &Sc) -> Vec<Option<String>> {
                     .collect();
                 let st: Vec<&str> = states.iter().map(String::as_str).collect();
                 let rules = AutoRules {
-                    export_sensitive: &|m: &Map| {
-                        cops_review_run::side::export_sensitive(&to_rr(m))
-                    },
+                    export_sensitive: &|m: &Map| cops_review_run::side::export_sensitive(&to_rr(m)),
                     body_sensitive: &|m: &Map| cops_review_run::side::body_sensitive(&to_rr(m)),
                 };
                 return export_findings_local(

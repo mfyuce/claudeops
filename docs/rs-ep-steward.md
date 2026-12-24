@@ -326,7 +326,7 @@ Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, 
 - `cops-ep-steward::posthook::StewardPostHook` (`RouteTable::post`, `may_pass_body`) D sınıfı 8 POST yolunu üstlenir; `copsd::routes::register_steward_post`.
   **VARSAYILAN KAPALI**: durum dizininde `front_steward_post_local` varsa (açılışta bakılır) ve çok kullanıcı değilken kaydedilir. Yazma kipinde AYRI `StateDocs`
   (copsd `docs`u salt okuma, R2); Python ile aynı `flock`. Yanıt `ok: true` ise `ctx.wake` (`/ws` uyanır).
-- Python'a bırakılanlar: gövde hatası/büyük gövde (>64 KiB), geçersiz JSON, nesne olmayan gövde, `X-Cops-Fwd*`, `post::handle` `None`. Boş gövde = `{}`.
+- Python'a bırakılanlar: geçersiz JSON, nesne olmayan gövde, `X-Cops-Fwd*`, `post::handle` `None`. Boş gövde = `{}`. 2 MiB'yi (`MAX_JSON_BODY_BYTES`) aşan gövde Python'daki gibi 413.
 - Geri dönüş: dosyayı sil + restart, ya da `front_force_proxy`ye `/api/steward/<uç>` + SIGHUP. Canlıya alma copsdev'in (dosyayı o oluşturur).
 - Testler: `copsd/tests/steward_post_route.rs` (6). Kapı: 226 test yeşil, clippy `-D warnings` temiz.
 - Açık: `skip` bağlanmadı (çözücü `_resolved_local_name` için copsd'de canlı oturum taraması yok); `service/add` saf kısmı yazılmadı.

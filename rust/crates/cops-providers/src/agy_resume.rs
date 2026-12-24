@@ -84,6 +84,18 @@ pub fn remember_agy_sid(
     })
 }
 
+/// Turda keşfedilip yanıtı okunan konuşmayı ada kaydeder (`AgyProvider.remember_live_sid`); başka ada kayıtlıysa
+/// dokunmaz. Dönüş: yazıldı mı.
+pub fn remember_live_sid(store: &dyn AgySidStore, session_name: &str, sid: &str) -> Result<bool, String> {
+    if session_name.is_empty()
+        || sid.is_empty()
+        || store.load().is_some_and(|d| sid_claimed_by_other(&d, sid, session_name))
+    {
+        return Ok(false);
+    }
+    remember_agy_sid(store, session_name, sid, false)
+}
+
 impl Live<'_> {
     /// Önce bu ADA öğrenilen kimlik (veritabanı duruyorsa); yoksa (ya da başkasının elindeyse) agy'nin cwd başına TEK
     /// kimlik tutan önbelleği. Önbellekteki kimlik BAŞKA ada öğrenilmişse alınmaz (o oturum kapalıyken konuşması

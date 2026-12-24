@@ -359,35 +359,74 @@ mod head_tests {
         }
     }
     impl ReviewSettings for NoSettings {
-        fn resolved_binary(&self, _: &str) -> String { String::new() }
-        fn ucli_binary(&self) -> String { String::new() }
-        fn supports_flag(&self, _: &str, _: &str) -> bool { false }
-        fn reasoning_effort(&self, _: &str, _: &str) -> Option<String> { None }
-        fn ucli_endpoint(&self) -> String { String::new() }
-        fn agy_models(&self) -> Vec<String> { vec![] }
-        fn agy_effort(&self) -> &dyn AgyEffort { unreachable!() }
-        fn bwrap(&self) -> Option<String> { None }
-        fn byok_ucli(&self, _: &str) -> String { String::new() }
-        fn build_prompt(&self, _: &str, _: &str, _: &str, _: &str) -> Result<String, String> { Ok(String::new()) }
-        fn copilot_reset(&self, _: f64) -> Option<f64> { None }
-        fn is_remote(&self, _: &str) -> bool { false }
-        fn quota(&self) -> &dyn QuotaFetch { &NoQuota }
-        fn base_env(&self) -> Vec<(String, String)> { vec![] }
+        fn resolved_binary(&self, _: &str) -> String {
+            String::new()
+        }
+        fn ucli_binary(&self) -> String {
+            String::new()
+        }
+        fn supports_flag(&self, _: &str, _: &str) -> bool {
+            false
+        }
+        fn reasoning_effort(&self, _: &str, _: &str) -> Option<String> {
+            None
+        }
+        fn ucli_endpoint(&self) -> String {
+            String::new()
+        }
+        fn agy_models(&self) -> Vec<String> {
+            vec![]
+        }
+        fn agy_effort(&self) -> &dyn AgyEffort {
+            unreachable!()
+        }
+        fn bwrap(&self) -> Option<String> {
+            None
+        }
+        fn byok_ucli(&self, _: &str) -> String {
+            String::new()
+        }
+        fn build_prompt(&self, _: &str, _: &str, _: &str, _: &str) -> Result<String, String> {
+            Ok(String::new())
+        }
+        fn copilot_reset(&self, _: f64) -> Option<f64> {
+            None
+        }
+        fn is_remote(&self, _: &str) -> bool {
+            false
+        }
+        fn quota(&self) -> &dyn QuotaFetch {
+            &NoQuota
+        }
+        fn base_env(&self) -> Vec<(String, String)> {
+            vec![]
+        }
     }
     fn env(out: ExecOut) -> RealReviewEnv {
-        RealReviewEnv::new(Arc::new(NoSettings), RealPaths::under("/h", "/k")).with_exec(Arc::new(Fake(out)))
+        RealReviewEnv::new(Arc::new(NoSettings), RealPaths::under("/h", "/k"))
+            .with_exec(Arc::new(Fake(out)))
     }
     fn ok(s: &str) -> ExecOut {
-        ExecOut::Done { code: 0, stdout: s.into(), stderr: String::new() }
+        ExecOut::Done {
+            code: 0,
+            stdout: s.into(),
+            stderr: String::new(),
+        }
     }
     #[test]
     fn head_is_some_only_for_valid_hash_in_real_dir() {
         let d = tempfile::tempdir().unwrap();
         let p = d.path().to_str().unwrap();
-        assert_eq!(env(ok("abc1234\n")).project_head(p).as_deref(), Some("abc1234"));
+        assert_eq!(
+            env(ok("abc1234\n")).project_head(p).as_deref(),
+            Some("abc1234")
+        );
         assert_eq!(env(ok("not-a-hash")).project_head(p), None);
         assert_eq!(env(ExecOut::Timeout).project_head(p), None);
         assert_eq!(env(ok("abc1234")).project_head(""), None);
-        assert_eq!(env(ok("abc1234")).project_head("/nonexistent-dir-xyz"), None);
+        assert_eq!(
+            env(ok("abc1234")).project_head("/nonexistent-dir-xyz"),
+            None
+        );
     }
 }

@@ -337,6 +337,283 @@
     "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
     "jobs.json": "[\n  {\n    \"id\": 21,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  }\n]"
    }
+  },
+  {
+   "name": "dead_service_does_not_use_up_the_limit",
+   "now": 1700025000.0,
+   "force": false,
+   "services": [
+    "varaka"
+   ],
+   "script": {
+    "/api/jobs/99": [
+     "ok",
+     200,
+     {
+      "state": "done",
+      "requester": "p1"
+     }
+    ]
+   },
+   "pre": {
+    "jobs.json": "[\n  {\n    \"id\": 30,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 31,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 32,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 33,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 34,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 35,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 36,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 37,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 38,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 39,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 40,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 41,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 42,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 43,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 44,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 45,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 46,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 47,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 48,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 49,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 99,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  }\n]"
+   },
+   "ran": true,
+   "calls": [
+    "/api/jobs/99"
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "",
+    "questions.json": "",
+    "log.jsonl": "{\"ts\": \"2023-11-15T03:46:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 1, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T03:46:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 2, \"project\": \"p1\", \"frm\": \"running\", \"to\": \"done\"}\n{\"ts\": \"2023-11-15T03:46:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 5, \"project\": \"p1\", \"frm\": \"running\", \"to\": \"lost\"}\n{\"ts\": \"2023-11-15T03:46:40\", \"event\": \"job_requester_mismatch\", \"service\": \"varaka\", \"id\": 6}\n{\"ts\": \"2023-11-15T03:46:40\", \"event\": \"job_unknown_state\", \"service\": \"varaka\", \"id\": 7, \"project\": \"p1\", \"state\": \"paused\"}\n{\"ts\": \"2023-11-15T03:46:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 7, \"project\": \"p1\", \"frm\": \"running\", \"to\": \"paused\"}\n{\"ts\": \"2023-11-15T03:48:20\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 1, \"project\": \"p1\", \"frm\": \"running\", \"to\": \"done\"}\n{\"ts\": \"2023-11-15T03:48:20\", \"event\": \"service_unreachable\", \"service\": \"varaka\", \"kind\": \"unreachable\", \"detail\": \"erisilemiyor (yok)\"}\n{\"ts\": \"2023-11-15T03:53:20\", \"event\": \"service_recovered\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-15T03:53:20\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 11, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T03:53:20\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 12, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"done\"}\n{\"ts\": \"2023-11-15T03:53:21\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 11, \"project\": \"p1\", \"frm\": \"running\", \"to\": \"done\"}\n{\"ts\": \"2023-11-15T05:10:00\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 99, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"done\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "jobs.json": "[\n  {\n    \"id\": 30,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 31,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 32,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 33,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 34,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 35,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 36,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 37,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 38,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 39,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 40,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 41,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 42,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 43,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 44,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 45,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 46,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 47,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 48,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 49,\n    \"service\": \"ghost\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 99,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"done\",\n    \"requester\": \"p1\",\n    \"last_polled\": 1700025000.0,\n    \"updated_at\": 1700025000.0,\n    \"attempts\": 0\n  }\n]"
+   }
+  },
+  {
+   "name": "limit_counts_tried_jobs",
+   "now": 1700026000.0,
+   "force": false,
+   "services": [
+    "varaka"
+   ],
+   "script": {
+    "/api/jobs/200": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/201": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/202": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/203": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/204": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/205": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/206": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/207": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/208": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/209": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/210": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/211": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/212": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/213": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/214": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/215": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/216": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/217": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/218": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/219": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/220": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/221": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/222": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/223": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ],
+    "/api/jobs/224": [
+     "ok",
+     200,
+     {
+      "state": "running",
+      "requester": "p1"
+     }
+    ]
+   },
+   "pre": {
+    "jobs.json": "[\n  {\n    \"id\": 200,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 201,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 202,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 203,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 204,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 205,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 206,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 207,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 208,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 209,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 210,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 211,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 212,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 213,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 214,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 215,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 216,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 217,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 218,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 219,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 220,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 221,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 222,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 223,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 224,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  }\n]"
+   },
+   "ran": true,
+   "calls": [
+    "/api/jobs/200",
+    "/api/jobs/201",
+    "/api/jobs/202",
+    "/api/jobs/203",
+    "/api/jobs/204",
+    "/api/jobs/205",
+    "/api/jobs/206",
+    "/api/jobs/207",
+    "/api/jobs/208",
+    "/api/jobs/209",
+    "/api/jobs/210",
+    "/api/jobs/211",
+    "/api/jobs/212",
+    "/api/jobs/213",
+    "/api/jobs/214",
+    "/api/jobs/215",
+    "/api/jobs/216",
+    "/api/jobs/217",
+    "/api/jobs/218",
+    "/api/jobs/219"
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "",
+    "questions.json": "",
+    "log.jsonl": "{\"ts\": \"2023-11-15T03:46:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 1, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T03:46:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 2, \"project\": \"p1\", \"frm\": \"running\", \"to\": \"done\"}\n{\"ts\": \"2023-11-15T03:46:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 5, \"project\": \"p1\", \"frm\": \"running\", \"to\": \"lost\"}\n{\"ts\": \"2023-11-15T03:46:40\", \"event\": \"job_requester_mismatch\", \"service\": \"varaka\", \"id\": 6}\n{\"ts\": \"2023-11-15T03:46:40\", \"event\": \"job_unknown_state\", \"service\": \"varaka\", \"id\": 7, \"project\": \"p1\", \"state\": \"paused\"}\n{\"ts\": \"2023-11-15T03:46:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 7, \"project\": \"p1\", \"frm\": \"running\", \"to\": \"paused\"}\n{\"ts\": \"2023-11-15T03:48:20\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 1, \"project\": \"p1\", \"frm\": \"running\", \"to\": \"done\"}\n{\"ts\": \"2023-11-15T03:48:20\", \"event\": \"service_unreachable\", \"service\": \"varaka\", \"kind\": \"unreachable\", \"detail\": \"erisilemiyor (yok)\"}\n{\"ts\": \"2023-11-15T03:53:20\", \"event\": \"service_recovered\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-15T03:53:20\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 11, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T03:53:20\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 12, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"done\"}\n{\"ts\": \"2023-11-15T03:53:21\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 11, \"project\": \"p1\", \"frm\": \"running\", \"to\": \"done\"}\n{\"ts\": \"2023-11-15T05:10:00\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 99, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"done\"}\n{\"ts\": \"2023-11-15T05:26:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 200, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T05:26:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 201, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T05:26:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 202, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T05:26:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 203, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T05:26:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 204, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T05:26:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 205, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T05:26:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 206, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T05:26:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 207, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T05:26:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 208, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T05:26:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 209, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T05:26:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 210, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T05:26:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 211, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T05:26:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 212, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T05:26:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 213, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T05:26:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 214, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T05:26:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 215, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T05:26:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 216, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T05:26:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 217, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T05:26:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 218, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n{\"ts\": \"2023-11-15T05:26:40\", \"event\": \"job_state\", \"service\": \"varaka\", \"id\": 219, \"project\": \"p1\", \"frm\": \"queued\", \"to\": \"running\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "jobs.json": "[\n  {\n    \"id\": 200,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"running\",\n    \"requester\": \"p1\",\n    \"last_polled\": 1700026000.0,\n    \"updated_at\": 1700026000.0,\n    \"attempts\": 0\n  },\n  {\n    \"id\": 201,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"running\",\n    \"requester\": \"p1\",\n    \"last_polled\": 1700026000.0,\n    \"updated_at\": 1700026000.0,\n    \"attempts\": 0\n  },\n  {\n    \"id\": 202,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"running\",\n    \"requester\": \"p1\",\n    \"last_polled\": 1700026000.0,\n    \"updated_at\": 1700026000.0,\n    \"attempts\": 0\n  },\n  {\n    \"id\": 203,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"running\",\n    \"requester\": \"p1\",\n    \"last_polled\": 1700026000.0,\n    \"updated_at\": 1700026000.0,\n    \"attempts\": 0\n  },\n  {\n    \"id\": 204,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"running\",\n    \"requester\": \"p1\",\n    \"last_polled\": 1700026000.0,\n    \"updated_at\": 1700026000.0,\n    \"attempts\": 0\n  },\n  {\n    \"id\": 205,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"running\",\n    \"requester\": \"p1\",\n    \"last_polled\": 1700026000.0,\n    \"updated_at\": 1700026000.0,\n    \"attempts\": 0\n  },\n  {\n    \"id\": 206,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"running\",\n    \"requester\": \"p1\",\n    \"last_polled\": 1700026000.0,\n    \"updated_at\": 1700026000.0,\n    \"attempts\": 0\n  },\n  {\n    \"id\": 207,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"running\",\n    \"requester\": \"p1\",\n    \"last_polled\": 1700026000.0,\n    \"updated_at\": 1700026000.0,\n    \"attempts\": 0\n  },\n  {\n    \"id\": 208,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"running\",\n    \"requester\": \"p1\",\n    \"last_polled\": 1700026000.0,\n    \"updated_at\": 1700026000.0,\n    \"attempts\": 0\n  },\n  {\n    \"id\": 209,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"running\",\n    \"requester\": \"p1\",\n    \"last_polled\": 1700026000.0,\n    \"updated_at\": 1700026000.0,\n    \"attempts\": 0\n  },\n  {\n    \"id\": 210,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"running\",\n    \"requester\": \"p1\",\n    \"last_polled\": 1700026000.0,\n    \"updated_at\": 1700026000.0,\n    \"attempts\": 0\n  },\n  {\n    \"id\": 211,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"running\",\n    \"requester\": \"p1\",\n    \"last_polled\": 1700026000.0,\n    \"updated_at\": 1700026000.0,\n    \"attempts\": 0\n  },\n  {\n    \"id\": 212,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"running\",\n    \"requester\": \"p1\",\n    \"last_polled\": 1700026000.0,\n    \"updated_at\": 1700026000.0,\n    \"attempts\": 0\n  },\n  {\n    \"id\": 213,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"running\",\n    \"requester\": \"p1\",\n    \"last_polled\": 1700026000.0,\n    \"updated_at\": 1700026000.0,\n    \"attempts\": 0\n  },\n  {\n    \"id\": 214,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"running\",\n    \"requester\": \"p1\",\n    \"last_polled\": 1700026000.0,\n    \"updated_at\": 1700026000.0,\n    \"attempts\": 0\n  },\n  {\n    \"id\": 215,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"running\",\n    \"requester\": \"p1\",\n    \"last_polled\": 1700026000.0,\n    \"updated_at\": 1700026000.0,\n    \"attempts\": 0\n  },\n  {\n    \"id\": 216,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"running\",\n    \"requester\": \"p1\",\n    \"last_polled\": 1700026000.0,\n    \"updated_at\": 1700026000.0,\n    \"attempts\": 0\n  },\n  {\n    \"id\": 217,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"running\",\n    \"requester\": \"p1\",\n    \"last_polled\": 1700026000.0,\n    \"updated_at\": 1700026000.0,\n    \"attempts\": 0\n  },\n  {\n    \"id\": 218,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"running\",\n    \"requester\": \"p1\",\n    \"last_polled\": 1700026000.0,\n    \"updated_at\": 1700026000.0,\n    \"attempts\": 0\n  },\n  {\n    \"id\": 219,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"running\",\n    \"requester\": \"p1\",\n    \"last_polled\": 1700026000.0,\n    \"updated_at\": 1700026000.0,\n    \"attempts\": 0\n  },\n  {\n    \"id\": 220,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 221,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 222,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 223,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  },\n  {\n    \"id\": 224,\n    \"service\": \"varaka\",\n    \"project\": \"p1\",\n    \"kind\": \"embed\",\n    \"state\": \"queued\",\n    \"requester\": \"p1\",\n    \"last_polled\": 0\n  }\n]"
+   }
   }
  ]
 }

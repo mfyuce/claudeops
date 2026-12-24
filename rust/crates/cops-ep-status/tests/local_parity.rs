@@ -180,6 +180,7 @@ impl World {
                 .home
                 .join(".gemini/antigravity-cli/cache/last_conversations.json"),
             agy_sids: self.e.state.join("agy_sids.json"),
+            agy_conversations: self.e.state.join("agy_conversations"),
             // SAFETY: yan etkisiz sistem sorgusu.
             uid: unsafe { libc_uid() },
             clk_tck: 100,

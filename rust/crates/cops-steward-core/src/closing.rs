@@ -220,8 +220,15 @@ impl Shutdown<'_> {
                     it.insert("ho_at".into(), at);
                     move_to(it, "closed", now);
                 }
-            } else if now - required_float(it, "at")? >= SHUTDOWN_HO_MAX_SECONDS as f64 {
-                move_to(it, "ho_timeout", now);
+            } else {
+                // hâlâ çalışan (meşgul, alt ajanlı ya da az önce yazmış) oturum notu bitirebilsin; kutuda bekleyen çalışıyor sayılmaz
+                let working = !v.question_open
+                    && v.waiting_for.is_empty()
+                    && (v.busy == Some(true) || v.subagent_active || now - v.last_activity < SHUTDOWN_QUIET_SECONDS);
+                let limit = if working { SHUTDOWN_WAIT_MAX_SECONDS } else { SHUTDOWN_HO_MAX_SECONDS };
+                if now - required_float(it, "at")? >= limit as f64 {
+                    move_to(it, "ho_timeout", now);
+                }
             }
         }
         Ok(())
@@ -289,7 +296,10 @@ pub fn plan_shutdown(
     if !sd.get("init").is_some_and(pyc::truthy) {
         sd.insert("init".into(), Value::Bool(true));
         for v in views.iter().filter(|v| is_own(v)) {
-            items.insert(v.name.clone(), waiting_item(now));
+            // kapsamı genişleyen kapatmada süren adım (devir istenmiş) baştan başlamaz
+            if !items.contains_key(&v.name) {
+                items.insert(v.name.clone(), waiting_item(now));
+            }
         }
     }
     let by_name: IndexMap<&str, &SessionView> = views.iter().map(|v| (v.name.as_str(), v)).collect();

@@ -127,9 +127,11 @@ def idle(en, running, openp):
     ws._scan_todo = lambda p, name, *a, **k: (1, 0)
 
 
-def case(name, now, usage=None, cfg=None, tick=False, restart=False, en=None, views=None, idle_in=None):
+def case(name, now, usage=None, cfg=None, tick=False, restart=False, en=None, views=None, idle_in=None, human_off=()):
     NOW[0] = now
     del CALLS[:]
+    for hs in human_off:
+        ws._mark_human_off(hs)
     CFG.clear(); CFG.update(cfg or {"mode": "manual", "manual_limit": 90, "shutdown_limit": 93, "final_limit": 96, "poll_minutes": 1})
     USAGE[0] = usage
     en_in = dict(en) if en else None
@@ -150,11 +152,11 @@ def case(name, now, usage=None, cfg=None, tick=False, restart=False, en=None, vi
         ws._quota_poll()
     q = open(ws.QUOTA_FILE).read() if os.path.exists(ws.QUOTA_FILE) else ""
     cases.append({"name": name, "now": now, "usage": (None if usage is None else dataclasses.asdict(usage)), "cfg": dict(CFG), "tick": tick,
-                  "restart": restart, "en": en_in, "views": {k: [dataclasses.asdict(v) for v in vs] for k, vs in (views or {}).items()},
+                  "restart": restart, "en": en_in, "human_off": list(human_off), "views": {k: [dataclasses.asdict(v) for v in vs] for k, vs in (views or {}).items()},
                   "idle": [sum(1 for sid in ws.steward_ids() if EN[sid]), IDLE[0][1], IDLE[0][2]], "calls": [list(c) for c in CALLS], "quota": q.replace(STEW, "<STEW>"),
                   "logs": snap()["log.jsonl"], "level": ws._QUOTA.get("level"), "ok_polls": ws._QUOTA.get("ok_polls"),
                   "closed": list(ws._QUOTA.get("closed") or []), "closed_at": ws._QUOTA.get("closed_at"),
-                  "idle_alarm_at": ws._QUOTA.get("idle_alarm_at"), "files": {}})
+                  "idle_alarm_at": ws._QUOTA.get("idle_alarm_at"), "blocking": ws.quota_blocking(), "files": {}})
 
 
 U = lambda w, **kw: sq.Usage(week_pct=w, **kw)
@@ -172,6 +174,24 @@ case("idle_alarm_fires", T + 5000, usage=U(30.0), idle_in=(0, 0, 2))
 case("idle_alarm_within_6h_silent", T + 5100, usage=U(30.0), idle_in=(0, 0, 2))
 case("idle_alarm_after_6h", T + 5000 + 22000, usage=U(30.0), idle_in=(0, 0, 2))
 case("restart_restore_keeps_level_no_repeat_stop", T + 30000, usage=U(94.0), cfg=None, tick=True, restart=True)
+# P2-08/P2-12: insanın kapattığı kimlik açılmaz; kip kapanınca bayat liste unutulur; taze drain kararı geri yüklenir, bayatı değil
+T2 = T + 100000
+ALL_ON = {"default": True, "b": True}
+case("human_off_setup_ok", T2, usage=U(40.0), en=ALL_ON)
+case("human_off_quota_closes_again", T2 + 10, usage=U(94.0), human_off=["default"])
+case("human_off_b_after_close", T2 + 20, usage=U(40.0), en={"default": False, "b": False}, human_off=["b"])
+case("human_off_b_stays_closed", T2 + 10 + 1900, usage=U(40.0))
+case("mode_off_forget_setup", T2 + 3000, usage=U(94.0), en=ALL_ON)
+case("mode_off_forgets_closed_after_restart", T2 + 3100, cfg={"mode": "off"}, tick=True, restart=True, en={"default": False, "b": False})
+case("mode_on_again_does_not_reopen", T2 + 9000, usage=U(40.0), restart=True)
+case("mode_on_again_second_poll", T2 + 9100, usage=U(40.0))
+case("drain_saved", T2 + 9200, usage=U(91.0), tick=True)
+case("drain_restored_when_unreadable", T2 + 9300, tick=True, restart=True)
+case("mode_off_drops_fresh_decision", T2 + 9250, cfg={"mode": "off"}, tick=True, restart=True)
+case("drain_saved_again", T2 + 9260, usage=U(91.0), tick=True, restart=True)
+case("drain_too_old_not_restored", T2 + 9260 + 3600, tick=True, restart=True)
+case("drain_old_but_long_poll_restored", T2 + 9260 + 3700, tick=True, restart=True,
+     cfg={"mode": "manual", "manual_limit": 90, "shutdown_limit": 93, "final_limit": 96, "poll_minutes": 60})
 shutil.rmtree(ROOT, ignore_errors=True)
 json.dump({"seed": SEED, "cases": cases}, open(OUT, "w"), ensure_ascii=False, indent=1)
 print("ok", len(cases), [(c["name"][:18], [x[0] for x in c["calls"]]) for c in cases])

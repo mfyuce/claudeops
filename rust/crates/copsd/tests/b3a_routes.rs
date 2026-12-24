@@ -232,7 +232,7 @@ fn binary_remote_proxy_force_proxy_sighup_and_switch() {
         "{r}"
     );
     assert!(
-        r.contains(r#""echo": "/api/cli/status?lang=en&token=R""#),
+        r.contains(r#""echo": "/api/cli/status?lang=en""#),
         "uzağa açık sorgu + kayıtlı token: {r}"
     );
     // yerel host: bugünkü gibi Python (kapalı upstream: 502)

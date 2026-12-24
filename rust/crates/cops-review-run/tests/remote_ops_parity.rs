@@ -188,7 +188,25 @@ impl SpecIo {
         *lock(&self.t)
     }
 
+    /// Uzak okuma sırasında sahip bulguyu reddeder (golden `World.reject_on_read`).
+    fn reject_on_read(&self, path: &str) {
+        let Some(spec) = self.w.get("reject_on_read").filter(|s| !s.is_null()) else {
+            return;
+        };
+        if path != "/api/files/read" {
+            return;
+        }
+        let file = spec["path"].as_str().unwrap();
+        let mut data: Value =
+            serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+        for fid in spec["ids"].as_array().unwrap() {
+            data[fid.as_str().unwrap()]["state"] = json!("rejected");
+        }
+        std::fs::write(file, serde_json::to_string(&data).unwrap()).unwrap();
+    }
+
     fn pick(&self, kind: &str, path: &str, args: &Value) -> (Json, u16) {
+        self.reject_on_read(path);
         let rules = self
             .w
             .get(kind)

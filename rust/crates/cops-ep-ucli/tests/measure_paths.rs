@@ -126,7 +126,7 @@ impl UcliEnv for Fake {
     fn start_resume(&self, _: &str, _: &str) {
         unimplemented!()
     }
-    fn live_session_exists(&self, _: &str, _: &str) -> bool {
+    fn live_session_exists(&self, _: &str, _: &str) -> Result<bool, Raised> {
         unimplemented!()
     }
     fn io_chat_once(&self, _: &cops_ep_ucli::IoAsk) -> Result<cops_providers::pyjson::Py, String> {

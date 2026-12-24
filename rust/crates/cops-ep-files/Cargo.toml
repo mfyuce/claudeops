@@ -17,6 +17,7 @@ cops-state = { path = "../cops-state" }
 tokio.workspace = true
 libc = "0.2"
 bytes.workspace = true
+http-body-util = { workspace = true, features = ["channel"] }
 
 [dev-dependencies]
 tempfile = "3"

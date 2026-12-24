@@ -26,6 +26,19 @@ pub fn lessons(reader: &Reader, cfg: &Config, reviewers: &[String]) -> Vec<Lesso
     read_lessons(&refs)
 }
 
+/// py: steward_advance._in_main_checkout: `root` bir git worktree'si ve `real` onun ANA checkout'unun kökündeki dosya mı (dışa
+/// aktarım worktree'nin belge bağını izleyip ana kopyaya yazar, P5-07).
+fn in_main_checkout(real: &Path, root: &Path) -> bool {
+    let Ok(text) = std::fs::read_to_string(root.join(".git")) else {
+        return false;
+    };
+    let (Some(gitdir), Some(home)) = (text.trim().strip_prefix("gitdir: "), real.parent()) else {
+        return false;
+    };
+    let trees = home.join(".git/worktrees");
+    std::fs::canonicalize(gitdir).is_ok_and(|g| g.starts_with(&trees) && g != trees)
+}
+
 /// py: steward_advance.todo_status ("open" | "done" | "missing")
 pub fn todo_status(path: &str, cwd: &str, fid: &str) -> String {
     if path.is_empty() || cwd.is_empty() {
@@ -37,8 +50,7 @@ pub fn todo_status(path: &str, cwd: &str, fid: &str) -> String {
     ) else {
         return "missing".into();
     };
-    let ok = real.starts_with(&root)
-        && real != root
+    let ok = ((real.starts_with(&root) && real != root) || in_main_checkout(&real, &root))
         && std::fs::metadata(&real).is_ok_and(|m| m.len() <= TODO_MAX_BYTES);
     match std::fs::read(&real) {
         Ok(b) if ok => todo_status_text(&String::from_utf8_lossy(&b), fid).into(),
@@ -49,7 +61,8 @@ pub fn todo_status(path: &str, cwd: &str, fid: &str) -> String {
 /// `remote_todo_of(proje, kimlik)`: uzak TODO satır durumu ("" = okunamadı).
 pub type RemoteTodoFn<'a> = &'a dyn Fn(&str, &str) -> String;
 
-/// py: `_advance_candidates`: yalnız `advance_findings` açık kimlikte.
+/// py: `_advance_candidates`: yalnız `advance_findings` açık kimlikte. `Err` = reviewer bulguları okunamadı: tick'in ilerletme adımı
+/// boş sayar, kapatma planı (`closectx`) "bekleyen yok" ile karıştırmaz (py `strict=True`).
 pub fn advance_candidates(
     reader: &Reader,
     cfg: &Config,
@@ -57,26 +70,23 @@ pub fn advance_candidates(
     world: &World,
     cwd_of: CwdOf<'_>,
     remote_todo: Option<RemoteTodoFn<'_>>,
-) -> Vec<Doc> {
+) -> Result<Vec<Doc>, String> {
     if !cfg.advance_findings {
-        return Vec::new();
+        return Ok(Vec::new());
     }
     let mut data = Vec::new();
     for r in reviewers {
-        match reader.findings_map(r) {
-            Ok(m) => data.push(Value::Object(m)),
-            Err(_) => return Vec::new(), // Python `except Exception` -> []
-        }
+        data.push(Value::Object(reader.findings_map(r)?));
     }
     let host_of = |n: &str| world.hosts.get(n).cloned().unwrap_or_default();
     let no_remote_todo = |_: &str, _: &str| String::new();
     let remote_todo: RemoteTodoFn<'_> = remote_todo.unwrap_or(&no_remote_todo);
     let local_todo = |path: &str, cwd: &str, fid: &str| todo_status(path, cwd, fid);
-    candidates(
+    Ok(candidates(
         &data,
         cwd_of,
         Some(&host_of),
         Some(remote_todo),
         &local_todo,
-    )
+    ))
 }

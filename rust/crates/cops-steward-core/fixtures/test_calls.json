@@ -405,6 +405,94 @@
 "test_extension_directive_park.ExtensionDirectivePark.test_repeated_note_not_duplicated": [
 "valid_name"
 ],
+"test_handover_session_wait.BatchHandover.test_batch_skips_open_question_in_transcript": [],
+"test_handover_session_wait.BatchHandover.test_batch_skips_waiting_session": [],
+"test_handover_session_wait.EngineDelivery.test_brain_tour": [
+"_log_dedup",
+"_pp",
+"build_ownership_index",
+"paths_for",
+"reviewer_ids",
+"services_path",
+"valid_steward_id",
+"world_for"
+],
+"test_handover_session_wait.EngineDelivery.test_directive": [
+"_log_dedup",
+"_pp",
+"build_directive",
+"paths_for",
+"reply_language_line"
+],
+"test_handover_session_wait.EngineDelivery.test_directive_goes_through_when_idle": [
+"_log_dedup",
+"_pp",
+"build_directive",
+"paths_for",
+"reply_language_line"
+],
+"test_handover_session_wait.EngineDelivery.test_nudges": [
+"World.registered_project",
+"World.resolve",
+"_log_dedup",
+"_pp",
+"_project_key",
+"build_ownership_index",
+"paths_for",
+"reviewer_ids",
+"services_path",
+"valid_steward_id",
+"world_for"
+],
+"test_handover_session_wait.EngineDelivery.test_refusal_does_not_use_up_lesson_or_job_attempts": [
+"_log_dedup",
+"_pp",
+"build_directive",
+"paths_for",
+"reply_language_line"
+],
+"test_handover_session_wait.EngineDelivery.test_unregistered_answer_is_kept_and_not_reported": [
+"World.registered_project",
+"World.resolve",
+"_from_dict",
+"_log_dedup",
+"_mask_credentials",
+"_own_source",
+"_pp",
+"_project_key",
+"_question_sentences",
+"_words",
+"add_question",
+"add_question_ex",
+"answer_question",
+"build_directive",
+"build_ownership_index",
+"find_answered_duplicate",
+"find_answered_hold",
+"find_open_same_ask",
+"find_open_similar",
+"find_open_topic",
+"is_defer_answer",
+"normalize_options",
+"paths_for",
+"recent_answers",
+"reply_language_line",
+"resolve_answer",
+"reviewer_ids",
+"services_path",
+"topic_tokens",
+"undelivered_answers",
+"valid_steward_id",
+"world_for"
+],
+"test_handover_session_wait.ReadFailure.test_missing_transcript_is_not_a_dialog": [],
+"test_handover_session_wait.ReadFailure.test_single_target_does_not_move_fleet_baseline": [],
+"test_handover_session_wait.ReadFailure.test_unreadable_transcript_fails_closed": [],
+"test_handover_session_wait.SteerView.test_other_waits_do_not_freeze_the_planner": [],
+"test_handover_session_wait.SteerView.test_waiting_for_input_counts_as_open_question": [],
+"test_handover_session_wait.TermInput.test_engine_input_is_refused_but_owner_typing_is_not": [],
+"test_handover_session_wait.WebHandover.test_other_states_do_not_block": [],
+"test_handover_session_wait.WebHandover.test_waiting_session_gets_no_keys_even_if_transcript_is_silent": [],
 "test_idea_project.IdeaProject.test_idea_with_project_and_unknown_project": [
 "_from_dict",
 "_log_dedup",
@@ -920,6 +1008,14 @@
 "test_question_detail_gen.GenTest.test_model_is_cheap": [],
 "test_question_detail_gen.HookTest.test_ensure_async_skips_routine_detailed_answered": [],
 "test_question_detail_gen.HookTest.test_ws_auto_detail_swallows_errors": [],
+"test_question_key_not_exposed.FileReadGateTest.test_non_default_identity_is_gated_even_for_nonstandard_names": [],
+"test_question_key_not_exposed.QuestionKeyTest.test_list_endpoints_use_the_public_form": [],
+"test_question_key_not_exposed.QuestionKeyTest.test_public_dict_has_no_key": [],
+"test_question_key_not_exposed.RegisterObserveTest.test_brain_register_in_observe_mode_is_dry_and_touches_nothing": [
+"panic_path",
+"paths_for",
+"valid_name"
+],
 "test_quota_manual_and_month.ManualDayCapTests.test_manual_without_limit_and_cap_is_ok": [],
 "test_quota_manual_and_month.ManualDayCapTests.test_manual_without_limit_honours_day_cap": [],
 "test_quota_manual_and_month.MonthTests.test_known_month_still_parses": [],
@@ -2694,6 +2790,46 @@
 "valid_name",
 "valid_steward_id"
 ],
+"test_review_findings_flow.TestRemoteExportConcurrency.test_exports_of_one_project_do_not_overlap": [
+"_drop_no_work_record",
+"_from_dict",
+"_log_dedup",
+"_mask_credentials",
+"_pp",
+"brain_name_for",
+"build_ownership_index",
+"coerce_bool",
+"is_reviewer",
+"normalize_host",
+"paths_for",
+"reserved_reason",
+"reviewer_ids",
+"services_path",
+"upsert_project",
+"valid_custom_id",
+"valid_name",
+"valid_steward_id"
+],
+"test_review_findings_flow.TestRemoteExportConcurrency.test_finding_rejected_before_write_is_not_written": [
+"_drop_no_work_record",
+"_from_dict",
+"_log_dedup",
+"_mask_credentials",
+"_pp",
+"brain_name_for",
+"build_ownership_index",
+"coerce_bool",
+"is_reviewer",
+"normalize_host",
+"paths_for",
+"reserved_reason",
+"reviewer_ids",
+"services_path",
+"upsert_project",
+"valid_custom_id",
+"valid_name",
+"valid_steward_id"
+],
 "test_review_findings_flow.TestRemoteExportRealDriver.test_real_driver_conflict_between_reads_leaves_finding_approved": [
 "_from_dict",
 "_log_dedup",
@@ -2769,6 +2905,40 @@
 "reviewer_ids",
 "services_path",
 "topic_tokens",
+"upsert_project",
+"valid_custom_id",
+"valid_name",
+"valid_steward_id",
+"world_for"
+],
+"test_review_findings_flow.TestVerdicts.test_apply_verdicts_requires_matching_verify_session": [
+"World._class",
+"World.host_of",
+"World.is_manual",
+"World.name_class",
+"World.owned_key",
+"World.owner_of",
+"World.owns",
+"World.project_key",
+"World.resolve",
+"World.session_class",
+"_drop_no_work_record",
+"_from_dict",
+"_log_dedup",
+"_pp",
+"_project_key",
+"brain_name_for",
+"build_ownership_index",
+"coerce_bool",
+"derived_of",
+"directive_defer_reason",
+"directive_keeps_phase",
+"is_reviewer",
+"normalize_host",
+"paths_for",
+"reserved_reason",
+"reviewer_ids",
+"services_path",
 "upsert_project",
 "valid_custom_id",
 "valid_name",
@@ -2913,6 +3083,51 @@
 "valid_steward_id",
 "world_for"
 ],
+"test_review_findings_flow.TestVerdicts.test_verdict_from_another_session_is_ignored": [
+"World._class",
+"World.host_of",
+"World.is_manual",
+"World.name_class",
+"World.owned_key",
+"World.owner_of",
+"World.owns",
+"World.project_key",
+"World.resolve",
+"World.session_class",
+"_drop_no_work_record",
+"_from_dict",
+"_log_dedup",
+"_mask_credentials",
+"_own_source",
+"_pp",
+"_project_key",
+"_words",
+"add_question",
+"add_question_ex",
+"ask_hint",
+"ask_prefix",
+"brain_name_for",
+"build_ownership_index",
+"coerce_bool",
+"derived_of",
+"directive_defer_reason",
+"directive_keeps_phase",
+"find_answered_duplicate",
+"find_answered_hold",
+"is_reviewer",
+"normalize_host",
+"normalize_options",
+"paths_for",
+"reserved_reason",
+"reviewer_ids",
+"services_path",
+"topic_tokens",
+"upsert_project",
+"valid_custom_id",
+"valid_name",
+"valid_steward_id",
+"world_for"
+],
 "test_review_findings_flow.TestVerdicts.test_verdict_from_owner_session_applied_once": [
 "World._class",
 "World.host_of",
@@ -2953,6 +3168,40 @@
 "reviewer_ids",
 "services_path",
 "topic_tokens",
+"upsert_project",
+"valid_custom_id",
+"valid_name",
+"valid_steward_id",
+"world_for"
+],
+"test_review_findings_flow.TestVerdicts.test_verify_messages_collapse_and_clip_where": [
+"World._class",
+"World.host_of",
+"World.is_manual",
+"World.name_class",
+"World.owned_key",
+"World.owner_of",
+"World.owns",
+"World.project_key",
+"World.resolve",
+"World.session_class",
+"_drop_no_work_record",
+"_from_dict",
+"_log_dedup",
+"_pp",
+"_project_key",
+"brain_name_for",
+"build_ownership_index",
+"coerce_bool",
+"derived_of",
+"directive_defer_reason",
+"directive_keeps_phase",
+"is_reviewer",
+"normalize_host",
+"paths_for",
+"reserved_reason",
+"reviewer_ids",
+"services_path",
 "upsert_project",
 "valid_custom_id",
 "valid_name",
@@ -6295,6 +6544,34 @@
 "valid_custom_id",
 "valid_steward_id"
 ],
+"test_steward_brain_name.TestBrainName.test_absent_or_empty_keeps_default_name": [
+"valid_steward_id"
+],
+"test_steward_brain_name.TestBrainName.test_cli_config_rejects_invalid_write": [
+"_log_dedup",
+"_pp",
+"brain_name_valid",
+"paths_for",
+"valid_steward_id"
+],
+"test_steward_brain_name.TestBrainName.test_invalid_does_not_fall_back": [
+"brain_name_error",
+"brain_name_valid",
+"valid_steward_id"
+],
+"test_steward_brain_name.TestBrainName.test_start_stop_restart_refused_without_touching_sessions": [
+"_log_dedup",
+"_pp",
+"brain_name_error",
+"brain_name_valid",
+"paths_for",
+"valid_steward_id"
+],
+"test_steward_brain_name.TestBrainName.test_valid_name_still_reaches_sessions": [
+"brain_name_error",
+"brain_name_valid",
+"valid_steward_id"
+],
 "test_steward_bridges_e2e.HandoverQuestions.test_ask_user_notifies_once_and_again_only_on_promotion": [
 "World.resolve",
 "_from_dict",
@@ -7444,6 +7721,9 @@
 "test_steward_cli_jobs_service.JobsServiceTest.test_show_unknown_service_errors": [],
 "test_steward_cli_stop.CmdStopTest.test_failure_returns_1": [],
 "test_steward_cli_stop.CmdStopTest.test_posts_stop_with_actor_cli": [],
+"test_steward_closed_due.Due.test_closed_project_is_not_due": [
+"plan_tick"
+],
 "test_steward_core_a.AnswerStartPhaseTest.test_active_phase_starts": [
 "_pp",
 "paths_for",
@@ -9268,6 +9548,7 @@
 "valid_steward_id",
 "world_for"
 ],
+"test_steward_core_b.OneLiveSessionPerProjectTest.test_context_tokens_after_compact_boundary": [],
 "test_steward_core_b.OneLiveSessionPerProjectTest.test_context_tokens_from_transcript_tail": [],
 "test_steward_core_b.OneLiveSessionPerProjectTest.test_context_tokens_trigger_handover": [
 "_is_project_session",
@@ -9673,6 +9954,9 @@
 "undelivered_answers"
 ],
 "test_steward_core_b.SmartTickTest.test_count_open_tbd": [
+"count_open_tbd"
+],
+"test_steward_core_b.SmartTickTest.test_count_open_tbd_dash_suffix_heading": [
 "count_open_tbd"
 ],
 "test_steward_core_b.SmartTickTest.test_done_confirmed_with_open_tbd_asks_owner": [
@@ -11941,6 +12225,15 @@
 "test_steward_ho_on_open.ResumeLacksHoTest.test_off_and_non_claude_and_ucli_record": [],
 "test_steward_ho_on_open.ResumeLacksHoTest.test_work_without_ho_is_detected": [
 "needs_ho.rfh_marker_in"
+],
+"test_steward_ho_reask.Reask.test_owner_talk_after_request_asks_again_once": [
+"plan_tick"
+],
+"test_steward_ho_reask.Reask.test_ready_marker_still_closes": [
+"plan_tick"
+],
+"test_steward_ho_reask.Reask.test_the_request_itself_is_not_owner_talk": [
+"plan_tick"
 ],
 "test_steward_http.ActionJournalTest.test_act_mode_applies_and_logs_actions": [
 "World._class",
@@ -24569,14 +24862,14 @@
 "update_owned",
 "world_for"
 ],
-"test_steward_manual_adopt.Override.test_ordinary_set_and_clear": [
-"_block_manual",
-"owned_override"
-],
 "test_steward_manual_adopt.Override.test_clear_keeps_the_running_session_the_owners": [
 "_block_manual",
 "owned_override",
 "update_owned"
+],
+"test_steward_manual_adopt.Override.test_ordinary_set_and_clear": [
+"_block_manual",
+"owned_override"
 ],
 "test_steward_manual_adopt.Override.test_set_back_blocks_undone_name": [
 "_block_manual",
@@ -39282,6 +39575,83 @@
 "test_steward_nowork.Reopen.test_no_trigger_no_reopen": [],
 "test_steward_nowork.Reopen.test_triggers": [],
 "test_steward_nowork.StaleVerified.test_stale_after_two_hours_and_reasons": [],
+"test_steward_nudge_hold.NudgeHold.test_brain_skip_holds_one_hour": [
+"_bare_marker",
+"_done_at_line_end",
+"_last_next_line",
+"bg_blocks_message",
+"idle_finish_marker",
+"idle_hold_reason",
+"marker_next_work",
+"needs_ho.rfh_marker_in",
+"next_line",
+"next_none_stated",
+"next_work_hint",
+"owner_wait",
+"plan_claude_idle",
+"scan_markers",
+"turn_failed",
+"waiting_for_gate"
+],
+"test_steward_nudge_hold.NudgeHold.test_plain_idle_is_still_nudged": [
+"_bare_marker",
+"_done_at_line_end",
+"_last_next_line",
+"bg_blocks_message",
+"idle_finish_marker",
+"idle_hold_reason",
+"marker_next_work",
+"needs_ho.rfh_marker_in",
+"next_line",
+"next_none_stated",
+"next_work_hint",
+"owner_wait",
+"plan_claude_idle",
+"scan_markers",
+"turn_failed",
+"waiting_for_gate"
+],
+"test_steward_nudge_hold.NudgeHold.test_project_note_forbids_nudges": [
+"_bare_marker",
+"_done_at_line_end",
+"_last_next_line",
+"bg_blocks_message",
+"idle_finish_marker",
+"idle_hold_reason",
+"marker_next_work",
+"needs_ho.rfh_marker_in",
+"next_line",
+"next_none_stated",
+"next_work_hint",
+"owner_wait",
+"plan_claude_idle",
+"scan_markers",
+"turn_failed",
+"waiting_for_gate"
+],
+"test_steward_nudge_hold.NudgeHold.test_waiting_for_a_run_holds_two_hours": [
+"_bare_marker",
+"_done_at_line_end",
+"_is_no_work_value",
+"_last_next_line",
+"_unwrap_ticks",
+"bg_blocks_message",
+"clip_words",
+"idle_finish_marker",
+"idle_hold_reason",
+"is_conditional_note",
+"marker_next_work",
+"needs_ho.rfh_marker_in",
+"next_line",
+"next_none_stated",
+"next_work_hint",
+"one_line",
+"owner_wait",
+"plan_claude_idle",
+"scan_markers",
+"turn_failed",
+"waiting_for_gate"
+],
 "test_steward_only_task.Apply.test_failed_turn_question_does_not_claim_pause": [
 "World.host_of",
 "World.resolve",
@@ -41388,6 +41758,11 @@
 "services_path",
 "upsert_project",
 "valid_name"
+],
+"test_steward_remote.TestEngineRemote.test_registered_local_session_with_another_name_belongs_to_its_project": [
+"World.registered_project",
+"World.resolve",
+"World.session_class"
 ],
 "test_steward_remote.TestEngineRemote.test_views_come_from_cache_and_term_chat": [
 "World.host_of",
@@ -45534,6 +45909,11 @@
 "valid_steward_id",
 "world_for"
 ],
+"test_steward_remote_session_resolve.TestDirective.test_registered_session_with_another_name_counts_as_running": [
+"World.registered_project",
+"World.resolve",
+"select_rows"
+],
 "test_steward_remote_session_resolve.TestDirective.test_repeated_identical_failure_is_logged_once": [
 "_from_dict",
 "_log_dedup",
@@ -45614,6 +45994,11 @@
 "valid_name",
 "valid_steward_id",
 "world_for"
+],
+"test_steward_remote_session_resolve.TestDirective.test_unregistered_foreign_name_is_still_ignored": [
+"World.registered_project",
+"World.resolve",
+"select_rows"
 ],
 "test_steward_remote_session_resolve.TestLocalUnchanged.test_local_directive_still_uses_the_local_path": [
 "World._class",
@@ -46584,6 +46969,157 @@
 "valid_name",
 "valid_steward_id"
 ],
+"test_steward_review_f11.BrainExactStopTest.test_similar_name_survives": [
+"_log_dedup",
+"_pp",
+"brain_name_error",
+"brain_name_valid",
+"paths_for",
+"valid_steward_id"
+],
+"test_steward_review_f11.CloseContextErrorTest.test_errors_reach_the_close_context": [
+"_pp",
+"paths_for",
+"reviewer_ids",
+"undelivered_answers"
+],
+"test_steward_review_f11.LiveSessionStopTest.test_background_work_blocks_the_stop": [
+"World.host_of",
+"World.resolve",
+"_drop_no_work_record",
+"_from_dict",
+"_log_dedup",
+"_pp",
+"_project_key",
+"brain_name_for",
+"build_directive",
+"build_ownership_index",
+"coerce_bool",
+"derived_of",
+"is_reviewer",
+"needs_ho.rfh_marker_in",
+"normalize_host",
+"paths_for",
+"reply_language_line",
+"reserved_reason",
+"reviewer_ids",
+"services_path",
+"upsert_project",
+"valid_name",
+"valid_steward_id",
+"world_for"
+],
+"test_steward_review_f11.LiveSessionStopTest.test_no_stop_when_the_session_could_not_be_reopened": [
+"World._class",
+"World.host_of",
+"World.is_manual",
+"World.name_class",
+"World.owned_key",
+"World.owner_of",
+"World.owns",
+"World.project_key",
+"World.resolve",
+"World.session_class",
+"_drop_no_work_record",
+"_from_dict",
+"_log_dedup",
+"_pp",
+"_project_key",
+"brain_name_for",
+"build_directive",
+"build_ownership_index",
+"coerce_bool",
+"derived_of",
+"is_reviewer",
+"needs_ho.rfh_marker_in",
+"normalize_host",
+"paths_for",
+"reply_language_line",
+"reserved_reason",
+"reviewer_ids",
+"services_path",
+"upsert_project",
+"valid_name",
+"valid_steward_id",
+"world_for"
+],
+"test_steward_review_f11.LiveSessionStopTest.test_own_finished_idle_conversation_is_still_reopened": [
+"World._class",
+"World.host_of",
+"World.is_manual",
+"World.name_class",
+"World.owned_key",
+"World.owner_of",
+"World.owns",
+"World.project_key",
+"World.resolve",
+"World.session_class",
+"_drop_no_work_record",
+"_from_dict",
+"_pp",
+"_project_key",
+"brain_name_for",
+"build_ownership_index",
+"coerce_bool",
+"derived_of",
+"is_reviewer",
+"needs_ho.rfh_marker_in",
+"normalize_host",
+"paths_for",
+"reserved_reason",
+"reviewer_ids",
+"services_path",
+"upsert_project",
+"valid_name",
+"valid_steward_id",
+"world_for"
+],
+"test_steward_review_f11.LiveSessionStopTest.test_titled_old_conversation_does_not_stop_the_live_one": [
+"World.host_of",
+"World.resolve",
+"_drop_no_work_record",
+"_from_dict",
+"_log_dedup",
+"_pp",
+"_project_key",
+"brain_name_for",
+"build_directive",
+"build_ownership_index",
+"coerce_bool",
+"derived_of",
+"is_reviewer",
+"normalize_host",
+"paths_for",
+"reply_language_line",
+"reserved_reason",
+"reviewer_ids",
+"services_path",
+"upsert_project",
+"valid_name",
+"valid_steward_id",
+"world_for"
+],
+"test_steward_review_f11.LiveSessionStopTest.test_unknown_or_working_process_is_not_stopped": [
+"_drop_no_work_record",
+"_from_dict",
+"_pp",
+"brain_name_for",
+"build_ownership_index",
+"coerce_bool",
+"is_reviewer",
+"normalize_host",
+"paths_for",
+"reserved_reason",
+"reviewer_ids",
+"services_path",
+"upsert_project",
+"valid_name"
+],
+"test_steward_review_f11.RemoteReadStreakTest.test_clean_reads_reset_the_streak": [],
+"test_steward_review_f11.RemoteReadStreakTest.test_consecutive_failures_still_back_off": [],
+"test_steward_review_f11.UncheckedTodoTest.test_one_slow_call_is_not_zero": [],
+"test_steward_review_f11.UncheckedTodoTest.test_really_missing_file_is_zero": [],
+"test_steward_review_f11.UncheckedTodoTest.test_timeout_and_unknown_folder_are_unknown": [],
 "test_steward_review_notes.ConfirmColonMentionTest.test_claims_still_read": [
 "_is_confirm_line",
 "scan_markers"
@@ -46993,6 +47529,12 @@
 ],
 "test_steward_shutdown_fail.ShutdownNoteResultTests.test_failure_rolls_back_then_gives_up": [
 "shutdown_note_result"
+],
+"test_steward_shutdown_fail.ShutdownNoteResultTests.test_handover_wait_stays_bounded": [
+"plan_shutdown"
+],
+"test_steward_shutdown_fail.ShutdownNoteResultTests.test_session_still_writing_the_note_is_not_timed_out": [
+"plan_shutdown"
 ],
 "test_steward_shutdown_fail.ShutdownNoteResultTests.test_stop_failure_goes_back_to_ho": [
 "shutdown_note_result"
@@ -49203,6 +49745,54 @@
 "valid_steward_id",
 "world_for"
 ],
+"test_steward_wait_hold.ApplyLayer.test_quota_hard_after_graceful_stops_running_sessions": [
+"World._class",
+"World.is_manual",
+"World.name_class",
+"World.owned_key",
+"World.owner_of",
+"World.owns",
+"World.project_key",
+"World.resolve",
+"World.session_class",
+"_drop_no_work_record",
+"_from_dict",
+"_log_dedup",
+"_pp",
+"_project_key",
+"brain_name_for",
+"build_ownership_index",
+"coerce_bool",
+"derived_of",
+"is_reviewer",
+"normalize_host",
+"paths_for",
+"reserved_reason",
+"reviewer_ids",
+"services_path",
+"upsert_project",
+"valid_name",
+"valid_steward_id",
+"world_for"
+],
+"test_steward_wait_hold.ApplyLayer.test_quota_hard_leaves_identity_it_did_not_close": [
+"_drop_no_work_record",
+"_from_dict",
+"_log_dedup",
+"_pp",
+"brain_name_for",
+"build_ownership_index",
+"coerce_bool",
+"is_reviewer",
+"normalize_host",
+"paths_for",
+"reserved_reason",
+"reviewer_ids",
+"services_path",
+"upsert_project",
+"valid_name",
+"valid_steward_id"
+],
 "test_steward_wait_hold.ApplyLayer.test_quota_hard_stop_skips_waiting_sessions": [
 "World._class",
 "World.is_manual",
@@ -50032,6 +50622,12 @@
 "_pp",
 "paths_for"
 ],
+"test_web_review_runner.TestDetached.test_cancel_does_not_signal_reused_pid": [
+"paths_for"
+],
+"test_web_review_runner.TestDetached.test_copilot_argv_denies_forbidden_reads": [
+"paths_for"
+],
 "test_web_review_runner.TestDetached.test_detached_run_writes_files_and_finishes": [
 "_pp",
 "paths_for"
@@ -50192,6 +50788,71 @@
 ],
 "test_web_review_runner.TestEvren.test_timeout_writes_partial": [
 "_log_dedup",
+"_pp",
+"brain_name_for",
+"build_ownership_index",
+"paths_for",
+"reviewer_ids",
+"services_path",
+"valid_steward_id"
+],
+"test_web_review_runner.TestProviderErrorNoLesson.test_model_quoting_provider_error_in_long_stderr_still_writes_lesson": [
+"_log_dedup",
+"_mask_credentials",
+"_pp",
+"brain_name_for",
+"build_ownership_index",
+"paths_for",
+"reviewer_ids",
+"services_path",
+"valid_steward_id"
+],
+"test_web_review_runner.TestProviderErrorNoLesson.test_other_failures_still_write_lesson": [
+"_log_dedup",
+"_mask_credentials",
+"_pp",
+"brain_name_for",
+"build_ownership_index",
+"paths_for",
+"reviewer_ids",
+"services_path",
+"valid_steward_id"
+],
+"test_web_review_runner.TestProviderErrorNoLesson.test_provider_errors_write_no_lesson": [
+"_log_dedup",
+"_mask_credentials",
+"_pp",
+"brain_name_for",
+"build_ownership_index",
+"paths_for",
+"reviewer_ids",
+"services_path",
+"valid_steward_id"
+],
+"test_web_review_runner.TestProviderErrorNoLesson.test_quote_in_long_stderr_is_not_capacity": [
+"_log_dedup",
+"_mask_credentials",
+"_pp",
+"brain_name_for",
+"build_ownership_index",
+"paths_for",
+"reviewer_ids",
+"services_path",
+"valid_steward_id"
+],
+"test_web_review_runner.TestProviderErrorNoLesson.test_structured_error_with_long_stderr_is_capacity": [
+"_mask_credentials",
+"_pp",
+"brain_name_for",
+"build_ownership_index",
+"paths_for",
+"reviewer_ids",
+"services_path",
+"valid_steward_id"
+],
+"test_web_review_runner.TestProviderErrorNoLesson.test_ucli_own_retry_notice_still_backs_off_scaler": [
+"_log_dedup",
+"_mask_credentials",
 "_pp",
 "brain_name_for",
 "build_ownership_index",
@@ -50383,94 +51044,5 @@
 "valid_name",
 "valid_steward_id",
 "world_for"
-],
-"test_steward_nudge_hold.NudgeHold.test_brain_skip_holds_one_hour": [
-"_bare_marker",
-"_done_at_line_end",
-"_last_next_line",
-"bg_blocks_message",
-"idle_finish_marker",
-"idle_hold_reason",
-"marker_next_work",
-"needs_ho.rfh_marker_in",
-"next_line",
-"next_none_stated",
-"next_work_hint",
-"owner_wait",
-"plan_claude_idle",
-"scan_markers",
-"turn_failed",
-"waiting_for_gate"
-],
-"test_steward_nudge_hold.NudgeHold.test_plain_idle_is_still_nudged": [
-"_bare_marker",
-"_done_at_line_end",
-"_last_next_line",
-"bg_blocks_message",
-"idle_finish_marker",
-"idle_hold_reason",
-"marker_next_work",
-"needs_ho.rfh_marker_in",
-"next_line",
-"next_none_stated",
-"next_work_hint",
-"owner_wait",
-"plan_claude_idle",
-"scan_markers",
-"turn_failed",
-"waiting_for_gate"
-],
-"test_steward_nudge_hold.NudgeHold.test_project_note_forbids_nudges": [
-"_bare_marker",
-"_done_at_line_end",
-"_last_next_line",
-"bg_blocks_message",
-"idle_finish_marker",
-"idle_hold_reason",
-"marker_next_work",
-"needs_ho.rfh_marker_in",
-"next_line",
-"next_none_stated",
-"next_work_hint",
-"owner_wait",
-"plan_claude_idle",
-"scan_markers",
-"turn_failed",
-"waiting_for_gate"
-],
-"test_steward_nudge_hold.NudgeHold.test_waiting_for_a_run_holds_two_hours": [
-"_bare_marker",
-"_done_at_line_end",
-"_is_no_work_value",
-"_last_next_line",
-"_unwrap_ticks",
-"bg_blocks_message",
-"clip_words",
-"idle_finish_marker",
-"idle_hold_reason",
-"is_conditional_note",
-"marker_next_work",
-"needs_ho.rfh_marker_in",
-"next_line",
-"next_none_stated",
-"next_work_hint",
-"one_line",
-"owner_wait",
-"plan_claude_idle",
-"scan_markers",
-"turn_failed",
-"waiting_for_gate"
-],
-"test_steward_ho_reask.Reask.test_owner_talk_after_request_asks_again_once": [
-"plan_tick"
-],
-"test_steward_ho_reask.Reask.test_ready_marker_still_closes": [
-"plan_tick"
-],
-"test_steward_ho_reask.Reask.test_the_request_itself_is_not_owner_talk": [
-"plan_tick"
-],
-"test_steward_closed_due.Due.test_closed_project_is_not_due": [
-"plan_tick"
 ]
 }
