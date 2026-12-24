@@ -1,7 +1,8 @@
 """TOBEDECIDED#15 Phase 2 — run engine: bir görevi worker session'lara
 dağıt (opsiyonel olarak önce bir controller'a brief yazdırıp), yanıtları
 bekle, consensus'u çöz (opsiyonel olarak bir decider'a bırakarak), bitince
-controller'a handoff mesajı gönder. MCP (Phase 3) hâlâ yok, bkz. onaylanmış
+controller'a handoff mesajı gönder. MCP ile sonuç itme (Phase 3,
+`cops_result_push`: `_push_result`/`http_result`) de burada, bkz. onaylanmış
 plan `~/.claude/plans/idempotent-riding-key.md`.
 
 `web.py`'nin `_v1_eligible_sessions()`'ıyla AYNI uygunluk üçlüsünü

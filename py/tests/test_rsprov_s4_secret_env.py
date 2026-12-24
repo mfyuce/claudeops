@@ -291,9 +291,16 @@ class WatchdogRestoresTheEnvFileTest(_Base):
         seen = []
 
         def direct(name, cwd, inner, env):
-            seen.append((inner, self.env_files()))
+            files = self.env_files()
+            seen.append((inner, files))
+            self.at_direct = None
+            if files:
+                path = os.path.join(self.envdir, files[0])
+                self.at_direct = (stat.S_IMODE(os.stat(path).st_mode),
+                                  subprocess.run(["bash", "-c", f". {path} && env"], capture_output=True, text=True).stdout)
             return True
         with mock.patch.object(spawn, "FALLBACK_ATTEMPT_WAIT_SECONDS", 0.01), \
+                mock.patch.object(spawn, "_SPAWN_ENV_GRACE_SECONDS", 0.01), \
                 mock.patch.object(spawn.time, "sleep"), \
                 mock.patch.object(spawn, "tmux_has_session", return_value=False), \
                 mock.patch.object(spawn, "_window_titled", return_value=False), \
@@ -311,9 +318,8 @@ class WatchdogRestoresTheEnvFileTest(_Base):
         inner, files = seen[0]
         self.assertEqual(len(files), 1)
         self.assertIn(files[0], inner)
-        path = os.path.join(self.envdir, files[0])
-        self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o600)
-        out = subprocess.run(["bash", "-c", f". {path} && env"], capture_output=True, text=True).stdout
+        mode, out = self.at_direct
+        self.assertEqual(mode, 0o600)
         for k, v in SECRETS.items():
             self.assertIn(f"{k}={v}", out)
         self.assert_no_secret_in(repr(self.logs))
@@ -322,6 +328,40 @@ class WatchdogRestoresTheEnvFileTest(_Base):
         self.hook_env = dict(SECRETS)
         args, launched, seen = self.run_watchdog(consume_first=False)
         self.assertEqual(len(seen[0][1]), 1)
+
+    def test_nothing_is_left_when_the_watchdog_ends(self):
+        self.run_watchdog()          # yedek açılış da dosyayı yüklemedi (`-A` var olan oturuma bağlandı)
+        self.assertEqual(self.env_files(), [])
+
+    def _record(self):
+        os.makedirs(self.envdir, 0o700, exist_ok=True)
+        rec = spawn._SpawnEnvFile(self.envdir, "x.env", "export A_KEY=1\n")
+        spawn._write_spawn_env_file(rec.dirpath, rec.fname, rec.content)
+        return rec
+
+    def test_session_seen_waits_for_the_shell_then_removes(self):
+        rec, during = self._record(), []
+        with mock.patch.object(spawn, "tmux_has_session", return_value=True), \
+                mock.patch.object(spawn, "_SPAWN_ENV_GRACE_SECONDS", 0.05), \
+                mock.patch.object(spawn.time, "sleep", lambda s: during.append(self.env_files())):
+            spawn._fallback_watchdog("s1", self.cwd, "i", {}, "w", rec)
+        self.assertIn(["x.env"], during)          # kabuk henüz okumamış olabilir: hemen silinmez
+        self.assertEqual(self.env_files(), [])
+
+    def test_hidden_launch_failure_removes_the_file(self):
+        self.hook_env = dict(SECRETS)
+        with mock.patch.object(spawn, "tmux_spawn_direct", return_value=False), \
+                mock.patch.object(spawn, "_SPAWN_ENV_GRACE_SECONDS", 0), \
+                mock.patch.object(spawn, "threading", SimpleNamespace(
+                    Thread=lambda target, args, daemon: SimpleNamespace(start=lambda: target(*args)))):
+            self.spawn()
+        self.assertEqual(self.env_files(), [])
+
+    def test_hidden_without_tmux_removes_the_file(self):
+        self.hook_env = dict(SECRETS)
+        with mock.patch.object(spawn, "tmux_available", lambda: False):
+            self.spawn()
+        self.assertEqual(self.env_files(), [])
 
     def test_unwritable_directory_stops_the_relaunch(self):
         if os.geteuid() == 0:

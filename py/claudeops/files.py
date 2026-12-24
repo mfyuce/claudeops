@@ -16,12 +16,13 @@ Path-traversal/arbitrary-file-read'e karşı TEK kapı noktası:
 atlayamaz/unutamaz (fonksiyonların KENDİSİ doğruluyor)."""
 from __future__ import annotations
 import errno
+import io
 import os
 import stat
 import shutil
 import threading
 import uuid
-from typing import List, Optional, Tuple
+from typing import BinaryIO, List, Optional, Tuple
 
 from .paths import CLAUDEOPS_DIR
 from .providers import get_provider
@@ -55,12 +56,17 @@ def _under(path: str, root: str) -> bool:
     return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
 
 
+def _absolute(path: str, roots: List[Tuple[str, str]]) -> str:
+    """Göreli yol sunucu sürecinin cwd'sine değil ilk köke (oturumun proje klasörü) göre çözülür."""
+    return path if os.path.isabs(path) or not roots else os.path.join(roots[0][1], path)
+
+
 def _resolve_within_roots(path: str, roots: List[Tuple[str, str]]) -> Optional[str]:
     """`path`'in GERÇEKTEN (symlink çözülmüş) izin verilen köklerden birinin
     altında (ya da tam kendisi) olduğunu doğrular. Uymuyorsa None — caller
-    403/404 kararını kendi verir."""
+    403/404 kararını kendi verir. Göreli yol ilk köke (proje) göredir."""
     try:
-        real = os.path.realpath(path)
+        real = os.path.realpath(_absolute(path, roots))
     except (OSError, ValueError):       # ValueError: yolda NUL (Python 3.10) -> yanıtsız bağlantı kopması yerine reddet
         return None
     if os.path.basename(real) in _SECRET_BASENAMES and _under(real, os.path.realpath(CLAUDEOPS_DIR)):
@@ -83,7 +89,7 @@ def _resolve_entry(path: str, roots: List[Tuple[str, str]]) -> Optional[str]:
     """`_resolve_within_roots` gibi ama SON bileşen symlink ise ÇÖZMEZ: dizin çözülür ve kök-içi doğrulanır, bağlantının
     kendisi döner (sil/yeniden adlandır bağlantıyı etkilesin, hedefini DEĞİL). Symlink değilse `_resolve_within_roots`."""
     try:
-        lex = os.path.abspath(path)
+        lex = os.path.abspath(_absolute(path, roots))
         if os.path.islink(lex):
             parent = _resolve_within_roots(os.path.dirname(lex), roots)
             if parent is not None:
@@ -148,6 +154,60 @@ def _resolve_file(s: Session, path: str, max_bytes: int) -> Tuple[Optional[str],
 def resolve_download(s: Session, path: str) -> Tuple[Optional[str], Optional[str]]:
     """(gerçek-yol, None) başarılı; (None, hata-kodu) başarısız."""
     return _resolve_file(s, path, MAX_DOWNLOAD_BYTES)
+
+
+def _fd_path(fd: int) -> Optional[str]:
+    """Açık tanıtıcının gerçek yolu (`/proc/self/fd`); /proc yoksa None."""
+    try:
+        return os.readlink(f"/proc/self/fd/{fd}")
+    except OSError:
+        return None
+
+
+def open_resolved(real: str) -> Tuple[Optional[BinaryIO], Optional[str]]:
+    """`_resolve_file`in döndürdüğü GERÇEK yolu okumak için açar: (dosya, None) ya da (None, not_found/forbidden); dosyayı
+    çağıran kapatır. Doğrulama ile açma arasında bir ara dizin symlink'e çevrilmişse açılan dosya başka yerdedir: açıldıktan
+    SONRA tanıtıcının yolu `real` ile karşılaştırılır (F4). `real` symlink'siz olduğundan fark = değişmiş yol."""
+    for attempt in range(3):
+        try:
+            fd = os.open(real, os.O_RDONLY | os.O_CLOEXEC | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+        except OSError:
+            return None, "not_found"
+        err: Optional[str] = "not_found"
+        try:
+            opened = _fd_path(fd)
+            if opened is None:
+                opened = os.path.realpath(real)
+            if opened != real:
+                if opened == real + " (deleted)" and attempt < 2:      # arada atomik yazımla (`os.replace`) yenilendi
+                    err = None
+                else:
+                    err = "forbidden"
+            elif stat.S_ISREG(os.fstat(fd).st_mode):
+                f = os.fdopen(fd, "rb")
+                fd = -1
+                return f, None
+        except OSError:
+            pass
+        finally:
+            if fd >= 0:
+                os.close(fd)
+        if err:
+            return None, err
+    return None, "not_found"
+
+
+def read_resolved(real: str, max_bytes: int) -> Tuple[Optional[bytes], Optional[str]]:
+    """`open_resolved` + tüm içerik: (baytlar, None) ya da (None, not_found/forbidden/too_large)."""
+    f, err = open_resolved(real)
+    if f is None:
+        return None, err
+    with f:
+        try:
+            data = f.read(max_bytes + 1)
+        except OSError:
+            return None, "not_found"
+    return (None, "too_large") if len(data) > max_bytes else (data, None)
 
 
 def resolve_upload_target(s: Session, dir_path: Optional[str], filename: str,
@@ -420,11 +480,10 @@ def read_text(s: Session, path: str) -> Tuple[Optional[str], Optional[str]]:
     real, err = _resolve_file(s, path, MAX_VIEW_BYTES)
     if err:
         return None, err
-    try:
-        with open(real, encoding="utf-8", errors="replace") as f:
-            return f.read(), None
-    except OSError:
-        return None, "not_found"
+    data, err = read_resolved(real, MAX_VIEW_BYTES)
+    if err:
+        return None, err
+    return io.TextIOWrapper(io.BytesIO(data), encoding="utf-8", errors="replace").read(), None      # satır sonları açık dosyadaki gibi
 
 
 CREATABLE_DOCS = ("TODO.md", "TOBEDECIDED.md", "DONE.md")     # `create` yalnız bu proje not dosyaları için (uzak fikir aktarımı, 21 Kas)

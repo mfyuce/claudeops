@@ -90,6 +90,7 @@ def is_secret_env_name(name: str) -> bool:
     """S4: adı sır son ekiyle biten (büyük/küçük harfe duyarlı) ya da yalın sır adı olan ortam değeri."""
     return name.endswith(_SECRET_ENV_SUFFIXES) or name in _SECRET_ENV_BARE
 _SPAWN_ENV_DIRNAME = "spawn-env"
+_SPAWN_ENV_GRACE_SECONDS = 15.0      # açılış bittikten sonra kabuğun dosyayı kendisinin yükleyip silmesi için tanınan süre
 _SPAWN_ENV_STALE_SECONDS = 3600     # yüklenmeden kalan (pencere hiç açılmadı) dosyalar sonraki yazımda silinir
 
 
@@ -176,6 +177,22 @@ def _restore_spawn_env(env_file: "Optional[_SpawnEnvFile]", name: str, cwd: str,
         diag_log("spawn_env_file_refused", name=name, cwd=cwd, attempt=attempt, error=type(e).__name__)
         return False
     return True
+
+
+def _drop_spawn_env(env_file: "Optional[_SpawnEnvFile]", grace: Optional[float] = None) -> None:
+    """Açılış bitti: yüklenmeden kalan sır ortam dosyasını sil (NP-7: `-A` var olan oturuma bağlanınca komut hiç koşmaz,
+    dosyayı silecek kabuk yoktur). Oturum görünür olduğunda kabuk dosyayı henüz okumamış olabilir: en çok `grace` sn
+    (varsayılan `_SPAWN_ENV_GRACE_SECONDS`) kabuğun kendisinin silmesi beklenir."""
+    if env_file is None:
+        return
+    path = os.path.join(env_file.dirpath, env_file.fname)
+    deadline = time.monotonic() + (_SPAWN_ENV_GRACE_SECONDS if grace is None else grace)
+    while os.path.lexists(path) and time.monotonic() < deadline:
+        time.sleep(0.2)
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
 
 
 def detect_display() -> str:
@@ -442,8 +459,12 @@ def spawn_session(
             ok = tmux_spawn_direct(name, cwd, inner, env)
             diag_log("spawn_hidden" if hidden and not no_gt else "spawn_direct_headless",
                       name=name, cwd=cwd, ok=ok)
-        elif not no_gt:     # gizli başlatma + tmux yok: hiçbir şey açılmadı (gtsiz dalda iz zaten yukarıda)
-            diag_log("spawn_hidden_no_tmux", name=name, cwd=cwd)
+            if not ok and env_record is not None:     # zaman aşımında oturum yine de kurulmuş olabilir: hemen silinmez
+                threading.Thread(target=_drop_spawn_env, args=(env_record,), daemon=False).start()
+        else:
+            if not no_gt:     # gizli başlatma + tmux yok: hiçbir şey açılmadı (gtsiz dalda iz zaten yukarıda)
+                diag_log("spawn_hidden_no_tmux", name=name, cwd=cwd)
+            _drop_spawn_env(env_record, 0)
         return kind
 
     # tmux-backed going forward (spawn is the ONLY launch path, so the tmux server —
@@ -457,12 +478,15 @@ def spawn_session(
         except ValueError:
             # tmux'ta hedeflenemeyen ad: hiçbir şey açılmaz; çağıran süreç yokluğundan "olmadı" görür.
             diag_log("spawn_bad_name", name=name, cwd=cwd)
+            _drop_spawn_env(env_record, 0)
             return kind
     else:
         window_cmd = f"{inner}{WINDOW_TAIL}"
 
     if not _launch_gnome_terminal(name, cwd, window_cmd, env):
         diag_log("spawn_launch_failed", name=name, cwd=cwd)
+        if not tmux_available():     # bekçi yok: dosyayı yükleyecek kimse kalmadı
+            _drop_spawn_env(env_record, 0)
 
     if tmux_available():
         # spawn_session() kendisi hâlâ ANINDA döner (guard_lock hold süresini UZATMAZ,
@@ -591,6 +615,15 @@ def _window_titled(name: str, display: str) -> bool:
 
 def _fallback_watchdog(name: str, cwd: str, inner: str, env: dict, window_cmd: str,
                        env_file: "Optional[_SpawnEnvFile]" = None) -> None:
+    """`_run_fallback_watchdog` + nasıl biterse bitsin sır ortam dosyasının temizliği (NP-7)."""
+    try:
+        _run_fallback_watchdog(name, cwd, inner, env, window_cmd, env_file)
+    finally:
+        _drop_spawn_env(env_file)
+
+
+def _run_fallback_watchdog(name: str, cwd: str, inner: str, env: dict, window_cmd: str,
+                           env_file: "Optional[_SpawnEnvFile]" = None) -> None:
     """İlk gnome-terminal denemesi (spawn_session'da zaten atıldı) tmux session'ı
     getirmezse, aynı komutu FALLBACK_RETRY_COUNT kez daha dener (ara sıra tek
     seferlik D-Bus flake'i çoğunlukla bir sonraki denemede geçer — 2026-08-28
