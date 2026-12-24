@@ -840,6 +840,7 @@ dependencies = [
  "chrono",
  "cops-ep-registry",
  "cops-ep-session",
+ "cops-ep-state",
  "cops-ep-status",
  "cops-ep-steward",
  "cops-hosts",
@@ -886,6 +887,7 @@ dependencies = [
 name = "copsd"
 version = "0.1.0"
 dependencies = [
+ "bytes",
  "cops-auth",
  "cops-ep-agents",
  "cops-ep-desktop",
@@ -916,6 +918,9 @@ dependencies = [
  "cops-session-svc",
  "cops-state",
  "cops-tmux",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
  "libc",
  "rusqlite",
  "serde_json",
