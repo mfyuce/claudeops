@@ -10,7 +10,7 @@
 //! okuma, durdurma/devir (`_act`, `kill.py` yolu: süreç öldürme kodu BURADA YOK), uzak host eylemleri (`_remote_stop`,
 //! `_remote_stop_and_wait`, `_remote_handover`, uzak soru denetimi: G6/uzak kol), `http_ask`, ntfy, `uuid4`, arka plan başlatma. Kimlik
 //! başına bellek kilidi (`_ctx(sid).lock`, yeniden girişli) ve süreç içi durum ([`DirState`]: `_DELIVERIES`, `_DID_DONE`) ÇAĞIRANDA.
-//! Anahtar KAPALI: tick/yönlendirmeye bağ YOK.
+//! HTTP bağı `realports_ops.rs` (dilim 77; yalnız `cops-stewardd --apply --wire-sess`).
 //!
 //! Bilinçli farklar: Python istisnası `Err`; `_extension_park_note` TODO.md yazma hatasında `OSError` metni yerine Rust hata metni;
 //! `human_stop_with_ho` Python'daki geniş `except Exception: None`u okuma hatalarında uygular (port hataları ayrıca `None`);
@@ -32,6 +32,7 @@ use indexmap::IndexMap;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 /// py `DELIVERY_KEEP`.
 pub const DELIVERY_KEEP: usize = 200;
@@ -67,13 +68,34 @@ fn f_of(v: Option<&Value>) -> f64 {
     v.and_then(pyc::to_float).unwrap_or(0.0)
 }
 
-/// Kimlik başına süreç içi durum (Python modül globalleri `_DELIVERIES`, `_DELIVERIES_LOADED`, `_DID_DONE`).
 #[derive(Debug, Default)]
-pub struct DirState {
+struct DirMem {
     deliveries: IndexMap<String, Value>,
     deliveries_loaded: bool,
     /// (kimlik, istemci `_did`) -> son başarılı sonuç (yinelenme ayıklama)
     did_done: IndexMap<(String, String), Value>,
+}
+
+/// py `DELIVERIES_FILE` adı.
+const DELIVERIES_FILE: &str = "deliveries.json";
+/// `cops-stewardd`nin teslim kaydı: Python kendi belleğinin TAMAMINI yazar, ortak dosyada iki süreç birbirinin kaydını silerdi.
+pub const ENGINE_DELIVERIES_FILE: &str = "deliveries-engine.json";
+
+/// Süreç içi durum (Python modül globalleri `_DELIVERIES`, `_DELIVERIES_LOADED`, `_DID_DONE`). Tutamaçtır: klonlar aynı belleği
+/// paylaşır, kilit yalnız okuma/yazma anında tutulur (süren teslim durum sorgusunu bekletmez).
+#[derive(Debug, Clone)]
+pub struct DirState {
+    mem: Arc<Mutex<DirMem>>,
+    file: &'static str,
+}
+
+impl Default for DirState {
+    fn default() -> DirState {
+        DirState {
+            mem: Arc::default(),
+            file: DELIVERIES_FILE,
+        }
+    }
 }
 
 impl DirState {
@@ -82,14 +104,30 @@ impl DirState {
         DirState::default()
     }
 
+    /// `cops-stewardd` için ([`ENGINE_DELIVERIES_FILE`]).
+    pub fn for_engine() -> DirState {
+        DirState {
+            file: ENGINE_DELIVERIES_FILE,
+            ..DirState::default()
+        }
+    }
+
+    fn mem(&self) -> MutexGuard<'_, DirMem> {
+        self.mem.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     /// Teslim kayıtları (sıralı) anlık görüntüsü: testler.
-    pub fn deliveries(&self) -> &IndexMap<String, Value> {
-        &self.deliveries
+    pub fn deliveries(&self) -> IndexMap<String, Value> {
+        self.mem().deliveries.clone()
     }
 
     /// `_DID_DONE` anahtarları (eskiden yeniye): testler.
     pub fn did_done_keys(&self) -> Vec<(String, String)> {
-        self.did_done.keys().cloned().collect()
+        self.mem().did_done.keys().cloned().collect()
+    }
+
+    fn done(&self, key: &(String, String)) -> Option<Value> {
+        self.mem().did_done.get(key).cloned()
     }
 }
 
@@ -349,21 +387,21 @@ pub fn gate(
 
 // ── teslim kaydı ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-fn deliveries_path(dir: &Path) -> PathBuf {
+fn deliveries_path(dir: &Path, file: &str) -> PathBuf {
     StoreWriter::new(dir, "default")
         .reader()
         .root("default")
-        .join("deliveries.json")
+        .join(file)
 }
 
 /// py `_deliveries_load`: ilk erişimde son kaydı belleğe al; `queued` kalan kayıt `failed` + `restart_lost`.
-fn deliveries_load(c: &DirCtx<'_>, st: &mut DirState) {
+fn deliveries_load(dir: &Path, now: f64, file: &str, st: &mut DirMem) {
     if st.deliveries_loaded {
         return;
     }
     st.deliveries_loaded = true;
-    let docs = StateDocs::new(StateDir::at(c.dir));
-    let path = deliveries_path(c.dir);
+    let docs = StateDocs::new(StateDir::at(dir));
+    let path = deliveries_path(dir, file);
     let Some(Some(j)) = cops_ep_steward::store::load(&docs, &path) else {
         return;
     };
@@ -378,45 +416,56 @@ fn deliveries_load(c: &DirCtx<'_>, st: &mut DirState) {
         if d.get("status").and_then(Value::as_str) == Some("queued") {
             d.insert("status".into(), json!("failed"));
             d.insert("reason".into(), json!("restart_lost"));
-            d.insert("done_at".into(), json!(c.now));
+            d.insert("done_at".into(), json!(now));
         }
         st.deliveries.insert(did, Value::Object(d));
     }
 }
 
-fn deliveries_save(c: &DirCtx<'_>, st: &DirState) {
+fn deliveries_save(dir: &Path, file: &str, st: &DirMem) {
     let v = Value::Object(
         st.deliveries
             .iter()
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect(),
     );
-    let _ = StoreWriter::new(c.dir, "default").save_root_json("deliveries.json", &v);
+    let _ = StoreWriter::new(dir, "default").save_root_json(file, &v);
 }
 
 /// py `_delivery_set(did, **kw)`: kaydı oluştur/güncelle (en çok [`DELIVERY_KEEP`]), yaz, kopyasını dön.
 pub fn delivery_set(c: &DirCtx<'_>, st: &mut DirState, did: &str, kw: &[(&str, Value)]) -> Value {
-    deliveries_load(c, st);
-    let entry = st
+    delivery_put(c.dir, c.now, st, did, kw)
+}
+
+/// [`delivery_set`], istek bağlamı kurulamadığında da (arka plan işi başlayamadı).
+pub fn delivery_put(dir: &Path, now: f64, st: &DirState, did: &str, kw: &[(&str, Value)]) -> Value {
+    let mut m = st.mem();
+    deliveries_load(dir, now, st.file, &mut m);
+    let entry = m
         .deliveries
         .entry(did.to_string())
-        .or_insert_with(|| json!({"id": did, "status": "queued", "at": c.now}));
-    if let Value::Object(m) = entry {
+        .or_insert_with(|| json!({"id": did, "status": "queued", "at": now}));
+    if let Value::Object(e) = entry {
         for (k, v) in kw {
-            m.insert((*k).to_string(), v.clone());
+            e.insert((*k).to_string(), v.clone());
         }
     }
     let out = entry.clone();
-    while st.deliveries.len() > DELIVERY_KEEP {
-        st.deliveries.shift_remove_index(0);
+    while m.deliveries.len() > DELIVERY_KEEP {
+        m.deliveries.shift_remove_index(0);
     }
-    deliveries_save(c, st);
+    deliveries_save(dir, st.file, &m);
     out
 }
 
 /// py `_todo_directive_state(name, did, "default")`: `open` | `closed` | `missing`.
-pub fn todo_directive_state(c: &DirCtx<'_>, name: &str, did: &str) -> &'static str {
-    let projects = StoreWriter::new(c.dir, "default")
+pub fn todo_directive_state(
+    dir: &Path,
+    cwd_of: &dyn Fn(&str) -> String,
+    name: &str,
+    did: &str,
+) -> &'static str {
+    let projects = StoreWriter::new(dir, "default")
         .reader()
         .projects("default")
         .ok();
@@ -424,7 +473,7 @@ pub fn todo_directive_state(c: &DirCtx<'_>, name: &str, did: &str) -> &'static s
         .as_ref()
         .and_then(|p| p.get(name))
         .map_or(name, |p| p.name.as_str());
-    let cwd = (c.cwd_of)(pname);
+    let cwd = cwd_of(pname);
     let Some(real) = (!cwd.is_empty())
         .then(|| crate::todofs::doc_path(&cwd, "TODO.md"))
         .flatten()
@@ -450,39 +499,50 @@ pub fn todo_directive_state(c: &DirCtx<'_>, name: &str, did: &str) -> &'static s
 
 /// py `http_directive_status(qs)`: `did` boş = son 20 kayıt.
 pub fn http_directive_status(c: &DirCtx<'_>, st: &mut DirState, did: &str) -> Value {
-    deliveries_load(c, st);
+    directive_status(c.dir, c.now, c.cwd_of, st, did)
+        .unwrap_or_else(|| json!({"ok": false, "error": "unknown delivery id"}))
+}
+
+/// [`http_directive_status`], istek bağlamı olmadan; `None` = bu kimlikle kayıt yok.
+pub fn directive_status(
+    dir: &Path,
+    now: f64,
+    cwd_of: &dyn Fn(&str) -> String,
+    st: &DirState,
+    did: &str,
+) -> Option<Value> {
+    let rows: Vec<Value> = {
+        let mut m = st.mem();
+        deliveries_load(dir, now, st.file, &mut m);
+        if did.is_empty() {
+            let skip = m.deliveries.len().saturating_sub(20);
+            m.deliveries.values().skip(skip).cloned().collect()
+        } else {
+            vec![m.deliveries.get(did)?.clone()]
+        }
+    };
+    let state_of = |v: &Value, id: &str| {
+        let name = v.get("name").map(pyc::str_of).unwrap_or_default();
+        json!(todo_directive_state(dir, cwd_of, &name, id))
+    };
     if did.is_empty() {
-        let all: Vec<&Value> = st.deliveries.values().collect();
-        let tail = &all[all.len().saturating_sub(20)..];
-        let rows: Vec<Value> = tail
+        let rows: Vec<Value> = rows
             .iter()
             .map(|v| {
-                let name = v.get("name").map(pyc::str_of).unwrap_or_default();
                 let id = v.get("id").map(pyc::str_of).unwrap_or_default();
-                let mut m = data_map(v);
-                m.insert(
-                    "todo_state".into(),
-                    json!(todo_directive_state(c, &name, &id)),
-                );
-                Value::Object(m)
+                with(v, &[("todo_state", state_of(v, &id))])
             })
             .collect();
-        return json!({"ok": true, "deliveries": rows});
+        return Some(json!({"ok": true, "deliveries": rows}));
     }
-    let Some(d) = st.deliveries.get(did) else {
-        return json!({"ok": false, "error": "unknown delivery id"});
-    };
-    let name = d.get("name").map(pyc::str_of).unwrap_or_default();
+    let d = rows.first()?;
     let mut m = Map::new();
     m.insert("ok".into(), json!(true));
     for (k, v) in data_map(d) {
         m.insert(k, v);
     }
-    m.insert(
-        "todo_state".into(),
-        json!(todo_directive_state(c, &name, did)),
-    );
-    Value::Object(m)
+    m.insert("todo_state".into(), state_of(d, did));
+    Some(Value::Object(m))
 }
 
 // ── `iş yok` yeniden açılışı ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -880,13 +940,26 @@ pub fn http_directive(
     p: &mut dyn DirPorts,
     data: &Value,
 ) -> Result<Value, String> {
+    directive_with(c, st, p, data, false)
+}
+
+/// `checked` (istek gövdesinden OKUNMAZ): [`http_restart`] beyin denetimlerini yaptı ve oturumu durdurdu; burada yeniden
+/// reddedilirse oturum kapalı kalırdı.
+fn directive_with(
+    c: &DirCtx<'_>,
+    st: &mut DirState,
+    p: &mut dyn DirPorts,
+    data: &Value,
+    checked: bool,
+) -> Result<Value, String> {
     let name = s_strip(data, "name");
     let text = s_strip(data, "text");
     if !identity::valid_name(&name) {
         return Ok(json!({"ok": false, "error": "invalid name"}));
     }
     let actor = s_or(data, "actor");
-    if (actor == "brain" || actor == "extension")
+    if !checked
+        && (actor == "brain" || actor == "extension")
         && (c.cfg().drain || p.quota_blocks(&name) || c.store().reader().panic_active())
     {
         return Ok(draining());
@@ -899,8 +972,10 @@ pub fn http_directive(
     if let Some(u) = upper_model_gate(c, p, &name, &model, &effort, &actor, "")? {
         return Ok(u);
     }
-    if let Some(b) = brain_directive_blocks(c, p, &name, data)? {
-        return Ok(b);
+    if !checked {
+        if let Some(b) = brain_directive_blocks(c, p, &name, data)? {
+            return Ok(b);
+        }
     }
     if actor.is_empty()
         && data.get("queue") == Some(&Value::Bool(true))
@@ -916,8 +991,8 @@ pub fn http_directive(
     }
     let key = (c.sid.to_string(), cdid.clone());
     if !cdid.is_empty() {
-        if let Some(prev) = st.did_done.get(&key) {
-            return Ok(with(prev, &[("duplicate", json!(true))]));
+        if let Some(prev) = st.done(&key) {
+            return Ok(with(&prev, &[("duplicate", json!(true))]));
         }
     }
     let projects = c.projects()?;
@@ -1021,9 +1096,10 @@ pub fn http_directive(
         );
     }
     if !cdid.is_empty() && res.is_object() && res.get("ok").is_some_and(pyc::truthy) {
-        st.did_done.insert(key, res.clone());
-        while st.did_done.len() > DID_DONE_MAX {
-            st.did_done.shift_remove_index(0);
+        let mut m = st.mem();
+        m.did_done.insert(key, res.clone());
+        while m.did_done.len() > DID_DONE_MAX {
+            m.did_done.shift_remove_index(0);
         }
     }
     if actor == "brain" {
@@ -1044,8 +1120,8 @@ pub fn queue_directive(
         return Ok(json!({"ok": false, "error": "bad _did (12 hex)"}));
     }
     if !cdid.is_empty() {
-        if let Some(prev) = st.did_done.get(&(c.sid.to_string(), cdid.clone())) {
-            return Ok(with(prev, &[("duplicate", json!(true))]));
+        if let Some(prev) = st.done(&(c.sid.to_string(), cdid.clone())) {
+            return Ok(with(&prev, &[("duplicate", json!(true))]));
         }
     }
     let did = if cdid.is_empty() { p.hex(6) } else { cdid };
@@ -1288,7 +1364,7 @@ pub fn http_restart(
                 ("reason", json!(reason)),
             ],
         );
-        return http_directive(c, st, p, &next);
+        return directive_with(c, st, p, &next, true);
     }
     let live = p.live_sessions(&name)?;
     if !live.is_empty() {
@@ -1306,7 +1382,7 @@ pub fn http_restart(
         "restart",
         vec![("name", json!(name)), ("reason", json!(reason))],
     );
-    http_directive(c, st, p, &next)
+    directive_with(c, st, p, &next, true)
 }
 
 // ── `http_stop` / `http_handover` ───────────────────────────────────────────────────────────────────────────────────────
