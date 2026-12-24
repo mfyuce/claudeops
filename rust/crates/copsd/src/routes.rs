@@ -508,10 +508,7 @@ fn register_files_rest(table: &mut RouteTable, ctx: &RouteCtx) {
     }
     if on(cops_ep_files::DOWNLOAD_ACTIVATION_FILE) {
         if let Some(cfg) = files_cfg(ctx, "/api/files/download") {
-            table.get(
-                download::DOWNLOAD_PATH,
-                Arc::new(download::DownloadHook(cfg)),
-            );
+            table.stream_get(download::DOWNLOAD_PATH, Arc::new(download::DownloadHook(cfg)));
             eprintln!("copsd: GET /api/files/download (yerel) Rust'ta");
         }
     }
@@ -775,6 +772,34 @@ fn register_steward(table: &mut RouteTable, ctx: &RouteCtx) {
             )),
         );
     }
+}
+
+/// G7 (`cops-ep-steward::getplus`): salt dosyadan cevaplanan `GET /api/steward/{projects,jobs,services}`. VARSAYILAN KAPALI:
+/// YALNIZ durum dizininde [`cops_ep_steward::getplus::ACTIVATION_FILE`] varsa (açılışta bakılır) ve çok kullanıcı kipinde DEĞİLKEN.
+/// Geri dönüş: dosyayı sil + restart, ya da `front_force_proxy`ye `/api/steward/<uç>` + SIGHUP.
+fn register_steward_get(table: &mut RouteTable, ctx: &RouteCtx) {
+    if ctx.multi_user
+        || !ctx
+            .state_dir
+            .join(cops_ep_steward::getplus::ACTIVATION_FILE)
+            .is_file()
+    {
+        return;
+    }
+    let ports: Arc<dyn cops_ep_steward::getports::GetPorts> =
+        Arc::new(cops_ep_steward::getports::DocsOnlyPorts);
+    for e in cops_ep_steward::getplus::PlusEndpoint::DOCS_ONLY {
+        table.get(
+            e.path(),
+            Arc::new(cops_ep_steward::getplus::StewardPlusHook::new(
+                e,
+                ctx.state.clone(),
+                ports.clone(),
+                ctx.multi_user,
+            )),
+        );
+    }
+    eprintln!("copsd: steward GET (projects/jobs/services) Rust'ta");
 }
 
 /// C4 (`cops-ep-steward::posthook`): D sınıfı `/api/steward/*` POST uçları. VARSAYILAN KAPALI: YALNIZ durum dizininde
@@ -1351,6 +1376,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_desktop(table, ctx);
     register_audio(table, ctx);
     register_steward(table, ctx);
+    register_steward_get(table, ctx);
     let steward_post = register_steward_post(table, ctx);
     register_review(table, ctx, steward_post);
     crate::brain_route::register(table, ctx);

@@ -42,7 +42,10 @@ fn to_json(v: &Value) -> Json {
 }
 
 fn cwd_of(r: &serde_json::Map<String, Value>) -> String {
-    r.get("cwd").and_then(Value::as_str).unwrap_or("").to_string()
+    r.get("cwd")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string()
 }
 
 fn secs(t: f64) -> Duration {
@@ -104,9 +107,15 @@ impl RealRemoteReviewIo {
     fn world_ref(&self, host: &str, name: &str, st: &HostStatus) -> (String, String) {
         let none = (String::new(), String::new());
         let r = Reader::new(&self.dir);
-        let Ok(settings) = r.settings() else { return none };
-        let Ok(cfg) = r.config(&settings, "default") else { return none };
-        let Ok(index) = r.ownership_index(&settings) else { return none };
+        let Ok(settings) = r.settings() else {
+            return none;
+        };
+        let Ok(cfg) = r.config(&settings, "default") else {
+            return none;
+        };
+        let Ok(index) = r.ownership_index(&settings) else {
+            return none;
+        };
         let state = r.state("default").unwrap_or_default();
         let world = r.world("default", &cfg, &index, &state, None);
         let (kind, key) = world.resolve(name);
@@ -117,7 +126,10 @@ impl RealRemoteReviewIo {
             v.iter().filter_map(|r| r.as_object().cloned()).collect()
         };
         let sname = |r: &serde_json::Map<String, Value>| -> String {
-            r.get("name").and_then(Value::as_str).unwrap_or("").to_string()
+            r.get("name")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string()
         };
         let of_key = |r: &serde_json::Map<String, Value>| -> bool {
             world.resolve(&sname(r)) == ("project", key.clone())
@@ -146,9 +158,14 @@ impl RealRemoteReviewIo {
             })
             .collect();
         let fresh: BTreeSet<String> = std::iter::once(host.to_string()).collect();
-        let keep: BTreeSet<String> = select_rows(&tagged, &world, &fresh).iter().map(sname).collect();
-        let live: Vec<&serde_json::Map<String, Value>> =
-            running.iter().filter(|r| keep.contains(&sname(r))).collect();
+        let keep: BTreeSet<String> = select_rows(&tagged, &world, &fresh)
+            .iter()
+            .map(sname)
+            .collect();
+        let live: Vec<&serde_json::Map<String, Value>> = running
+            .iter()
+            .filter(|r| keep.contains(&sname(r)))
+            .collect();
         if !live.is_empty() {
             return match live.as_slice() {
                 [one] => (sname(one), cwd_of(one)),

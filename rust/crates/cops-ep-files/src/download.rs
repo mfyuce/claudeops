@@ -1,13 +1,23 @@
 //! `GET /api/files/download` yerel dalı (Python `web._handle_files_download`, bilet kipi DEĞİL): Rust yalnız BAŞARI yolunu
 //! cevaplar (yerel, tekil canlı oturum, kök içi, ≤ [`SERVE_MAX`] dosya, tablodaki uzantı, UTF-8 dosya adı). Uzak `host`, imzalı
 //! iletim, eksik `name`/`path`, hata kodları, büyük dosya, bilinmeyen tür = Python'a bırakılır; bu yollarda hiçbir şey yazılmaz.
+//!
+//! Gövde [`CHUNK`]'lık parçalarla akar (dosya belleğe alınmaz). `Content-Length` = açılıştaki boyut: fazlası yazılmaz; dosya
+//! kısalırsa ya da okuma hata verirse gövde eksik biter ve bağlantı kapanır (akış yanıtı zaten `Connection: close`).
+//! [`StreamGetHook`] `LocalAuth` sormaz: çok kullanıcıda kayıt YOK (`copsd` `files_cfg`).
 use crate::headers::guess;
 use crate::hooks::{quote, signed_forward, FilesCfg, SERVE_MAX};
+use bytes::Bytes;
 use cops_auth::authz::{BoxFut, RequestView};
-use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse};
+use cops_proxy::gate::{StreamGetHook, StreamGetStart, StreamResponse};
+use http_body_util::channel::{Channel, Sender};
+use std::fs::File;
+use std::io::Read;
 use std::sync::Arc;
 
 pub const DOWNLOAD_PATH: &str = "/api/files/download";
+/// Parça boyu (Python `_DOWNLOAD_CHUNK`).
+pub const CHUNK: usize = 1024 * 1024;
 
 /// `web._content_disposition`.
 pub fn content_disposition(filename: &str) -> String {
@@ -39,8 +49,38 @@ fn q(raw: &str, k: &str) -> String {
 
 pub struct DownloadHook(pub Arc<FilesCfg>);
 
+/// Açılmış dosya + yanıt başlıkları.
+struct Ready {
+    file: File,
+    size: u64,
+    headers: Vec<(String, String)>,
+}
+
+/// Tam `left` bayta kadar gönderir. Erken dönüşte `tx` düşer: gövde `Content-Length`ten kısa kalır, bağlantı kapanır.
+async fn pump(mut file: File, mut left: u64, mut tx: Sender<Bytes>) {
+    while left > 0 {
+        let want = left.min(CHUNK as u64) as usize;
+        let read = tokio::task::spawn_blocking(move || {
+            let mut buf = vec![0u8; want];
+            let n = file.read(&mut buf);
+            (file, buf, n)
+        })
+        .await;
+        let Ok((f, mut buf, Ok(n))) = read else { break };
+        file = f;
+        if n == 0 {
+            break; // dosya akarken kısaldı
+        }
+        buf.truncate(n);
+        if tx.send_data(Bytes::from(buf)).await.is_err() {
+            break; // istemci koptu
+        }
+        left -= n as u64;
+    }
+}
+
 impl DownloadHook {
-    fn serve(cfg: &FilesCfg, view: &RequestView) -> Option<RouteResponse> {
+    fn prepare(cfg: &FilesCfg, view: &RequestView) -> Option<Ready> {
         if signed_forward(view) || !cops_ep_state::local_host(&view.raw_query) {
             return None;
         }
@@ -50,9 +90,6 @@ impl DownloadHook {
         }
         let f = cfg.find(&name)?;
         let real = crate::resolve::resolve_download(&path, &cfg.roots(&f)).ok()?;
-        if std::fs::metadata(&real).ok()?.len() > SERVE_MAX {
-            return None;
-        }
         let fname = real.file_name()?.to_str()?.to_string();
         let ext = fname
             .rsplit_once('.')
@@ -64,35 +101,48 @@ impl DownloadHook {
         } else {
             guess(&ext)? // tabloda yok: Python `mimetypes` karar versin
         };
-        let body = std::fs::read(&real).ok()?;
-        Some(RouteResponse {
-            status: 200,
+        let file = File::open(&real).ok()?;
+        let size = file.metadata().ok()?.len();
+        if size > SERVE_MAX {
+            return None;
+        }
+        Some(Ready {
+            file,
+            size,
             headers: vec![
                 ("Content-Type".into(), ctype.into()),
                 ("Content-Disposition".into(), content_disposition(&fname)),
+                ("Content-Length".into(), size.to_string()),
             ],
-            body,
         })
     }
 }
 
-impl RouteHook for DownloadHook {
-    fn route(&self, view: &RequestView) -> Option<usize> {
-        (view.method == "GET" && view.path == DOWNLOAD_PATH).then_some(0)
+impl StreamGetHook for DownloadHook {
+    /// `host` uzaksa ya da imzalı iletimse aday DEĞİL: sıradaki kayda (uzak vekil) ya da Python'a.
+    fn route(&self, view: &RequestView) -> bool {
+        view.method == "GET"
+            && view.path == DOWNLOAD_PATH
+            && !signed_forward(view)
+            && cops_ep_state::local_host(&view.raw_query)
     }
-    fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
-        Box::pin(async { RouteResponse::error(500, "internal error") }) // may_pass: çağrılmaz
-    }
-    fn may_pass(&self) -> bool {
-        true
-    }
-    fn handle_or_pass(&self, view: RequestView) -> BoxFut<'_, Option<RouteResponse>> {
+    fn open(&self, view: RequestView) -> BoxFut<'_, StreamGetStart> {
         let cfg = self.0.clone();
         Box::pin(async move {
-            tokio::task::spawn_blocking(move || DownloadHook::serve(&cfg, &view))
+            let ready = tokio::task::spawn_blocking(move || DownloadHook::prepare(&cfg, &view))
                 .await
                 .ok()
-                .flatten()
+                .flatten();
+            let Some(r) = ready else {
+                return StreamGetStart::Pass;
+            };
+            let (tx, body) = Channel::<Bytes>::new(1);
+            tokio::spawn(pump(r.file, r.size, tx));
+            StreamGetStart::Stream(StreamResponse {
+                status: 200,
+                headers: r.headers,
+                body,
+            })
         })
     }
 }

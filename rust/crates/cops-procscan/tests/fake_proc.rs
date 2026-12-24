@@ -1054,11 +1054,24 @@ fn ucli_flags_lost_process_is_none_and_not_cached() {
 fn scan_finds_gnome_terminal_in_same_pass_first_own_pid() {
     let f = Fake::new();
     // kendi değil: yok sayılır; kendi iki süreçten pid sırasıyla ilki seçilir; hiçbiri yoksa Some(None)
-    f.add(P { pid: 50, uid: OTHER, cmd: "/usr/libexec/gnome-terminal-server", ..P::default() });
+    f.add(P {
+        pid: 50,
+        uid: OTHER,
+        cmd: "/usr/libexec/gnome-terminal-server",
+        ..P::default()
+    });
     let none = find_sessions(&f.cfg, CpuMode::Skip);
     assert_eq!(none.gnome_terminal, Some(None));
-    f.add(P { pid: 300, cmd: "/usr/libexec/gnome-terminal-server --app-id x", ..P::default() });
-    f.add(P { pid: 200, cmd: "bash -c gnome-terminal-server-wrapper", ..P::default() });
+    f.add(P {
+        pid: 300,
+        cmd: "/usr/libexec/gnome-terminal-server --app-id x",
+        ..P::default()
+    });
+    f.add(P {
+        pid: 200,
+        cmd: "bash -c gnome-terminal-server-wrapper",
+        ..P::default()
+    });
     let hit = find_sessions(&f.cfg, CpuMode::Skip);
     assert_eq!(hit.gnome_terminal, Some(Some(200)));
 }
@@ -1076,7 +1089,11 @@ fn set_comm(f: &Fake, pid: u32, comm: &str, cmd: &str) {
 fn cmdline_cache_skips_non_candidates_but_catches_exec_to_claude() {
     use cops_procscan::{find_sessions_cached, ScanCache};
     let f = Fake::new();
-    f.add(P { pid: 700, cmd: "/usr/bin/menzil --serve", ..P::default() });
+    f.add(P {
+        pid: 700,
+        cmd: "/usr/bin/menzil --serve",
+        ..P::default()
+    });
     set_comm(&f, 700, "menzil", "/usr/bin/menzil --serve");
     let cache = ScanCache::default();
     let a = find_sessions_cached(&f.cfg, CpuMode::Skip, Some(&cache));
@@ -1090,7 +1107,11 @@ fn cmdline_cache_skips_non_candidates_but_catches_exec_to_claude() {
     let c = find_sessions_cached(&f.cfg, CpuMode::Skip, Some(&cache));
     assert_eq!(c.sessions.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["execd"]);
     // aday comm her turda yeniden okunur: python -> python (aynı comm) exec'i de kaçmaz
-    f.add(P { pid: 800, cmd: "python3 other.py", ..P::default() });
+    f.add(P {
+        pid: 800,
+        cmd: "python3 other.py",
+        ..P::default()
+    });
     set_comm(&f, 800, "python3", "python3 other.py");
     let _ = find_sessions_cached(&f.cfg, CpuMode::Skip, Some(&cache));
     set_comm(&f, 800, "python3", "claude --remote-control samecomm");
@@ -1103,9 +1124,23 @@ fn cmdline_cache_skips_non_candidates_but_catches_exec_to_claude() {
 #[test]
 fn memoized_probe_walks_ancestors_once() {
     let f = Fake::new();
-    f.add(P { pid: 70, cmd: "/usr/bin/tmux -L cops new-session", ..Default::default() });
-    f.add(P { pid: 71, ppid: 70, cmd: "bash", ..Default::default() });
-    f.add(P { pid: 72, ppid: 71, cmd: "claude --remote-control m", ..Default::default() });
+    f.add(P {
+        pid: 70,
+        cmd: "/usr/bin/tmux -L cops new-session",
+        ..Default::default()
+    });
+    f.add(P {
+        pid: 71,
+        ppid: 70,
+        cmd: "bash",
+        ..Default::default()
+    });
+    f.add(P {
+        pid: 72,
+        ppid: 71,
+        cmd: "claude --remote-control m",
+        ..Default::default()
+    });
     let plain = Probe::new(&f.cfg);
     let memo = Probe::new(&f.cfg).memoized();
     assert!(plain.is_tmux_backed(72) && memo.is_tmux_backed(72));

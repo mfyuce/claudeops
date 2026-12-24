@@ -24,7 +24,8 @@ for f in sorted(glob.glob(os.path.join(PY, "tests", "test_*.py"))):
 
 env = dict(os.environ, PYTHONPATH=os.pathsep.join([HERE, os.path.join(PY, "tests"), PY]))
 p = subprocess.run([sys.executable, "-m", "unittest", "parity_hook", *mods, "parity_edges", "parity_report"],
-                   cwd=os.path.join(PY, "tests"), env=env, capture_output=True, text=True, timeout=1200)
+                   cwd=os.path.join(PY, "tests"), env=env, capture_output=True, text=True,
+                   timeout=float(os.environ.get("COPS_REV_PARITY_TIMEOUT", "7200")))   # yük altında paket 20 dk'yı aşar (22 Ara: 1209 sn'de düştü); süre sınırı kontrolü değil bekçidir
 rep = json.load(open(os.environ["COPS_REV_PARITY_REPORT"], encoding="utf-8"))
 calls = sum(rep["calls"].values())
 print(f"modül: {len(mods)}  karşılaştırılan çağrı: {calls}  işlev: {len(rep['calls'])}  fark: {len(rep['mismatches'])}  "

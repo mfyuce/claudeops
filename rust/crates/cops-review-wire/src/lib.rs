@@ -11,8 +11,8 @@ pub mod verdict;
 pub use front::{http_cfg, tick_cfg, SharedNotifier, WireFront, WireHttpHost};
 pub use remote_io::RealRemoteReviewIo;
 pub use settings::{WireAgyEffort, WireCore, WireQuota, WireSettings};
-pub use verdict::WireVerdictReader;
 pub use tickhost::{copilot_reset_at, log_event_at, usage_provider, WireTickHost};
+pub use verdict::WireVerdictReader;
 
 use cops_review_run::remote::ops::{
     OwnIndex, RemoteOwnership, RemoteProject, RemoteQuestion, RemoteQuestions,

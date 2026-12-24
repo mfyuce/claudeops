@@ -43,7 +43,9 @@ pub fn reviewer_slug_of(review_file: &str) -> String {
     String::new()
 }
 
-/// `findings`i yerinde günceller; uygulanan fid'ler döner.
+/// `findings`i yerinde günceller; uygulanan fid'ler döner. Bulgunun `verify_session`ı beklenen (`verify_session`, boşsa
+/// `session`) ile aynı olmalı: başka bir yolla doğrulamaya gönderilmiş bulguya karar uygulanmaz.
+#[allow(clippy::too_many_arguments)]
 pub fn apply_verdicts(
     findings: &mut Map,
     project: &str,
@@ -52,7 +54,13 @@ pub fn apply_verdicts(
     session: &str,
     now: f64,
     verifier: &str,
+    verify_session: &str,
 ) -> Vec<String> {
+    let expected = if verify_session.is_empty() {
+        session
+    } else {
+        verify_session
+    };
     let mut applied = Vec::new();
     for v in verdicts {
         let Some(rec) = findings.get_mut(&v.fid).and_then(Json::as_object_mut) else {
@@ -60,6 +68,9 @@ pub fn apply_verdicts(
         };
         if !py::is_str(rec.get("project"), project) || !py::is_str(rec.get("state"), "verify_sent")
         {
+            continue;
+        }
+        if !py::is_str(rec.get("verify_session"), expected) {
             continue;
         }
         if !VERDICTS.contains(&v.verdict.as_str())
@@ -136,6 +147,7 @@ pub fn requeue_stale_verify(findings: &mut Map, now: f64, stale: f64) -> Result<
     Ok(out)
 }
 
+/// İstemdeki bulgu satırları. `where`/`title` rapordan gelir (güvenilmez): tek satıra indirilir, kırpılır.
 fn verify_items(rows: &[Map]) -> Result<String> {
     let mut items = Vec::new();
     for r in rows {
@@ -148,11 +160,13 @@ fn verify_items(rows: &[Map]) -> Result<String> {
                 "?".to_string()
             }
         };
-        let title = py::collapse_ws(&py::str_or_empty(r.get("title")));
+        let one_line = |k: &str| py::collapse_ws(&py::str_or_empty(r.get(k)));
+        let (place, title) = (one_line("where"), one_line("title"));
+        let place = py::head(&place, 200);
         items.push(format!(
             "- {id} | {} | {} | {}",
             or_q("severity"),
-            or_q("where"),
+            if place.is_empty() { "?" } else { place },
             py::head(&title, 200)
         ));
     }

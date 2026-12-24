@@ -204,6 +204,12 @@ pub fn edit(c: &Ctx, body: &Json) -> Reply {
     if new_cwd != old_cwd && (c.has_history)(&old_cli, &old_cwd) {
         warnings.push(warn("edit_warn_orphans_history", &old_cwd));
     }
+    if new_name != name {
+        // roster'dan ÖNCE (Python 2cd42218): burada hata olursa hiçbir şey değişmemiş olur; sonraki TSV yazımı düşerse yeniden deneme tutarlı kılar
+        if let Err(e) = Instances::new(c.docs).rename_blueprint(&name, &new_name) {
+            return internal(&format!("instances: {e}"));
+        }
+    }
     let guard = match roster.lock() {
         Ok(g) => g,
         Err(e) => return internal(&format!("io: {e}")),
@@ -218,11 +224,6 @@ pub fn edit(c: &Ctx, body: &Json) -> Reply {
         return internal(&format!("io: {e}"));
     }
     drop(guard);
-    if new_name != name {
-        if let Err(e) = Instances::new(c.docs).rename_blueprint(&name, &new_name) {
-            return internal(&format!("instances: {e}"));
-        }
-    }
     reply(
         200,
         ok_body(vec![

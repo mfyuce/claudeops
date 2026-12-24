@@ -1,6 +1,6 @@
-//! `exportio` birim testleri (`docs/rs-ep-steward.md` §28): hedef yol kuralları, hedef metni okuma, iki aşamalı yazım. Hepsi
+//! `exportio` birim testleri (`docs/rs-ep-steward.md` §28): hedef yol kuralları, hedef metni okuma, sona ekleme. Hepsi
 //! geçici dizinde; gerçek Python karşılaştırması `tests/review_export.rs`.
-use cops_ep_steward::exportio::{read_target, stage, write_path, WritePath};
+use cops_ep_steward::exportio::{append_export, write_path, Append, Built, WritePath};
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
@@ -80,60 +80,82 @@ fn symlink_rules() {
     assert_eq!(write_path(&wt, "TODO.md"), WritePath::Refused);
 }
 
-#[test]
-fn read_target_translates_newlines_and_refuses_odd_files() {
-    let (_t, d) = dir();
-    let p = format!("{d}/T.md");
-    assert_eq!(read_target(&p).as_deref(), Some(""));
-    std::fs::write(&p, "a\r\nb\rc\n").unwrap();
-    assert_eq!(read_target(&p).as_deref(), Some("a\nb\nc\n"));
-    std::fs::write(&p, [0xffu8]).unwrap();
-    assert_eq!(read_target(&p), None);
-    std::fs::remove_file(&p).unwrap();
-    std::fs::create_dir(&p).unwrap();
-    assert_eq!(read_target(&p), None);
+fn append_line(text: &str) -> Built {
+    if text.contains("bulgu") {
+        return Some((None, Vec::new()));
+    }
+    let sep = if text.is_empty() || text.ends_with('\n') {
+        ""
+    } else {
+        "\n"
+    };
+    Some((Some(format!("{text}{sep}bulgu\n")), vec!["f1".to_string()]))
 }
 
 #[test]
-fn staging_changes_nothing_until_commit() {
+fn append_keeps_existing_bytes_and_mode() {
     let (_t, d) = dir();
     let p = format!("{d}/T.md");
-    std::fs::write(&p, "eski").unwrap();
+    std::fs::write(&p, b"a\r\nb\xff").unwrap();
     std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o600)).unwrap();
-    let st = stage(&p, "yeni").unwrap();
-    assert_eq!(std::fs::read_to_string(&p).unwrap(), "eski");
-    drop(st);
-    let names = |d: &str| -> Vec<String> {
-        let mut v: Vec<String> = std::fs::read_dir(d)
-            .unwrap()
-            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-            .collect();
-        v.sort();
-        v
-    };
     assert_eq!(
-        names(&d),
-        vec!["T.md"],
-        "bırakılan hazırlık geçici dosya bıraktı"
+        append_export(&p, &mut append_line),
+        Append::Done(vec!["f1".to_string()])
     );
-    let st = stage(&p, "yeni").unwrap();
-    assert!(st.commit());
-    assert_eq!(std::fs::read_to_string(&p).unwrap(), "yeni");
-    assert_eq!(names(&d), vec!["T.md"]);
-    // Python `os.replace`: izin hedefinki değil yeni dosyanın (0666 & ~umask), 0600 korunmaz
-    assert_ne!(
+    assert_eq!(std::fs::read(&p).unwrap(), b"a\r\nb\xff\nbulgu\n");
+    assert_eq!(
         std::fs::metadata(&p).unwrap().permissions().mode() & 0o777,
         0o600
     );
+    assert_eq!(
+        append_export(&p, &mut append_line),
+        Append::Done(Vec::new())
+    );
 }
 
 #[test]
-fn staging_fails_cleanly_when_directory_is_not_writable() {
+fn append_keeps_line_added_meanwhile() {
     let (_t, d) = dir();
-    let sub = format!("{d}/ro");
-    std::fs::create_dir(&sub).unwrap();
-    std::fs::set_permissions(&sub, std::fs::Permissions::from_mode(0o555)).unwrap();
-    assert!(stage(&format!("{sub}/T.md"), "x").is_none());
-    std::fs::set_permissions(&sub, std::fs::Permissions::from_mode(0o755)).unwrap();
-    assert!(Path::new(&sub).read_dir().unwrap().next().is_none());
+    let p = format!("{d}/TODO.md");
+    std::fs::write(&p, "a\n").unwrap();
+    let mut noisy = |text: &str| -> Built {
+        let mut other = std::fs::OpenOptions::new().append(true).open(&p).unwrap();
+        std::io::Write::write_all(&mut other, b"baskasi\n").unwrap(); // proje oturumu araya yazdı
+        append_line(text)
+    };
+    assert_eq!(
+        append_export(&p, &mut noisy),
+        Append::Done(vec!["f1".to_string()])
+    );
+    assert_eq!(std::fs::read_to_string(&p).unwrap(), "a\nbaskasi\nbulgu\n");
+}
+
+#[test]
+fn append_gives_up_when_target_keeps_being_replaced() {
+    let (_t, d) = dir();
+    let p = format!("{d}/TODO.md");
+    std::fs::write(&p, "a\n").unwrap();
+    let mut n = 0;
+    let mut noisy = |_: &str| -> Built {
+        n += 1;
+        let tmp = format!("{d}/tmp");
+        std::fs::write(&tmp, format!("yazan {n}\n")).unwrap();
+        std::fs::rename(&tmp, &p).unwrap();
+        Some((Some("a\nbulgu\n".to_string()), vec!["f1".to_string()]))
+    };
+    assert_eq!(append_export(&p, &mut noisy), Append::Conflict);
+    assert_eq!(n, 3);
+    assert_eq!(std::fs::read_to_string(&p).unwrap(), "yazan 3\n");
+}
+
+#[test]
+fn append_refuses_symlink_and_directory() {
+    let (_t, d) = dir();
+    let p = format!("{d}/TODO.md");
+    std::os::unix::fs::symlink(format!("{d}/yok"), &p).unwrap();
+    assert_eq!(append_export(&p, &mut append_line), Append::Failed);
+    assert!(!Path::new(&format!("{d}/yok")).exists());
+    std::fs::remove_file(&p).unwrap();
+    std::fs::create_dir(&p).unwrap();
+    assert_eq!(append_export(&p, &mut append_line), Append::Failed);
 }
