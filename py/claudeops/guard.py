@@ -17,6 +17,7 @@ from typing import List, Optional
 from dataclasses import dataclass, field
 
 from .discovery import find_sessions, duplicates
+from .authz import SpawnRefused
 from .providers import get_provider
 from .roster import read_roster, read_models, RosterEntry
 from .settings import default_model_for
@@ -93,9 +94,9 @@ def _wait_opened(names, timeout: float) -> set:
 @dataclass
 class GuardResult:
     missing: List[RosterEntry]
-    spawned: List[tuple]   # [(name, kind), ...]
+    spawned: List[tuple]   # [(name, kind), ...]; açılamayan: "error:<ileti>" ya da "refused:<neden>" (SpawnRefused)
     dups: List[str]
-    error: Optional[str] = None
+    error: Optional[str] = None       # açılamayan İLK oturum: "<ad>: <ileti>"; hepsi `spawned`de
     closed: List[str] = field(default_factory=list)   # roster'da ama models.tsv'de yorumlu → guard AÇMAZ
 
 
@@ -112,7 +113,7 @@ def guard_once(
     suffix'siz (base-name); spawn adı = roster entry.name.
 
     `spawn_session` pencereyi isteyip hemen döner: açılış süreçten doğrulanır (hepsi birlikte, en çok `proc_wait` sn;
-    <= 0 = denetleme), görünmeyen oturumun sonucu `error:...` olur.
+    <= 0 = denetleme), görünmeyen oturumun sonucu `error:...` olur ve (ilkiyse) `GuardResult.error`a yazılır.
     """
     if display is None:
         display = detect_display()
@@ -136,6 +137,7 @@ def guard_once(
     missing = [e for e in roster if e.name in active_bases and e.name not in running_bases]
     dups = duplicates(running)
     spawned = []
+    error: Optional[str] = None
 
     for entry in missing:
         name = entry.name
@@ -154,16 +156,24 @@ def guard_once(
                 dry_run=dry_run,
                 cli=entry.cli,
             )
+        except SpawnRefused as e:
+            kind = f"refused:{e.reason}"
+            error = error or f"{name}: {e}"
         except Exception as e:
             kind = f"error:{e}"
+            error = error or f"{name}: {str(e) or type(e).__name__}"
         spawned.append((name, kind))
         if not dry_run and spawn_delay > 0 and entry is not missing[-1]:
             time.sleep(spawn_delay)
 
-    asked = {name for name, kind in spawned if not str(kind).startswith("error:")}
+    asked = {name for name, kind in spawned if not str(kind).startswith(("error:", "refused:"))}
     if asked and not dry_run and proc_wait > 0:
         opened = _wait_opened(asked, proc_wait)
         spawned = [(name, kind if name in opened or name not in asked else f"error:açılmadı ({kind}): {_NOT_OPENED}")
                    for name, kind in spawned]
+        # ilk hata roster sırasıyla: istisna veren de, istenip açılmayan da olabilir
+        first = next((n for n, k in spawned if str(k).startswith(("error:", "refused:"))), None)
+        if first is not None and first in asked:
+            error = f"{first}: açılmadı: {_NOT_OPENED}"
 
-    return GuardResult(missing=missing, spawned=spawned, dups=dups, closed=closed)
+    return GuardResult(missing=missing, spawned=spawned, dups=dups, error=error, closed=closed)

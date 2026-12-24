@@ -16,6 +16,7 @@ Bu modül `web.py`/`web_steward.py`'yi import ETMEZ (CLI de kullanır). İçerik
 """
 from __future__ import annotations
 import hashlib
+import ipaddress
 import json
 import mimetypes
 import os
@@ -81,6 +82,19 @@ def token_file_warning(path: str) -> str:
     return ""
 
 
+def _local_host(host: str) -> bool:
+    """`localhost`, loopback ya da yerel ağ IP literali (DNS adı değil: rebinding yok)."""
+    if host == "localhost":
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    return ip.is_loopback or any(ip in ipaddress.ip_network(n)
+                                 for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"))
+
+
 def validate_url(url: str) -> str:
     """Kök adres (yol öneki olabilir): http/https, host var, kullanıcı bilgisi/sorgu/parça YOK. Düzeltilmiş adres ya
     da `ValueError`."""
@@ -89,6 +103,8 @@ def validate_url(url: str) -> str:
         raise ValueError("url http:// ya da https:// ile başlamalı ve host içermeli")
     if u.username or u.password or u.query or u.fragment:
         raise ValueError("url kullanıcı bilgisi/sorgu/parça içeremez (token DOSYASI kullanın)")
+    if u.scheme == "http" and not _local_host(u.hostname):      # NP-6: token genel ağa şifresiz çıkmasın
+        raise ValueError("uzak servis https:// olmalı (http yalnız loopback ya da özel ağ IP'si)")
     return urllib.parse.urlunsplit((u.scheme, u.netloc, u.path.rstrip("/"), "", ""))
 
 
@@ -408,7 +424,7 @@ def apply_remote(rec: Dict[str, Any], remote: Dict[str, Any], now: float) -> Dic
         upd["approval_state"] = ap
     arts = remote.get("artifacts")
     if isinstance(arts, list):
-        names = [str(a.get("name") if isinstance(a, dict) else a) for a in arts][:10]
+        names = [str(a.get("name") if isinstance(a, dict) else a)[:120] for a in arts[:10]]   # NP-9
         if names:
             upd["artifacts"] = names
     if remote.get("position") is not None:

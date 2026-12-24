@@ -49,6 +49,34 @@ class RegisterRejectsControlChars(_Tmp):
         with open(web.ROSTER_TSV, encoding="utf-8") as f:
             self.assertEqual(f.read(), before)
 
+    def _names(self):
+        return [r["name"] for r in web._read_tsv_raw(web.ROSTER_TSV)]
+
+    def _edit_with_race(self, race):
+        """`race`, kilitsiz denetimden SONRA ve kilitli yazımdan ÖNCE koşar (`default_model_for` o arada çağrılır)."""
+        for n in ("a", "b"):
+            self.assertTrue(web._register_project(n, self.d, "m")["ok"])
+        renamed = []
+        self.patch(web.inst_mod, "rename_blueprint", lambda o, n: renamed.append((o, n)))
+        self.patch(web, "default_model_for", lambda p: race() or "m")
+        return web._edit_project("b", "x", self.d, "", lang="en"), renamed
+
+    def test_w5_name_taken_meanwhile_is_refused(self):
+        res, renamed = self._edit_with_race(lambda: web._append_tsv_line(web.ROSTER_TSV, ["x", self.d, "m", "claude"]))
+        self.assertEqual(res.get("code"), "already_registered")
+        self.assertEqual((self._names(), renamed), (["a", "b", "x"], []))
+
+    def test_w5_row_renamed_meanwhile_is_refused(self):
+        res, renamed = self._edit_with_race(
+            lambda: web._replace_tsv_line(web.ROSTER_TSV, "b", ["c", self.d, "m", "claude"]) and None)
+        self.assertEqual(res.get("code"), "not_registered")
+        self.assertEqual((self._names(), renamed), (["a", "c"], []))
+
+    def test_w5_plain_rename_still_works(self):
+        res, renamed = self._edit_with_race(lambda: None)
+        self.assertTrue(res["ok"], res)
+        self.assertEqual((self._names(), renamed), (["a", "x"], [("b", "x")]))
+
 
 if __name__ == "__main__":
     unittest.main()
