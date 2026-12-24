@@ -569,10 +569,7 @@ impl UcliEnv for RealUcliEnv {
         if let Some(e) = scan.diag.proc_root_error {
             return Err(Raised(e));
         }
-        Ok(scan
-            .sessions
-            .iter()
-            .any(|s| s.cli == cli && s.name == name))
+        Ok(scan.sessions.iter().any(|s| s.cli == cli && s.name == name))
     }
 
     fn io_chat_once(&self, req: &IoAsk) -> Result<Py, String> {

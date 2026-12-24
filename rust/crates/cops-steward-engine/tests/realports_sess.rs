@@ -275,7 +275,12 @@ fn live_ho_done_needs_a_finished_conversation_and_no_background_work() {
         ];
         std::fs::write(&f, rows.map(|r| r.to_string() + "\n").concat()).unwrap();
         let old = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
-        std::fs::File::options().write(true).open(&f).unwrap().set_modified(old).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&f)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
         let mut h = hooks(Arc::default());
         let fp = f.clone();
         h.jsonl_of = Box::new(move |_| Some(fp.clone()));
@@ -302,7 +307,9 @@ fn ensure_running_asks_the_start_gate_and_keeps_the_backoff_record() {
     let mut h = hooks(Arc::default());
     let n = notes.clone();
     h.note_start = Box::new(move |name, ok| n.lock().unwrap().push((name.into(), ok)));
-    h.start_refusal = Box::new(|name, exact| (name == "beta").then(|| json!({"ok": false, "code": "x", "exact": exact})));
+    h.start_refusal = Box::new(|name, exact| {
+        (name == "beta").then(|| json!({"ok": false, "code": "x", "exact": exact}))
+    });
     let sc = scan.clone();
     let mut d = RealDirectivePorts::with_runner(
         fake.clone(),
@@ -314,10 +321,17 @@ fn ensure_running_asks_the_start_gate_and_keeps_the_backoff_record() {
     assert_eq!(d.ensure_running("alfa", "", "", false)["started"], false);
     scan.lock().unwrap().clear();
     assert_eq!(d.ensure_running("alfa", "", "", false)["error"], "boom");
-    assert_eq!(*notes.lock().unwrap(), [("alfa".to_string(), true), ("alfa".to_string(), false)]);
+    assert_eq!(
+        *notes.lock().unwrap(),
+        [("alfa".to_string(), true), ("alfa".to_string(), false)]
+    );
     let calls = fake.calls.lock().unwrap().len();
     assert_eq!(d.ensure_running("beta", "", "", false)["exact"], false);
-    assert_eq!(fake.calls.lock().unwrap().len(), calls, "ret varken başlatma YOK");
+    assert_eq!(
+        fake.calls.lock().unwrap().len(),
+        calls,
+        "ret varken başlatma YOK"
+    );
     assert!(d.start_refusal("beta").is_some());
     assert!(d.start_refusal("alfa").is_none());
 }

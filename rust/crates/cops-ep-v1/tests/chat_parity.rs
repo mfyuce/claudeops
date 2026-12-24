@@ -77,7 +77,9 @@ impl V1Host for H<'_> {
     }
     fn reply_marker(&self, s: &Sess) -> Option<String> {
         let sid = s.sid.as_deref().unwrap_or("None");
-        self.calls.borrow_mut().push(format!("marker:{}:{sid}", s.cwd));
+        self.calls
+            .borrow_mut()
+            .push(format!("marker:{}:{sid}", s.cwd));
         Some("M".into())
     }
     fn send(&self, s: &Sess, text: &str) -> bool {

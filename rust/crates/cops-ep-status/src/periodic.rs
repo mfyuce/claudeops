@@ -153,7 +153,8 @@ pub fn disk_summary(docs: &StateDocs, disk: Option<DiskUsage>) -> Result<Json, S
         // `read_file` okuma hatasını da `Missing` sayar: yalnız gerçekten yoksa boş ayar (Python: `OSError` = `_ConfigError`)
         Read::Missing => (
             None,
-            std::fs::metadata(&config).map_or_else(|e| e.kind() != std::io::ErrorKind::NotFound, |_| true),
+            std::fs::metadata(&config)
+                .map_or_else(|e| e.kind() != std::io::ErrorKind::NotFound, |_| true),
         ),
         Read::Value(raw) | Read::Lossy(raw) if config_ok(&raw) => (
             raw.get("jobs").and_then(|j| j.get("disk_clean")).cloned(),

@@ -182,7 +182,11 @@ impl OrchHost for Fake<'_> {
         (t.cli == "agy").then(|| "SNAP".to_string())
     }
     fn reply_marker(&self, t: &Target) -> Option<String> {
-        Some(format!("M:{}:{}", t.cwd, t.sid.as_deref().unwrap_or("None")))
+        Some(format!(
+            "M:{}:{}",
+            t.cwd,
+            t.sid.as_deref().unwrap_or("None")
+        ))
     }
     fn send_prompt(&self, host: &str, name: &str, cli: &str, prompt: &str) -> Result<bool, String> {
         self.send
@@ -597,7 +601,10 @@ fn runner_matches_python() {
         r(
             r(base(&["a", "c"]), "a", vec![("reply", verdict("Z"))]),
             "c",
-            vec![("host", json!("h2")), ("reply", json!("br\nCOPS-BRIEF-END"))],
+            vec![
+                ("host", json!("h2")),
+                ("reply", json!("br\nCOPS-BRIEF-END")),
+            ],
         ),
         vec![w("a"), remote("controller", "c")],
         &long,

@@ -183,9 +183,8 @@ fn exported_finding_in_the_main_checkout_is_found() {
     let gitdir = main.join(".git/worktrees/wt");
     std::fs::create_dir_all(&gitdir).unwrap();
     put(&wt.join(".git"), &format!("gitdir: {}\n", gitdir.display()));
-    let st = |p: &Path, cwd: &Path| {
-        todo_status(p.to_str().unwrap(), cwd.to_str().unwrap(), "p:a:R-1")
-    };
+    let st =
+        |p: &Path, cwd: &Path| todo_status(p.to_str().unwrap(), cwd.to_str().unwrap(), "p:a:R-1");
     assert_eq!(st(&main.join("TODO.md"), &wt), "open");
     assert_eq!(st(&other.join("TODO.md"), &wt), "missing");
     assert_eq!(st(&main.join("TODO.md"), &other), "missing");
@@ -243,7 +242,14 @@ fn close_ctx_reads_questions_jobs_findings() {
     let r = Reader::new(d.path());
     let settings = r.settings().unwrap();
     let cfg = r.config(&settings, "default").unwrap();
-    let (ctx, errs) = read_close_ctx(&r, "default", &cfg, &settings, 100.0, (&[], &[], &Ok(vec![])));
+    let (ctx, errs) = read_close_ctx(
+        &r,
+        "default",
+        &cfg,
+        &settings,
+        100.0,
+        (&[], &[], &Ok(vec![])),
+    );
     assert!(errs.is_empty(), "{errs:?}");
     // F11-6: okunamayan ilerletme adayı "bekleyen yok" sayılmaz
     let bad = Err("findings".to_string());
@@ -315,7 +321,11 @@ fn unreadable_findings_are_an_error() {
     let d = tempfile::tempdir().unwrap();
     // UTF-8 olmayan içerik: Python `_load_json` de yükseltir (klasör ya da okuma hatası orada "yok" sayılır).
     std::fs::create_dir_all(d.path().join("steward/stewards/rev")).unwrap();
-    std::fs::write(d.path().join("steward/stewards/rev/findings.json"), b"\xff\xfe").unwrap();
+    std::fs::write(
+        d.path().join("steward/stewards/rev/findings.json"),
+        b"\xff\xfe",
+    )
+    .unwrap();
     let r = Reader::new(d.path());
     let rv = vec!["rev".to_string()];
     let world = cops_steward_core::types::World::default();

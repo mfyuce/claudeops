@@ -24,15 +24,15 @@
 pub mod agents_hook;
 pub mod agents_reaper;
 pub mod brain_route;
+pub mod engine_proxy;
+pub mod forget_hook;
 pub mod ho_stop;
 pub mod index;
 pub mod orch_hook;
 pub mod periodic_hooks;
 pub mod periodic_usage;
-pub mod forget_hook;
 pub mod registry_hook;
 pub mod review;
-pub mod engine_proxy;
 pub mod routes;
 pub mod session_hook;
 pub mod state;

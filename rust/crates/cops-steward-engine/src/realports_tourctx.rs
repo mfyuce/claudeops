@@ -49,13 +49,21 @@ impl TourCtx {
         if it.get("kind").and_then(Value::as_str) == Some("idea") {
             return it.clone();
         }
-        let name = it.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+        let name = it
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
         let mut out = it.clone();
         let Some((gate, projects)) = self.data.gate_snapshot() else {
             return out;
         };
         let now = wall();
-        let remote = if valid_name(&name) { locate(&name, &projects, &gate.world) } else { String::new() };
+        let remote = if valid_name(&name) {
+            locate(&name, &projects, &gate.world)
+        } else {
+            String::new()
+        };
         let sess = (remote.is_empty())
             .then(|| {
                 cops_procscan::find_sessions(self.live.scan_config(), cops_procscan::CpuMode::Skip)
@@ -65,8 +73,11 @@ impl TourCtx {
             })
             .flatten();
         let proj = projects.get(&name).cloned().or_else(|| {
-            sess.as_ref()
-                .and_then(|s| gate.with_env(&projects, now, |env| project_for_session(env, &s.name).cloned()))
+            sess.as_ref().and_then(|s| {
+                gate.with_env(&projects, now, |env| {
+                    project_for_session(env, &s.name).cloned()
+                })
+            })
         });
         if let Some(p) = &proj {
             out.insert("phase".into(), json!(p.phase));
@@ -89,9 +100,12 @@ impl TourCtx {
                 .or_else(|| project_cwd_real(&self.docs(), &name, self.live.scan_config()))
                 .unwrap_or_default()
         };
-        let card = proj
-            .as_ref()
-            .and_then(|p| crate::reader::Reader::new(&self.dir).card(&p.name).ok().flatten());
+        let card = proj.as_ref().and_then(|p| {
+            crate::reader::Reader::new(&self.dir)
+                .card(&p.name)
+                .ok()
+                .flatten()
+        });
         if remote.is_empty() {
             if let Some(s) = &sess {
                 let ex = self.live.with_live(now, |l| {
@@ -110,7 +124,11 @@ impl TourCtx {
         }
         let mut docs = Map::new();
         for d in ["TODO.md", "PLAN.md"] {
-            let h = if cwd.is_empty() { String::new() } else { head_of(&cwd, d, 600) };
+            let h = if cwd.is_empty() {
+                String::new()
+            } else {
+                head_of(&cwd, d, 600)
+            };
             if !h.is_empty() {
                 docs.insert(d.into(), json!(h));
             }
@@ -124,7 +142,11 @@ impl TourCtx {
     /// py `_attach_backlog` (yerel kol; uzak projede yalnız kart).
     pub fn attach_backlog(&self, it: &mut Doc) {
         let kind = it.get("kind").and_then(Value::as_str).unwrap_or("");
-        let name = it.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+        let name = it
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
         let Some((gate, projects)) = self.data.gate_snapshot() else {
             return;
         };
@@ -133,10 +155,13 @@ impl TourCtx {
         if matches!(kind, "idea" | "routine" | "ask") || p.only_task {
             return;
         }
-        let remote = it.get("host").is_some_and(cops_steward_core::pyc::truthy) || !locate(&name, &projects, &gate.world).is_empty();
+        let remote = it.get("host").is_some_and(cops_steward_core::pyc::truthy)
+            || !locate(&name, &projects, &gate.world).is_empty();
         let (mut todo, mut tbd) = (String::new(), String::new());
         if !remote {
-            if let Some(cwd) = project_cwd_real(&self.docs(), &name, self.live.scan_config()).filter(|c| !c.is_empty()) {
+            if let Some(cwd) = project_cwd_real(&self.docs(), &name, self.live.scan_config())
+                .filter(|c| !c.is_empty())
+            {
                 todo = head_of(&cwd, "TODO.md", GENERIC_DOC_CHARS);
                 tbd = head_of(&cwd, "TOBEDECIDED.md", GENERIC_DOC_CHARS);
             }
@@ -144,7 +169,11 @@ impl TourCtx {
         let card = it.get("card").and_then(Value::as_object);
         if let Ok(bl) = cops_steward_core::generic::generic_backlog(&todo, &tbd, card) {
             if let Ok(v) = serde_json::to_value(&bl) {
-                let has = |k: &str| v.get(k).and_then(Value::as_array).is_some_and(|a| !a.is_empty());
+                let has = |k: &str| {
+                    v.get(k)
+                        .and_then(Value::as_array)
+                        .is_some_and(|a| !a.is_empty())
+                };
                 if has("auto") || has("decide") {
                     it.insert("backlog".into(), v);
                 }
@@ -154,8 +183,22 @@ impl TourCtx {
 
     /// py `_brain_notools_recover` karar+durum kısmı: `None` = müdahale yok; `Some(gerekçe)` = yeniden açılmalı
     /// (`brain_notools_restart` günlüğü yazıldı, durum güncellendi). Yeniden açmayı çağıran yapar (`stop_brain` + `brain_start`).
-    pub fn notools_why(&self, cfg: &cops_steward_core::types::Config, brain_waiting: bool, brain_last_text: &str, mcp: &indexmap::IndexMap<String, f64>) -> Option<String> {
-        notools_why(&self.dir, &self.sid, cfg, brain_waiting, brain_last_text, mcp, wall())
+    pub fn notools_why(
+        &self,
+        cfg: &cops_steward_core::types::Config,
+        brain_waiting: bool,
+        brain_last_text: &str,
+        mcp: &indexmap::IndexMap<String, f64>,
+    ) -> Option<String> {
+        notools_why(
+            &self.dir,
+            &self.sid,
+            cfg,
+            brain_waiting,
+            brain_last_text,
+            mcp,
+            wall(),
+        )
     }
 }
 
@@ -176,14 +219,25 @@ pub fn notools_why(
         let w = StoreWriter::new(dir, sid);
         let st = crate::reader::Reader::new(dir).state(sid).ok()?;
         // `last_tour` DEĞİL: onu `plan_tick` bu tur gönderilmeden `now` yapar
-        let prev = st.get("last_tour_sent").and_then(Value::as_f64).unwrap_or(0.0);
+        let prev = st
+            .get("last_tour_sent")
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0);
         let nocall0 = st.get("tour_nocall").and_then(Value::as_i64).unwrap_or(0);
         let text = if prev != 0.0 { brain_last_text } else { "" };
-        let (nocall, mut why) = cops_steward_core::gates::brain_notools_verdict(prev, mcp, text, nocall0, cfg, t);
-        let last_restart = st.get("brain_mcp_restart_at").and_then(Value::as_f64).unwrap_or(0.0);
+        let (nocall, mut why) =
+            cops_steward_core::gates::brain_notools_verdict(prev, mcp, text, nocall0, cfg, t);
+        let last_restart = st
+            .get("brain_mcp_restart_at")
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0);
         let mut nocall = nocall;
         if !why.is_empty() && last_restart != 0.0 && t - last_restart < BRAIN_MCP_RESTART_COOLDOWN {
-            w.log("brain_notools_cooldown", vec![("why", cops_state::Json::from(why.as_str()))], t);
+            w.log(
+                "brain_notools_cooldown",
+                vec![("why", cops_state::Json::from(why.as_str()))],
+                t,
+            );
             nocall = 0;
             why.clear();
         }
@@ -201,7 +255,11 @@ pub fn notools_why(
         if why.is_empty() {
             return None;
         }
-        w.log("brain_notools_restart", vec![("why", cops_state::Json::from(why.as_str()))], t);
+        w.log(
+            "brain_notools_restart",
+            vec![("why", cops_state::Json::from(why.as_str()))],
+            t,
+        );
         Some(why)
     }
 }

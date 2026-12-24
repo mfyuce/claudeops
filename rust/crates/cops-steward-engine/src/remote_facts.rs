@@ -808,7 +808,10 @@ mod par_tests {
         let mut failed = BTreeSet::new();
         let mut ok = BTreeSet::new();
         let out = remote_last_assistant_many(&mut io, &t, 5.0, 2, &mut failed, &mut ok);
-        assert_eq!(out.get(&("h1".into(), "a".into())).map(String::as_str), Some("hi h1"));
+        assert_eq!(
+            out.get(&("h1".into(), "a".into())).map(String::as_str),
+            Some("hi h1")
+        );
         assert!(!out.contains_key(&("h2".into(), "b".into())));
         assert_eq!(failed, BTreeSet::from(["h2".to_string()]));
         assert_eq!(ok, BTreeSet::from(["h1".to_string()]));

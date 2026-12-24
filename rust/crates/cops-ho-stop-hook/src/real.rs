@@ -89,7 +89,8 @@ impl RealLocalFacts {
 
     /// `find_sessions(measure_cpu=False)`; süreç tablosu okunamadıysa `None`.
     fn scan(&self) -> Option<Vec<cops_procscan::Session>> {
-        let scan = cops_procscan::find_sessions(self.live.scan_config(), cops_procscan::CpuMode::Skip);
+        let scan =
+            cops_procscan::find_sessions(self.live.scan_config(), cops_procscan::CpuMode::Skip);
         scan.diag.proc_root_error.is_none().then_some(scan.sessions)
     }
 }
@@ -140,18 +141,24 @@ impl LocalFacts for RealLocalFacts {
         }))
     }
     fn reply_marker(&self, p: &HoProc, sid: Option<&str>) -> R<Option<String>> {
-        Ok(self.live.with_live(wall(), |l| l.reply_marker_text(Cli::parse(&p.cli), &p.cwd, sid)))
+        Ok(self.live.with_live(wall(), |l| {
+            l.reply_marker_text(Cli::parse(&p.cli), &p.cwd, sid)
+        }))
     }
     fn snapshot_for_live_sid(&self, cwd: &str, cli: &str) -> R<Option<LiveSnapshot>> {
         let scan = || self.scan();
-        Ok(self.live.with_live(wall(), |l| l.snapshot_for_live_sid(Cli::parse(cli), cwd, &scan)))
+        Ok(self.live.with_live(wall(), |l| {
+            l.snapshot_for_live_sid(Cli::parse(cli), cwd, &scan)
+        }))
     }
     fn busy_pattern(&self, cli: &str) -> R<Option<String>> {
         Ok(Cli::parse(cli).busy_status_pattern().map(str::to_string))
     }
     fn discover_live_sid(&self, p: &HoProc, snapshot: &LiveSnapshot) -> R<Option<String>> {
         let scan = || self.scan();
-        Ok(self.live.with_live(wall(), |l| l.discover_live_sid(&p.cwd, snapshot, &scan)))
+        Ok(self
+            .live
+            .with_live(wall(), |l| l.discover_live_sid(&p.cwd, snapshot, &scan)))
     }
     fn busy_now(&self, name: &str, pattern: &str) -> R<bool> {
         // `BusyMatcher` Sync değil (desen önbelleği RefCell): çağrı başına taze (önbellek yalnız aynı çağrı içinde işe yarar)
