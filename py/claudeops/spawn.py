@@ -27,7 +27,7 @@ from typing import Optional
 from . import preview
 from .diaglog import diag_log
 from .discovery import find_sessions
-from .paths import CLAUDEOPS_DIR, REPO_DIR
+from .paths import CLAUDEOPS_DIR, REPO_DIR, proc_stat_fields
 from .providers import get_provider
 from .providers.base import McpServerSpec
 from .providers.claude_provider import find_latest_jsonl  # geriye-uyum: diğer modüller import ediyor
@@ -193,6 +193,65 @@ def _drop_spawn_env(env_file: "Optional[_SpawnEnvFile]", grace: Optional[float] 
         os.unlink(path)
     except OSError:
         pass
+
+
+# Tek kullanımlık açılış jetonu (24 Ara: yük altında gnome-terminal-server 12 sn pencere açmadı, iki yeniden deneme
+# kuyruğa girdi, üçü aynı saniyede açılıp aynı tmux oturumuna üç istemci bağladı). Karar pencerenin İÇİNDE verilir:
+# bir mantıksal açılışın bütün pencereleri aynı yolu `mkdir` eder, alamayan 0 ile kapanır. Rust eşi `spawn_exec`te.
+_SPAWN_ONCE_DIRNAME = "spawn-once"
+_SPAWN_ONCE_STALE_SECONDS = 86400      # alınmış jetonlar sonraki açılışta silinir (alınmayan jeton diskte yer tutmaz)
+
+
+def _remove_spawn_once(path: str) -> None:
+    for op, p in ((os.unlink, os.path.join(path, "pid")), (os.rmdir, path)):
+        try:
+            op(p)
+        except OSError:
+            pass
+
+
+def _new_spawn_once() -> str:
+    """Yeni jeton YOLU (kendisi kurulmaz, onu pencere `mkdir` eder); üst dizin 0700 kurulur, eski jetonlar silinir.
+    Hata yutulur: dizin yoksa pencere kapısı açık kalır (hiç pencere açmamaktansa eski davranış)."""
+    parent = os.path.join(CLAUDEOPS_DIR, _SPAWN_ONCE_DIRNAME)
+    try:
+        os.makedirs(parent, 0o700, exist_ok=True)
+        for ent in os.listdir(parent):
+            old = os.path.join(parent, ent)
+            if _wall_time() - os.lstat(old).st_mtime > _SPAWN_ONCE_STALE_SECONDS:
+                _remove_spawn_once(old)
+    except OSError:
+        pass
+    return os.path.join(parent, _spawn_env_token())
+
+
+def _spawn_once_command(command: str, token: str) -> str:
+    """Pencere kabuğu: jetonu al (başkasındaysa 0 ile çık), `command`i koştur, BAŞARISIZSA jetonu bırak (sonraki deneme
+    penceresi devralsın). Başarılı bitişte jeton KALIR: geç açılan kuyruk penceresi oturumu yeniden başlatmaz."""
+    t = shlex.quote(token)
+    p = shlex.quote(os.path.join(token, "pid"))
+    return (f"if mkdir {t} 2>/dev/null; then echo $$ >{p}; elif [ -d {t} ]; then exit 0; fi; "
+            f"{command} || {{ rm -f {p}; rmdir {t}; false; }}")
+
+
+def _release_dead_spawn_once(token: str) -> None:
+    """Bekçi, oturum YOKKEN yeniden açmadan önce: jetonu alan pencere kabuğu artık yaşamıyorsa (öldürüldü, ya da
+    oturum hemen bitti) bırakır. Kabuk yaşıyorsa ya da bilinmiyorsa dokunmaz."""
+    if not token:
+        return
+    try:
+        with open(os.path.join(token, "pid"), "rb") as f:
+            pid = int(f.read(32))
+    except (OSError, ValueError):
+        return
+    try:
+        if proc_stat_fields(pid)[0] not in ("Z", "X"):
+            return
+    except (FileNotFoundError, ProcessLookupError):
+        pass
+    except (OSError, ValueError, IndexError):
+        return
+    _remove_spawn_once(token)
 
 
 def detect_display() -> str:
@@ -472,15 +531,18 @@ def spawn_session(
     # env for its whole lifetime; no separate scrubbing needed). If tmux isn't
     # installed, degrade silently to today's exact plain-bash spawn — a missing
     # optional binary must never fail the spawn itself.
+    once = ""
     if tmux_available():
         try:
-            window_cmd = f"{tmux_new_session_shell_fragment(name, cwd, inner)}{WINDOW_TAIL}"
+            fragment = tmux_new_session_shell_fragment(name, cwd, inner)
         except ValueError:
             # tmux'ta hedeflenemeyen ad: hiçbir şey açılmaz; çağıran süreç yokluğundan "olmadı" görür.
             diag_log("spawn_bad_name", name=name, cwd=cwd)
             _drop_spawn_env(env_record, 0)
             return kind
-    else:
+        once = _new_spawn_once()
+        window_cmd = f"{_spawn_once_command(fragment, once)}{WINDOW_TAIL}"
+    else:     # bekçi yok, tek pencere: jeton gerekmez (`kill.is_window_wrapper` betiğin `cd ` ile başlamasını ister)
         window_cmd = f"{inner}{WINDOW_TAIL}"
 
     if not _launch_gnome_terminal(name, cwd, window_cmd, env):
@@ -500,7 +562,7 @@ def spawn_session(
         # process'i canlı tutar — worst-case ek gecikim ~(FALLBACK_RETRY_COUNT+1)×
         # FALLBACK_ATTEMPT_WAIT_SECONDS + tmux timeout'u (sınırlı, asla hang etmez),
         # py/cops web gibi zaten uzun-yaşayan çağıranlarda hiç fark edilmez.
-        threading.Thread(target=_fallback_watchdog, args=(name, cwd, inner, env, window_cmd, env_record),
+        threading.Thread(target=_fallback_watchdog, args=(name, cwd, inner, env, window_cmd, env_record, once),
                           daemon=False).start()
     return kind
 
@@ -614,16 +676,16 @@ def _window_titled(name: str, display: str) -> bool:
 
 
 def _fallback_watchdog(name: str, cwd: str, inner: str, env: dict, window_cmd: str,
-                       env_file: "Optional[_SpawnEnvFile]" = None) -> None:
+                       env_file: "Optional[_SpawnEnvFile]" = None, once: str = "") -> None:
     """`_run_fallback_watchdog` + nasıl biterse bitsin sır ortam dosyasının temizliği (NP-7)."""
     try:
-        _run_fallback_watchdog(name, cwd, inner, env, window_cmd, env_file)
+        _run_fallback_watchdog(name, cwd, inner, env, window_cmd, env_file, once)
     finally:
         _drop_spawn_env(env_file)
 
 
 def _run_fallback_watchdog(name: str, cwd: str, inner: str, env: dict, window_cmd: str,
-                           env_file: "Optional[_SpawnEnvFile]" = None) -> None:
+                           env_file: "Optional[_SpawnEnvFile]" = None, once: str = "") -> None:
     """İlk gnome-terminal denemesi (spawn_session'da zaten atıldı) tmux session'ı
     getirmezse, aynı komutu FALLBACK_RETRY_COUNT kez daha dener (ara sıra tek
     seferlik D-Bus flake'i çoğunlukla bir sonraki denemede geçer — 2026-08-28
@@ -650,6 +712,7 @@ def _run_fallback_watchdog(name: str, cwd: str, inner: str, env: dict, window_cm
             diag_log("spawn_retry", name=name, cwd=cwd, attempt=attempt + 1)
             if not _restore_spawn_env(env_file, name, cwd, attempt + 1):
                 return
+            _release_dead_spawn_once(once)
             try:
                 launched = _launch_gnome_terminal(name, cwd, window_cmd, env)
             except ValueError as e:     # argv/ortam reddi: bekçi biter (yedek de aynı girdiyi taşır). Metin değer içerebilir: yalnız sınıf adı
@@ -661,6 +724,7 @@ def _run_fallback_watchdog(name: str, cwd: str, inner: str, env: dict, window_cm
         return
     if not _restore_spawn_env(env_file, name, cwd, FALLBACK_RETRY_COUNT + 1):
         return
+    _release_dead_spawn_once(once)     # geç açılan pencerelerden biri tek istemci olarak bağlanabilsin
     ok = tmux_spawn_direct(name, cwd, inner, env)
     diag_log("spawn_fallback_used", name=name, cwd=cwd, ok=ok)
 

@@ -6,6 +6,7 @@ use crate::common::*;
 use crate::fam_build::spec_of;
 use crate::fam_model::with;
 use crate::fam_ucli::full_help;
+use cops_providers::probe::Probe;
 use cops_providers::spawn::{
     apply_hook_session_cap, child_env, detect_display, dry_run_preview, filter_env_overrides,
     gnome_terminal_argv, mirror_child_env, mirror_window_command, plan_spawn, priority_prefix,
@@ -91,7 +92,12 @@ fn rs_spawn(e: &Env, c: &Case) -> RsOut {
             }
             _ => {
                 let frag = format!("TMUXFRAG<{}|{}|{}>", req.name, req.cwd, plan.inner);
-                let win = window_command(&plan.inner, (mode == "gt_tmux").then_some(frag.as_str()));
+                let once = format!("{}/spawn-once/{}", e.state, probe.spawn_env_token());
+                let win = window_command(
+                    &plan.inner,
+                    (mode == "gt_tmux").then_some(frag.as_str()),
+                    Some(&once),
+                );
                 rs.popen.push(json!({"argv": gnome_terminal_argv(&req.name, &req.cwd, &win), "env": pairs(&env)}));
                 json!({"ret": plan.kind, "direct": []})
             }

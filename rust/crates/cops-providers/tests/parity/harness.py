@@ -366,6 +366,9 @@ def op_spawn(a):
     spawn.tmux_spawn_direct = _direct
     spawn.tmux_has_session = lambda name: True
     spawn.tmux_new_session_shell_fragment = lambda n, c, i: f"TMUXFRAG<{n}|{c}|{i}>"
+    # Açılış jetonu: Rust `spawn` ailesi yalnız komutu kurar (dizin `spawn_exec`te açılır); burada da yol hesaplanır, dizin yok.
+    real_once = spawn._new_spawn_once
+    spawn._new_spawn_once = lambda: os.path.join(spawn.CLAUDEOPS_DIR, "spawn-once", spawn._spawn_env_token())
     import claudeops.tmux_backend as tb
     tb.tmux_ghost_session = lambda *x, **k: False
     real_which = __import__("shutil").which
@@ -379,6 +382,7 @@ def op_spawn(a):
                                   hidden=(mode == "hidden"), cli_opts=a.get("cli_opts"))
     finally:
         del p.resolve_resume_id
+        spawn._new_spawn_once = real_once
     return {"ret": ret, "direct": direct}
 
 

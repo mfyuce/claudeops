@@ -24,8 +24,12 @@ use crate::tui::strip_ansi;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeSet;
 use std::fmt;
+use std::fs;
+use std::os::unix::fs::DirBuilderExt;
+use std::path::Path;
 use std::sync::Arc;
 use std::thread::JoinHandle;
+use std::time::Duration;
 
 /// Her gnome-terminal denemesinden sonra tmux oturumunun belirmesi için beklenen süre.
 pub const FALLBACK_ATTEMPT_WAIT_SECONDS: f64 = 4.0;
@@ -542,7 +546,10 @@ fn run(
     } else {
         None
     };
-    let window_cmd = window_command(&plan.inner, fragment.as_deref());
+    let once = fragment
+        .is_some()
+        .then(|| new_spawn_once(&p.paths.claudeops_dir, &p.probe.spawn_env_token()));
+    let window_cmd = window_command(&plan.inner, fragment.as_deref(), once.as_deref());
     let argv = gnome_terminal_argv(&req.name, &req.cwd, &window_cmd);
     if !launcher
         .launch_window(&req.name, &argv, &env)
@@ -575,6 +582,7 @@ fn run(
                     &env,
                     &window_cmd,
                     env_file.as_ref(),
+                    once.as_deref(),
                 )
             })
             .map_err(|_| SpawnFailure::Error {
@@ -619,6 +627,62 @@ pub fn reclaim_ghost_session(launcher: &Launcher, name: &str, cli: &str) {
             ("screen_chars", json!(chars)),
         ],
     );
+}
+
+const SPAWN_ONCE_DIRNAME: &str = "spawn-once";
+/// Alınmış jetonlar bu yaştan sonra, sonraki açılışta silinir.
+const SPAWN_ONCE_STALE: Duration = Duration::from_secs(86_400);
+
+fn remove_spawn_once(token: &Path) {
+    let _ = fs::remove_file(token.join("pid"));
+    let _ = fs::remove_dir(token);
+}
+
+/// Python `_new_spawn_once`: tek kullanımlık açılış jetonunun YOLU (kendisi kurulmaz, onu pencere `mkdir` eder); üst
+/// dizin 0700 kurulur, eski jetonlar silinir. Hata yutulur: dizin yoksa pencere kapısı açık kalır.
+fn new_spawn_once(claudeops_dir: &str, token: &str) -> String {
+    let parent = format!(
+        "{}/{SPAWN_ONCE_DIRNAME}",
+        claudeops_dir.trim_end_matches('/')
+    );
+    let _ = fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&parent);
+    for entry in fs::read_dir(&parent).into_iter().flatten().flatten() {
+        let stale = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .is_ok_and(|t| t.elapsed().is_ok_and(|age| age > SPAWN_ONCE_STALE));
+        if stale {
+            remove_spawn_once(&entry.path());
+        }
+    }
+    format!("{parent}/{token}")
+}
+
+/// Python `_release_dead_spawn_once`: jetonu alan pencere kabuğu artık yaşamıyorsa (yok ya da zombi) jetonu bırakır;
+/// yaşıyorsa ya da bilinmiyorsa dokunmaz.
+pub fn release_dead_spawn_once(token: Option<&str>) {
+    let Some(token) = token.map(Path::new) else {
+        return;
+    };
+    let Some(pid) = fs::read_to_string(token.join("pid"))
+        .ok()
+        .and_then(|s| s.trim().parse::<u32>().ok())
+    else {
+        return;
+    };
+    let dead = match fs::read(format!("/proc/{pid}/stat")) {
+        Ok(raw) => String::from_utf8_lossy(&raw)
+            .rsplit_once(')')
+            .and_then(|(_, rest)| rest.split_whitespace().next())
+            .is_some_and(|state| state == "Z" || state == "X"),
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+    };
+    if dead {
+        remove_spawn_once(token);
+    }
 }
 
 /// Bekçinin yeniden açılışta geri yazacağı S4 sır ortam dosyası (Python `spawn._SpawnEnvFile`, TODO 248). `Debug`
@@ -678,11 +742,13 @@ pub fn fallback_watchdog(
     env: &[(String, String)],
     window_cmd: &str,
 ) {
-    fallback_watchdog_with(launcher, name, cwd, inner, env, window_cmd, None);
+    fallback_watchdog_with(launcher, name, cwd, inner, env, window_cmd, None, None);
 }
 
 /// [`fallback_watchdog`]; `env_file` varsa her yeniden açılıştan (pencere ya da penceresiz tmux) hemen önce S4 sır
 /// ortam dosyası geri yazılır ([`SpawnEnvFile`]); yazılamazsa bekçi açmadan biter, sır komut satırına düşmez.
+/// `once` verilirse yeniden açılıştan önce ölü sahibin jetonu bırakılır ([`release_dead_spawn_once`]).
+#[allow(clippy::too_many_arguments)]
 pub fn fallback_watchdog_with(
     launcher: &Launcher,
     name: &str,
@@ -691,6 +757,7 @@ pub fn fallback_watchdog_with(
     env: &[(String, String)],
     window_cmd: &str,
     env_file: Option<&SpawnEnvFile>,
+    once: Option<&str>,
 ) {
     let (tmux, clock) = (&launcher.tmux, &launcher.clock);
     for attempt in 0..=FALLBACK_RETRY_COUNT {
@@ -735,6 +802,7 @@ pub fn fallback_watchdog_with(
             if !restore_spawn_env(launcher, env_file, name, cwd, next) {
                 return;
             }
+            release_dead_spawn_once(once);
             match launcher.launch_window(name, &gnome_terminal_argv(name, cwd, window_cmd), env) {
                 Ok(true) => {}
                 Ok(false) => launcher.log(
@@ -768,6 +836,8 @@ pub fn fallback_watchdog_with(
     if !restore_spawn_env(launcher, env_file, name, cwd, FALLBACK_RETRY_COUNT + 1) {
         return;
     }
+    // geç açılan pencerelerden biri tek istemci olarak bağlanabilsin
+    release_dead_spawn_once(once);
     let ok = tmux.spawn_direct(name, cwd, inner, env);
     launcher.log(
         "spawn_fallback_used",
@@ -792,7 +862,7 @@ pub fn open_window(
     let display = launcher.display(display);
     let env = child_env(launcher.parent_env.iter().cloned(), &display);
     let fragment = launcher.tmux.attach_fragment(name).map_err(refused)?;
-    let argv = gnome_terminal_argv(name, cwd, &window_command("", Some(&fragment)));
+    let argv = gnome_terminal_argv(name, cwd, &window_command("", Some(&fragment), None));
     launcher
         .launch_window(name, &argv, &env)
         .map_err(launch_failure)

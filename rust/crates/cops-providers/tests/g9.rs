@@ -6,6 +6,7 @@ use cops_providers::real::launch::{repo_dir_of, GnomeTerminal, SystemClock};
 use cops_providers::real::routing_sync::{copy2, sync_global_files};
 use cops_providers::real::startup_desktop::X11Desktop;
 use cops_providers::real::Env;
+use cops_providers::spawn::window_command;
 use cops_providers::spawn_exec::{
     fallback_watchdog, fallback_watchdog_with, reclaim_ghost_session, Clock, DiagSink, LaunchError,
     Launcher, SpawnEnvFile, SpawnTmux, Terminal, FALLBACK_ATTEMPT_WAIT_SECONDS,
@@ -315,7 +316,7 @@ fn watchdog_restores_a_consumed_spawn_env_file_before_relaunching() {
         content: "export API_KEY='s1r'\n".into(),
     };
     let r = rig(|_| {}, vec![]);
-    fallback_watchdog_with(&r.launcher, "s", "/w", "inner", &[], "cmd", Some(&f));
+    fallback_watchdog_with(&r.launcher, "s", "/w", "inner", &[], "cmd", Some(&f), None);
     let path = format!("{dir}/abc.env");
     assert_eq!(fs::read_to_string(&path).unwrap(), f.content);
     assert_eq!(
@@ -328,7 +329,7 @@ fn watchdog_restores_a_consumed_spawn_env_file_before_relaunching() {
     // dosya hâlâ duruyorsa (yüklenmedi) dokunulmaz
     fs::write(&path, "eski").unwrap();
     let r = rig(|_| {}, vec![]);
-    fallback_watchdog_with(&r.launcher, "s", "/w", "inner", &[], "cmd", Some(&f));
+    fallback_watchdog_with(&r.launcher, "s", "/w", "inner", &[], "cmd", Some(&f), None);
     assert_eq!(fs::read_to_string(&path).unwrap(), "eski");
     assert_eq!(r.calls().last().unwrap(), "direct s");
 }
@@ -346,7 +347,7 @@ fn watchdog_does_not_relaunch_when_the_env_file_cannot_be_restored() {
         content: "export API_KEY='s1r'\n".into(),
     };
     let r = rig(|_| {}, vec![]);
-    fallback_watchdog_with(&r.launcher, "s", "/w", "inner", &[], "cmd", Some(&f));
+    fallback_watchdog_with(&r.launcher, "s", "/w", "inner", &[], "cmd", Some(&f), None);
     let calls = r.calls();
     assert!(
         !calls
@@ -874,4 +875,104 @@ fn dangling_backup_link_writes_neither_backup_nor_target() {
             vec![("path", json!(codex)), ("backup", json!(bak))]
         );
     }
+}
+
+// ------------------------------------------------------------------- açılış jetonu: gerçek pencere kabuğu, sahte tmux
+
+/// `PATH`te sahte `tmux` (her çağrı = tmux'a ulaşan pencere; `mode`: ok | fail | hang) ve jeton dizini.
+/// Gerçek gnome-terminal/tmux sunucusu YOK.
+fn once_rig() -> (TempDir, String, String, String) {
+    let (d, root) = tmpdir();
+    write_exe(
+        &format!("{root}/bin/tmux"),
+        &format!(
+            "#!/bin/sh\necho x >>'{root}/calls'\ncase \"$(cat '{root}/mode')\" in\nfail) exit 1 ;;\nhang) exec sleep 5 ;;\nesac\nsleep 0.2\n"
+        ),
+    );
+    fs::write(format!("{root}/mode"), "ok").unwrap();
+    fs::create_dir(format!("{root}/du rum")).unwrap();
+    let token = format!("{root}/du rum/jeton");
+    let cmd = window_command("inner", Some("tmux new-session -A -s s"), Some(&token));
+    (d, root, token, cmd)
+}
+
+fn window(root: &str, cmd: &str) -> std::process::Child {
+    Command::new("bash")
+        .args(["-c", cmd])
+        .env("PATH", format!("{root}/bin:/usr/bin:/bin"))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap()
+}
+
+fn run_windows(root: &str, cmd: &str, n: usize) {
+    let children: Vec<_> = (0..n).map(|_| window(root, cmd)).collect();
+    for mut c in children {
+        c.wait().unwrap();
+    }
+}
+
+fn tmux_calls(root: &str) -> usize {
+    fs::read_to_string(format!("{root}/calls")).map_or(0, |s| s.lines().count())
+}
+
+#[test]
+fn concurrent_windows_with_one_token_reach_tmux_once() {
+    let (_d, root, _token, cmd) = once_rig();
+    run_windows(&root, &cmd, 3);
+    assert_eq!(tmux_calls(&root), 1);
+    // kazanan bittikten sonra geç gelen de açmaz
+    run_windows(&root, &cmd, 1);
+    assert_eq!(tmux_calls(&root), 1);
+}
+
+#[test]
+fn a_failed_winner_releases_the_token() {
+    let (_d, root, _token, cmd) = once_rig();
+    fs::write(format!("{root}/mode"), "fail").unwrap();
+    run_windows(&root, &cmd, 1);
+    fs::write(format!("{root}/mode"), "ok").unwrap();
+    run_windows(&root, &cmd, 3);
+    assert_eq!(tmux_calls(&root), 2);
+}
+
+/// Öldürülen kazananın jetonunu bekçi bırakır; yaşayanınkine dokunmaz.
+#[test]
+fn the_watchdog_releases_only_a_dead_winner_token() {
+    let (_d, root, token, cmd) = once_rig();
+    fs::write(format!("{root}/mode"), "hang").unwrap();
+    let mut winner = window(&root, &cmd);
+    let end = Instant::now() + Duration::from_secs(10);
+    while tmux_calls(&root) < 1 && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(tmux_calls(&root), 1);
+    let fallback = || {
+        let r = rig(|_| {}, vec![]);
+        fallback_watchdog_with(
+            &r.launcher,
+            "s",
+            "/w",
+            "inner",
+            &[],
+            &cmd,
+            None,
+            Some(&token),
+        );
+        assert_eq!(r.calls().last().unwrap(), "direct s");
+    };
+    fallback();
+    run_windows(&root, &cmd, 3);
+    assert_eq!(tmux_calls(&root), 1);
+    // `sleep` bash'in çocuğu olarak kalır (kendiliğinden biter); kazanan KABUK öldürülür
+    #[allow(clippy::disallowed_methods)] // yalnız bu testin başlattığı çocuk kabuk
+    winner.kill().unwrap();
+    winner.wait().unwrap();
+    fs::write(format!("{root}/mode"), "ok").unwrap();
+    // penceresiz yedekten sonra geç açılan üç pencere: tek istemci
+    fallback();
+    run_windows(&root, &cmd, 3);
+    assert_eq!(tmux_calls(&root), 2);
 }

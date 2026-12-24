@@ -382,8 +382,22 @@ pub fn detect_display(env_display: Option<&str>, exists: &dyn Fn(&str) -> bool) 
 pub const WINDOW_TAIL: &str = "; [ $? -eq 0 ] || exec bash";
 
 /// Pencerede çalışacak kabuk satırı: tmux varsa `tmux_fragment` (cops-tmux üretir), yoksa `inner`.
-pub fn window_command(inner: &str, tmux_fragment: Option<&str>) -> String {
-    format!("{}{WINDOW_TAIL}", tmux_fragment.unwrap_or(inner))
+///
+/// `once` (Python `_spawn_once_command`) yalnız tmux parçasına uygulanır: aynı jetonu taşıyan pencerelerden biri
+/// `mkdir` ile kazanır, ötekiler 0 ile kapanır; komut başarısızsa jeton bırakılır, başarılıysa kalır.
+pub fn window_command(inner: &str, tmux_fragment: Option<&str>, once: Option<&str>) -> String {
+    let Some(fragment) = tmux_fragment else {
+        return format!("{inner}{WINDOW_TAIL}");
+    };
+    let Some(token) = once else {
+        return format!("{fragment}{WINDOW_TAIL}");
+    };
+    let t = quote(token);
+    let p = quote(&format!("{token}/pid"));
+    format!(
+        "if mkdir {t} 2>/dev/null; then echo $$ >{p}; elif [ -d {t} ]; then exit 0; fi; \
+         {fragment} || {{ rm -f {p}; rmdir {t}; false; }}{WINDOW_TAIL}"
+    )
 }
 
 /// `gnome-terminal` argv'si (geometri profil varsayılanından bağımsız sabit).
