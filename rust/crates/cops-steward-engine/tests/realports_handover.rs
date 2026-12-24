@@ -110,7 +110,15 @@ fn preserved_handle_wraps_live_switches_and_releases_on_drop() {
         tmux.clone(),
     );
     let pane = TmuxPane::new(tmux);
-    let io = RealHandoverIo::new(&live, &pane, vec![]);
+    let io = RealHandoverIo::new(
+        live.refs(),
+        &pane,
+        cops_providers::real::diaglog::DiagLog::from_env(
+            live.paths(),
+            &cops_providers::real::Env::process(),
+        ),
+        vec![],
+    );
     assert_eq!(
         io.apply_model_switch("zz", "sonnet").unwrap(),
         SwitchOutcome::Unsupported

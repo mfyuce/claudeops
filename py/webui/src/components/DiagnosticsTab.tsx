@@ -35,6 +35,7 @@ import { describeApiError } from "../api/errors";
 import { friendlyError } from "../api/ucliErrors";
 import { copyToClipboard } from "./shared/clipboard";
 import { showToast } from "../state/toast";
+import { LOCAL_HOST } from "../state/hosts";
 import { useLang } from "../i18n/LangContext";
 import { useStatusContext } from "../state/StatusContext";
 import { TabHint } from "./shared/TabHint";
@@ -96,7 +97,7 @@ export function DiagnosticsTab({ onAskSuccess }: DiagnosticsTabProps) {
 
   const cliList = data.cli_list;
   const effectiveAskCli = askCli ?? cliList[0] ?? "";
-  const runningCount = data.sessions.filter((s) => s.running).length;
+  const runningCount = data.sessions.filter((s) => s.running && s.host === LOCAL_HOST && s.tmux).length; // yalnız yerel gnome-terminal pencereleri kapanır
   const diag = data.diag;
   const gtLine = diag.gt
     ? `${t.diagGtUptime}: pid ${diag.gt.pid} — ${fmtUptime(diag.gt.uptime_seconds, t.diagUptimeUnknown)}`

@@ -516,6 +516,24 @@ def current_token() -> Optional[str]:
         return None
 
 
+def enable_keepalive(sock: "socket.socket", idle: int = 30, interval: int = 10, count: int = 3) -> None:
+    """`/ws/desktop` vekilinin iki soketine TCP keepalive: boşta yayın kopmasın diye okuma zaman aşımı YOK, bu yüzden telefon NAT
+    değiştirip sessizce düşerse (yarı açık TCP) iş parçacıkları süresiz asılı kalırdı. ~60 sn'de ölü eş fark edilir, bloklu
+    recv/read1 hata ile döner. Desteklenmeyen seçenekler (taşınabilirlik) sessizce atlanır."""
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+    except OSError:
+        return
+    for name, val in (("TCP_KEEPIDLE", idle), ("TCP_KEEPINTVL", interval), ("TCP_KEEPCNT", count)):
+        opt = getattr(socket, name, None)
+        if opt is None:
+            continue
+        try:
+            sock.setsockopt(socket.IPPROTO_TCP, opt, val)
+        except OSError:
+            pass
+
+
 def rewrite_path_with_token(path: str, token: str) -> str:
     """İstemcinin `token`/`ticket` sorgu anahtarlarını SİL (panel token'ı daemon'a ulaşmasın), `token=<daemon token>` ekle."""
     from urllib.parse import urlsplit, urlencode, parse_qsl

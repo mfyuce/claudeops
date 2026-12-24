@@ -89,6 +89,15 @@ impl LiveFacts {
         f(&self.live(now))
     }
 
+    /// `RealHandoverIo` için üç gerçek parça.
+    pub fn refs(&self) -> cops_session_svc::handover_io::LiveRefs<'_> {
+        cops_session_svc::handover_io::LiveRefs {
+            paths: &self.paths,
+            settings: &self.settings,
+            probe: &self.probe,
+        }
+    }
+
     pub fn scan_config(&self) -> &Config {
         &self.cfg
     }

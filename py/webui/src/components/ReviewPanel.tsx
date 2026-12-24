@@ -120,15 +120,17 @@ export function ReviewPanel({ sid, refreshKey, search = "" }: { sid: string; ref
   const [openRun, setOpenRun] = useState<ReviewRun | null>(null);
   const [sub, setSub] = useState<ReviewSub>("board");
   const sidRef = useRef(sid);
+  const loadSeq = useRef(0); // yalnız en son yükleme sonucu uygulanır (süzgeç hızlı değişirse eski yanıt ezmesin)
   useEffect(() => {
     sidRef.current = sid;
   }, [sid]);
 
   const load = useCallback(
-    () =>
-      Promise.all([getReviewState(sid), getReviewFindings(sid, fProject, fState), getReviewRuns(), getReviewLessons(sid)]).then(
+    () => {
+      const seq = ++loadSeq.current;
+      return Promise.all([getReviewState(sid), getReviewFindings(sid, fProject, fState), getReviewRuns(), getReviewLessons(sid)]).then(
         ([s, f, rr, ls]) => {
-          if (sidRef.current !== sid) return;
+          if (sidRef.current !== sid || seq !== loadSeq.current) return;
           if (s.ok) {
             setSt(s);
             setError("");
@@ -140,8 +142,12 @@ export function ReviewPanel({ sid, refreshKey, search = "" }: { sid: string; ref
             setLessonTarget(ls.target ?? "");
           }
         },
-        (e: unknown) => setError(friendlyError(describeApiError(e, t), lang)),
-      ),
+        (e: unknown) => {
+          if (sidRef.current !== sid || seq !== loadSeq.current) return;
+          setError(friendlyError(describeApiError(e, t), lang));
+        },
+      );
+    },
     [sid, fProject, fState, t, lang],
   );
   useEffect(() => {

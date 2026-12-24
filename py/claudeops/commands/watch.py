@@ -240,6 +240,11 @@ def display_width(s: str) -> int:
     return sum(char_width(c) for c in _SEQ_RE.sub("", s))
 
 
+def _is_raw_control(ch: str) -> bool:
+    o = ord(ch)
+    return o < 32 or 0x7F <= o <= 0x9F
+
+
 def truncate_ansi(s: str, width: int) -> str:
     """`s`i görünür genişliği en çok `width` olacak şekilde keser; kaçış dizilerini (renkler)
     aynen korur, kesilen kısımdaki dizileri atar. Çağıran satır sonuna SGR sıfırlaması ekler.
@@ -255,8 +260,16 @@ def truncate_ansi(s: str, width: int) -> str:
     while i < n:
         m = _SEQ_RE.match(s, i)
         if m:
-            out.append(m.group())
+            seq = m.group()
+            # Yalnız renk/stil (SGR) geçer. Uzak host'tan gelen kare metnindeki OSC (pencere başlığı), DCS, `CSI ... t` (pencere
+            # boyutu/konumu) gibi diğer diziler yerel terminali yönetirdi (başlık değişince wmctrl yanlış pencereyi bulur,
+            # SizeFollower sahte boyutu uzak pane'e geri yollar): atılır.
+            if seq.startswith("\x1b[") and seq.endswith("m"):
+                out.append(seq)
             i = m.end()
+            continue
+        if _is_raw_control(s[i]):      # ham C0/DEL/C1 baytı (ESC dizisi dışı) terminale yazılmaz
+            i += 1
             continue
         cw = char_width(s[i])
         if used + cw > width:
@@ -1111,10 +1124,16 @@ class SizeFollower:
         self.disabled = False
         self.sent_any = False
         self.last_error = ""
+        self._transient = False       # son _post başarısızlığı geçici mi (taşıma/5xx/bozuk yanıt); kesin ret değil
+        self._fails = 0               # art arda geçici başarısızlık
+        self._retry_at = 0.0
+
+    RETRY_AFTER_SECONDS = 5.0
+    MAX_TRANSIENT_FAILURES = 5
 
     def observe(self, window: Tuple[int, int], expected: Optional[Tuple[int, int]]) -> None:
         """`window`: (sütun, satır) pencere boyutu; `expected`: pane'in boyutu + 1 çubuk satırı (None = henüz kare yok)."""
-        if self.disabled or expected is None:
+        if self.disabled or expected is None or self._clock() < self._retry_at:
             return
         want = (window[0], window[1] - 1)   # alt çubuk satırı pane'e ait değil
         fire = False
@@ -1140,9 +1159,16 @@ class SizeFollower:
             self._inflight = False
             if ok:
                 self._last_sent, self.sent_any, self._candidate = want, True, None
+                self._fails = 0
             else:
                 self.last_error = err
-                self.disabled = True   # reddedildi/ulaşılamadı: bu pencere ömrü boyunca tekrar deneme
+                self._fails += 1
+                if self._transient and self._fails < self.MAX_TRANSIENT_FAILURES:
+                    # geçici arıza (ağ, zaman aşımı, 5xx): pencere ömrü boyunca kapatma, bir süre sonra aynı boyutu yeniden dene
+                    self._retry_at = self._clock() + self.RETRY_AFTER_SECONDS
+                    self._candidate = None
+                else:
+                    self.disabled = True   # kesin ret (bağlı istemci, 401/403/404...) ya da art arda çok arıza
 
     def release(self) -> None:
         """Elle boyutu geri alır (yalnız bir kez boyut yollandıysa). Hata sessizce yutulur: pencere zaten kapanıyor."""
@@ -1154,6 +1180,7 @@ class SizeFollower:
             pass
 
     def _post(self, extra: dict) -> Tuple[bool, str]:
+        self._transient = False
         try:
             token = (self._read_token or read_token)()
         except TransportError as e:
@@ -1166,12 +1193,15 @@ class SizeFollower:
                 raw = resp.read()
         except urllib.error.HTTPError as e:
             e.close()
+            self._transient = e.code >= 500
             return False, f"http {e.code}"
         except (urllib.error.URLError, OSError, TimeoutError) as e:
+            self._transient = True
             return False, str(getattr(e, "reason", None) or e)
         try:
             data = json.loads(raw)
         except ValueError:
+            self._transient = True
             return False, "panel JSON olmayan yanıt verdi"
         if isinstance(data, dict) and data.get("ok"):
             return True, ""
