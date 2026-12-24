@@ -467,16 +467,23 @@ def _broadcaster_loop(status_payload_fn: Callable[[], dict]) -> None:
             # hesaplama (ör. TSV eşzamanlı yazımla yarışır) yüzünden
             # SONSUZA kadar öldürmeyelim (öldüyse bir daha broadcast YOK).
             continue
-        snapshot = _comparable(payload)
-        now = time.monotonic()
-        if snapshot == last_snapshot and (now - last_sent_mono) < _HEARTBEAT_SECONDS:
+        try:
+            snapshot = _comparable(payload)
+            now = time.monotonic()
+            if snapshot == last_snapshot and (now - last_sent_mono) < _HEARTBEAT_SECONDS:
+                continue
+            last_snapshot = snapshot
+            last_sent_mono = now
+            data = _encode(payload)
+            from .. import authz
+            for client in clients:
+                _push(client, _encode(_client_view(client, payload)) if authz.has_status_filter() else data)
+        except Exception:
+            # `_comparable`/`_encode`/`_client_view` dict olmayan satır ya da JSON'a çevrilemeyen değerde fırlatırsa daemon
+            # thread ölürdü ve `_broadcaster_started` yüzünden bir daha başlamazdı: bağlı `/ws` istemcileri yeniden başlatmaya
+            # dek güncelleme almazdı. Bir sonraki tick yeniden dener (anlık görüntü kaydedilmedi: bozuk payload gönderilmiş sayılmaz).
+            last_snapshot = None
             continue
-        last_snapshot = snapshot
-        last_sent_mono = now
-        data = _encode(payload)
-        from .. import authz
-        for client in clients:
-            _push(client, _encode(_client_view(client, payload)) if authz.has_status_filter() else data)
 
 
 _broadcaster_lock = threading.Lock()

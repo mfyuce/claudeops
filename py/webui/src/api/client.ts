@@ -129,19 +129,19 @@ async function handleResponse<T>(res: Response): Promise<T> {
 }
 
 /** Tek kullanımlık 30 sn WS bileti (`POST /api/ws-ticket`); token URL'ye DEĞİL `Authorization` başlığına gider.
- * Alınamazsa "" döner (eski sunucu / ağ hatası): çağıran eski `?token=` yoluna düşer. */
+ * "" = bileti BİLMEYEN eski sunucu (404/405): çağıran eski `?token=` yoluna düşer. Başka her başarısızlık (5xx, 403, tünel 502,
+ * ağ hatası) FIRLATIR: yeniden bağlanma döngüsü (`wsReconnect`) geri çekilmeyle yeniden dener; kalıcı token geçici arızada
+ * URL'ye (proxy/erişim günlüklerine) düşmez. */
 export async function fetchWsTicket(): Promise<string> {
-  try {
-    const res = await fetch("/api/ws-ticket", { method: "POST", headers: { Authorization: `Bearer ${TOKEN}` } });
-    if (!res.ok) return "";
-    const j = (await res.json()) as { ticket?: string };
-    return j.ticket || "";
-  } catch {
-    return "";
-  }
+  const res = await fetch("/api/ws-ticket", { method: "POST", headers: { Authorization: `Bearer ${TOKEN}` } });
+  if (res.status === 404 || res.status === 405) return "";
+  if (!res.ok) throw new ApiError(res.status);
+  const j = (await res.json()) as { ticket?: string };
+  if (!j.ticket) throw new ApiError(502);
+  return j.ticket;
 }
 
-/** WS sorgu kimliği: bilet varsa `ticket=...`, yoksa (geriye uyum) `token=...`. */
+/** WS sorgu kimliği: bilet varsa `ticket=...`; yalnız bileti bilmeyen eski sunucuda (geriye uyum) `token=...`. */
 export async function wsAuthQS(): Promise<string> {
   const t = await fetchWsTicket();
   return t ? `ticket=${encodeURIComponent(t)}` : `token=${encodeURIComponent(TOKEN)}`;

@@ -101,6 +101,7 @@ impl<'a> RealAgentOps<'a> {
     }
 
     /// `open_dialog_reason(cli, cwd, sid, pid)`: boş olmayan = açık diyalog, gönderme (`question_open`).
+    /// Üretimde bağlayan `open_dialog_reason_strict` vermeli (tuş basılıyor).
     pub fn with_open_dialog(mut self, f: impl Fn(&Proc) -> String + 'a) -> Self {
         self.open_dialog = Some(Box::new(f));
         self

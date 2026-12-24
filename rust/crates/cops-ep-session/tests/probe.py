@@ -58,7 +58,7 @@ class _D(_dt.date):
         return cls(2026, 12, 6)
 w.datetime = N(date=_D, datetime=_dt.datetime, timedelta=_dt.timedelta, timezone=_dt.timezone, time=_dt.time)
 w.is_tmux_backed = lambda pid: pid != 999
-w.open_dialog_reason = lambda cli, cwd, sid, pid, strict=False: "session:x" if pid == 777 else ""
+w.open_dialog_reason = lambda cli, cwd, sid, pid, **kw: "session:x" if pid == 777 else ""
 w.apply_handover_downgrades = lambda *a, **k: N(blocked="")
 w.tmux_send_keys = lambda name, payload, settle_delay=0: (log.append(f"send|{name}|{payload}"), True)[1]
 w.tmux_submit_pending = lambda n, p: True

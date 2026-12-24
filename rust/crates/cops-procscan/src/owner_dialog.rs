@@ -233,6 +233,16 @@ mod tests {
         )
         .unwrap();
         assert_eq!(open_dialog_reason(&c, "claude", "/w", Some("s"), 7), "transcript");
+        assert_eq!(open_dialog_reason_strict(&c, "claude", "/w", Some("s"), 7), "transcript");
+        use std::os::unix::fs::PermissionsExt;
+        let f = proj.join("s.jsonl");
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o000)).unwrap();
+        // root her dosyayı açar: o durumda bu iki denetim anlamsız
+        if std::fs::File::open(&f).is_err() {
+            assert_eq!(open_dialog_reason(&c, "claude", "/w", Some("s"), 7), "");
+            assert_eq!(open_dialog_reason_strict(&c, "claude", "/w", Some("s"), 7), "unreadable");
+        }
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o600)).unwrap();
         assert_eq!(
             open_dialog_reason(&c, "claude", "/w", None, 7),
             "",

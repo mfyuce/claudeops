@@ -1,0 +1,276 @@
+//! Canlı model/effort uçları uçtan uca: GERÇEK `copsd` ikilisi, `POST /api/live-model|live-effort` (`session_hook`, anahtar
+//! `front_session_live`). Salt okuma: pane'e HİÇBİR şey yazılmaz. Sahte CLI `shell` claude değil: `unsupported` Rust'ta
+//! doğrulanır; transkript çıkarımı (`last_assistant_model/_effort`) `cops-providers` Python-parite testlerinde. Yalıtım `c5bc_e2e.rs` ile aynı: geçici durum dizini/HOME, özel tmux soketi (`cops-test-<pid>`),
+//! penceresiz (gnome-terminal PATH'te YOK), nöbetçi wmctrl/xdotool, sahte CLI `shell`; öldürme yalnız copsd'nin kendi uçları,
+//! kalanı Drop'ta KENDİ soketimizin `kill-server`ı. Canlı filoya, `-L cops` soketine, gerçek `~/.claude`a dokunulmaz.
+//!   ve geçici dizinin silinmesi. `pkill`/`killall`/elle PID öldürme YOK.
+use std::io::{Read, Write};
+use std::net::TcpStream;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+mod common;
+use common::{spawn_listening, Proc, CLOSED_PORT};
+
+const TOKEN: &str = "c5bc-e2e-tok-NOT-REAL";
+
+/// Geçici kök + özel tmux soketi. Düşerken (test panik etse de) yalnız KENDİ soketimizin sunucusunu kapatır ve dizini siler.
+struct Sandbox {
+    root: PathBuf,
+    socket: String,
+}
+
+impl Sandbox {
+    /// `tmux -L <özel soket> ...` (TMUX_TMPDIR geçici; canlı sokete ulaşamaz).
+    fn tmux(&self, args: &[&str]) -> std::process::Output {
+        Command::new("tmux")
+            .arg("-L")
+            .arg(&self.socket)
+            .args(args)
+            .env_remove("TMUX")
+            .env("TMUX_TMPDIR", &self.root)
+            .output()
+            .unwrap()
+    }
+
+    fn has_session(&self, name: &str) -> bool {
+        self.tmux(&["has-session", "-t", &format!("={name}")])
+            .status
+            .success()
+    }
+
+    /// Oturumun pane kabuğunun pid'i (yoksa None).
+    fn pane_pid(&self, name: &str) -> Option<u32> {
+        let o = self.tmux(&["list-panes", "-t", &format!("={name}"), "-F", "#{pane_pid}"]);
+        String::from_utf8_lossy(&o.stdout)
+            .lines()
+            .next()
+            .and_then(|l| l.trim().parse().ok())
+    }
+
+    fn sessions(&self) -> Vec<String> {
+        let o = self.tmux(&["list-sessions", "-F", "#{session_name}"]);
+        String::from_utf8_lossy(&o.stdout)
+            .lines()
+            .map(String::from)
+            .collect()
+    }
+}
+
+impl Drop for Sandbox {
+    fn drop(&mut self) {
+        // Yalnız özel soketimizin sunucusu (sinyal yok); sonra geçici dizin.
+        let _ = self.tmux(&["kill-server"]);
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+/// `PATH`ten tam yolu çözer (bağ hedefi için).
+fn which(bin: &str) -> PathBuf {
+    std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+        .map(|d| d.join(bin))
+        .find(|p| p.is_file())
+        .unwrap_or_else(|| panic!("{bin} PATH'te yok"))
+}
+
+/// Geçici `bin/`: `tmux` + `bash` bağları ve (çağrılırsa iz bırakan, başarısız dönen) `wmctrl`/`xdotool` nöbetçileri.
+/// `gnome-terminal` bilerek YOK.
+fn make_bin(root: &Path) -> PathBuf {
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    for b in ["tmux", "bash"] {
+        std::os::unix::fs::symlink(which(b), bin.join(b)).unwrap();
+    }
+    for b in ["wmctrl", "xdotool"] {
+        let p = bin.join(b);
+        let trace = root.join(format!("TRACE-{b}"));
+        std::fs::write(
+            &p,
+            format!(
+                "#!/bin/sh\necho \"$0 $*\" >> '{}'\nexit 1\n",
+                trace.display()
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    bin
+}
+
+fn post_t(port: u16, path: &str, auth: bool, body: &str, secs: u64) -> (u16, String, String) {
+    let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(secs))).unwrap();
+    let a = if auth {
+        format!("Authorization: Bearer {TOKEN}\r\n")
+    } else {
+        String::new()
+    };
+    write!(
+        s,
+        "POST {path} HTTP/1.1\r\nHost: x\r\n{a}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )
+    .unwrap();
+    let mut out = String::new();
+    let _ = s.read_to_string(&mut out);
+    let status = out
+        .split(' ')
+        .nth(1)
+        .and_then(|c| c.parse().ok())
+        .unwrap_or(0);
+    let (head, rest) = out.split_once("\r\n\r\n").unwrap_or((&out, ""));
+    (status, head.to_lowercase(), rest.to_string())
+}
+
+/// Kimlikli POST; start/stop birkaç on sn sürebilir (açılış beklemesi, SIGTERM + 10 sn).
+fn post(port: u16, path: &str, body: &str) -> (u16, String, String) {
+    post_t(port, path, true, body, 90)
+}
+
+fn json(b: &str) -> serde_json::Value {
+    serde_json::from_str(b).unwrap_or_else(|e| panic!("JSON değil ({e}): {b}"))
+}
+
+fn until(what: &str, secs: u64, f: impl Fn() -> bool) {
+    let t = Instant::now();
+    while !f() {
+        assert!(t.elapsed() < Duration::from_secs(secs), "{what}");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// Pid'in komut satırı (yoksa None).
+fn cmdline(pid: u32) -> Option<String> {
+    std::fs::read(format!("/proc/{pid}/cmdline"))
+        .ok()
+        .map(|b| String::from_utf8_lossy(&b).replace('\0', " "))
+}
+
+struct Fx {
+    sb: Sandbox,
+    bin: PathBuf,
+    proj_dir: PathBuf,
+}
+
+/// copsd'yi başlatır (önceki varsa çağıran düşürmüş olmalı). `env_clear`: DISPLAY/TMUX/CLAUDEOPS_* geçmez.
+fn launch(fx: &Fx) -> (Proc, u16) {
+    spawn_listening(|port| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_copsd"));
+        c.args([
+            "--listen",
+            &format!("127.0.0.1:{port}"),
+            "--upstream",
+            &format!("127.0.0.1:{CLOSED_PORT}"),
+            "--tmux-socket",
+            &fx.sb.socket,
+        ])
+        .arg("--state-dir")
+        .arg(&fx.sb.root)
+        .arg("--dist")
+        .arg(fx.sb.root.join("repo/py/webui/dist"))
+        .env_clear()
+        .env("PATH", &fx.bin)
+        .env("HOME", fx.sb.root.join("home"))
+        .env("TMUX_TMPDIR", &fx.sb.root)
+        .stderr(Stdio::piped());
+        c
+    })
+}
+
+#[test]
+fn real_binary_live_model_effort_gates_headless_shell() {
+    let id = std::process::id();
+    let root = std::env::temp_dir().join(format!("copsd-live-{id}"));
+    let _ = std::fs::remove_dir_all(&root);
+    let sb = Sandbox {
+        root: root.clone(),
+        socket: format!("cops-test-{id}"),
+    };
+    std::fs::create_dir_all(root.join("home")).unwrap();
+    std::fs::create_dir_all(root.join("repo/py/webui/dist")).unwrap();
+    std::fs::write(
+        root.join("repo/py/webui/dist/index.html"),
+        "<html>e2e</html>",
+    )
+    .unwrap();
+    std::fs::create_dir_all(root.join("repo/py/claudeops/data")).unwrap();
+    std::fs::write(root.join("repo/py/claudeops/data/tmux.conf"), "").unwrap();
+    let proj_dir = root.join("proj");
+    std::fs::create_dir_all(&proj_dir).unwrap();
+    let tok = root.join("web.token");
+    std::fs::write(&tok, format!("{TOKEN}\n")).unwrap();
+    std::fs::set_permissions(&tok, std::fs::Permissions::from_mode(0o600)).unwrap();
+    std::fs::write(root.join(copsd::registry_hook::ACTIVATION_FILE), "").unwrap();
+    let bin = make_bin(&root);
+    let fx = Fx { sb, bin, proj_dir };
+    let proj = format!("lvm{id}x");
+    let paths = ["/api/live-model", "/api/live-effort"];
+
+    // anahtar YOK: Python'a (502)
+    {
+        let (_p, port) = launch(&fx);
+        for path in paths {
+            let (st, _, _) = post(port, path, &format!(r#"{{"name":"{proj}"}}"#));
+            assert_eq!(st, 502, "anahtar yok: {path} Python'da");
+        }
+    }
+    for f in [
+        copsd::session_hook::OPEN_ACTIVATION_FILE,
+        copsd::session_hook::CLOSE_ACTIVATION_FILE,
+        copsd::session_hook::LIVE_ACTIVATION_FILE,
+    ] {
+        std::fs::write(root.join(f), "").unwrap();
+    }
+    let (_p, port) = launch(&fx);
+    let rust = |head: &str| !head.contains("x-cops-served: python");
+
+    for path in paths {
+        let (st, _, _) = post_t(port, path, false, &format!(r#"{{"name":"{proj}"}}"#), 20);
+        assert_eq!(st, 401, "kimliksiz {path}");
+        let (st, _, b) = post(port, path, r#"{"name":" "}"#);
+        assert!(st == 400 && b.contains("name_required"), "{path} {st} {b}");
+        let (st, _, _) = post(port, path, &format!(r#"{{"name":"{proj}","host":"far"}}"#));
+        assert_eq!(st, 502, "uzak host {path} Python'da");
+        let (st, head, b) = post(port, path, &format!(r#"{{"name":"{proj}"}}"#));
+        assert!(st == 200 && rust(&head), "{path} {st} {head}");
+        assert_eq!(json(&b)["ok"], false, "çalışan yok: {b}");
+    }
+
+    let body = format!(
+        r#"{{"name":"{proj}","cwd":"{}","cli":"shell","model":"m1"}}"#,
+        fx.proj_dir.display()
+    );
+    let (st, _, b) = post(port, "/api/register", &body);
+    assert!(st == 200 && b.contains(r#""ok": true"#), "{st} {b}");
+    let (st, _, b) = post(port, "/api/start", &format!(r#"{{"name":"{proj}"}}"#));
+    assert!(st == 200 && json(&b)["ok"] == true, "{st} {b}");
+    let pane = fx.sb.pane_pid(&proj).expect("pane pid");
+    until("pane claudeops-shell", 10, || {
+        cmdline(pane).is_some_and(|c| c.starts_with("claudeops-shell"))
+    });
+    // shell claude değil: iki uç da unsupported (Python `{"ok":true,"available":false,"reason":"unsupported"}`)
+    for path in paths {
+        let (_, head, b) = post(port, path, &format!(r#"{{"name":"{proj}"}}"#));
+        assert!(rust(&head), "{head}");
+        let v = json(&b);
+        assert_eq!(v["ok"], true, "{b}");
+        assert_eq!(v["available"], false, "{b}");
+        assert_eq!(v["reason"], "unsupported", "{b}");
+    }
+    assert!(fx.sb.has_session(&proj), "oturum ölmemeli");
+
+    let (st, _, b) = post(
+        port,
+        "/api/stop",
+        &format!(r#"{{"name":"{proj}","exact":true}}"#),
+    );
+    assert!(st == 200 && json(&b)["ok"] == true, "{st} {b}");
+    until("oturum kapanmalı", 20, || !fx.sb.has_session(&proj));
+    assert!(
+        fx.sb.sessions().is_empty(),
+        "kalıntı: {:?}",
+        fx.sb.sessions()
+    );
+}

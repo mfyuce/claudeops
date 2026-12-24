@@ -113,6 +113,7 @@ export function SessionRow({
       showToast(friendlyError(describeApiError(e, t), lang));
     } finally {
       setOpeningMirror(false);
+      refresh();
     }
   }
 

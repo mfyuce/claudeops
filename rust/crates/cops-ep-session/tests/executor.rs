@@ -2,8 +2,8 @@
 //! 6 Ara: uygulayıcı yazıldı, testler YEŞİL.
 //! Sözleşme: docs/rs-ep-session.md §8. Python karşılığı: web.py `_start` (2214), `_stop` (2332), `_recheck_targets` (525).
 use cops_ep_session::{
-    apply_adopt, apply_reopen, apply_start, apply_stop, Call, Host, KillResult, Opened, Plan, Proc,
-    SpawnErr, Undo,
+    apply_adopt, apply_lifecycle_kills, apply_reopen, apply_start, apply_stop, Call, Host,
+    KillResult, Opened, Plan, Proc, SpawnErr, Undo,
 };
 use cops_state::Json;
 use std::cell::RefCell;
@@ -579,4 +579,78 @@ fn stop_belirsizse_end_yok() {
     let _ = apply_stop(&h, "tr", &stop_plan(&[("acik", 100)]), "acik", true);
     let d = h.diags.borrow().clone();
     assert!(d.iter().all(|x| !x.starts_with("stop_end")), "{d:?}");
+}
+
+#[test]
+fn lifecycle_kilit_zaman_asimi_hicbir_sey_olmaz_kayit_yazilmaz() {
+    let mut h = Fake::new();
+    h.lock_err = Some("zaman asimi".into());
+    *h.scans.borrow_mut() = vec![vec![p("acik", 100)]];
+    let r = apply_lifecycle_kills(&h, "tr", &stop_plan(&[("acik", 100)]), "acik");
+    let e = r.expect_err("kilit alinamadi: Err");
+    assert!(!is_ok(&e));
+    assert!(
+        !h.log().iter().any(|x| x.starts_with("kill")),
+        "{:?}",
+        h.log()
+    );
+}
+
+#[test]
+fn lifecycle_kilit_icinde_yeniden_cozer_diag_yazmaz_ve_parent_closed_cagrilir() {
+    let h = Fake::new();
+    *h.scans.borrow_mut() = vec![vec![p("acik", 200)]];
+    apply_lifecycle_kills(&h, "tr", &stop_plan(&[("acik", 100)]), "acik").unwrap();
+    let l = h.log();
+    assert_eq!(
+        l,
+        ["lock 60", "kill 200 acik", "unlock", "parent_closed acik"],
+        "{l:?}"
+    );
+    assert!(
+        h.diags.borrow().is_empty(),
+        "Python bu islevlerde stop_begin/end yazmaz"
+    );
+}
+
+#[test]
+fn lifecycle_instance_kolunda_parent_closed_yok_belirsizlikte_kayit_yok() {
+    // instance kolu: yalniz Kill (ParentClosed YOK)
+    let h = Fake::new();
+    *h.scans.borrow_mut() = vec![vec![p("acik", 5)]];
+    let mut plan = stop_plan(&[("acik", 5)]);
+    plan.calls.retain(|c| matches!(c, Call::Kill { .. }));
+    apply_lifecycle_kills(&h, "tr", &plan, "acik").unwrap();
+    assert!(!h.log().iter().any(|x| x.starts_with("parent_closed")));
+    // belirsiz: Err, kimse olmez
+    let h = Fake::new();
+    *h.scans.borrow_mut() = vec![vec![
+        {
+            let mut a = p("acik20261206", 1);
+            a.base = "acik".into();
+            a
+        },
+        {
+            let mut b = p("acik20261207", 2);
+            b.base = "acik".into();
+            b
+        },
+    ]];
+    let e =
+        apply_lifecycle_kills(&h, "tr", &stop_plan(&[("acik20261206", 1)]), "acik").unwrap_err();
+    assert!(!is_ok(&e));
+    assert!(!h.log().iter().any(|x| x.starts_with("kill")));
+}
+
+#[test]
+fn lifecycle_hedef_gitmisse_ok_kimse_olmez() {
+    let h = Fake::new();
+    apply_lifecycle_kills(&h, "tr", &stop_plan(&[("acik", 100)]), "acik").unwrap();
+    assert!(!h.log().iter().any(|x| x.starts_with("kill")));
+    // plan bos: kilide bile dokunulmaz
+    let h = Fake::new();
+    let mut plan = stop_plan(&[]);
+    plan.calls.clear();
+    apply_lifecycle_kills(&h, "tr", &plan, "acik").unwrap();
+    assert!(h.log().is_empty());
 }
