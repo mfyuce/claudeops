@@ -76,6 +76,10 @@ fn files(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 
 /// `UpPorts`: beyin kapısı hep `None` ("bağlı ama cevap vermedi").
 fn engine(w: &W, path: &str, body: &str, brain: bool) -> EngineOut {
+    engine_with(w, path, body, brain, false)
+}
+
+fn engine_with(w: &W, path: &str, body: &str, brain: bool, shutdown: bool) -> EngineOut {
     let ctl = UpPorts {
         docs: w.docs.clone(),
     };
@@ -92,6 +96,7 @@ fn engine(w: &W, path: &str, body: &str, brain: bool) -> EngineOut {
             set: &NoSetPorts,
             ctl: &ctl,
             brain,
+            shutdown,
         },
     )
 }
@@ -174,7 +179,7 @@ fn unported_requests_pass_without_writing() {
         ("/api/steward/panic", r#"{"on": true}"#),
         ("/api/steward/answer", r#"{"id": "q1", "answer": "x"}"#),
         ("/api/steward/review/lesson", "{}"),
-        // kapatmayı ilerletecek adım Rust'ta bağlı değil
+        // kapatmayı ilerletecek adım bağlı değil (`EnginePorts::shutdown`)
         ("/api/steward/shutdown", "{}"),
         ("/api/steward/shutdown", r#"{"only": ["p1"]}"#),
         // motorun tick kapısı `ask_gate` açıkken durur
@@ -238,6 +243,56 @@ fn giving_up_after_a_write_is_partial() {
     assert_eq!(
         engine(&w, "/api/steward/note", r#"{"steward": "iso"}"#, true),
         EngineOut::Pass
+    );
+}
+
+/// Kapatma yalnız ilerletecek adım bağlıyken ve kapsamda uzak proje yokken başlatılır (davranış eşliği `ctl_post`te).
+#[test]
+fn shutdown_starts_only_when_the_engine_can_finish_it() {
+    let w = world();
+    std::fs::write(
+        w.dir.join("steward/projects.json"),
+        r#"{"p1": {"phase": "planned", "host": "local"}, "uzak": {"phase": "planned", "host": "yuhem"}}"#,
+    )
+    .unwrap();
+    let state = || {
+        let t = std::fs::read_to_string(w.dir.join("steward/state.json")).unwrap_or("{}".into());
+        j(&t)
+    };
+    let before = files(&w.dir);
+    let path = "/api/steward/shutdown";
+    for body in ["{}", r#"{"only": ["uzak"]}"#, r#"{"only": ["p1", "uzak"]}"#] {
+        let out = engine_with(&w, path, body, true, true);
+        assert_eq!(out, EngineOut::Pass, "{body}");
+    }
+    assert_eq!(
+        engine_with(&w, path, r#"{"only": ["p1"]}"#, true, false),
+        EngineOut::Pass
+    );
+    assert_eq!(files(&w.dir), before);
+    // yalnız yerel proje: kısmi kapatma başlar, proje `paused`
+    assert!(ok(&engine_with(
+        &w,
+        path,
+        r#"{"only": ["p1"]}"#,
+        true,
+        true
+    )));
+    let sd = state().get("shutdown").cloned().unwrap();
+    assert!(sd.to_compact().contains(r#""only": ["p1"]"#), "{sd:?}");
+    let projects = std::fs::read_to_string(w.dir.join("steward/projects.json")).unwrap();
+    assert!(projects.contains("paused"), "{projects}");
+
+    let w = world();
+    assert!(ok(&engine_with(&w, path, "{}", true, true)));
+    let s = std::fs::read_to_string(w.dir.join("settings.json")).unwrap();
+    let off = j(&s);
+    let enabled = off.get("steward").and_then(|b| b.get("enabled"));
+    assert_eq!(enabled.and_then(Json::as_str), Some("off"));
+    let t = std::fs::read_to_string(w.dir.join("steward/state.json")).unwrap();
+    assert!(
+        t.contains("\"shutdown\"") && t.contains("\"human_off\""),
+        "{t}"
     );
 }
 

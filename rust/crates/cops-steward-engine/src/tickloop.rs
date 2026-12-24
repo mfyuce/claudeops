@@ -2,7 +2,7 @@
 //! ([`shadow_tick_with`]) -> devir sonrası ilk tick `observe` ([`take_first_tick_observe`]) -> eylemleri [`apply`] ile uygula.
 //! KAPALI: uygulama yalnız çağıran `apply_on` ve bir [`Effects`] verirse, kimlikte bayrak `rust` + kilit tutuluyken yapılır (`observe`da yalnız kayıt eylemleri).
 //! Python'un tick ön adımlarından `_maintain_owned`, `_sync_tbd_questions`, `_check_outcomes` dilim 12'de `tickprep`te (`_replay_journal`
-//! hemen ardından burada, `tickside::replay_journal`); `_maintain_manual_*` `tickprep.rs`te (dilim 12), iş yoklaması `jobpoll.rs`te; ayrı hızlı iş iş parçacığı (`jobs_fast_step`), `card_tick`/`cards_round` kütüphanesi `cardjob.rs`te (dilim 43, G2; bu döngüye BAĞLI DEĞİL); `persist_retry_step` (`persist.rs`, dilim 41, G3) her tick'in başında bir kez; `passive_scan`/`shutdown_tick` kütüphanesi `tickside.rs`te (dilim 40, bu döngüye BAĞLI DEĞİL); tmux/başlatma/uzak yöntemleri `realfx::UNBOUND` olduğundan güvenli tarafa düşer.
+//! hemen ardından burada, `tickside::replay_journal`); `_maintain_manual_*` `tickprep.rs`te (dilim 12), iş yoklaması `jobpoll.rs`te; `persist_retry_step` (`persist.rs`, dilim 41, G3) her tick'in başında bir kez. Turun tick dışındaki adımları (`shutdown_tick`, `passive_scan`, turlar arası `jobs_fast_step`) `sidebind.rs`te (dilim 76), sırayı `cops-stewardd` kurar. `card_tick`/`cards_round` (`cardjob.rs`, dilim 43, G2) BİLEREK BAĞLI DEĞİL: Python `cards_round` motor kapısından geçmez, `rust` kimliğin kartlarını da o yeniler (bkz. `sidebind.rs`); tmux/başlatma/uzak yöntemleri `realfx::UNBOUND` olduğundan güvenli tarafa düşer.
 use crate::apply::{apply, ApplyCfg, Effects};
 use crate::engine::{take_first_tick_observe, tick_gate, Owner};
 use crate::reader::Reader;
@@ -37,6 +37,21 @@ pub struct TickReport {
 /// Aynı ret bu kadar ART ARDA tick sürerse sahibe bir kez bildirilir (geçici bir okuma hatası telefona gitmez).
 const REFUSED_NOTIFY_TICKS: i64 = 3;
 
+/// Sürüp giden bir engelin izi: `steward_engine_mem` anahtarı, günlük olayı ve bildirim başlıkları (TR, EN).
+pub(crate) struct Stall {
+    pub key: &'static str,
+    pub event: &'static str,
+    pub tr: &'static str,
+    pub en: &'static str,
+}
+
+const TICK_REFUSED: Stall = Stall {
+    key: "tick_refused",
+    event: "engine_tick_refused",
+    tr: "Değnekçi motoru hiçbir eylem uygulamıyor",
+    en: "The steward engine is not applying any action",
+};
+
 fn apply_cfg(reader: &Reader, sid: &str) -> Option<ApplyCfg> {
     let c = reader
         .settings()
@@ -59,12 +74,27 @@ fn note_refusal(
     now: f64,
     fx: Option<&mut dyn Effects>,
 ) {
-    const KEY: &str = "tick_refused";
-    let prev = db.mem_get(sid, KEY).ok().flatten().unwrap_or(Value::Null);
+    note_stall(reader, db, sid, &TICK_REFUSED, why, now, fx)
+}
+
+pub(crate) fn note_stall(
+    reader: &Reader,
+    db: &ShadowDb,
+    sid: &str,
+    st: &Stall,
+    why: &str,
+    now: f64,
+    fx: Option<&mut dyn Effects>,
+) {
+    let prev = db
+        .mem_get(sid, st.key)
+        .ok()
+        .flatten()
+        .unwrap_or(Value::Null);
     let prev_why = prev.get("reason").and_then(Value::as_str).unwrap_or("");
     if why.is_empty() {
         if !prev_why.is_empty() {
-            let _ = db.mem_put(sid, KEY, &json!({"reason": "", "n": 0}), now);
+            let _ = db.mem_put(sid, st.key, &json!({"reason": "", "n": 0}), now);
         }
         return;
     }
@@ -72,23 +102,17 @@ fn note_refusal(
         true => prev.get("n").and_then(Value::as_i64).unwrap_or(0) + 1,
         false => 1,
     };
-    let _ = db.mem_put(sid, KEY, &json!({"reason": why, "n": n}), now);
+    let _ = db.mem_put(sid, st.key, &json!({"reason": why, "n": n}), now);
     if n == 1 {
-        reader.append_log(
-            sid,
-            "engine_tick_refused",
-            vec![("reason", Json::from(why))],
-            now,
-        );
+        reader.append_log(sid, st.event, vec![("reason", Json::from(why))], now);
     }
     if n == REFUSED_NOTIFY_TICKS {
         if let Some(fx) = fx {
             let en = apply_cfg(reader, sid).is_some_and(|c| c.lang == "en");
-            fx.notify(&if en {
-                format!("[{sid}] The steward engine is not applying any action: {why}")
-            } else {
-                format!("[{sid}] Değnekçi motoru hiçbir eylem uygulamıyor: {why}")
-            });
+            fx.notify(&format!(
+                "[{sid}] {}: {why}",
+                if en { st.en } else { st.tr }
+            ));
         }
     }
 }
@@ -144,8 +168,10 @@ fn tick_inner(
     // Ön adımlar (state/soru yazar) YALNIZ kilit tutuluyken + önkoşul geçtiyse + uygulayıcı verildiyse (Python sırası: planlamadan önce).
     let mut fx = fx;
     let live = apply_on && owner.holds(sid);
+    let mut shutdown_bound = false;
     if live {
         if let Some(f) = fx.as_mut() {
+            shutdown_bound = f.shutdown_bound();
             f.persist_retry_step(); // py `jobs_fast_step`: kimlik kapalı ya da tick reddedilmiş olsa da
         }
     }
@@ -154,7 +180,7 @@ fn tick_inner(
         true if live && !src.facts_wired() => {
             Err("yerel oturum olguları okunmuyor (--live-facts)".to_string())
         }
-        true => tick_gate(reader, sid),
+        true => tick_gate(reader, sid, shutdown_bound),
         false => Ok(()),
     };
     let acfg = apply_cfg(reader, sid);
@@ -267,28 +293,7 @@ fn tick_inner(
         maybe_pending_digest(&store, &tc, now, &mut notify);
     }
     // py `jobs_tick(cfg)`: açık varaka işlerini yokla + onay bildirimi (cfg.enabled'dan bağımsız)
-    {
-        let services = crate::jobpoll::service_names(
-            &reader.state_root().join("steward").join("services.json"),
-        );
-        let projects = reader.projects(sid).unwrap_or_default();
-        let host_of = |p: &str| projects.get(p).map(|x| x.host.clone()).unwrap_or_default();
-        let mut http = crate::varaka_http::HttpVaraka::new(reader.state_root());
-        let mut bo = crate::jobpoll::process_backoff()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        crate::jobpoll::jobs_tick(
-            &store,
-            sid,
-            &services,
-            &mut http,
-            &mut bo,
-            now,
-            false,
-            &host_of,
-            &mut |t| fx.notify(t),
-        );
-    }
+    crate::sidebind::poll_identity_jobs(reader, &store, sid, now, &mut |t| fx.notify(t));
     // py `_kick_delivery` kararı (ara tick'i çağıran koşturur)
     let kick = reader
         .settings()

@@ -7,8 +7,9 @@
 //!
 //! Bilinmeyen (`None` = Python'a, yazmadan önce sorulur): reviewer kimliğinin süren işleri (Python'un belleğinde), uzak host önbelleği
 //! (`--wire-sess` yoksa), roster'da OLMAYAN projenin kaydı (`register`: varsayılan model kataloğu bu süreçte kurulmadı). Beyin
-//! başlat/durdur yalnız `--wire-sess` ile ([`BrainControl`], tick ile ortak kimlik kilidi; durdurma `kill.py` kuralı).
-use crate::realports_brain::BrainControl;
+//! başlat/durdur yalnız `--wire-sess` ile ([`BrainControl`], tick ile ortak kimlik kilidi; durdurma `kill.py` kuralı). Kapatma başlatma
+//! da öyle: istek yalnız durumu yazar (kimlik kilidi altında), adımları ana döngü ilerletir (`sidebind::shutdown_round`).
+use crate::realports_brain::{with_tick_lock, BrainControl};
 use crate::realports_get::{RemoteReads, RuntimeBook};
 use crate::storewrite::StoreWriter;
 use crate::varaka_http::{HttpVaraka, Outgoing};
@@ -54,10 +55,9 @@ impl PostFace for RealPosts {
             return EngineOut::Pass;
         }
         let docs = StateDocs::new(StateDir::at(&self.state_dir));
-        match engine_sid(&docs, raw_query, body) {
-            Some(sid) if self.book.holds(&sid) => {}
-            _ => return EngineOut::Pass,
-        }
+        let Some(sid) = engine_sid(&docs, raw_query, body).filter(|s| self.book.holds(s)) else {
+            return EngineOut::Pass;
+        };
         let Some(clock) = clock_now() else {
             return EngineOut::Pass;
         };
@@ -71,20 +71,32 @@ impl PostFace for RealPosts {
             let resolver = live_resolver(&docs, &names);
             resolver(sid, name)
         };
-        handle_engine(
-            &docs,
-            path,
-            raw_query,
-            body,
-            &clock,
-            &EnginePorts {
-                resolve: &resolve,
-                scan: Some(&self.scan),
-                set: &live,
-                ctl: &live,
-                brain: self.brain.is_some(),
-            },
-        )
+        let handle = || {
+            handle_engine(
+                &docs,
+                path,
+                raw_query,
+                body,
+                &clock,
+                &EnginePorts {
+                    resolve: &resolve,
+                    scan: Some(&self.scan),
+                    set: &live,
+                    ctl: &live,
+                    brain: self.brain.is_some(),
+                    // beyin kapısı da oturum kapıları da `--wire-sess` ile gelir (`cops-stewardd`)
+                    shutdown: self.brain.is_some(),
+                },
+            )
+        };
+        let starts_shutdown =
+            path == "/api/steward/shutdown" && !body.get("status").is_some_and(Json::truthy);
+        if starts_shutdown {
+            // py `with ctx.lock` (`shutdown_start`): süren `shutdown_tick` sonunda kendi kopyasını yazar, genişleyen kapsamı ezerdi
+            with_tick_lock(&sid, handle)
+        } else {
+            handle()
+        }
     }
 }
 

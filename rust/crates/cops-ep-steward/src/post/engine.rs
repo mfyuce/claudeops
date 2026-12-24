@@ -7,8 +7,8 @@
 //!
 //! Python'a bırakılanlar ([`engine_serves`], [`engine_passes`]) ve nedenleri:
 //! - `tick`, `tour`: motorun ana döngüsündeki kaynaklar (kilit, olgular) istek iş parçacığında yok;
-//! - `shutdown` (durum sorusu hariç): kapatmayı ilerleten `shutdown_tick` motora bağlı değil; başlatılan kapatma hiç bitmez ve
-//!   `engine::tick_gate` motoru durdururdu;
+//! - `shutdown` başlatma, kapatmayı ilerleten adım bağlı değilse ([`EnginePorts::shutdown`]) ya da kapsamda uzak host'lu proje varsa
+//!   (uzak devir/durdurma Rust'ta yok): başlatılan kapatma hiç bitmez ve `engine::tick_gate` motoru durdururdu. Durum sorusu hep sunulur;
 //! - `config ask_gate` (`off` dışı): `tick_gate` motoru durdururdu (Rust'ta `steward_ask` kancası yok);
 //! - `identity/remove`, hedef Rust motorundaysa: motor hedefin kilidini tutuyor;
 //! - `brain`, `up`: beyin kapısı bağlı değilse;
@@ -26,6 +26,8 @@ pub struct EnginePorts<'a> {
     pub ctl: &'a dyn CtlPorts,
     /// Beyin başlat/durdur kapısı bağlı mı.
     pub brain: bool,
+    /// Motor döngüsü başlatılan kapatmayı ilerletebiliyor mu (`sidebind::shutdown_round`: oturum kapıları bağlı).
+    pub shutdown: bool,
 }
 
 #[derive(Debug, PartialEq)]
@@ -54,11 +56,46 @@ pub fn engine_serves(path: &str) -> bool {
             || CTL_PATHS.contains(&path))
 }
 
+/// İstenen kapatmanın kapsamı (`only`, yoksa kimliğin bütün projeleri) yalnız yerel mi. Okunamayan kayıt = hayır.
+fn shutdown_is_local(docs: &StateDocs, data: &Map, raw_query: &str) -> bool {
+    let local = || {
+        let only = control::only_list(data.get("only"))?;
+        let sid = resolve_sid(docs, data, raw_query)?;
+        let projects = store::load(docs, &store::root(docs, &sid).join("projects.json"))?;
+        let empty = Map::new();
+        let projects = projects
+            .as_ref()
+            .and_then(Json::as_object)
+            .unwrap_or(&empty);
+        Some(
+            projects
+                .iter()
+                .filter(|(n, _)| only.is_empty() || only.contains(n))
+                .all(|(_, p)| {
+                    let host = pycompat::str_or_empty(p.as_object().and_then(|p| p.get("host")));
+                    matches!(pycompat::strip(&host), "" | "local")
+                }),
+        )
+    };
+    local() == Some(true)
+}
+
 /// Gövdeye göre Python'a bırakılan istekler (yazmadan önce). Beynin isteği burada elenmez: işleyici onu yazmadan reddeder.
-fn engine_passes(docs: &StateDocs, path: &str, data: &Map, brain_wired: bool) -> bool {
+fn engine_passes(
+    docs: &StateDocs,
+    path: &str,
+    raw_query: &str,
+    data: &Map,
+    ports: &EnginePorts<'_>,
+) -> bool {
+    let brain_wired = ports.brain;
     let by_brain = data.get("actor").and_then(Json::as_str) == Some("brain");
     match path {
-        "/api/steward/shutdown" => !by_brain && !data.get("status").is_some_and(Json::truthy),
+        "/api/steward/shutdown" => {
+            !by_brain
+                && !data.get("status").is_some_and(Json::truthy)
+                && !(ports.shutdown && shutdown_is_local(docs, data, raw_query))
+        }
         "/api/steward/config" => {
             !by_brain
                 && text(data, "key") == "ask_gate"
@@ -87,7 +124,7 @@ pub fn handle_engine(
 ) -> EngineOut {
     let empty = Map::new();
     let data = body.as_object().unwrap_or(&empty);
-    if !engine_serves(path) || engine_passes(docs, path, data, ports.brain) {
+    if !engine_serves(path) || engine_passes(docs, path, raw_query, data, ports) {
         return EngineOut::Pass;
     }
     APPLIED.with(|a| a.set(false));

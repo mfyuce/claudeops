@@ -1144,6 +1144,9 @@ impl Effects for RealEffects {
         self.tour = Some(ports);
         ret
     }
+    fn shutdown_bound(&self) -> bool {
+        self.sess.is_some() && self.local.is_some() && self.gate.is_some()
+    }
     fn target_denied(&mut self, name: &str, kind: &str) -> Option<Value> {
         match self.gate_call(name, kind, None) {
             Some(d) => d,

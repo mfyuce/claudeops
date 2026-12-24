@@ -30,7 +30,7 @@ pub const SECRET_HEADER: &str = "x-cops-front-secret";
 pub const PASS_HEADER: &str = "x-cops-stewardd";
 /// Panelin ve beynin BÜTÜN `/api/steward/*` yazımları burada sunuluyor mu. `false` iken `cops steward engine <sid> rust` reddedilir
 /// ([`crate::engine::cli`]). D/D+/SET/CTL uçları sunuluyor ama `answer`, `ask`, `directive`, `restart`, `stop`, `handover`,
-/// `idea/export`, `cards/refresh`, `tick`, `tour` ve kapatma başlatma HÂLÂ yok: devir sahibin cevabını kilitlerdi.
+/// `idea/export`, `cards/refresh`, `tick`, `tour` ve uzak projeli kapatma HÂLÂ yok: devir sahibin cevabını kilitlerdi.
 pub const SERVES_WRITES: bool = false;
 const MAX_HEAD: usize = 16 * 1024;
 

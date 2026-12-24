@@ -138,7 +138,7 @@ fn target_ok(t: &str) -> bool {
 }
 
 /// `data.get("only") or []` üzerinde yineleme: `str(n).strip()` boş olmayanlar; `None` = Python `TypeError` (sayı/bool).
-fn only_list(v: Option<&Json>) -> Option<Vec<String>> {
+pub(super) fn only_list(v: Option<&Json>) -> Option<Vec<String>> {
     let items: Vec<String> = match v {
         None | Some(Json::Null) => Vec::new(),
         Some(x) if !x.truthy() => Vec::new(),
