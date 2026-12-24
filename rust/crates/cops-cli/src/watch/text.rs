@@ -185,13 +185,23 @@ pub fn truncate_ansi(s: &str, width: i64) -> String {
     let mut i = 0;
     while i < s.len() {
         if let Some(m) = seq_re().find(&s[i..]) {
-            out.push_str(m.as_str());
+            // Yalnız renk/stil (SGR) geçer: uzak kare metnindeki OSC (pencere başlığı), DCS, `CSI ... t` gibi diğer
+            // diziler yerel terminali yönetirdi.
+            let seq = m.as_str();
+            if seq.starts_with("\x1b[") && seq.ends_with('m') {
+                out.push_str(seq);
+            }
             i += m.end();
             continue;
         }
         let Some(c) = s[i..].chars().next() else {
             break;
         };
+        // Ham C0/DEL/C1 baytı (ESC dizisi dışı) terminale yazılmaz.
+        if c.is_control() {
+            i += c.len_utf8();
+            continue;
+        }
         let cw = char_width(c);
         if used + cw > width {
             break;

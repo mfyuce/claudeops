@@ -105,8 +105,24 @@ pub fn interpret(reply: Result<Vec<u8>, NetErr>) -> (bool, String) {
     (false, "panel reddetti".into())
 }
 
+/// Geçici arızada yeniden deneme beklemesi (sn) ve art arda arıza tavanı (Python `SizeFollower`).
+const RETRY_AFTER_SECONDS: f64 = 5.0;
+const MAX_TRANSIENT_FAILURES: u32 = 5;
+
+/// Geçici arıza mı (taşıma, 5xx, bozuk yanıt); kesin ret (bağlı istemci, 4xx) değil.
+fn transient(reply: &Result<Vec<u8>, NetErr>) -> bool {
+    match reply {
+        Ok(raw) => serde_json::from_slice::<serde_json::Value>(raw).is_err(),
+        Err(NetErr::Http(c)) => *c >= 500,
+        Err(NetErr::Other(_)) => true,
+    }
+}
+
 #[derive(Default)]
 struct State {
+    /// art arda geçici başarısızlık
+    fails: u32,
+    retry_at: f64,
     candidate: Option<(i64, i64)>,
     since: f64,
     last_sent: Option<(i64, i64)>,
@@ -167,6 +183,9 @@ impl<'a> SizeFollower<'a> {
             return None;
         }
         let expected = expected?;
+        if (self.clock)() < s.retry_at {
+            return None;
+        }
         let want = (window.0, window.1 - 1);
         if window == expected || Some(want) == s.last_sent {
             s.candidate = None;
@@ -184,18 +203,22 @@ impl<'a> SizeFollower<'a> {
         None
     }
 
-    fn post(&self, extra: Extra) -> (bool, String) {
+    /// (başarı, hata metni, geçici arıza mı). Token okunamaması geçici sayılmaz.
+    fn post(&self, extra: Extra) -> (bool, String, bool) {
         let token = match self.panel.token() {
             Ok(t) => t,
-            Err(d) => return (false, d),
+            Err(d) => return (false, d, false),
         };
         let body = body_json(&self.session, &self.host, extra);
-        interpret(self.panel.post_resize(&token, &body))
+        let reply = self.panel.post_resize(&token, &body);
+        let temporary = transient(&reply);
+        let (ok, err) = interpret(reply);
+        (ok, err, !ok && temporary)
     }
 
     /// `_send`: arka plan iş parçacığında çalışır.
     pub fn send(&self, want: (i64, i64)) {
-        let (ok, err) = self.post(Extra::Size {
+        let (ok, err, temporary) = self.post(Extra::Size {
             cols: want.0,
             rows: want.1,
         });
@@ -205,9 +228,17 @@ impl<'a> SizeFollower<'a> {
             s.last_sent = Some(want);
             s.sent_any = true;
             s.candidate = None;
+            s.fails = 0;
         } else {
             s.last_error = err;
-            s.disabled = true;
+            s.fails += 1;
+            if temporary && s.fails < MAX_TRANSIENT_FAILURES {
+                // pencere ömrü boyunca kapatma: bir süre sonra aynı boyutu yeniden dene
+                s.retry_at = (self.clock)() + RETRY_AFTER_SECONDS;
+                s.candidate = None;
+            } else {
+                s.disabled = true;
+            }
         }
     }
 

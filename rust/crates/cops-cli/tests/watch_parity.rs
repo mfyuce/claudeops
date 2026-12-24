@@ -147,6 +147,12 @@ fn size_follower_matches_python() {
             {"op":"observe","t":1.0,"window":[100,30],"expected":[100,30]},
             {"op":"observe","t":2.0,"window":[100,30],"expected":[80,25]},
             {"op":"release","t":2.5}], "replies": [ok.clone(), ok.clone()]}),
+        // geçici arıza: 5 sn beklenir, başarı sayacı sıfırlar; art arda 5 arızada kapanır
+        json!({"ops": (0..40).map(|i| json!({"op":"observe","t": i as f64 * 3.0,"window":[100,30],"expected":[80,25]}))
+            .collect::<Vec<_>>(), "replies": [{"http": 500}, {"urlerr": "down"}, {"body": "bozuk"}, {"http": 503}, {"oserr": "zaman"},
+            ok.clone(), ok.clone()]}),
+        json!({"ops": (0..40).map(|i| json!({"op":"observe","t": i as f64 * 3.0,"window":[100,30],"expected":[80,25]}))
+            .collect::<Vec<_>>(), "replies": [{"http": 500}, {"http": 500}, ok.clone(), {"http": 404}, ok.clone()]}),
         // aday değişince sayaç sıfırlanır; expected None
         json!({"ops": [
             {"op":"observe","t":0.0,"window":[90,20],"expected":null},

@@ -223,6 +223,8 @@ impl Tmux {
         }
         let target = exact_target(name)?;
         self.guard(name, guard)?;
+        // copy-mode'dayken tuş modun bağına gider ve uygulamaya ulaşmaz: önce moddan çık (çıkılamazsa tuş gitmez).
+        self.leave_copy_mode(&target)?;
         self.run(&["send-keys", "-t", &target, key]).map(drop)
     }
 
