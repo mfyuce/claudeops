@@ -182,6 +182,64 @@ fn local_hms(t: i64) -> Option<String> {
     }
 }
 
+/// Dilimli ISO damganın epoch saniyesi (`YYYY-MM-DD?HH:MM[:SS[.kesir]](Z|±HH:MM)`). Dilimsiz ya da tanınmayan
+/// biçim `None`: çağıran ilk 19 karakteri aynen verir (Python'da dilimsiz damga da aynı çıkar).
+fn zoned_epoch(s: &str) -> Option<i64> {
+    let b = s.as_bytes();
+    let num = |from: usize, len: usize| -> Option<i64> {
+        let part = b.get(from..from + len)?;
+        part.iter().try_fold(0i64, |v, c| {
+            c.is_ascii_digit().then(|| v * 10 + i64::from(c - b'0'))
+        })
+    };
+    let sep = |at: usize, c: u8| (b.get(at) == Some(&c)).then_some(());
+    let (y, mo, d) = (num(0, 4)?, num(5, 2)?, num(8, 2)?);
+    sep(4, b'-')?;
+    sep(7, b'-')?;
+    let (h, mi) = (num(11, 2)?, num(14, 2)?);
+    sep(13, b':')?;
+    let (mut at, mut sec) = (16, 0);
+    if b.get(at) == Some(&b':') {
+        sec = num(17, 2)?;
+        at = 19;
+        if b.get(at) == Some(&b'.') {
+            at += 1;
+            while b.get(at).is_some_and(u8::is_ascii_digit) {
+                at += 1;
+            }
+        }
+    }
+    let offset = match b.get(at..)? {
+        b"Z" => 0,
+        z @ [sign @ (b'+' | b'-'), ..] if z.len() == 6 && z[3] == b':' => {
+            let v = num(at + 1, 2)? * 3600 + num(at + 4, 2)? * 60;
+            if *sign == b'-' {
+                -v
+            } else {
+                v
+            }
+        }
+        _ => return None,
+    };
+    let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+    let days_in = match mo {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => 28 + i64::from(leap),
+        _ => return None,
+    };
+    if y < 1 || d < 1 || d > days_in || h > 23 || mi > 59 || sec > 59 {
+        return None;
+    }
+    // gün sayısı (Howard Hinnant, `days_from_civil`)
+    let yy = y - i64::from(mo <= 2);
+    let era = yy.div_euclid(400);
+    let yoe = yy - era * 400;
+    let doy = (153 * ((mo + 9) % 12) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some((era * 146097 + doe - 719468) * 86400 + h * 3600 + mi * 60 + sec - offset)
+}
+
 /// Python `_iso`.
 fn iso(v: &Json) -> R<String> {
     let num = match v {
@@ -219,6 +277,12 @@ fn iso(v: &Json) -> R<String> {
                 return Err(Unsupported);
             }
             if first4.iter().all(|c| c.is_ascii_digit()) {
+                // dilimli damga (`...Z` = UTC, `+03:00`) sayısal yolla aynı biçime (yerel saat) çevrilir
+                if let Some(t) = (n > 10).then(|| zoned_epoch(s)).flatten() {
+                    if let Some(local) = local_hms(t) {
+                        return Ok(local);
+                    }
+                }
                 return Ok(s.chars().take(19).collect());
             }
         }
@@ -565,5 +629,22 @@ mod tests {
     fn valid_day_cases() {
         assert_eq!(valid_day("2026-12-11"), "2026-12-11");
         assert_eq!(valid_day("bilinmiyor"), "");
+    }
+}
+
+#[cfg(test)]
+mod zoned_tests {
+    use super::zoned_epoch;
+
+    #[test]
+    fn zoned_stamps_only() {
+        assert_eq!(zoned_epoch("2023-11-20T09:00:00.123Z"), Some(1_700_470_800));
+        assert_eq!(
+            zoned_epoch("2023-11-20T12:00:00+03:00"),
+            Some(1_700_470_800)
+        );
+        assert_eq!(zoned_epoch("2023-11-20 09:00Z"), Some(1_700_470_800));
+        assert_eq!(zoned_epoch("2023-11-20T09:00:00"), None);
+        assert_eq!(zoned_epoch("2023-02-29T00:00:00Z"), None);
     }
 }

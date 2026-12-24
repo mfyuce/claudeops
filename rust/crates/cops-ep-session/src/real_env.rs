@@ -208,7 +208,10 @@ mod tests {
             .unwrap();
         std::thread::sleep(Duration::from_millis(300));
         let env = sb.env();
-        assert!(env.outer_windows("win").iter().any(|(p, _)| *p == window.id()));
+        assert!(env
+            .outer_windows("win")
+            .iter()
+            .any(|(p, _)| *p == window.id()));
         kill_session_and_parent(&LibcOs, &env, pane, 3.0, "win");
         let t0 = Instant::now();
         let mut gone = false;

@@ -30,6 +30,9 @@ pub trait DiagEnv {
     fn windowless(&self) -> Vec<String>;
     /// `diag_log_tail(n)`.
     fn diag_tail(&self, n: usize) -> Vec<String>;
+    /// `handover._defers_first_prompt(cli)` (C5): soru argv yerine açılıştan sonra tmux'tan mı gider
+    /// (yalnız claude ve tmux varken). Varsayılan YOK: unutan uygulayıcı metni argv'ye koyardı.
+    fn defers_first_prompt(&self, cli: &str) -> bool;
 }
 
 /// Planlayıcı sonucu.
@@ -126,7 +129,14 @@ pub fn plan_diag_ask(c: &Ctx, env: &dyn DiagEnv, body: &Json) -> Asked {
     if rec.is_err() {
         return Asked::Defer("instance kaydı yazılamadı");
     }
-    let spawn = spawn_kv(vec![
+    // C5: claude'da soru açılış komutuna girmez; `apply_diag_ask` açılıştan sonra `first_prompt`u tmux'tan yazar.
+    let deferred = env.defers_first_prompt(&cli);
+    let (argv_prompt, first_prompt) = if deferred {
+        ("None".to_string(), Some(text))
+    } else {
+        (text, None)
+    };
+    let mut kv = vec![
         ("name", new_name.clone()),
         ("cwd", cwd),
         ("model", model),
@@ -134,9 +144,13 @@ pub fn plan_diag_ask(c: &Ctx, env: &dyn DiagEnv, body: &Json) -> Asked {
         ("permission_mode", mode),
         ("effort", effort),
         ("force_new", pyb(true)),
-        ("prompt", text),
+        ("prompt", argv_prompt),
         ("cli", cli),
-    ]);
+    ];
+    if let Some(t) = first_prompt {
+        kv.push(("first_prompt", t));
+    }
+    let spawn = spawn_kv(kv);
     Asked::Plan(Plan::done(
         obj(vec![
             ("ok", Json::Bool(true)),

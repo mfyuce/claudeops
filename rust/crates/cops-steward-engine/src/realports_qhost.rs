@@ -80,7 +80,8 @@ impl QuotaHost for RealQuotaHost {
 
     fn stop_session(&mut self, _sid: &str, name: &str) -> Result<(), String> {
         let body = serde_json::json!({"name": name, "lang": "tr", "force": true});
-        let j = Json::parse(&body.to_string()).map_err(|_| "durdurma gövdesi kurulamadı".to_string())?;
+        let j = Json::parse(&body.to_string())
+            .map_err(|_| "durdurma gövdesi kurulamadı".to_string())?;
         let Some((_, r)) = self.svc.run(Kind::Stop, &j) else {
             return Err(format!(
                 "{name}: bu durdurma Rust'ta karşılanmıyor (ucli alt ajan ilişkisi ya da düz kol); durdurulmadı"

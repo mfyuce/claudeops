@@ -139,6 +139,10 @@ fn runs_not_started_by_copsd_are_left_alone() {
     assert_eq!(hit.into_inner(), vec!["a".to_string()]);
     let status = |id: &str| store.load_run(id).unwrap().get("status").cloned();
     assert_eq!(status("a"), Some(Json::from("failed")));
-    assert_eq!(status("b"), Some(Json::from("briefing")), "Python'un koşusu");
+    assert_eq!(
+        status("b"),
+        Some(Json::from("briefing")),
+        "Python'un koşusu"
+    );
     assert_eq!(status("d"), Some(Json::from("done")), "biten koşu");
 }

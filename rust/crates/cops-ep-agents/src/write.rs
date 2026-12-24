@@ -22,6 +22,19 @@ pub enum StopErr {
     Failed(String),
 }
 
+/// `web_agents._stop_child`: `None` = çocuk gitti (işaretlenebilir), `Some(hata)` = canlı olabilir, işaretleme.
+/// `no_exact_match` yalnız tarama adı artık listelemiyorsa "gitti" sayılır (`listed` hata verirse sayılmaz).
+pub(crate) fn stop_failure(
+    res: Result<(), StopErr>,
+    listed: impl FnOnce() -> Result<bool, String>,
+) -> Option<String> {
+    match res {
+        Ok(()) | Err(StopErr::NotRunning) => None,
+        Err(StopErr::Failed(e)) if e == "no_exact_match" && listed() == Ok(false) => None,
+        Err(StopErr::Failed(e)) => Some(text_or(&e, "stop failed")),
+    }
+}
+
 /// `web._AgentOps`un yazan yarısı (Python `ops.send/stop` + `web_ws.notify_status_changed`).
 pub trait AgentOps {
     /// `ops.send(name, text)` = `_term_input(exact=True, auto=True)`: `Err(error kodu)`.
@@ -120,9 +133,6 @@ fn send_inner(
 
 /// `POST /api/agents/stop {name}`: çalışıyorsa `ops.stop` (tam ad), sonra kayıt `stopped_by_request`.
 pub fn plan_stop(ctx: &Ctx<'_>, ops: &dyn AgentOps, caller: &Caller, body: &Py) -> Reply {
-    if !enabled(ctx.env) {
-        return err(crate::DISABLED, 403);
-    }
     stop_inner(ctx.env, ops, caller, body).unwrap_or_else(raised)
 }
 
@@ -137,9 +147,8 @@ fn stop_inner(
         Err(reply) => return Ok(reply),
     };
     if env.running().contains(&name) {
-        match ops.stop(&name) {
-            Ok(()) | Err(StopErr::NotRunning) => {}
-            Err(StopErr::Failed(e)) => return Ok(err(&text_or(&e, "stop failed"), 502)),
+        if let Some(e) = stop_failure(ops.stop(&name), || Ok(env.running().contains(&name))) {
+            return Ok(err(&e, 502));
         }
     }
     env.registry()
@@ -148,7 +157,7 @@ fn stop_inner(
     Ok(ok_reply())
 }
 
-/// web.py `do_POST` `/api/agents/*` dalı: kimlik yoksa 401; ayar kapalıysa 403; `send`/`stop`; başarıda
+/// web.py `do_POST` `/api/agents/*` dalı: kimlik yoksa 401; ayar kapalıysa 403 (`stop` hariç); `send`/`stop`; başarıda
 /// `notify_status_changed`. `start` A2'de ([`AgentOps::as_start`] yoksa 501, Python'da çalışır: bağsız olduğu için gizlenmez); bilinmeyen yol 404.
 pub fn dispatch_post(
     ctx: &Ctx<'_>,
@@ -160,7 +169,8 @@ pub fn dispatch_post(
     let Some(caller) = caller else {
         return err(crate::BAD_TOKEN, 401);
     };
-    if !enabled(ctx.env) {
+    // `stop` yalnız daraltır: ayar kapalıyken de üst kendi çocuğunu durdurabilir (kimlik + `_child_for` aynen geçerli).
+    if path != "/api/agents/stop" && !enabled(ctx.env) {
         return err(crate::DISABLED, 403);
     }
     let reply = match path {

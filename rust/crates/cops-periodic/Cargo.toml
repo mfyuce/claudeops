@@ -19,7 +19,7 @@ indexmap = "2"
 # dilim 14: ingest_remote_archives (güvensiz tgz açma; elle tar ayrıştırıcı yazılmaz)
 tar = { version = "0.4", default-features = false }
 flate2 = "1"
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.37", features = ["bundled", "backup"] }
 
 [dev-dependencies]
 # C7 kalanı parite testleri: fixture sırası (`preserve_order`) ve tam gidiş-dönüş ondalık (`float_roundtrip`: 99.94999999999999 99.95e düşmesin)

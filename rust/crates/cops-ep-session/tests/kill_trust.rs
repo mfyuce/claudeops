@@ -1,6 +1,8 @@
 //! `kill.rs` ve `trust.rs` testleri: sahte `Os`/`Env`/`TrustIo`. Gerçek oturum/tmux YOK; tek gerçek süreç testi KENDİ ürettiği `sleep` çocuğudur.
 #![allow(clippy::field_reassign_with_default)]
-use cops_ep_session::kill::{kill_session, kill_session_and_parent, Env, LibcOs, Os, ProcErr};
+use cops_ep_session::kill::{
+    kill_scanned, kill_session, kill_session_and_parent, Env, LibcOs, Os, ProcErr,
+};
 use cops_ep_session::trust::{handle, is_trust_dialog, yes_moves, yes_option, Trust, TrustIo};
 use cops_ep_session::KillResult;
 use std::cell::RefCell;
@@ -133,6 +135,40 @@ fn tmux_disi_ust_bash_yalniz_ayni_create_time_ile_olur() {
             expect == (pct == 3.0) && expect
         );
     }
+}
+
+#[test]
+fn taranan_kimlik_tutmazsa_ne_surece_ne_ustune_ne_tmuxa_dokunulur() {
+    for tmux in [false, true] {
+        for (scanned, dead) in [(Some(1.0), false), (Some(9.0), true), (None, false)] {
+            let mut o = FakeOs::default();
+            o.exits_on_term = true;
+            o.ct.extend([(5, 1.0), (99, 3.0)]);
+            o.parent = Some((99, 3.0));
+            let env = FakeEnv {
+                log: &o.log,
+                bg: None,
+                tmux,
+                outer: vec![],
+            };
+            let r = kill_scanned(&o, &env, 5, 10.0, "x", scanned);
+            assert_eq!(r == KillResult::AlreadyDead, dead, "{tmux} {scanned:?}");
+            assert_eq!(o.log.borrow().is_empty(), dead, "{:?}", o.log.borrow());
+        }
+    }
+    // Süreç hiç yoksa da (taranmış, sonra çıkmış) sinyal yok.
+    let o = FakeOs::default();
+    let env = FakeEnv {
+        log: &o.log,
+        bg: None,
+        tmux: false,
+        outer: vec![],
+    };
+    assert_eq!(
+        kill_scanned(&o, &env, 5, 10.0, "x", Some(1.0)),
+        KillResult::AlreadyDead
+    );
+    assert!(o.log.borrow().is_empty());
 }
 
 #[test]

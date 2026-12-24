@@ -25,7 +25,12 @@ impl BrainPorts for Fake {
         "/nonexistent".into()
     }
     fn provider(&mut self, c: &str) -> Provider {
-        Provider { cli: c.into(), default_model: String::new(), default_effort: String::new(), permission_modes: vec![] }
+        Provider {
+            cli: c.into(),
+            default_model: String::new(),
+            default_effort: String::new(),
+            permission_modes: vec![],
+        }
     }
     fn ucli_opts(&mut self, _: &str, _: &str) -> (Map<String, Value>, String, String) {
         (Map::new(), String::new(), String::new())
@@ -97,5 +102,8 @@ fn valid_name_still_reaches_ports() {
     let c = cfg("degnekci_x1");
     let mut p = Fake::default();
     let _ = brain_stop(&c, &mut p);
-    assert_eq!(p.touched.first().map(String::as_str), Some("running degnekci_x1"));
+    assert_eq!(
+        p.touched.first().map(String::as_str),
+        Some("running degnekci_x1")
+    );
 }

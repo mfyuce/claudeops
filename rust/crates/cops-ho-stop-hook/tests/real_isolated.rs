@@ -14,7 +14,9 @@ struct Sb {
 impl Sb {
     fn tmux_cmd(&self) -> Command {
         let mut c = Command::new("tmux");
-        c.args(["-L", &self.socket]).env("TMUX_TMPDIR", self.dir.path().join("tmux")).env_remove("TMUX");
+        c.args(["-L", &self.socket])
+            .env("TMUX_TMPDIR", self.dir.path().join("tmux"))
+            .env_remove("TMUX");
         c
     }
 }
@@ -29,13 +31,30 @@ fn open_session(name: &str) -> (Sb, cops_procscan::Config, cops_tmux::Tmux) {
     for d in ["home/.claude", "state", "tmux", "ws"] {
         std::fs::create_dir_all(dir.path().join(d)).unwrap();
     }
-    let socket = format!("hoiso{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().subsec_nanos());
+    let socket = format!(
+        "hoiso{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .subsec_nanos()
+    );
     let sb = Sb { dir, socket };
     let p = |r: &str| sb.dir.path().join(r);
     std::fs::write(p("ws/run.sh"), format!("#!/bin/bash\nexec -a claude python3 -c 'import time; time.sleep(120)' --remote-control {name} --model claude-opus-5-5\n")).unwrap();
     let st = sb
         .tmux_cmd()
-        .args(["new-session", "-d", "-s", name, "-x", "200", "-y", "50", "-c"])
+        .args([
+            "new-session",
+            "-d",
+            "-s",
+            name,
+            "-x",
+            "200",
+            "-y",
+            "50",
+            "-c",
+        ])
         .arg(p("ws"))
         .arg(format!("/bin/bash {}", p("ws/run.sh").display()))
         .status()
@@ -50,7 +69,12 @@ fn open_session(name: &str) -> (Sb, cops_procscan::Config, cops_tmux::Tmux) {
 fn local_facts_see_a_real_isolated_session() {
     let (sb, cfg, tmux) = open_session("hofactsa");
     let p = |r: &str| sb.dir.path().join(r);
-    let f = RealLocalFacts::new(cfg, p("home").to_str().unwrap(), p("state").to_str().unwrap(), tmux);
+    let f = RealLocalFacts::new(
+        cfg,
+        p("home").to_str().unwrap(),
+        p("state").to_str().unwrap(),
+        tmux,
+    );
     let until = Instant::now() + Duration::from_secs(20);
     let (kind, procs) = loop {
         let r = f.find_running("hofactsa").unwrap();
@@ -68,11 +92,27 @@ fn local_facts_see_a_real_isolated_session() {
     assert!(f.has_conversation("claude").unwrap());
     assert!(f.busy_pattern("claude").unwrap().is_some());
     // transkript yok: son alışveriş boş ama okunabilir (Some), cli `snapshot_for_live_sid`e doğrudan verilir (claude = None)
-    assert!(f.last_exchange(&procs[0], procs[0].sid.as_deref()).unwrap().is_some());
-    assert_eq!(f.snapshot_for_live_sid(&procs[0].cwd, &procs[0].cli).unwrap(), None);
+    assert!(f
+        .last_exchange(&procs[0], procs[0].sid.as_deref())
+        .unwrap()
+        .is_some());
+    assert_eq!(
+        f.snapshot_for_live_sid(&procs[0].cwd, &procs[0].cli)
+            .unwrap(),
+        None
+    );
     // codex: aynı cwd'de codex oturumu yok (taranan `claude` sayılmaz), depo boş
-    let snap = f.snapshot_for_live_sid(&procs[0].cwd, "codex").unwrap().unwrap();
-    assert_eq!(snap, cops_providers::LiveSnapshot::Codex { pids: Some(Default::default()), sizes: Default::default() });
+    let snap = f
+        .snapshot_for_live_sid(&procs[0].cwd, "codex")
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        snap,
+        cops_providers::LiveSnapshot::Codex {
+            pids: Some(Default::default()),
+            sizes: Default::default()
+        }
+    );
     assert_eq!(f.discover_live_sid(&procs[0], &snap).unwrap(), None);
     // yok adı: Kind::None
     assert_eq!(f.find_running("hofactsyok").unwrap().0, Kind::None);
@@ -122,7 +162,12 @@ fn session_binder_gives_a_fresh_scan_and_real_ctx() {
         home: p("home").to_string_lossy().into(),
         repo_dir: sb.dir.path().to_string_lossy().into(),
     };
-    let parts = RuntimeParts::new(paths, cops_providers::real::Env::process(), "python3", Arc::new(StateDocStore::new(docs.clone())));
+    let parts = RuntimeParts::new(
+        paths,
+        cops_providers::real::Env::process(),
+        "python3",
+        Arc::new(StateDocStore::new(docs.clone())),
+    );
     let svc = Arc::new(cops_session_svc::SessionSvc {
         rt: SpawnRuntime::build(parts),
         docs,
@@ -131,7 +176,12 @@ fn session_binder_gives_a_fresh_scan_and_real_ctx() {
         new_chat: Mutex::new(()),
         session_mcp: None,
     });
-    let binder = RealSessionBinder::new(svc, cfg, p("home").to_str().unwrap(), p("state").to_str().unwrap());
+    let binder = RealSessionBinder::new(
+        svc,
+        cfg,
+        p("home").to_str().unwrap(),
+        p("state").to_str().unwrap(),
+    );
     let until = Instant::now() + Duration::from_secs(20);
     loop {
         let mut names = vec![];
@@ -146,7 +196,10 @@ fn session_binder_gives_a_fresh_scan_and_real_ctx() {
         if names.iter().any(|n| n == "hobinda") {
             break;
         }
-        assert!(Instant::now() < until, "oturum taramada görünmedi: {names:?}");
+        assert!(
+            Instant::now() < until,
+            "oturum taramada görünmedi: {names:?}"
+        );
         std::thread::sleep(Duration::from_millis(300));
     }
 }
@@ -156,12 +209,18 @@ fn real_gate_defers_agent_related_and_fails_closed() {
     use cops_ho_stop_hook::real::RealHoStopGate;
     use cops_ho_stop_hook::HoStopGate;
     let d = tempfile::tempdir().unwrap();
-    let g = RealHoStopGate { state_dir: d.path().to_path_buf() };
+    let g = RealHoStopGate {
+        state_dir: d.path().to_path_buf(),
+    };
     assert!(!g.defer_to_python("", "proj", false));
     assert!(g.defer_to_python("", "proj_aj1", false)); // çocuk ajan adı
     assert!(g.defer_to_python("local", "proj_aj1", true));
     assert!(!g.defer_to_python("yuhem", "proj_aj1", false)); // uzak: yerel kayıt karar vermez
-    std::fs::write(d.path().join("ucli_agents.json"), r#"{"parents":{"ust":{}},"children":{}}"#).unwrap();
+    std::fs::write(
+        d.path().join("ucli_agents.json"),
+        r#"{"parents":{"ust":{}},"children":{}}"#,
+    )
+    .unwrap();
     assert!(g.defer_to_python("", "ust", false)); // kayıtlı üst
     assert!(!g.defer_to_python("", "baska", false));
     std::fs::write(d.path().join("ucli_agents.json"), "{bozuk").unwrap();

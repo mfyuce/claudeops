@@ -75,13 +75,11 @@ fn ensure_workspace_matches_python() {
             let rew = m != std::time::UNIX_EPOCH + std::time::Duration::from_secs(1000);
             assert_eq!(Value::Bool(rew), c["rewritten"], "{name}: yeniden yazma");
         }
-        let after = std::fs::read(&cm)
-            .ok()
-            .map(|b| {
-                String::from_utf8(b)
-                    .unwrap()
-                    .replace(dec.to_str().unwrap(), "<DEC>")
-            });
+        let after = std::fs::read(&cm).ok().map(|b| {
+            String::from_utf8(b)
+                .unwrap()
+                .replace(dec.to_str().unwrap(), "<DEC>")
+        });
         assert_eq!(after.as_deref(), c["after"].as_str(), "{name}: içerik");
     }
 }

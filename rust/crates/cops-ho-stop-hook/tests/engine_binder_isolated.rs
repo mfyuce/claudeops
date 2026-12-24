@@ -9,7 +9,9 @@ use cops_steward_core::types::{Config, Project};
 use cops_steward_engine::directive_in::human_stop_with_ho;
 use cops_steward_engine::realports_handover::{act_handover_fn, HandoverEnv};
 use cops_steward_engine::realports_sess::SessRunner;
-use cops_steward_engine::realports_wire::{act_handover_hook, sess_hooks, sess_ports, Extra, WireData};
+use cops_steward_engine::realports_wire::{
+    act_handover_hook, sess_hooks, sess_ports, Extra, WireData,
+};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::process::Command;
@@ -57,7 +59,6 @@ while True:
     draw()
 "##;
 
-
 struct NoRun;
 impl SessRunner for NoRun {
     fn run(&self, k: Kind, _: &Json) -> Option<(u16, Json)> {
@@ -89,7 +90,10 @@ impl WireData for Wd {
         None
     }
     fn project(&self, n: &str) -> Option<Project> {
-        Some(Project { name: n.into(), ..Project::default() })
+        Some(Project {
+            name: n.into(),
+            ..Project::default()
+        })
     }
     fn config(&self) -> Config {
         Config::default()
@@ -109,10 +113,16 @@ impl cops_steward_engine::remotesess::RemoteIo for Noremote {
         None
     }
     fn post_raw(&mut self, h: &str, _: &str, _: &Value, _: f64) -> (Value, u16) {
-        (json!({"ok": false, "error": format!("{h} unreachable: test")}), 0)
+        (
+            json!({"ok": false, "error": format!("{h} unreachable: test")}),
+            0,
+        )
     }
     fn get_raw(&mut self, h: &str, _: &str, _: &Value, _: f64) -> (Value, u16) {
-        (json!({"ok": false, "error": format!("{h} unreachable: test")}), 0)
+        (
+            json!({"ok": false, "error": format!("{h} unreachable: test")}),
+            0,
+        )
     }
 }
 
@@ -126,7 +136,9 @@ impl Sb {
     }
     fn tmux_cmd(&self) -> Command {
         let mut c = Command::new("tmux");
-        c.args(["-L", &self.socket]).env("TMUX_TMPDIR", self.p("tmux")).env_remove("TMUX");
+        c.args(["-L", &self.socket])
+            .env("TMUX_TMPDIR", self.p("tmux"))
+            .env_remove("TMUX");
         c
     }
     fn fake_file(&self, f: &str) -> String {
@@ -145,7 +157,14 @@ fn panel_stop_on_a_registered_project_sends_handover_not_kill() {
     for d in ["home/.claude", "state/steward", "tmux", "ws", "fake"] {
         std::fs::create_dir_all(dir.path().join(d)).unwrap();
     }
-    let socket = format!("hoeng{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().subsec_nanos());
+    let socket = format!(
+        "hoeng{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .subsec_nanos()
+    );
     let sb = Sb { dir, socket };
     std::env::set_var("HOME", sb.p("home"));
     std::env::set_var("CLAUDEOPS_DIR", sb.p("state"));
@@ -154,7 +173,11 @@ fn panel_stop_on_a_registered_project_sends_handover_not_kill() {
     let orig = json!({"model": "opus-orig", "effortLevel": "max", "theme": "dark"});
     std::fs::write(sb.p("home/.claude/settings.json"), orig.to_string()).unwrap();
     // değnekçi ACT kipinde, proje kayıtlı
-    std::fs::write(sb.p("state/settings.json"), json!({"steward": {"enabled": true, "mode": "act"}}).to_string()).unwrap();
+    std::fs::write(
+        sb.p("state/settings.json"),
+        json!({"steward": {"enabled": true, "mode": "act"}}).to_string(),
+    )
+    .unwrap();
     std::fs::write(
         sb.p("state/steward/projects.json"),
         json!({"hoeng": {"name": "hoeng", "phase": "planned", "goal": "g", "priority": 3, "cadence_minutes": 240}}).to_string(),
@@ -173,7 +196,17 @@ fn panel_stop_on_a_registered_project_sends_handover_not_kill() {
     .unwrap();
     let st = sb
         .tmux_cmd()
-        .args(["new-session", "-d", "-s", "hoeng", "-x", "200", "-y", "50", "-c"])
+        .args([
+            "new-session",
+            "-d",
+            "-s",
+            "hoeng",
+            "-x",
+            "200",
+            "-y",
+            "50",
+            "-c",
+        ])
         .arg(sb.p("ws"))
         .arg(format!("/bin/bash {}", sb.p("fake/run.sh").display()))
         .status()
@@ -183,7 +216,10 @@ fn panel_stop_on_a_registered_project_sends_handover_not_kill() {
     let tmux = cops_tmux::Tmux::with_socket(sb.socket.clone()).tmpdir(sb.p("tmux"));
     let until = Instant::now() + Duration::from_secs(20);
     loop {
-        let seen = cops_procscan::find_sessions(&cfg, cops_procscan::CpuMode::Skip).sessions.iter().any(|s| s.name == "hoeng");
+        let seen = cops_procscan::find_sessions(&cfg, cops_procscan::CpuMode::Skip)
+            .sessions
+            .iter()
+            .any(|s| s.name == "hoeng");
         let ready = std::process::Command::new("tmux")
             .args(["-L", &sb.socket, "capture-pane", "-p", "-t", "=hoeng:"])
             .env("TMUX_TMPDIR", sb.p("tmux"))
@@ -199,9 +235,18 @@ fn panel_stop_on_a_registered_project_sends_handover_not_kill() {
     }
 
     let wd: Arc<dyn WireData> = Arc::new(Wd);
-    let (home, state) = (sb.p("home").to_string_lossy().to_string(), sb.p("state").to_string_lossy().to_string());
+    let (home, state) = (
+        sb.p("home").to_string_lossy().to_string(),
+        sb.p("state").to_string_lossy().to_string(),
+    );
     let mk_hooks = {
-        let (cfg, tmux, wd, home, state) = (cfg.clone(), tmux.clone(), wd.clone(), home.clone(), state.clone());
+        let (cfg, tmux, wd, home, state) = (
+            cfg.clone(),
+            tmux.clone(),
+            wd.clone(),
+            home.clone(),
+            state.clone(),
+        );
         move || {
             let env = HandoverEnv::new(cfg.clone(), &home, &state, tmux.clone(), "tr");
             sess_hooks(
@@ -222,7 +267,9 @@ fn panel_stop_on_a_registered_project_sends_handover_not_kill() {
         dir: sb.p("state"),
         sid: "default".into(),
         clock: Arc::new(|| 1.0e9),
-        sess_ports: Box::new(move || sess_ports(Arc::new(NoRun), scan_cfg.clone(), tmux2.clone(), &mk_hooks)),
+        sess_ports: Box::new(move || {
+            sess_ports(Arc::new(NoRun), scan_cfg.clone(), tmux2.clone(), &mk_hooks)
+        }),
         remote_io: Box::new(|| Box::new(Noremote)),
         known_hosts: Box::new(Default::default),
         blueprints: Box::new(Default::default),
@@ -232,18 +279,47 @@ fn panel_stop_on_a_registered_project_sends_handover_not_kill() {
     binder.with_engine(&mut |c, p| {
         *o2.lock().unwrap() = Some(human_stop_with_ho(c, p, "hoeng"));
     });
-    let res = out.lock().unwrap().clone().expect("f çağrılmalı").expect("human_stop_with_ho Some bekleniyordu");
+    let res = out
+        .lock()
+        .unwrap()
+        .clone()
+        .expect("f çağrılmalı")
+        .expect("human_stop_with_ho Some bekleniyordu");
     assert_eq!(res["ok"], json!(true), "yanıt: {res}");
-    assert!(res["note"].as_str().unwrap_or("").contains("devir gönderildi"), "{res}");
+    assert!(
+        res["note"]
+            .as_str()
+            .unwrap_or("")
+            .contains("devir gönderildi"),
+        "{res}"
+    );
     // devir mesajı oturuma yazıldı (öldürülmedi), eski ayarlar geri kondu, ho izi state'te
     let until = Instant::now() + Duration::from_secs(10);
     while !sb.fake_file("lines").contains("CLAUDE.md BÜYÜKLÜK") && Instant::now() < until {
         std::thread::sleep(Duration::from_millis(300));
     }
-    assert!(sb.fake_file("lines").contains("CLAUDE.md BÜYÜKLÜK"), "{}", sb.fake_file("lines"));
-    assert_eq!(serde_json::from_str::<Value>(&std::fs::read_to_string(sb.p("home/.claude/settings.json")).unwrap()).unwrap(), orig);
-    let st: Value = serde_json::from_str(&std::fs::read_to_string(sb.p("state/steward/state.json")).unwrap()).unwrap();
+    assert!(
+        sb.fake_file("lines").contains("CLAUDE.md BÜYÜKLÜK"),
+        "{}",
+        sb.fake_file("lines")
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(
+            &std::fs::read_to_string(sb.p("home/.claude/settings.json")).unwrap()
+        )
+        .unwrap(),
+        orig
+    );
+    let st: Value =
+        serde_json::from_str(&std::fs::read_to_string(sb.p("state/steward/state.json")).unwrap())
+            .unwrap();
     assert_eq!(st["ho_pending"]["hoeng"], json!(1.0e9), "{st}");
     assert_eq!(st["ho_close"]["hoeng"], json!("hoeng"), "{st}");
-    assert!(cops_procscan::find_sessions(&cfg, cops_procscan::CpuMode::Skip).sessions.iter().any(|s| s.name == "hoeng"), "oturum öldürülmemeli");
+    assert!(
+        cops_procscan::find_sessions(&cfg, cops_procscan::CpuMode::Skip)
+            .sessions
+            .iter()
+            .any(|s| s.name == "hoeng"),
+        "oturum öldürülmemeli"
+    );
 }

@@ -138,6 +138,10 @@ impl AgentOps for FakeOps {
     }
     fn stop(&self, name: &str) -> Result<(), StopErr> {
         self.calls.borrow_mut().push(json!(["stop", name]));
+        // `_stop_child`: yalnız `ok` tam `false` başarısızlıktır (`ok` yok / 0 = çocuk gitti)
+        if self.stop_result.get("ok") != Some(&Value::Bool(false)) {
+            return Ok(());
+        }
         result_of(&self.stop_result).map_err(|e| {
             if e == "not_running" {
                 StopErr::NotRunning

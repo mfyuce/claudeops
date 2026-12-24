@@ -76,7 +76,9 @@ impl V1Env for CopsdV1Env {
         self.tmux.has_session(name).unwrap_or(false)
     }
     fn remember_live_sid(&self, name: &str, sid: &str) {
-        if let Err(e) = cops_providers::agy_resume::remember_live_sid(&self.svc.rt.agy_sids(), name, sid) {
+        if let Err(e) =
+            cops_providers::agy_resume::remember_live_sid(&self.svc.rt.agy_sids(), name, sid)
+        {
             eprintln!("copsd: agy kimliği kaydedilemedi ({name}): {e}");
         }
     }
@@ -215,9 +217,7 @@ impl V1Hook {
         if !matches!(data, Py::Object(_)) {
             return None; // Python `_v1_error` 400
         }
-        Some(inner.with_host(send_deadline, |h| {
-            out_response(&chat_completion(h, &data))
-        }))
+        Some(inner.with_host(send_deadline, |h| out_response(&chat_completion(h, &data))))
     }
 }
 

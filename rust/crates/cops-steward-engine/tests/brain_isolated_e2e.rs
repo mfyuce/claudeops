@@ -272,7 +272,9 @@ fn run(sb: &Sandbox, mcp_wait: i64, name: &str) -> Run {
         docs: &docs,
     };
     let bh = BrainHooks {
-        ensure_workspace: Box::new(move || std::fs::create_dir_all(&ws2).map_err(|e| e.to_string())),
+        ensure_workspace: Box::new(move || {
+            std::fs::create_dir_all(&ws2).map_err(|e| e.to_string())
+        }),
         ucli_opts: Box::new(|m, _| (Default::default(), m.to_string(), String::new())),
         log_event: Box::new(move |e, f| {
             let mut o = serde_json::Map::new();
@@ -309,16 +311,18 @@ fn run(sb: &Sandbox, mcp_wait: i64, name: &str) -> Run {
         brain_permission: String::new(),
     };
     let started = brain_start(&cfg, &mut ports, true, false).expect("brain_start Err");
-    let running_after_start = cops_procscan::find_by_name(&proc_cfg, name, CpuMode::Skip).len() == 1;
+    let running_after_start =
+        cops_procscan::find_by_name(&proc_cfg, name, CpuMode::Skip).len() == 1;
     let stopped = brain_stop(&cfg, &mut ports);
-    let running_after_stop = !cops_procscan::find_by_name(&proc_cfg, name, CpuMode::Skip).is_empty();
+    let running_after_stop =
+        !cops_procscan::find_by_name(&proc_cfg, name, CpuMode::Skip).is_empty();
     let tmux_after_stop = tmux
         .list_sessions()
         .map(|v| v.into_iter().map(|s| s.name).collect())
         .unwrap_or_default();
-    let instance = Instances::new(&docs).get(name).map(|j| {
-        serde_json::from_str(&j.to_compact()).unwrap_or(Value::Null)
-    });
+    let instance = Instances::new(&docs)
+        .get(name)
+        .map(|j| serde_json::from_str(&j.to_compact()).unwrap_or(Value::Null));
     drop(ports);
     let _ = Path::new("");
     let (events, notes, sleeps) = (
@@ -353,14 +357,31 @@ fn isolated_brain_start_verify_mcp_stop() {
     assert_eq!(r.started["ok"], true, "{:?}", r.started);
     assert_eq!(r.started["started"], true);
     assert_eq!(r.started["name"], r.name);
-    assert_eq!(r.started["ready"], true, "ekran hazır sayılmadı: {:?}", r.events);
+    assert_eq!(
+        r.started["ready"], true,
+        "ekran hazır sayılmadı: {:?}",
+        r.events
+    );
     assert!(r.running_after_start, "tarama oturumu görmedi");
     assert_eq!(sb.launches(), 1, "tek açılış beklenirdi");
-    assert_eq!(event_names(&r), ["brain_start", "brain_stop"], "{:?}", r.events);
-    assert!(r.notes.is_empty(), "MCP bağlandıysa bildirim yok: {:?}", r.notes);
+    assert_eq!(
+        event_names(&r),
+        ["brain_start", "brain_stop"],
+        "{:?}",
+        r.events
+    );
+    assert!(
+        r.notes.is_empty(),
+        "MCP bağlandıysa bildirim yok: {:?}",
+        r.notes
+    );
     assert_eq!(r.stopped["ok"], true, "{:?}", r.stopped);
     assert!(!r.running_after_stop, "durdurma sonrası süreç kaldı");
-    assert!(r.tmux_after_stop.is_empty(), "tmux oturumu kaldı: {:?}", r.tmux_after_stop);
+    assert!(
+        r.tmux_after_stop.is_empty(),
+        "tmux oturumu kaldı: {:?}",
+        r.tmux_after_stop
+    );
     // spawn tanı günlüğü: yalıtılmış durum dizininde, hata/reddetme olayı yok (gerçek tmux yolu penceresiz açıldı)
     let diag = std::fs::read_to_string(sb.p("state/diag.log")).unwrap_or_default();
     for bad in [
@@ -372,7 +393,10 @@ fn isolated_brain_start_verify_mcp_stop() {
     ] {
         assert!(!diag.contains(bad), "{bad} görüldü:\n{diag}");
     }
-    assert!(diag.contains("spawn_no_gnome_terminal"), "penceresiz yol izi yok:\n{diag}");
+    assert!(
+        diag.contains("spawn_no_gnome_terminal"),
+        "penceresiz yol izi yok:\n{diag}"
+    );
     let inst = r.instance.expect("steward oturum kaydı yazılmadı");
     assert_eq!(inst["origin"], "steward", "{inst:?}");
     // argv: ad, model, effort, MCP yapılandırması gerçekten verildi
@@ -406,9 +430,17 @@ fn isolated_mcp_missing_retries_once_then_notifies() {
         r.events
     );
     assert_eq!(r.notes.len(), 2, "{:?}", r.notes);
-    assert!(r.notes[0].contains("bir kez yeniden açılıyor"), "{:?}", r.notes);
+    assert!(
+        r.notes[0].contains("bir kez yeniden açılıyor"),
+        "{:?}",
+        r.notes
+    );
     assert!(r.notes[1].contains("hâlâ bağlanmadı"), "{:?}", r.notes);
-    assert!(r.sleeps.contains(&3.0), "yeniden açmadan önce 3 sn: {:?}", r.sleeps);
+    assert!(
+        r.sleeps.contains(&3.0),
+        "yeniden açmadan önce 3 sn: {:?}",
+        r.sleeps
+    );
     assert!(!r.running_after_stop && r.tmux_after_stop.is_empty());
 }
 

@@ -32,6 +32,11 @@ def _spawn(**kw):
     return "new"
 w.spawn_session = _spawn
 w._wait_stable = lambda name, timeout=0, stable_for=0: (log.append(f"wait_stable|{name}"), not K.get("nowait"))[1]
+w._defers_first_prompt = lambda c: c == "claude" and not K.get("no_tmux")
+def _first(name, cli, text, timeout):
+    log.append(f"first_prompt|{name}|{cli}|{json.dumps(text, ensure_ascii=False)}|{timeout:g}")
+    return K.get("send_fail") or ""
+w._send_first_prompt = _first
 w.diag_log = lambda event, **k: log.append("diag|" + event + "".join(f"|{a}={k[a]}" for a in sorted(k)))
 w.detect_display = lambda: ":0"
 w.REPO_DIR = spec["repo_dir"]

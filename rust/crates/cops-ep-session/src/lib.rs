@@ -377,7 +377,7 @@ pub fn plan_stop(c: &Ctx, body: &Json) -> Plan {
     )
 }
 
-/// `_stop_instance`: instance'ın kapalı/emekli hali yok; öldür (süreç yoksa no-op), `parent_closed` ÇAĞRILMAZ.
+/// `_stop_instance`: instance'ın kapalı/emekli hali yok; öldür (süreç yoksa no-op), sonra `parent_closed` (ucli çocukları durur).
 fn stop_instance(c: &Ctx, name: &str) -> Plan {
     match resolve_targets(c, name) {
         Err(e) => Plan::stop(e),
@@ -386,7 +386,7 @@ fn stop_instance(c: &Ctx, name: &str) -> Plan {
                 ("ok", Json::Bool(true)),
                 ("instance", Json::Bool(true)),
             ]),
-            kills(&procs, false),
+            kills(&procs, true),
         ),
     }
 }

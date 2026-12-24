@@ -142,6 +142,81 @@ fn raw_to_remote_and_upload_match_python() {
     assert!(h0.raw_to_remote("gdrive:x").is_err());
 }
 
+/// Gönderilen dosyayı kopyalayan sahte rclone.
+struct Capture(std::path::PathBuf);
+impl Sys for Capture {
+    fn run(
+        &self,
+        argv: &[String],
+        _c: Option<&Path>,
+        _e: &[(String, String)],
+        _t: u64,
+        _m: bool,
+    ) -> (i32, String) {
+        let name = argv[3].rsplit('/').next().unwrap();
+        std::fs::copy(&argv[2], self.0.join(name)).unwrap();
+        (0, String::new())
+    }
+}
+
+/// B6: canlı SQLite `-wal`deki yazımlarla birlikte yüklenir; öteki dosyalar olduğu gibi; kaynağın yanına dosya bırakılmaz.
+#[test]
+fn upload_includes_wal_rows() {
+    let td = tempfile::tempdir().unwrap();
+    let (d, up) = (td.path().join("d"), td.path().join("up"));
+    std::fs::create_dir_all(&d).unwrap();
+    std::fs::create_dir_all(&up).unwrap();
+    let p = |n: &str| d.join(n).to_str().unwrap().to_string();
+    let live = rusqlite::Connection::open(p("data.db")).unwrap();
+    live.execute_batch(
+        "pragma journal_mode=wal; pragma wal_autocheckpoint=0; create table t(v); insert into t values('eski');
+         pragma wal_checkpoint(truncate); insert into t values('yeni');",
+    )
+    .unwrap();
+    let idle = rusqlite::Connection::open(p("idle.db")).unwrap();
+    idle.execute_batch("pragma journal_mode=wal; create table t(v);")
+        .unwrap();
+    drop(idle);
+    std::fs::write(p("Thumbs.db"), b"sqlite degil").unwrap();
+    std::fs::write(p("bozuk.db"), b"SQLite format 3\0veri").unwrap();
+    // ayrı dizinde: SQLite salt okunur açışta bozuk ana dosyanın yanına da -shm bırakır (Python'da da öyle)
+    let broken = td.path().join("bozuk2.db").to_str().unwrap().to_string();
+    std::fs::write(&broken, b"SQLite format 3\0veri").unwrap();
+    std::fs::write(format!("{broken}-wal"), b"dolu").unwrap();
+    let names = |x: &Path| {
+        let mut v: Vec<_> = std::fs::read_dir(x)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        v.sort();
+        v
+    };
+    let before = names(&d);
+    let mut files: Vec<(String, String)> = ["data.db", "idle.db", "Thumbs.db", "bozuk.db"]
+        .iter()
+        .map(|n| (p(n), format!("a/{n}")))
+        .collect();
+    files.push((broken.clone(), "a/bozuk2.db".into()));
+    let h = LocalDump::for_home(td.path().to_str().unwrap())
+        .with_rclone(Box::new(Capture(up.clone())), "h");
+    let bad = h.upload_files("r:x", &files).unwrap();
+    assert_eq!(bad.keys().collect::<Vec<_>>(), [&broken], "{bad:?}");
+    assert_eq!(names(&d), before);
+    let c = rusqlite::Connection::open(up.join("data.db")).unwrap();
+    let n: i64 = c
+        .query_row("select count(*) from t", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(n, 2);
+    for n in ["idle.db", "Thumbs.db", "bozuk.db"] {
+        assert_eq!(
+            std::fs::read(up.join(n)).unwrap(),
+            std::fs::read(p(n)).unwrap(),
+            "{n}"
+        );
+    }
+    drop(live);
+}
+
 const PY_PRUNE: &str = r#"
 import sys, os
 sys.path.insert(0, sys.argv[1])

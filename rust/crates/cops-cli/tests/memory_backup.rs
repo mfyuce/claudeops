@@ -68,13 +68,13 @@ impl World {
         write_exe(
             &fb.join("git"),
             &format!(
-                "#!/bin/bash\na=()\nfor x in \"$@\"; do\n x=${{x//git@github.com:mfyuce\\//file://$FAKE_REMOTES/github/}}\n x=${{x//git@gitlab.com:mfyuce\\//file://$FAKE_REMOTES/gitlab/}}\n a+=(\"$x\")\ndone\nexec {GIT} \"${{a[@]}}\"\n"
+                "#!/bin/bash\na=()\nfor x in \"$@\"; do\n x=${{x//git@github.com:mfyuce\\//file://$FAKE_REMOTES/github/}}\n x=${{x//git@gitlab.com:mfyuce\\//file://$FAKE_REMOTES/gitlab/}}\n a+=(\"$x\")\ndone\n# saklanan adres file:// olur; push öncesi private denetimi (`get-url`) gerçek adresi görsün\nif [[ \" $* \" == *\" remote get-url \"* ]]; then\n set -o pipefail\n {GIT} \"${{a[@]}}\" | sed -e \"s#file://$FAKE_REMOTES/github/#git@github.com:mfyuce/#\" -e \"s#file://$FAKE_REMOTES/gitlab/#git@gitlab.com:mfyuce/#\"\n exit\nfi\nexec {GIT} \"${{a[@]}}\"\n"
             ),
         );
         write_exe(
             &fb.join("gh"),
             &format!(
-                "#!/bin/bash\nR=$FAKE_REMOTES\ncase \"$1 $2\" in\n \"repo view\")\n  if [[ \" $* \" == *\" --json visibility \"* ]]; then\n   [ \"$FAKE_VIS\" = fail ] && exit 1\n   echo \"{{\\\"visibility\\\": \\\"$FAKE_VIS\\\"}}\"; exit 0\n  fi\n  n=${{3##*/}}; [ -d \"$R/github/$n.git\" ] && {{ echo '{{\"name\": \"x\"}}'; exit 0; }}; exit 1;;\n \"repo create\") n=${{3##*/}}; {GIT} init -q --bare -b main \"$R/github/$n.git\"; exit 0;;\nesac\n[ \"$1\" = api ] && {{ echo mfyuce; exit 0; }}\nexit 1\n"
+                "#!/bin/bash\nR=$FAKE_REMOTES\ncase \"$1 $2\" in\n \"repo view\")\n  if [[ \" $* \" == *\" --json visibility \"* ]]; then\n   [[ $3 == *-prv ]] && {{ echo '{{\"visibility\": \"PRIVATE\"}}'; exit 0; }}\n   [ \"$FAKE_VIS\" = fail ] && exit 1\n   echo \"{{\\\"visibility\\\": \\\"$FAKE_VIS\\\"}}\"; exit 0\n  fi\n  n=${{3##*/}}; [ -d \"$R/github/$n.git\" ] && {{ echo '{{\"name\": \"x\"}}'; exit 0; }}; exit 1;;\n \"repo create\") n=${{3##*/}}; {GIT} init -q --bare -b main \"$R/github/$n.git\"; exit 0;;\nesac\n[ \"$1\" = api ] && {{ echo mfyuce; exit 0; }}\nexit 1\n"
             ),
         );
         write_exe(
@@ -104,9 +104,19 @@ impl World {
                 g(&["remote", "add", "origin", r], &cwd);
             }
             std::fs::create_dir_all(cwd.join("memory")).unwrap();
-            std::fs::write(cwd.join("memory/old.md"), "old").unwrap();
-            g(&["add", "memory/old.md"], &cwd);
+            std::fs::write(cwd.join("memory/a.md"), "old").unwrap();
+            g(&["add", "memory/a.md"], &cwd);
             g(&["commit", "-qm", "old"], &cwd);
+            // hafıza ana repodan çıkarılınca uzağa itilir: uzak okunamazsa koşu hata döner
+            if remote.is_some() {
+                let bare = w.remotes().join("github").join(format!("{name}.git"));
+                let bare = bare.display().to_string();
+                g(&["init", "-q", "--bare", "-b", "main", &bare], &cwd);
+                g(&["push", "-q", &bare, "main"], &cwd);
+                // sahte `git` yalnız argümanlardaki adresi çevirir; `origin` adıyla yapılan erişim için repo ayarı şart
+                let base = format!("url.file://{}/github/.insteadOf", w.remotes().display());
+                g(&["config", &base, "git@github.com:mfyuce/"], &cwd);
+            }
             let pd = w
                 .home()
                 .join(".claude/projects")

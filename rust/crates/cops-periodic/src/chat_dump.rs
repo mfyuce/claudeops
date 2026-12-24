@@ -1554,7 +1554,7 @@ impl Hooks for LocalDump {
         Ok(out)
     }
 
-    /// Python `upload_files`: `<remote>/<host>/repo-disi/<dest>` (rclone copyto).
+    /// Python `upload_files`: `<remote>/<host>/repo-disi/<dest>` (rclone copyto); canlı SQLite `-wal`deki yazımlarla ([`db_snapshot`]).
     fn upload_files(
         &self,
         remote: &str,
@@ -1564,10 +1564,21 @@ impl Hooks for LocalDump {
         let base = format!("{}/{}/repo-disi", remote.trim_end_matches('/'), host);
         let mut bad = IndexMap::new();
         for (src, dest) in files {
+            let Ok(td) = mkdtemp(&std::env::temp_dir()).map(TmpDir) else {
+                bad.insert(src.clone(), "OSError".into());
+                continue;
+            };
+            let send = match db_snapshot(src, &td.0.join("db").to_string_lossy()) {
+                Ok(p) => p,
+                Err(e) => {
+                    bad.insert(src.clone(), e.chars().take(150).collect());
+                    continue;
+                }
+            };
             let cmd: Vec<String> = vec![
                 "rclone".into(),
                 "copyto".into(),
-                src.clone(),
+                send,
                 format!("{base}/{dest}"),
             ];
             let (rc, out) = sys.run(&cmd, None, &[], 3600, true);
@@ -1577,6 +1588,52 @@ impl Hooks for LocalDump {
         }
         Ok(bad)
     }
+}
+
+/// Silinince içiyle birlikte giden geçici dizin.
+struct TmpDir(PathBuf);
+impl Drop for TmpDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Python `_db_snapshot`: yüklenecek dosya; SQLite ise `-wal` dahil tutarlı kopya (`out`), değilse `src`. Kopya alınamaz ve yanında dolu
+/// `-wal`/`-journal` varsa hata (yalnız ana dosya eksik yedek olurdu).
+fn db_snapshot(src: &str, out: &str) -> Result<String, String> {
+    let mut head = Vec::new();
+    let read = File::open(src).and_then(|f| f.take(20).read_to_end(&mut head));
+    if read.is_err() || !head.starts_with(b"SQLite format 3\0") {
+        return Ok(src.into());
+    }
+    let wal = format!("{src}-wal");
+    if head.get(18..20) == Some(&[2u8, 2][..]) && !Path::new(&wal).exists() {
+        return Ok(src.into()); // WAL kipi, açık tutan yok: ana dosya tam; açmak yanına -shm bırakır
+    }
+    let Err(E::Db(e)) = backup_db(src, out) else {
+        return Ok(out.into());
+    };
+    let nonempty = |p: &str| std::fs::metadata(p).is_ok_and(|m| m.len() > 0);
+    if nonempty(&wal) || nonempty(&format!("{src}-journal")) {
+        Err(e)
+    } else {
+        Ok(src.into())
+    }
+}
+
+/// Python `sqlite3.Connection.backup(pages=-1, sleep=0.25)`: tek adım; meşgul/kilitliyse bekleyip yeniden (burada SINIRLI: 30 sn).
+fn backup_db(src: &str, out: &str) -> R<()> {
+    use rusqlite::backup::{Backup, StepResult};
+    let a = open_ro(src)?;
+    let mut b = Connection::open(out).map_err(sql_err)?;
+    let bk = Backup::new(&a, &mut b).map_err(sql_err)?;
+    for _ in 0..120 {
+        if bk.step(-1).map_err(sql_err)? == StepResult::Done {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    Err(E::Db("OperationalError: database is locked".into()))
 }
 
 /// Python `_arch_stamp`: `ad:boyut:mtime_ns`.

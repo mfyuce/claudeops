@@ -93,6 +93,11 @@ fn ago_fix(secs: f64) -> String {
 }
 
 fn normal_questions() -> String {
+    questions_aged(4000.0, 7500.0, 11000.0)
+}
+
+/// `q7/q8` (q1), `q2` ve `q4`ün yaşı (sn) verilen [`normal_questions`].
+fn questions_aged(q1: f64, q2: f64, q4: f64) -> String {
     let d = |s: f64| ago_fix(s);
     format!(
         r#"[
@@ -108,10 +113,10 @@ fn normal_questions() -> String {
  {{"id":"q7","project":"p","text":"satır\nsonu ve \"tırnak\" \\ ters","created_at":{a},"status":"open"}},
  {{"id":"q8","project":"p","text":"garip durum","created_at":{a},"status":"deferred","answer":"c"}}
 ]"#,
-        a = d(4000.0),
-        b = d(7500.0),
+        a = d(q1),
+        b = d(q2),
         c = d(3.0 * 86400.0 + 5000.0),
-        e = d(11000.0),
+        e = d(q4),
         f = (now() as i64) - 100_000,
         // gelecekteki damga iki tarafta da hep `0sn`
         g = now() + 86400.0
@@ -553,7 +558,14 @@ fn persona_parity() {
 #[test]
 fn identity_env_and_help_are_delegated() {
     let sb = Sandbox::new();
-    put(&sb, "questions.json", normal_questions().as_bytes());
+    // Bu test yükte dakikalarca sürer (her argüman iki süreç): dakika/saat kovasındaki yaş koşu sırasında sınır geçer.
+    // Yaş biçimleri başka testlerde sınanır; burada gün kovası.
+    let day = 2.0 * 86400.0;
+    put(
+        &sb,
+        "questions.json",
+        questions_aged(day, day, day).as_bytes(),
+    );
     put(&sb, "ideas.json", normal_ideas().as_bytes());
     put(
         &sb,

@@ -646,7 +646,11 @@ fn local_facts_and_runtime_delegate() {
     let r = rig(vec![]);
     assert!(r.io.has_conversation("claude").unwrap());
     assert!(r.io.is_tmux_backed(7).unwrap());
-    assert!(r.io.snapshot_for_live_sid("/c", "claude").unwrap().is_some());
+    assert!(r
+        .io
+        .snapshot_for_live_sid("/c", "claude")
+        .unwrap()
+        .is_some());
     assert_eq!(r.io.busy_pattern("claude").unwrap(), None);
     r.io.bind_principal(Some("u"));
     r.io.emit_event("/api/stop", "local", "a", Some("u"));

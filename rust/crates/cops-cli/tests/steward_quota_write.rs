@@ -21,7 +21,11 @@ fn norm_age(o: &Output) -> Output {
         rest = &rest[i + " dk önce)".len()..];
     }
     out.push_str(rest);
-    Output { status: o.status, stdout: out.into_bytes(), stderr: o.stderr.clone() }
+    Output {
+        status: o.status,
+        stdout: out.into_bytes(),
+        stderr: o.stderr.clone(),
+    }
 }
 
 fn seed(sb: &Sandbox, settings: Option<&str>, quota: Option<&str>) {

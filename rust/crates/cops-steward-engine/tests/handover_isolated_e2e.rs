@@ -94,8 +94,10 @@ impl Sandbox {
         cops_tmux::Tmux::with_socket(self.socket.clone()).tmpdir(self.p("tmux"))
     }
     fn settings(&self) -> Value {
-        serde_json::from_str(&std::fs::read_to_string(self.p("home/.claude/settings.json")).unwrap())
-            .unwrap()
+        serde_json::from_str(
+            &std::fs::read_to_string(self.p("home/.claude/settings.json")).unwrap(),
+        )
+        .unwrap()
     }
     fn fake_file(&self, f: &str) -> String {
         std::fs::read_to_string(self.p("fake").join(f)).unwrap_or_default()
@@ -118,7 +120,17 @@ impl Sandbox {
         .unwrap();
         let st = self
             .tmux_cmd()
-            .args(["new-session", "-d", "-s", name, "-x", "200", "-y", "50", "-c"])
+            .args([
+                "new-session",
+                "-d",
+                "-s",
+                name,
+                "-x",
+                "200",
+                "-y",
+                "50",
+                "-c",
+            ])
             .arg(self.p("ws"))
             .arg(format!("/bin/bash {}", run.display()))
             .status()
@@ -206,7 +218,11 @@ fn successful_handover_downgrades_sends_message_and_restores_defaults() {
     let mut f = act_handover_fn(sb.env(cfg));
     let r = f("hoisoa", "");
     assert_eq!(r["ok"], json!(true), "yanıt: {r}");
-    assert!(sb.wait_pane("hoisoa", "READY FOR HANDOVER", 10), "READY görünmedi:\n{}", sb.pane("hoisoa"));
+    assert!(
+        sb.wait_pane("hoisoa", "READY FOR HANDOVER", 10),
+        "READY görünmedi:\n{}",
+        sb.pane("hoisoa")
+    );
     let lines = sb.fake_file("lines");
     let at = |s: &str| lines.find(s).unwrap_or_else(|| panic!("yok: {s}\n{lines}"));
     // sıra: önce model, sonra effort düşürmesi, sonra devir mesajı
@@ -215,7 +231,10 @@ fn successful_handover_downgrades_sends_message_and_restores_defaults() {
     assert!(lines.contains("READY FOR HANDOVER (") || lines.contains("\"READY FOR HANDOVER\""));
     // sahte claude genel ayarı GERÇEKTEN değiştirdi, devir bitince eski değerler geri kondu
     let wrote = sb.fake_file("wrote");
-    assert!(wrote.contains("model=sonnet") && wrote.contains("effortLevel=high"), "{wrote}");
+    assert!(
+        wrote.contains("model=sonnet") && wrote.contains("effortLevel=high"),
+        "{wrote}"
+    );
     assert_eq!(sb.settings(), want);
 }
 
@@ -231,7 +250,10 @@ fn handover_without_ready_reply_still_sends_and_restores_defaults() {
     std::thread::sleep(Duration::from_secs(3));
     // mesaj (açık soru notu dahil) gitti, ama READY HİÇ gelmedi: act_handover beklemez, "bitti" iddia etmez (bekleme ho_stop'ta)
     let lines = sb.fake_file("lines");
-    assert!(lines.contains("ÖNCE: CLAUDE.md") && lines.contains("- [q1] açık soru"), "{lines}");
+    assert!(
+        lines.contains("ÖNCE: CLAUDE.md") && lines.contains("- [q1] açık soru"),
+        "{lines}"
+    );
     assert!(!sb.pane("hoisob").contains("READY FOR HANDOVER ozet"));
     assert_eq!(sb.settings(), want);
 }

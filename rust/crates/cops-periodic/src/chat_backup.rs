@@ -19,8 +19,8 @@ type R<T> = Result<T, Unsupported>;
 
 /// Python `_REDACT`.
 pub const REDACT: &str = "[GİZLİ-MASKELENDİ]";
-/// Python `MASK_VER` (`SECRET_RES` kalıp metinlerinin sha256'sı, ilk 12 hane); test Python ile eşitliği doğrular.
-pub const MASK_VER: &str = "c31f23edb19f";
+/// Python `MASK_VER` (`_PEM_VER` + PEM kalıpları + `SECRET_RES` kalıp metinlerinin sha256'sı, ilk 12 hane); test Python ile eşitliği doğrular.
+pub const MASK_VER: &str = "9af3746251b3";
 /// Python `CHUNK_MB`.
 pub const CHUNK_MB: u64 = 45;
 const TEXT_EXT: [&str; 2] = [".jsonl", ".jsonl.zst"];
@@ -31,18 +31,272 @@ pub const DEST_PFX: &str = "dest:";
 
 // ------------------------------------------------------------------ sır maskesi
 
+// Özel anahtar maskesi (Python `_mask_pem`; kural ayrıntısı Python yorumunda). Uzaklıklar Python gibi KARAKTER sayılır, konumlar bayt.
+/// `_PEM_NEAR`.
+const PEM_NEAR: usize = 32768;
+/// `_PEM_MAX`.
+const PEM_MAX: usize = 512 * 1024;
+/// `_PEM_LINE`.
+const PEM_LINE: usize = 80;
+
+fn rx(p: &str) -> regex::Regex {
+    regex::Regex::new(p).expect("pem kalibi")
+}
+
+// `BLOCK`: PGP
+static PEM_BEGIN_RE: LazyLock<regex::Regex> =
+    LazyLock::new(|| rx(r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"));
+static PEM_END_RE: LazyLock<regex::Regex> =
+    LazyLock::new(|| rx(r"-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"));
+static PEM_RUN_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+    rx(
+        r"((?:[A-Za-z0-9+/]|\\{1,8}/|\\{1,8}u00(?:2[bBfF]))+(?:=|\\{1,8}u003[dD]){0,3})|\\{1,8}(?:u[0-9a-fA-F]{4}|[nrtbf])",
+    )
+});
+static PEM_ESC_RE: LazyLock<regex::Regex> = LazyLock::new(|| rx(r"\\{1,8}(?:/|u00[0-9a-fA-F]{2})"));
+static PEM_NL_RE: LazyLock<regex::Regex> = LazyLock::new(|| rx(r"\\{1,8}n|\n"));
+static PEM_DIGITS_RE: LazyLock<regex::Regex> = LazyLock::new(|| rx(r"\d+"));
+static PEM_BLANKS_RE: LazyLock<regex::Regex> = LazyLock::new(|| rx(r"[ \t]+"));
+
+/// `_PEM_BODY_RE` (`match`: `^`; `$` = `\z`, `\n` zaten ileri bakış sınıfında). Her döngü adımı atomik: döngüden sonraki her şey
+/// isteğe bağlı olduğundan geri izlenmez, atomik grup aynı eşleşmeyi verir ve VM yığınını (`fancy-regex` `MAX_STACK`) doldurmaz.
+static PEM_BODY_RE: LazyLock<Regex> = LazyLock::new(|| {
+    // Python `\s` `\x1c-\x1f`i de kapsar.
+    const SEP: &str = r#"(?:\\[nrt]|\\u2192|(?:\\u001b|\x1b)\[[0-9;]{0,12}m|\\(?![nrt])|[\s\x1c-\x1f"'`+>|│→:#\-]|,(?=[ \t\\"']*(?:\\[nr]|[\r\n]))|\d{1,6}(?=\\{1,8}(?:t|u2192)|[\s\x1c-\x1f:→|\-]))"#;
+    const B64: &str = r"(?:[A-Za-z0-9+/=]|\\{1,8}/|\\{1,8}u00(?:2[bBfF]|3[dD]))";
+    let p = [
+        r"^(?:(?>",
+        SEP,
+        r"{0,200}(?:(?:Proc-Type|DEK-Info): ?[A-Za-z0-9,\-]+|(?:Version|Comment|Charset|MessageID): ?",
+        r#"[^\r\n\\"]{0,200})))*(?:(?:(?>"#,
+        SEP,
+        r"{0,200}",
+        B64,
+        r"{16,}))+(?:(?:\\{1,8}r)?(?:\\{1,8}n|\r?\n)",
+        B64,
+        r#"{1,63}(?=[ \t]*(?:["'\\\r\n]|\z)))?)?"#,
+    ]
+    .concat();
+    RegexBuilder::new(&p)
+        .backtrack_limit(usize::MAX)
+        .build()
+        .expect("pem govde kalibi")
+});
+
+/// `p`den `n` karakter ileri (metin sonunda durur).
+fn chars_fwd(t: &str, p: usize, n: usize) -> usize {
+    t[p..].char_indices().nth(n).map_or(t.len(), |(i, _)| p + i)
+}
+
+/// `p`den `n` karakter geri (metin başında durur).
+fn chars_back(t: &str, p: usize, n: usize) -> usize {
+    match n.checked_sub(1) {
+        None => p,
+        Some(k) => t[..p].char_indices().rev().nth(k).map_or(0, |(i, _)| i),
+    }
+}
+
+/// `b - a <= n` (karakter).
+fn chars_within(t: &str, a: usize, b: usize, n: usize) -> bool {
+    b - a <= n || (b - a <= n * 4 && t[a..b].chars().count() <= n)
+}
+
+/// `_pem_bodylike` (`run` koşu kalıbından geldiği için kaçışlar `/` olunca ASCII).
+fn pem_bodylike(run: &str, bounded: bool) -> bool {
+    if run.len() < 16 {
+        return false;
+    }
+    let t = PEM_ESC_RE.replace_all(run, "/");
+    let lower = t.chars().any(|c| c.is_lowercase());
+    let upper = t.chars().any(|c| c.is_uppercase());
+    if !(lower && upper) {
+        return false;
+    }
+    let n = t.chars().count();
+    n >= 40 || (bounded && n >= 16 && !t.chars().all(char::is_alphabetic))
+}
+
+/// `_PEM_PIECE_GAP`: parça önceki maskeden (ya da BEGIN'den) en çok bu kadar uzakta.
+const PEM_PIECE_GAP: usize = 1024;
+
+/// `_pem_piece`: `text[s..e]` tek başına satır olan anahtar parçası mı: 16+, büyük+küçük harf ve rakam/`+`/`=`; `toolu_...` gibi
+/// ekli kimlik değil (`_PEM_PIECE_BEFORE_RE`: koşudan önce ayraç).
+fn pem_piece(text: &str, s: usize, e: usize) -> bool {
+    let t = PEM_ESC_RE.replace_all(&text[s..e], "/");
+    if t.chars().count() < 16
+        || !t.chars().any(char::is_uppercase)
+        || !t.chars().any(char::is_lowercase)
+        || !t
+            .chars()
+            .any(|c| c.is_ascii_digit() || c == '+' || c == '=')
+    {
+        return false;
+    }
+    let closes = matches!(
+        text[e..].chars().next(),
+        None | Some('"' | '\'' | '\\' | '\r' | '\n' | '<')
+    );
+    let mut before = text[..s].chars().rev();
+    closes
+        && match before.next() {
+            Some('"' | '\'' | '>' | '|' | '→' | ':' | '\u{1c}'..='\u{1f}') => true,
+            Some(c) if c.is_whitespace() => true,
+            Some('n' | 'r' | 't') => before.next() == Some('\\'),
+            _ => false,
+        }
+}
+
+/// `_pem_prefix`.
+fn pem_prefix(text: &str, lo: usize, at: usize) -> String {
+    let start = chars_back(text, at, 400);
+    let from = lo.max(start);
+    let seg = if from < at { &text[from..at] } else { "" };
+    // Python: `at - len(seg) + m.end()` (seg = text[max(lo, at-400):at]) = son satır sonunun mutlak bitişi
+    let lo = PEM_NL_RE
+        .find_iter(seg)
+        .last()
+        .map_or(lo, |m| lo.max(from + m.end()));
+    let from = lo.max(start);
+    let seg = if from < at { &text[from..at] } else { "" };
+    let s = PEM_DIGITS_RE.replace_all(seg, "0");
+    let s = PEM_BLANKS_RE.replace_all(&s, " ");
+    let skip = s.chars().count().saturating_sub(12);
+    s.chars().skip(skip).collect()
+}
+
+/// `_pem_scan`: BEGIN'den (`pos`) sonra maskelenecek gövde koşuları.
+fn pem_scan(
+    text: &str,
+    pos: usize,
+    body_end: usize,
+    stop: usize,
+    bounded: bool,
+    out: &mut Vec<(usize, usize)>,
+) {
+    let mut limit = stop.min(chars_fwd(text, body_end, PEM_NEAR));
+    let max_end = chars_fwd(text, pos, PEM_MAX);
+    // son gövde satırının öneki; artık satır maskelenince None
+    let mut prefix: Option<String> = None;
+    let (mut last_end, mut at) = (pos, pos);
+    // (e, e + PEM_NEAR): `e` hep ilerlediği için bir sonraki değer buradan artımlı bulunur
+    let mut near_at: Option<(usize, usize)> = None;
+    while at <= limit {
+        let Some(mut caps) = PEM_RUN_RE.captures_at(&text[..limit], at) else {
+            return;
+        };
+        let (start, end) = caps.get(0).map_or((at, at), |m| (m.start(), m.end()));
+        if end == limit && limit < stop {
+            // koşu pencere sınırında bölünmesin
+            if let Some(c) = PEM_RUN_RE.captures_at(&text[..stop], start) {
+                if c.get(0).is_some_and(|m| m.start() == start) {
+                    caps = c;
+                }
+            }
+        }
+        at = caps.get(0).map_or(end, |m| m.end());
+        let Some(g) = caps.get(1) else {
+            continue;
+        };
+        let (run, s, e) = (g.as_str(), g.start(), g.end());
+        let inside = s < body_end;
+        if pem_bodylike(run, bounded || inside)
+            || (!inside && chars_within(text, last_end, s, PEM_PIECE_GAP) && pem_piece(text, s, e))
+        {
+            if !inside {
+                out.push((s, e));
+            }
+            prefix = Some(pem_prefix(text, last_end, s));
+            last_end = e;
+            if PEM_ESC_RE.replace_all(run, "/").chars().count() <= PEM_LINE {
+                let near = match near_at {
+                    Some((pe, pf)) => chars_fwd(text, pf, text[pe..e].chars().count()),
+                    None => chars_fwd(text, e, PEM_NEAR),
+                };
+                near_at = Some((e, near));
+                limit = stop.min(max_end).min(limit.max(near));
+            }
+        } else if let Some(p) = prefix.as_deref().filter(|_| !inside) {
+            let plen = p.chars().count();
+            let near =
+                chars_within(text, last_end, s, plen + 8) && PEM_NL_RE.is_match(&text[last_end..s]);
+            let closes = matches!(
+                text[e..].chars().next(),
+                None | Some('"' | '\'' | '\\' | '\r' | '\n' | '<')
+            );
+            if (near || plen >= 4) && closes && pem_prefix(text, last_end, s) == p {
+                out.push((s, e));
+                prefix = None;
+            }
+        }
+    }
+}
+
+/// `_mask_pem`: `(yeni metin, kesilen parça sayısı)`.
+fn mask_pem(text: &str) -> R<(String, usize)> {
+    let begins: Vec<(usize, usize)> = PEM_BEGIN_RE
+        .find_iter(text)
+        .map(|m| (m.start(), m.end()))
+        .collect();
+    if begins.is_empty() {
+        return Ok((text.to_string(), 0));
+    }
+    let ends: Vec<(usize, usize)> = PEM_END_RE
+        .find_iter(text)
+        .map(|m| (m.start(), m.end()))
+        .collect();
+    let mut cuts: Vec<(usize, usize)> = Vec::new();
+    let (mut done, mut j) = (0usize, 0usize);
+    for (i, &(b0, b1)) in begins.iter().enumerate() {
+        if b0 < done {
+            continue;
+        }
+        while j < ends.len() && ends[j].0 < b1 {
+            j += 1;
+        }
+        let end = ends.get(j).copied();
+        let near = end.is_some_and(|(e0, _)| chars_within(text, b1, e0, PEM_NEAR));
+        if let Some((e0, e1)) = end {
+            if near && !text[b1..e0].contains("\n{") {
+                cuts.push((b0, e1));
+                done = e1;
+                continue;
+            }
+        }
+        let next = begins.get(i + 1).map_or(text.len(), |b| b.0);
+        let stop = next.min(end.map_or(text.len(), |(e0, _)| e0));
+        let body_end = PEM_BODY_RE
+            .find(&text[b1..stop])
+            .map_err(|_| Unsupported)?
+            .map_or(b1, |m| b1 + m.end());
+        cuts.push((b0, body_end));
+        let bounded = near && end.is_some_and(|(e0, _)| e0 == stop);
+        pem_scan(text, b1, body_end, stop, bounded, &mut cuts);
+        done = cuts.last().map_or(done, |c| c.1);
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut at = 0usize;
+    for &(s, e) in &cuts {
+        out.push_str(&text[at..s]);
+        out.push_str(REDACT);
+        at = e;
+    }
+    out.push_str(&text[at..]);
+    Ok((out, cuts.len()))
+}
+
 /// Python `SECRET_RES` (sıra aynı); `bool` = kalıpta grup var (ön ek korunur). Python `\s` `\x1c-\x1f`i de kapsar: açıkça eklendi.
-/// `$` Python'da "son ya da son `\n`den önce": `(?=\n\z)|\z`.
 static SECRETS: LazyLock<Vec<(Regex, bool)>> = LazyLock::new(|| {
     let ws = r"[\s\x1c-\x1f]";
     let nws = r"\s\x1c-\x1f";
     let defs: Vec<(String, bool)> = vec![
-        (r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|(?=\n\z)|\z)".into(), false),
         (r"sk-ant-[A-Za-z0-9_\-]{8,}".into(), false),
         (r"sk-or-[A-Za-z0-9_\-]{12,}".into(), false),
         (r"gh[pousr]_[A-Za-z0-9]{20,}".into(), false),
         (r"github_pat_[A-Za-z0-9_]{20,}".into(), false),
-        (r"sk-(?:proj|svcacct|admin)-[A-Za-z0-9_\-]{20,}".into(), false),
+        (
+            r"sk-(?:proj|svcacct|admin)-[A-Za-z0-9_\-]{20,}".into(),
+            false,
+        ),
         (r"AIza[0-9A-Za-z_\-]{35}".into(), false),
         (r"xox[abprs]-[A-Za-z0-9\-]{10,}".into(), false),
         (r"hf_[A-Za-z0-9]{30,}".into(), false),
@@ -52,7 +306,9 @@ static SECRETS: LazyLock<Vec<(Regex, bool)>> = LazyLock::new(|| {
         (r"AKIA[0-9A-Z]{16}".into(), false),
         (format!(r"(?i)(bearer{ws}+)[A-Za-z0-9._\-]{{24,}}"), true),
         (
-            format!(r#"(?i)((?:password|passwd|pwd|parola|şifre)\\*['"]?{ws}*[=:]{ws}*\\*['"])[^'"\n]{{4,}}?(?=\\*['"])"#),
+            format!(
+                r#"(?i)((?:password|passwd|pwd|parola|şifre)\\*['"]?{ws}*[=:]{ws}*\\*['"])[^'"\n]{{4,}}?(?=\\*['"])"#
+            ),
             true,
         ),
         (
@@ -77,8 +333,7 @@ static SECRETS: LazyLock<Vec<(Regex, bool)>> = LazyLock::new(|| {
 
 /// Python `redact`: `(yeni metin, değişen yer sayısı)`; gruplu kalıplarda ön ek korunur. Hata yalnız motor sınırında (sır değeri taşımaz).
 pub fn redact(text: &str) -> R<(String, usize)> {
-    let mut n = 0usize;
-    let mut cur = text.to_string();
+    let (mut cur, mut n) = mask_pem(text)?;
     for (rx, grouped) in SECRETS.iter() {
         let mut out = String::with_capacity(cur.len());
         let mut last = 0usize;
@@ -706,6 +961,33 @@ pub fn walk_files(srcp: &str, kind: &str) -> R<Vec<String>> {
 
 // ------------------------------------------------------------------ plan
 
+/// Python `_db_stamp`: veritabanının (imza, mtime)'ı `-wal` dahil (WAL kipinde yeni yazımlar ana dosyaya değil `-wal`a gider). Ana dosyası
+/// yanında duran `-wal`/`-journal` için `None` (ayrı yedeklenmez, içeriği ana dosyanın kopyasındadır).
+fn db_stamp(path: &str, mt: f64) -> std::io::Result<Option<(String, f64)>> {
+    for suf in ["-wal", "-journal"] {
+        let base = path.len().checked_sub(suf.len()).and_then(|i| {
+            let tail = path.get(i..)?;
+            tail.eq_ignore_ascii_case(suf).then(|| &path[..i])
+        });
+        if base.is_some_and(|b| Path::new(b).exists()) {
+            return Ok(None);
+        }
+    }
+    let wal = std::fs::metadata(format!("{path}-wal"))
+        .ok()
+        .filter(|w| w.size() > 0)
+        .map_or(mt, |w| mt.max(mtime_f(&w)));
+    Ok(Some((crate::chat_dump::db_sig(path)?, wal)))
+}
+
+fn mtime_f(m: &std::fs::Metadata) -> f64 {
+    m.mtime() as f64 + m.mtime_nsec() as f64 * 1e-9
+}
+
+fn is_db_name(path: &str) -> bool {
+    DB_NAME.is_match(path.strip_suffix('\n').unwrap_or(path))
+}
+
 /// Python plan girdisi (`changed[i]`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Entry {
@@ -821,7 +1103,7 @@ pub fn manifest_from_json(j: &Json) -> R<HashMap<String, String>> {
     Ok(m)
 }
 
-/// Python `plan_chat_backup`: yeni/değişen dosyalar (boyut+mtime imzası). Dosya OKUNMAZ/YAZILMAZ.
+/// Python `plan_chat_backup`: yeni/değişen dosyalar (boyut+mtime imzası; veritabanında `-wal` dahil, [`db_stamp`]). Dosya OKUNMAZ/YAZILMAZ.
 pub fn plan_chat_backup(cfg: &Cfg, manifest: &HashMap<String, String>, env: &Env) -> R<Plan> {
     plan_with_sources(cfg, manifest, env, &local_sources(env))
 }
@@ -845,7 +1127,15 @@ pub fn plan_with_sources(
             let Ok(st) = std::fs::metadata(&f) else {
                 continue;
             };
+            let mt = mtime_f(&st);
+            let stamp = if is_db_name(&f) {
+                let Ok(x) = db_stamp(&f, mt) else { continue };
+                x
+            } else {
+                Some((format!("{}:{}", st.size(), mt as i64), mt))
+            };
             seen += 1;
+            let Some((sig, mt)) = stamp else { continue };
             let rel = if is_dir {
                 f.strip_prefix(sd.src.trim_end_matches('/'))
                     .unwrap_or(&f)
@@ -858,15 +1148,7 @@ pub fn plan_with_sources(
                     .unwrap_or("")
                     .to_string()
             };
-            let dest = pj(
-                &sd.prefix,
-                &if sd.kind == "raw" {
-                    safe_rel(&rel)
-                } else {
-                    rel
-                },
-            );
-            let mt = st.mtime() as f64 + st.mtime_nsec() as f64 * 1e-9;
+            let dest = safe_rel(&pj(&sd.prefix, &rel));
             let size = st.size();
             if let Some(cur) = best.get(&dest) {
                 // Python demet karşılaştırması `(mt, size) >= (mt', size')`
@@ -878,7 +1160,7 @@ pub fn plan_with_sources(
                 dest.clone(),
                 Entry {
                     src: f.clone(),
-                    sig: format!("{}:{}", size, mt as i64),
+                    sig,
                     dest,
                     mt,
                     size,
@@ -889,6 +1171,7 @@ pub fn plan_with_sources(
             );
         }
     }
+    let mirror = pj(&env.claudeops_dir, "backups/chat-mirror/");
     let mut changed = Vec::new();
     let mut unchanged: Vec<&Entry> = Vec::new();
     for e in best.values() {
@@ -900,10 +1183,14 @@ pub fn plan_with_sources(
             .get(&format!("{DEST_PFX}{}", e.dest))
             .map(String::as_str)
             .unwrap_or("0");
-        let regress = match py_int(mark)? {
-            Some(v) => (e.mt as i64 as i128) < v,
-            None => false,
-        };
+        // Daha önce yedeklenen CANLI dosyanın mtime'ı geri gitmiş olabilir (`cp -p`, `rsync -t`, saat kayması): imza farkı yeter.
+        // Hiç yedeklenmemiş kaynak ve ayna, repodaki yeni sürümü ezmesin.
+        let live_known = manifest.contains_key(&e.src) && !e.src.starts_with(&mirror);
+        let regress = !live_known
+            && match py_int(mark)? {
+                Some(v) => (e.mt as i64 as i128) < v,
+                None => false,
+            };
         if !regress {
             changed.push(e.clone());
         }
@@ -924,8 +1211,7 @@ static DB_NAME: LazyLock<regex::Regex> = LazyLock::new(|| {
 
 /// Python `_is_db`.
 pub fn is_db(path: &str, head: &[u8]) -> bool {
-    head.starts_with(b"SQLite format 3\0")
-        || DB_NAME.is_match(path.strip_suffix('\n').unwrap_or(path))
+    head.starts_with(b"SQLite format 3\0") || is_db_name(path)
 }
 
 #[derive(Debug, Clone, PartialEq)]

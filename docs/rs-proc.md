@@ -551,3 +551,32 @@ Sahip kararı q20261207_192252_990b. Saf köprü `cops-steward-core/src/tbd_brid
 - **Kuru koşu (59 dosya, salt okur):** madde 1839 aynı; açık 822→815, açık soru 573→567. Strong→kapalı 7 madde (hepsi elle okundu, hepsi gerçekten kararlı: chats 5, offlinek8siso 8/9/10/12/19, sesim_yuhem 2); Strong→Weak 17 (3 KISMEN + 14 tablo satırı), Weak→kapalı 2. Gerçek açık soru kaybı yok.
 - **Kesinlik:** 20 yeni rastgele Strong örnekte (tohum 7771216) 17 açık soru, 1 yanlış pozitif (sesim TBD#4 başlığında `[İPTAL ...]`; sonradan düzeltildi, aşağıya bkz.), 2 belirsiz: ~%85-90. Örnek liste -prv `docs/tbd-fmt-sample-2026-12-16b.md`.
 - **İPTAL (ek):** başlıkta `[İPTAL ...]`/`[IPTAL` ya da büyük harfli `İPTAL EDİLDİ` madde kapalı. Küçük harfli "iptal edildi/edilsin mi?" kapatmaz (tablo satırında olay listesi "(gönderildi, iptal edildi, ...)" ilk denemede yanlış kapattı, küçük harfli kalıp geri alındı). Testli (`cancelled_head_closes_but_cancel_question_does_not`). Kuru koşu: açık soru 567 -> 565; düşen yalnız sesim ve sesim_yuhem TBD#4 (ikisi de `[İPTAL 21 Kas]`). `tbd.rs` parite testi (14) geçti, tbd.rs değişmedi.
+
+## Dalga 4 (22 Ara 2026) — rsproc, `/api/agents/*` dilim 1: okuma uçları copsd'ye bağlandı
+
+**Ölçüm (main `65cfb192` + origin/main birleşimi):** `cops-ep-agents` A0-A3 (planlayıcılar, `RealAgentsEnv`, `RealAgentOps`, `lifecycle`: `parent_closed`, `reap`, `Scheduler`, `parent_closed_hook`) ve TBD#527 (b) + #528 (a) düzeltmesi (`75b2a712`, Python+Rust) ZATEN yazılı ve Python kehanetli paritede. Eksik olan yalnız copsd bağı: `/api/agents/*` hiçbir kancada yoktu; `usage` ve `chat-backup` ayrı iş olarak aşağıda.
+
+**Bu dilim:** `copsd/src/agents_hook.rs`: `GET /api/agents/models|status|result` (`own_auth`: kimlik kancanın; panel token'ı sorgu ya da `Authorization: Bearer`, değilse `Bearer <ajan token'ı>` -> üst oturum, aksi 401; ayar `ucli_agents=off` 403). Anahtar `front_agents_local` (durum dizini, açılışta bakılır, varsayılan KAPALI; tek kullanıcı + `web.token`). Yan etki YOK: yazan uçlar (`start|send|stop`), `parent_closed` bağı ve reaper bağlı değil, Python'da. Geri dönüş: dosyayı sil + yeniden başlat ya da `front_force_proxy`. Test: `copsd` `agents_hook::tests` (kimlik, ayar, yol kapsamı; geçici dizin). Uçtan uca Python kehaneti bu dilimde YOK (planlayıcı paritesi `cops-ep-agents` testlerinde).
+
+**Sıradaki dilimler (#526 cevabı gereği sıra):** (2) `parent_closed` + reaper bağı ÖNCE, gölge kipinde (Python reaper açıkken Rust yalnız izler); (3) `send|stop|start` yazan uçlar, ancak (2) bağlandıktan sonra; `session_hook`taki "alt ajan ilişkisi olan durdurma Python'da" kuralı (2)'ye kadar KALIR. Sonra `usage` (`usage_state`/`usage_fresh` Rust parçaları hazır, `POST /api/usage` bağı), `chat-backup` (`GET/POST /api/chat-backup`: systemd timer kur/koştur), C7 kalanı (`periodic` Dilim 16 (b)(c), 10 GiB/push reddi).
+
+## Dalga 4 dilim 2: `parent_closed` + reaper, GÖLGE kipi
+
+Anahtar `<durum dizini>/front_agents_reaper` (varsayılan KAPALI). Python `ucli-agents-reaper` ve `parent_closed` SÜRER; Rust defter, oturum ve token'a dokunmaz, yalnız tanı günlüğüne yazar.
+
+- **Reaper** (`copsd/src/agents_reaper.rs`, anahtar açılışta bakılır, tek kullanıcı + oturum çekirdeği): kendi iş parçacığında 30 sn'de bir `ucli_agents` açıksa `reap(.., ReapMode::Shadow)`. Olaylar: `ucli_agents_shadow_parent_closed|exited|cost_cap`. Aynı bulgu ardışık turlarda bir kez yazılır. Keşif hatası "kimse çalışmıyor" sayılmaz. `Active` kipi bu modülde yok.
+- **`parent_closed` kancası** (`cops-session-svc` `shadow_parent_closed_hook`, anahtar her çağrıda bakılır): Rust ajan ilişkili durdurmaları Python'a bıraktığından normalde HİÇ ateşlenmez. Kapı ile kill arasında çocuk açılırsa (yarış) `ucli_agents_shadow_parent_closed` (canlı çocuk adlarıyla) yazar. Gerçek bağ (kapının kaldırılması) `send|stop|start` diliminin işidir.
+- **Karşılaştırma:** Python `ucli_agents_parent_closed` / `ucli_agent_cost_cap` olaylarıyla. Python bir çocuğu önce "stopped" işaretlerse Rust onu görmez (eksik `shadow_*` hata değil); Python'da karşılığı olmayan `shadow_*` incelenir.
+- **Geri dönüş:** dosyayı sil + `copsd` yeniden başlat.
+
+
+## Dalga 4 dilim 3 tasarımı (henüz kod yok): `POST /api/agents/send|stop|start`
+
+**Sıra: `send` + `stop` önce, `start` sonra.**
+
+- **`start` engeli:** ucli oturum açılışı `session_hook`ta bilerek Python'da: maliyet payı (`ucli_cost._RESERVED`) süreç belleğinde, iki defter günlük tavanı aşabilir. Ajan `start` aynı açılışı yapar; ucli defterinin tek sahibi belli olmadan (#529, rsprov izi) Rust'a bağlanmaz. O zamana dek 501 yerine isteğin Python'a geçmesi gerekir (`may_pass_body`).
+- **`send`:** `plan_send` + `RealAgentOps`. Gerekenler hazır: `open_dialog_reason` (`cops-procscan`), `Cli::input_settle_delay`, maske denetimi (`MaskGuard::RefuseMasked`). `prepare_input` gerekmez: `fold_text` satır sonu ve sekmeyi zaten boşluğa indirir. Bağda eklenecek: `with_open_dialog`, `with_settle`, `with_notify` (`WakeSink`), tanı günlüğü (`send_refused_mask|dialog` olayları `RealAgentOps`ta yok; eklenmeli).
+- **`stop`:** `RealAgentOps::stop` (tam ad, `apply_stop(exact)`). `RealHost` `SessionSvc::with_ctx` içinden alınır ki spawn/ad kilidi ve maliyet payı iadesi tek kopya kalsın.
+- **Kimlik:** `agents_hook::serve` ile aynı `resolve_caller`; gövde sınırı `session_hook::MAX_JSON_BODY_BYTES`. Çok kullanıcıda kaydedilmez. Anahtar AYRI: `front_agents_write` (okuma anahtarından bağımsız).
+- **Kapının kaldırılması (`agent_related`, C5c):** `send|stop` bunu gerektirmez. Üst oturumu Rust'ta kapatmak için `parent_closed_hook` ETKİN kipte bağlanmalı (#526 (a)); Python reaper açık kalabilir (defter `flock`lu, `parent_closed` olay güdümlü). İki reaper'ın devri ayrı adım: Python reaper yalnız `ucli_agents=off` ile kapanıyor, Rust reaper etkin olacaksa o zaman sahibe sorulur.
+- **Sınama:** planlayıcı paritesi var (`cops-ep-agents`); bağ için geçici durum dizini + özel tmux soketi (canlıya dokunmadan).

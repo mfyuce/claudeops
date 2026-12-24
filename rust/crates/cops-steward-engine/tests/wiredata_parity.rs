@@ -13,7 +13,10 @@ use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 
 fn repo() -> PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..").canonicalize().unwrap()
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../..")
+        .canonicalize()
+        .unwrap()
 }
 
 #[test]
@@ -32,8 +35,24 @@ fn wire_data_matches_python_readers() {
     }});
     std::fs::write(d.join("instances.json"), inst.to_string()).unwrap();
     let proj = |n: &str| json!({"name": n, "phase": "planned", "goal": "g", "priority": 3, "cadence_minutes": 240});
-    std::fs::write(d.join("steward/projects.json"), json!({"alfa": proj("alfa"), "beta": proj("beta"), "delta": proj("delta")}).to_string()).unwrap();
-    let names = ["alfa", "alfa20261215", "alfa20261216", "beta", "beta1", "gama", "delta", "eps", "eps20261001", "zeta", ""];
+    std::fs::write(
+        d.join("steward/projects.json"),
+        json!({"alfa": proj("alfa"), "beta": proj("beta"), "delta": proj("delta")}).to_string(),
+    )
+    .unwrap();
+    let names = [
+        "alfa",
+        "alfa20261215",
+        "alfa20261216",
+        "beta",
+        "beta1",
+        "gama",
+        "delta",
+        "eps",
+        "eps20261001",
+        "zeta",
+        "",
+    ];
 
     let mut c = Command::new("python3")
         .arg(repo().join("rust/crates/cops-steward-engine/tests/py/wiredata_oracle.py"))
@@ -48,7 +67,11 @@ fn wire_data_matches_python_readers() {
         .env(
             "PYTHONUSERBASE",
             String::from_utf8(
-                Command::new("/usr/bin/python3").args(["-c", "import site; print(site.getuserbase())"]).output().unwrap().stdout,
+                Command::new("/usr/bin/python3")
+                    .args(["-c", "import site; print(site.getuserbase())"])
+                    .output()
+                    .unwrap()
+                    .stdout,
             )
             .unwrap()
             .trim(),
@@ -58,17 +81,31 @@ fn wire_data_matches_python_readers() {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    c.stdin.take().unwrap().write_all(json!({"names": names}).to_string().as_bytes()).unwrap();
+    c.stdin
+        .take()
+        .unwrap()
+        .write_all(json!({"names": names}).to_string().as_bytes())
+        .unwrap();
     let o = c.wait_with_output().unwrap();
-    assert!(o.status.success(), "python: {}", String::from_utf8_lossy(&o.stderr));
+    assert!(
+        o.status.success(),
+        "python: {}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     let py: Value = serde_json::from_slice(&o.stdout).unwrap();
 
     // kehanet gerçekten bir şey okudu (boş==boş karşılaştırması olmasın)
     assert_eq!(py[1]["cwd"], "/w/a");
-    assert_eq!(py[0]["last_launch"]["cli"], "ucli", "alfa: blueprint'i alfa olan en son başlatılan kayıt");
+    assert_eq!(
+        py[0]["last_launch"]["cli"], "ucli",
+        "alfa: blueprint'i alfa olan en son başlatılan kayıt"
+    );
     assert_eq!(py[0]["project_of"], "alfa");
     assert_eq!(py[1]["project_of"], "alfa");
-    assert!(py[4]["last_launch"].is_null() || py[4]["last_launch"]["cli"] != "agy", "unutulmuş kayıt dışlanır");
+    assert!(
+        py[4]["last_launch"].is_null() || py[4]["last_launch"]["cli"] != "agy",
+        "unutulmuş kayıt dışlanır"
+    );
     assert_eq!(py[5]["cli"], "claude", "tanınmayan cli = varsayılan");
 
     let docs = Arc::new(StateDocs::new(StateDir::at(&d)));
@@ -77,7 +114,12 @@ fn wire_data_matches_python_readers() {
         home: t.path().to_string_lossy().into(),
         repo_dir: t.path().to_string_lossy().into(),
     };
-    let parts = RuntimeParts::new(paths, cops_providers::real::Env::process(), "python3", Arc::new(StateDocStore::new(docs.clone())));
+    let parts = RuntimeParts::new(
+        paths,
+        cops_providers::real::Env::process(),
+        "python3",
+        Arc::new(StateDocStore::new(docs.clone())),
+    );
     let svc = Arc::new(SessionSvc {
         rt: SpawnRuntime::build(parts),
         docs,
@@ -90,10 +132,22 @@ fn wire_data_matches_python_readers() {
     let w = RealWireData::new(svc, cfg, t.path().to_str().unwrap(), d.clone(), "default");
     for (i, n) in names.iter().enumerate() {
         let want = &py[i];
-        assert_eq!(json!(w.project_of(n)), want["project_of"], "project_of {n:?}");
-        assert_eq!(json!(w.blueprint_of(n)), want["blueprint"], "blueprint {n:?}");
+        assert_eq!(
+            json!(w.project_of(n)),
+            want["project_of"],
+            "project_of {n:?}"
+        );
+        assert_eq!(
+            json!(w.blueprint_of(n)),
+            want["blueprint"],
+            "blueprint {n:?}"
+        );
         assert_eq!(json!(w.cwd_of(n)), want["cwd"], "cwd {n:?}");
         assert_eq!(json!(w.project_cli(n)), want["cli"], "cli {n:?}");
-        assert_eq!(json!(w.last_launch(n)), want["last_launch"], "last_launch {n:?}");
+        assert_eq!(
+            json!(w.last_launch(n)),
+            want["last_launch"],
+            "last_launch {n:?}"
+        );
     }
 }

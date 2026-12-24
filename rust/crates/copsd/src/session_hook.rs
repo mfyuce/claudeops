@@ -638,6 +638,9 @@ impl DiagEnv for RealDiag<'_> {
     fn diag_tail(&self, n: usize) -> Vec<String> {
         cops_ep_state::diag::diag_log_tail(Path::new(self.inner.rt.diag.path()), n)
     }
+    fn defers_first_prompt(&self, cli: &str) -> bool {
+        cli == "claude" && cops_tmux::tmux_available()
+    }
 }
 
 /// `None` = Python'a bırak (hiçbir yan etki yapılmadı).

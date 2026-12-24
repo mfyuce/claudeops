@@ -8,7 +8,7 @@ use crate::orphan::{self, Deps};
 use crate::schedule::Env;
 use crate::state::State;
 use cops_procscan::leftovers::tmux_probe;
-use cops_state::fsutil::{atomic_write_json, FileLock};
+use cops_state::fsutil::{atomic_write_json, atomic_write_text, FileLock};
 use cops_state::json::{Json, Map};
 use cops_state::StateDir;
 use std::collections::HashSet;
@@ -318,7 +318,7 @@ pub fn run_job_hooks(
 
 /// Python `load_config()[job]` + `_name` (periodic.json + varsayılanlar + Rust sahip kaydı).
 fn job_cfg(dir: &StateDir, owners: &crate::config::Owners, job: &str) -> Result<Json, ExecError> {
-    let raw = crate::handover::read_raw(dir).map_err(ExecError::Io)?;
+    let raw = crate::handover::read_raw(dir).map_err(|e| ExecError::Io(e.to_string()))?;
     let mut cfg = crate::config::load_config(&raw, owners)
         .get(job)
         .cloned()
@@ -382,6 +382,10 @@ fn exec_disk_clean(
     apply: bool,
     now: f64,
 ) -> Result<JobResult, ExecError> {
+    // canlı oturum taraması aynı ev ve `/proc` köklerini kullanır (testte geçici dizinler)
+    let mut scan = cops_procscan::Config::for_dirs(&h.home, dir.root());
+    scan.proc_root.clone_from(&h.proc_root);
+    let live = || crate::disk_clean::live_session_ids(&scan);
     let ctx = crate::disk_clean::Ctx {
         sys: &*h.disk_sys,
         home: h.home.clone(),
@@ -392,6 +396,8 @@ fn exec_disk_clean(
         disk_pct: &*h.disk_pct,
         compilers: None,
         held: None,
+        stamp: None,
+        live: &live,
     };
     let name = crate::disk_clean::NAME;
     let mut slot = Map::new();
@@ -459,7 +465,9 @@ pub fn exec_chat_backup(
         if let Some(Json::Object(mut e)) = m.shift_remove(CHAT_BACKUP) {
             if apply {
                 if let Some(man) = e.get("manifest").cloned() {
-                    match atomic_write_json(&mpath, &man, Some(0o600)) {
+                    // ASCII kaçışlı (Python `json.dumps` varsayılanı).
+                    let text = ascii_escaped(&man.to_indented());
+                    match atomic_write_text(&mpath, &text, Some(0o600)) {
                         Ok(()) => {
                             e.shift_remove("manifest");
                         }
@@ -476,6 +484,21 @@ pub fn exec_chat_backup(
         }
     }
     Ok(res)
+}
+
+/// `ensure_ascii=False` JSON metnini `ensure_ascii=True` biçimine çevirir (ASCII dışı ve DEL yalnız dize içinde olabilir).
+fn ascii_escaped(json: &str) -> String {
+    let mut out = String::with_capacity(json.len());
+    for c in json.chars() {
+        if c < '\u{7f}' {
+            out.push(c);
+        } else {
+            for u in c.encode_utf16(&mut [0u16; 2]).iter() {
+                out.push_str(&format!("\\u{u:04x}"));
+            }
+        }
+    }
+    out
 }
 
 /// `chat_backup` KURU koşu (Dilim 17 madde 3): `apply` SABİT `false`, bu yoldan uygulama erişilemez. Devir/READY gerekmez (iş Rust'a devredilmemiştir),

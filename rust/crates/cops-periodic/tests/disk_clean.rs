@@ -6,7 +6,7 @@
 use cops_periodic::disk_clean::*;
 use cops_periodic::schedule::Unsupported;
 use cops_state::json::Json;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
@@ -228,6 +228,9 @@ if inp.get("uid_off"):
     dc.uid = lambda: real + 1
 held = set(inp["held"])
 dc._held_by_process = lambda p, proc="/proc": os.path.basename(p) in held
+dc._held_paths = lambda proc="/proc": set()
+dc._stamp = lambda st: st.st_mtime          # ctime elle eskitilemez
+dc.live_session_ids = lambda *a, **k: None if inp["live"] is None else set(inp["live"])
 orig = dc.run
 dc.run = lambda cfg, apply: orig(cfg, apply, now=inp["now"], tmp_root=inp["tmp"], compilers=lambda: inp["compilers"])
 state = {}
@@ -241,6 +244,7 @@ struct Scn {
     apply: bool,
     compilers: bool,
     uid_off: bool,
+    live: Option<Vec<&'static str>>,
 }
 
 fn base_env(home: &Path, cdir: &Path) -> Vec<(String, String)> {
@@ -255,7 +259,7 @@ fn base_env(home: &Path, cdir: &Path) -> Vec<(String, String)> {
 fn py_run(w: &World, s: &Scn) -> serde_json::Value {
     let input = serde_json::json!({
         "log": w.log().to_str().unwrap(), "tmp": w.tmp().to_str().unwrap(), "now": NOW, "cfg": s.cfg, "apply": s.apply,
-        "compilers": s.compilers, "uid_off": s.uid_off, "held": ["held"],
+        "compilers": s.compilers, "uid_off": s.uid_off, "held": ["held"], "live": s.live,
     });
     let mut ch = Command::new("python3")
         .args(["-I", "-c", PY])
@@ -292,6 +296,16 @@ impl Sys for NoSys {
     }
 }
 
+/// Yaş damgası olarak mtime (ctime elle eskitilemez).
+fn by_mtime(m: &std::fs::Metadata) -> f64 {
+    use std::os::unix::fs::MetadataExt;
+    m.mtime() as f64 + m.mtime_nsec() as f64 / 1e9
+}
+
+fn no_live() -> Option<BTreeSet<String>> {
+    Some(BTreeSet::new())
+}
+
 fn ctx<'a>(
     w: &World,
     sys: &'a dyn Sys,
@@ -310,6 +324,8 @@ fn ctx<'a>(
         disk_pct: disk,
         compilers: Some(comp),
         held: Some(held),
+        stamp: Some(&by_mtime),
+        live: &no_live,
     }
 }
 
@@ -317,7 +333,11 @@ fn rust_run(w: &World, s: &Scn) -> (serde_json::Value, serde_json::Value, Vec<se
     let disk = || Some(42i64);
     let comp = || s.compilers;
     let held = |p: &Path| p.file_name().is_some_and(|n| n == "held");
-    let c = ctx(w, &NoSys, &disk, &comp, &held, s.uid_off);
+    let live = || -> Option<BTreeSet<String>> {
+        Some(s.live.as_ref()?.iter().map(|x| x.to_string()).collect())
+    };
+    let mut c = ctx(w, &NoSys, &disk, &comp, &held, s.uid_off);
+    c.live = &live;
     let cfg = Json::parse(&s.cfg.to_string()).unwrap();
     let mut state = Json::object();
     let res = run_disk_clean(&c, &cfg, s.apply, NOW, &mut state).unwrap();
@@ -358,6 +378,7 @@ fn parity(name: &str, s: Scn) {
     scrub(&mut log_v, &wr.root.to_string_lossy());
     if s.apply
         && s.cfg["mode"] == "on"
+        && s.cfg["enabled"] != "kapat"
         && !s.compilers
         && !s.uid_off
         && s.cfg["cargo_idle_days"] == 14
@@ -393,6 +414,7 @@ fn scn(cfg: serde_json::Value, apply: bool) -> Scn {
         apply,
         compilers: false,
         uid_off: false,
+        live: Some(vec![]),
     }
 }
 
@@ -458,6 +480,47 @@ fn parity_custom_thresholds() {
             true,
         ),
     );
+}
+
+/// B9: kapalı/tanınmayan anahtar değeri silmez, "dry" yalnız ölçer; notlar dahil Python ile aynı.
+#[test]
+fn parity_switch_words() {
+    let v = |s: &str| serde_json::Value::from(s);
+    for (k, val) in [
+        ("cargo", v("hayir")),
+        ("cargo", v(" Dry")),
+        ("cargo_sweep", v("no")),
+        ("cargo_sweep", v("yok")),
+        ("cargo_sweep", v("evet")),
+        ("scratch", v("HAYIR")),
+        ("scratch", v("dry")),
+        ("scratch", serde_json::Value::Null),
+        ("scratch", serde_json::json!(["on"])),
+        ("mode", v("dry ")),
+        ("mode", v("kuru")),
+        ("mode", v(" ON ")),
+        ("mode", serde_json::json!(false)),
+        ("mode", serde_json::json!(1)),
+        ("enabled", v("kapat")),
+        ("enabled", v("off")), // elle koşu: kapalı iş de çalıştırılabilir
+        ("docker", v("belki")),
+    ] {
+        parity(
+            &format!("{k}={val}"),
+            scn(cfg_json("on", &[(k, val.clone())]), true),
+        );
+    }
+}
+
+/// B8: canlı claude oturumu bilinmiyorsa ya da varsa adı oturum kimliği olmayan scratch silinmez.
+#[test]
+fn parity_live_sessions() {
+    for live in [None, Some(vec!["0a1b2c3d-1111-2222-3333-444455556666"])] {
+        let mut s = scn(cfg_json("on", &[("cargo", "dry".into())]), true);
+        s.cfg["mode"] = "On".into(); // "en az 5 silindi" denetimi bu senaryoya ait değil
+        s.live = live;
+        parity("canlı oturum", s);
+    }
 }
 
 #[test]
@@ -889,16 +952,15 @@ fn held_and_compiler_scans_use_injected_proc() {
         disk_pct: &disk,
         compilers: Some(&comp),
         held: None,
+        stamp: Some(&by_mtime),
+        live: &no_live,
     };
     let cfg = Json::parse(&cfg_json("off", &[("cargo", "off".into())]).to_string()).unwrap();
     let r = run(&c, &cfg, true, NOW).unwrap();
     assert!(sess.exists(), "süreç içindeyken silinmez");
     assert!(!other.exists());
     assert_eq!(r.removed, 1);
-    assert!(r
-        .items
-        .iter()
-        .any(|i| i.why == "bir süreç içinde çalışıyor"));
+    assert!(r.items.iter().any(|i| i.why == "bir süreç kullanıyor"));
     // derleyici taraması
     assert!(!compilers_running(&w.proc_()));
     std::fs::create_dir_all(w.proc_().join("9")).unwrap();
@@ -923,11 +985,13 @@ fn unsupported_edges_and_job_message() {
     for cfgv in [
         serde_json::json!({"cargo_roots": "~/x"}),
         serde_json::json!({"cargo_roots": [1]}),
-        serde_json::json!({"mode": [1]}),
     ] {
         let cfg = Json::parse(&cfgv.to_string()).unwrap();
         assert_eq!(run(&c, &cfg, true, NOW).err(), Some(Unsupported));
     }
+    // Python `str([1])` tanınmayan değerdir: silinmez, not düşer
+    let r = run(&c, &Json::parse(r#"{"mode": [1]}"#).unwrap(), true, NOW).unwrap();
+    assert!(!r.applied && r.notes == ["mode değeri tanınmadı ([1]): silinmedi"]);
     let cfg = Json::parse("{}").unwrap();
     assert!(run_disk_clean(&c, &cfg, true, NOW, &mut Json::Array(vec![])).is_err());
     // disk yüzdesi okunamazsa Unsupported
@@ -962,6 +1026,217 @@ fn unsupported_edges_and_job_message() {
         o.get("msg").unwrap().as_str().unwrap(),
         "disk %7, 0 silindi, 0 B boşaldı | cargo/rustc çalışıyor: cargo target atlandı"
     );
+}
+
+// ------------------------------------------------------------------ silme güvenliği (`test_disk_clean_safety.py` eşleri)
+
+/// `/proc` taraması gerçek yoldan (sahte kök), yaş mtime'dan.
+fn proc_ctx<'a>(
+    w: &World,
+    disk: &'a dyn Fn() -> Option<i64>,
+    comp: &'a dyn Fn() -> bool,
+) -> Ctx<'a> {
+    Ctx {
+        sys: &NoSys,
+        home: w.home(),
+        tmp_root: w.tmp(),
+        proc_root: w.proc_(),
+        uid: real_uid(),
+        log: Some(w.log()),
+        disk_pct: disk,
+        compilers: Some(comp),
+        held: None,
+        stamp: Some(&by_mtime),
+        live: &no_live,
+    }
+}
+
+fn process(w: &World, pid: u32, link: &str, target: &Path) {
+    let d = w.proc_().join(pid.to_string());
+    std::fs::create_dir_all(d.join("fd")).unwrap();
+    symlink(target, d.join(link)).unwrap();
+}
+
+fn sweepable(w: &World) -> (PathBuf, PathBuf) {
+    let rel = w.home().join(".cargo-target/release");
+    w.file(&rel.join("taze"), 0.0, 10);
+    for u in ["app-111", "lib-222"] {
+        w.file(
+            &rel.join(".fingerprint").join(u).join("invoked.timestamp"),
+            100.0,
+            1,
+        );
+        w.file(&rel.join("deps").join(u), 100.0, 100);
+    }
+    (rel.join("deps/app-111"), rel.join("deps/lib-222"))
+}
+
+/// B7: `cp -p`, `tar x`, `rsync -a` eski mtime'ı korur; dosya bugün geldi. (damga = max(mtime, ctime))
+#[test]
+fn preserved_timestamp_is_not_old() {
+    let w = World::new();
+    let a = w.scratch().join("p/s/scratchpad/arsivden.txt");
+    w.file(&a, 100.0, 10);
+    w.file(&w.home().join("work/projects/a/Cargo.toml"), 100.0, 10);
+    let b = w.home().join("work/projects/a/target/x");
+    w.file(&b, 100.0, 10);
+    let (disk, comp) = (|| Some(1i64), || false);
+    let mut c = proc_ctx(&w, &disk, &comp);
+    c.stamp = None;
+    let cfg = Json::parse(&cfg_json("off", &[]).to_string()).unwrap();
+    let now = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_secs_f64();
+    let r = run(&c, &cfg, true, now).unwrap();
+    assert!(a.exists() && b.exists());
+    assert_eq!((r.candidates, r.removed), (0, 0));
+    // gerçekten eskiyse (saat ileri) yine silinir
+    assert_eq!(run(&c, &cfg, true, now + 20.0 * DAY).unwrap().removed, 2);
+}
+
+#[test]
+fn running_binary_keeps_target_and_sweep_unit() {
+    let w = World::new();
+    let p = w.home().join("work/projects");
+    let bin = |n: &str| p.join(n).join("target/release/app");
+    for n in ["exe", "rebuilt", "mapped", "idle"] {
+        w.file(&p.join(n).join("Cargo.toml"), 100.0, 10);
+        w.file(&bin(n), 100.0, 10);
+    }
+    let (used, idle) = sweepable(&w);
+    process(&w, 11, "exe", &bin("exe"));
+    process(
+        &w,
+        12,
+        "exe",
+        Path::new(&format!("{} (deleted)", bin("rebuilt").display())),
+    );
+    process(&w, 13, "exe", &used);
+    std::fs::write(
+        w.proc_().join("13/maps"),
+        format!(
+            "7f00-7f01 rw-p 00000000 00:00 0 \n7f01-7f02 r-xp 00000000 08:01 42     {}\n",
+            bin("mapped").display()
+        ),
+    )
+    .unwrap();
+    let (disk, comp) = (|| Some(1i64), || false);
+    let c = proc_ctx(&w, &disk, &comp);
+    let cfg = Json::parse(&cfg_json("on", &[]).to_string()).unwrap();
+    let r = run(&c, &cfg, true, NOW).unwrap();
+    assert!(bin("exe").exists() && bin("rebuilt").exists() && bin("mapped").exists());
+    assert!(!bin("idle").exists());
+    assert!(used.exists());
+    assert!(w
+        .home()
+        .join(".cargo-target/release/.fingerprint/app-111")
+        .exists());
+    assert!(!idle.exists());
+    assert_eq!(r.removed, 2);
+}
+
+#[test]
+fn uncertain_process_or_proc_keeps_everything() {
+    let w = World::new();
+    w.file(&w.home().join("work/projects/a/Cargo.toml"), 100.0, 10);
+    let t = w.home().join("work/projects/a/target/x");
+    w.file(&t, 100.0, 10);
+    let (u, i) = sweepable(&w);
+    let s = w.scratch().join("p/s/a");
+    w.file(&s, 100.0, 10);
+    // cwd bağ değil: readlink EINVAL = okunamadı
+    std::fs::create_dir_all(w.proc_().join("11/cwd")).unwrap();
+    std::fs::write(w.proc_().join("11/comm"), "x\n").unwrap();
+    let (disk, comp) = (|| Some(1i64), || false);
+    let cfg = Json::parse(&cfg_json("on", &[]).to_string()).unwrap();
+    let mut c = proc_ctx(&w, &disk, &comp);
+    assert_eq!(run(&c, &cfg, true, NOW).unwrap().removed, 0);
+    c.proc_root = w.root.join("yok");
+    assert_eq!(run(&c, &cfg, true, NOW).unwrap().removed, 0);
+    assert!([&t, &u, &i, &s].iter().all(|p| p.exists()));
+    // bilinen kapalı sistem süreci engel değil
+    std::fs::write(w.proc_().join("11/comm"), "ssh-agent\n").unwrap();
+    assert_eq!(held_paths(&w.proc_(), real_uid()), Some(Refs::new()));
+}
+
+#[test]
+fn late_checks_repeat_before_delete() {
+    use std::cell::Cell;
+    let sid = "0a1b2c3d-1111-2222-3333-444455556666";
+    let w = World::new();
+    w.file(&w.home().join("work/projects/a/Cargo.toml"), 100.0, 10);
+    let t = w.home().join("work/projects/a/target/x");
+    w.file(&t, 100.0, 10);
+    let s = w.scratch().join("p").join(sid).join("a");
+    w.file(&s, 100.0, 10);
+    let disk = || Some(1i64);
+    // derleyici ve oturum taramadan SONRA başlıyor
+    let (nc, nl) = (Cell::new(0), Cell::new(0));
+    let comp = || nc.replace(nc.get() + 1) > 0;
+    let live = || {
+        Some(if nl.replace(nl.get() + 1) == 0 {
+            BTreeSet::new()
+        } else {
+            BTreeSet::from([sid.to_string()])
+        })
+    };
+    let mut c = proc_ctx(&w, &disk, &comp);
+    c.live = &live;
+    let cfg = Json::parse(&cfg_json("off", &[]).to_string()).unwrap();
+    let r = run(&c, &cfg, true, NOW).unwrap();
+    assert_eq!((r.removed, r.candidates), (0, 0));
+    assert!(t.exists() && s.exists());
+    assert_eq!(
+        r.notes,
+        [
+            "cargo silinmedi: cargo/rustc tarama sırasında başladı",
+            "scratch silinmedi: canlı claude oturumunun dizini"
+        ]
+    );
+    // süreç taramadan sonra dizine giriyor
+    let nh = Cell::new(0);
+    let held = |_: &Path| nh.replace(nh.get() + 1) >= 2;
+    let comp = || false;
+    let mut c = proc_ctx(&w, &disk, &comp);
+    c.held = Some(&held);
+    let r = run(&c, &cfg, true, NOW).unwrap();
+    assert_eq!((r.removed, r.candidates), (0, 0));
+    assert_eq!(r.notes.len(), 2, "{:?}", r.notes);
+}
+
+#[test]
+fn live_session_ids_from_records() {
+    let w = World::new();
+    let mut cfg = cops_procscan::Config::for_dirs(&w.home(), &w.root.join("out"));
+    cfg.proc_root = w.proc_();
+    assert_eq!(
+        live_session_ids(&cfg),
+        Some(BTreeSet::new()),
+        "kayıt dizini yok"
+    );
+    let d = w.home().join(".claude/sessions");
+    std::fs::create_dir_all(&d).unwrap();
+    std::fs::create_dir_all(w.proc_().join("7")).unwrap();
+    // adsız kayıt: tarama atlar, pid kaydı yine sayılır; ölü pid sayılmaz
+    std::fs::write(d.join("7.json"), r#"{"pid": 7, "sessionId": "BB"}"#).unwrap();
+    std::fs::write(d.join("8.json"), r#"{"pid": 8, "sessionId": "olu"}"#).unwrap();
+    assert_eq!(
+        live_session_ids(&cfg),
+        Some(BTreeSet::from(["bb".to_string()]))
+    );
+    for bad in [
+        r#"{"pid": 7}"#,
+        r#"{"pid": 7"#,
+        r#"[]"#,
+        r#"{"sessionId": "x"}"#,
+    ] {
+        std::fs::write(d.join("7.json"), bad).unwrap();
+        assert_eq!(live_session_ids(&cfg), None, "{bad}");
+    }
+    std::fs::remove_file(d.join("7.json")).unwrap();
+    cfg.proc_root = w.root.join("yok");
+    assert_eq!(live_session_ids(&cfg), None, "/proc okunamadı");
 }
 
 #[test]

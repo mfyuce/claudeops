@@ -53,18 +53,65 @@ pub fn config_path(dir: &StateDir) -> std::path::PathBuf {
     dir.join("periodic.json")
 }
 
-/// `periodic.json` ham belgesi (yok/boş = `{}`; ayrıştırılamayan = hata: devir bozuk dosyaya yazmaz).
-pub fn read_raw(dir: &StateDir) -> Result<Map, String> {
-    match std::fs::read_to_string(config_path(dir)) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Map::new()),
-        Err(e) => Err(e.to_string()),
-        Ok(t) if t.trim().is_empty() => Ok(Map::new()),
-        Ok(t) => match Json::parse(&t) {
-            Ok(Json::Object(m)) => Ok(m),
-            Ok(_) => Ok(Map::new()),
-            Err(e) => Err(e.to_string()),
-        },
+/// Python `_ConfigError`: `periodic.json` var ama kullanılamıyor. Varsayılanlara DÜŞÜLMEZ (bazı işler öntanımlı AÇIK), üstüne de yazılmaz.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RawError {
+    /// Okunamadı ya da Rust ayrıştıramadı (Python'un ayrıştırabileceği bir kenar olabilir).
+    Unreadable(String),
+    /// JSON ama biçimi bozuk; metin Python `str(e)` ile aynı.
+    Shape(String),
+}
+impl std::fmt::Display for RawError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            RawError::Unreadable(m) | RawError::Shape(m) => f.write_str(m),
+        }
     }
+}
+impl std::error::Error for RawError {}
+
+/// Python `_read_raw`: ham `periodic.json`. Yalnız "dosya yok" boş sözlüktür; okunamayan ya da biçimi bozuk dosya [`RawError`].
+pub fn read_raw(dir: &StateDir) -> Result<Map, RawError> {
+    let path = config_path(dir);
+    let unreadable = |why: &str| {
+        RawError::Unreadable(format!(
+            "periyodik iş ayarı okunamadı, iş koşmaz ve ayar yazılmaz: {} ({why})",
+            path.display()
+        ))
+    };
+    let shape = |what: &str| {
+        RawError::Shape(format!(
+            "periyodik iş ayarı bozuk ({what}): {}",
+            path.display()
+        ))
+    };
+    let text = match std::fs::read_to_string(&path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Map::new()),
+        Err(e) => {
+            return Err(unreadable(match e.kind() {
+                std::io::ErrorKind::InvalidData => "UnicodeDecodeError",
+                std::io::ErrorKind::PermissionDenied => "PermissionError",
+                _ => "OSError",
+            }))
+        }
+        Ok(t) => t,
+    };
+    let Json::Object(m) = Json::parse(&text).map_err(|_| unreadable("JSONDecodeError"))? else {
+        return Err(shape("sözlük değil"));
+    };
+    for key in ["jobs", "custom"] {
+        if !matches!(m.get(key), None | Some(Json::Object(_))) {
+            return Err(shape(&format!("{key} sözlük değil")));
+        }
+    }
+    if let Some(Json::Object(jobs)) = m.get("jobs") {
+        for (name, v) in jobs {
+            if builtin(name).is_some() && !matches!(v, Json::Object(_)) {
+                return Err(shape(&format!("jobs.{name} sözlük değil")));
+            }
+        }
+    }
+    Ok(m)
 }
 
 pub fn write_raw(dir: &StateDir, raw: &Map) -> std::io::Result<()> {
@@ -114,7 +161,7 @@ pub fn handover_upto(
     if st.owners().map_err(io)?.contains_key(job) {
         return Err(HandoverError::AlreadyOwned);
     }
-    let mut raw = read_raw(dir).map_err(HandoverError::Io)?;
+    let mut raw = read_raw(dir).map_err(io)?;
     let orig = py_enabled(&raw, job);
     st.import_python_once(&dir.join("periodic_state.json"))
         .map_err(io)?;
@@ -146,7 +193,7 @@ pub fn handback_upto(
     let Some(rust_enabled) = owners.get(job).cloned() else {
         return Err(HandoverError::NotOwned);
     };
-    let mut raw = read_raw(dir).map_err(HandoverError::Io)?;
+    let mut raw = read_raw(dir).map_err(io)?;
     st.set_owner(job, &Json::Str("off".into())).map_err(io)?; // (1)
     if stop_after < 2 {
         return Ok(());

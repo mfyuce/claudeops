@@ -99,7 +99,11 @@ fn matches_python() {
         .unwrap();
         assert_eq!(file, py[i]["file"], "adım {i} dosya");
         if (1..=3).contains(&i) {
-            assert_eq!(file["providers"]["claude"]["entries"], ent(10), "adım {i}: son iyi değer");
+            assert_eq!(
+                file["providers"]["claude"]["entries"],
+                ent(10),
+                "adım {i}: son iyi değer"
+            );
         }
         let probe = s["probe"].as_f64().unwrap();
         assert_eq!(

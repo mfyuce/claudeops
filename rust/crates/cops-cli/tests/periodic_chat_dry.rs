@@ -20,10 +20,7 @@ fn apply_is_unreachable_for_chat_backup() {
 #[test]
 fn unsupported_subcommand_lists_empty() {
     let td = tempfile::tempdir().unwrap();
-    assert_eq!(
-        parse(&v(&["unsupported"])),
-        Some(PeriodicArgs::Unsupported)
-    );
+    assert_eq!(parse(&v(&["unsupported"])), Some(PeriodicArgs::Unsupported));
     let (code, out, _) = run(&PeriodicArgs::Unsupported, td.path().to_str().unwrap());
     assert_eq!(code, 0);
     assert!(out.contains("kaydı yok"));

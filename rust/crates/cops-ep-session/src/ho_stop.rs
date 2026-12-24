@@ -312,7 +312,8 @@ impl TurnIo for LocalTurns<'_> {
         None
     }
     fn discover_live_sid(&self) -> Option<String> {
-        self.keep(self.io.discover_live_sid(self.p, self.live?)).flatten()
+        self.keep(self.io.discover_live_sid(self.p, self.live?))
+            .flatten()
     }
     fn last_exchange(&self, sid: Option<&str>) -> Option<Json> {
         self.keep(self.io.last_exchange(self.p, sid)).flatten()

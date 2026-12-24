@@ -313,7 +313,11 @@ impl Core {
             // py: açılışta devir al (`_local_handover`), başarılıysa `ho_pending[gerçek ad]`; yanıttaki bayrak devrin başarısı
             let real = {
                 let live = self.live_sessions(target);
-                if live.len() == 1 { live[0].name.clone() } else { target.to_string() }
+                if live.len() == 1 {
+                    live[0].name.clone()
+                } else {
+                    target.to_string()
+                }
             };
             let h = (self.hooks.act_handover)(&real, "");
             let ok = h.get("ok").is_some_and(cops_steward_core::pyc::truthy);

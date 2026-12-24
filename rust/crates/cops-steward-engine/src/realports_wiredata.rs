@@ -42,9 +42,21 @@ pub struct RealWireData {
 
 impl RealWireData {
     /// `dir` = claudeops durum dizini; `sid` = motor kimliği (`default`).
-    pub fn new(svc: Arc<SessionSvc>, scan: cops_procscan::Config, home: &str, dir: PathBuf, sid: &str) -> Self {
+    pub fn new(
+        svc: Arc<SessionSvc>,
+        scan: cops_procscan::Config,
+        home: &str,
+        dir: PathBuf,
+        sid: &str,
+    ) -> Self {
         let live = LiveFacts::new(scan.clone(), home, &dir.to_string_lossy(), svc.tmux.clone());
-        RealWireData { svc, dir, sid: sid.to_string(), live, scan }
+        RealWireData {
+            svc,
+            dir,
+            sid: sid.to_string(),
+            live,
+            scan,
+        }
     }
 
     fn docs(&self) -> StateDocs {
@@ -108,15 +120,23 @@ fn to_doc(j: &Json) -> Option<Doc> {
 impl WireData for RealWireData {
     fn project_of(&self, name: &str) -> Option<String> {
         let (g, projects) = self.gate_snapshot()?;
-        g.with_env(&projects, wall(), |env| project_for_session(env, name).map(|p| p.name.clone()))
+        g.with_env(&projects, wall(), |env| {
+            project_for_session(env, name).map(|p| p.name.clone())
+        })
     }
 
     fn blueprint_of(&self, name: &str) -> Option<String> {
-        self.instances().get(name)?.get("blueprint")?.as_str().map(str::to_string)
+        self.instances()
+            .get(name)?
+            .get("blueprint")?
+            .as_str()
+            .map(str::to_string)
     }
 
     fn cwd_of(&self, name: &str) -> String {
-        CwdResolver::snapshot(&self.dir).map(|c| c.resolve(name)).unwrap_or_default()
+        CwdResolver::snapshot(&self.dir)
+            .map(|c| c.resolve(name))
+            .unwrap_or_default()
     }
 
     fn project_cli(&self, name: &str) -> String {
@@ -128,7 +148,12 @@ impl WireData for RealWireData {
                 }
             }
         }
-        if let Some(cli) = self.instances().get(name).and_then(|r| r.get("cli")).and_then(Json::as_str) {
+        if let Some(cli) = self
+            .instances()
+            .get(name)
+            .and_then(|r| r.get("cli"))
+            .and_then(Json::as_str)
+        {
             if PROVIDERS.contains(&cli) {
                 return cli.to_string();
             }
@@ -139,16 +164,30 @@ impl WireData for RealWireData {
     fn last_launch(&self, name: &str) -> Option<Doc> {
         let recs = self.instances();
         let forgotten = |r: &Json| r.get("forgotten").is_some_and(Json::truthy);
-        let own = recs.get(name).filter(|r| r.as_object().is_some() && !forgotten(r));
+        let own = recs
+            .get(name)
+            .filter(|r| r.as_object().is_some() && !forgotten(r));
         let num = |r: &Json, k: &str| r.get(k).and_then(Json::as_f64).unwrap_or(0.0);
         let rec = match own {
             Some(r) => Some(r),
             None => recs
                 .values()
-                .filter(|r| r.as_object().is_some() && r.get("blueprint").and_then(Json::as_str) == Some(name) && !forgotten(r))
+                .filter(|r| {
+                    r.as_object().is_some()
+                        && r.get("blueprint").and_then(Json::as_str) == Some(name)
+                        && !forgotten(r)
+                })
                 .max_by(|a, b| {
-                    let ka = if num(a, "last_started_at") != 0.0 { num(a, "last_started_at") } else { num(a, "created_at") };
-                    let kb = if num(b, "last_started_at") != 0.0 { num(b, "last_started_at") } else { num(b, "created_at") };
+                    let ka = if num(a, "last_started_at") != 0.0 {
+                        num(a, "last_started_at")
+                    } else {
+                        num(a, "created_at")
+                    };
+                    let kb = if num(b, "last_started_at") != 0.0 {
+                        num(b, "last_started_at")
+                    } else {
+                        num(b, "created_at")
+                    };
                     ka.total_cmp(&kb)
                 }),
         }?;
@@ -157,11 +196,19 @@ impl WireData for RealWireData {
     }
 
     fn resume_id(&self, cwd: &str, name: &str) -> Option<String> {
-        let sessions = cops_procscan::find_sessions(&self.scan, cops_procscan::CpuMode::Skip).sessions;
-        let live: Vec<LiveSession<'_>> =
-            sessions.iter().map(|s| LiveSession { name: &s.name, sid: s.sid.as_deref() }).collect();
+        let sessions =
+            cops_procscan::find_sessions(&self.scan, cops_procscan::CpuMode::Skip).sessions;
+        let live: Vec<LiveSession<'_>> = sessions
+            .iter()
+            .map(|s| LiveSession {
+                name: &s.name,
+                sid: s.sid.as_deref(),
+            })
+            .collect();
         let in_use = ids_held_by_others(name, Some(&live));
-        self.live.with_live(wall(), |l| l.resolve_resume_id(Cli::Claude, cwd, &in_use, name))
+        self.live.with_live(wall(), |l| {
+            l.resolve_resume_id(Cli::Claude, cwd, &in_use, name)
+        })
     }
 
     fn jsonl_path(&self, cwd: &str, sid: Option<&str>) -> Option<PathBuf> {
@@ -173,14 +220,17 @@ impl WireData for RealWireData {
     }
 
     fn background_active(&self, s: &LocalSess, cwd: &str, sid: &str) -> bool {
-        self.live.background_active(&s.name, &s.cli, cwd, Some(sid), wall())
+        self.live
+            .background_active(&s.name, &s.cli, cwd, Some(sid), wall())
     }
 
     fn manual_sessions(&self, name: &str) -> Result<Vec<String>, String> {
         let (mut g, projects) = self.gate_snapshot().ok_or("steward state unreadable")?;
         // py `_owned_project`: sahiplik kaydına BAKMADAN proje adı
         let owned = std::mem::take(&mut g.world.owned);
-        let key = g.with_env(&projects, wall(), |env| project_for_session(env, name).map(|p| p.name.clone()));
+        let key = g.with_env(&projects, wall(), |env| {
+            project_for_session(env, name).map(|p| p.name.clone())
+        });
         g.world.owned = owned;
         let Some(key) = key.filter(|k| g.world.owned.contains_key(k)) else {
             return Ok(Vec::new());
@@ -189,18 +239,30 @@ impl WireData for RealWireData {
             let bp = g.blueprints.get(n).map(String::as_str);
             g.world.owned_key(n, bp) == key && g.world.session_class(n, bp) == "manual"
         };
-        let sessions = cops_procscan::find_sessions(&self.scan, cops_procscan::CpuMode::Skip).sessions;
-        Ok(sessions.into_iter().map(|s| s.name).filter(|n| manual(n)).collect())
+        let sessions =
+            cops_procscan::find_sessions(&self.scan, cops_procscan::CpuMode::Skip).sessions;
+        Ok(sessions
+            .into_iter()
+            .map(|s| s.name)
+            .filter(|n| manual(n))
+            .collect())
     }
 
     fn api_block_until(&self) -> Value {
         let s = Reader::new(&self.dir).settings().ok();
-        s.and_then(|s| s.get("anthropic_api_block_until").and_then(|v| serde_json::from_str(&v.to_compact()).ok()))
-            .unwrap_or(Value::Null)
+        s.and_then(|s| {
+            s.get("anthropic_api_block_until")
+                .and_then(|v| serde_json::from_str(&v.to_compact()).ok())
+        })
+        .unwrap_or(Value::Null)
     }
 
     fn project(&self, name: &str) -> Option<Project> {
-        Reader::new(&self.dir).projects(&self.sid).ok()?.get(name).cloned()
+        Reader::new(&self.dir)
+            .projects(&self.sid)
+            .ok()?
+            .get(name)
+            .cloned()
     }
 
     fn config(&self) -> Config {
@@ -214,7 +276,12 @@ impl WireData for RealWireData {
         let probe = svc.rt.probe();
         let paths = svc.rt.paths();
         let catalog = svc.rt.models.catalog(Cli::Claude, &settings, paths, &probe);
-        let p = Providers { settings: &settings, catalog: &catalog, paths, probe: &probe };
+        let p = Providers {
+            settings: &settings,
+            catalog: &catalog,
+            paths,
+            probe: &probe,
+        };
         let choices = p.model_choices(Cli::Claude);
         let over = settings.per_cli("default_model", "claude");
         if choices.contains(&over) {
@@ -229,7 +296,16 @@ impl WireData for RealWireData {
     fn log(&self, kind: &str, fields: Value) {
         let f: Vec<(&str, Json)> = fields
             .as_object()
-            .map(|m| m.iter().map(|(k, v)| (k.as_str(), Json::parse(&v.to_string()).unwrap_or(Json::Null))).collect())
+            .map(|m| {
+                m.iter()
+                    .map(|(k, v)| {
+                        (
+                            k.as_str(),
+                            Json::parse(&v.to_string()).unwrap_or(Json::Null),
+                        )
+                    })
+                    .collect()
+            })
             .unwrap_or_default();
         StoreWriter::new(&self.dir, &self.sid).log(kind, f, wall());
     }

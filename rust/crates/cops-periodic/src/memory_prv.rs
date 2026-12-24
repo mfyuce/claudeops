@@ -19,7 +19,11 @@ pub const NAME: &str = "memory_prv";
 pub const OWNER: &str = "mfyuce";
 /// Python `GITLAB_ONLY`.
 pub const GITLAB_ONLY: [&str; 1] = ["iggy"];
-const COMMIT_MSG: &str = "chore(memory): Claude hafıza yedeği";
+/// Python `BACKUP_MSG`.
+const BACKUP_MSG: &str = "chore(memory): Claude hafıza yedeği";
+/// Python `UNTRACK_MSG`: "hafıza ana repodan çıkarıldı" commit'i bu iletiyle bulunur.
+pub const UNTRACK_MSG: &str =
+    "chore: Claude hafızası artık -prv reposunda (git rm --cached; geçmiş kalır)";
 
 type R<T> = Result<T, Unsupported>;
 
@@ -290,6 +294,118 @@ pub fn visibility_of(cx: &Ctx, kind: &str, path: &str) -> Option<&'static str> {
     }
 }
 
+/// Python `is_private`: `None` YALNIZ görünürlük "private" okunduysa ("internal" DEĞİL); değilse ileti için neden.
+fn private_block(cx: &Ctx, kind: &str, path: &str) -> Option<String> {
+    let (rc, out) = if kind == "github" {
+        cx.run(
+            &["gh", "repo", "view", path, "--json", "visibility"],
+            None,
+            60,
+        )
+    } else {
+        cx.run(&["glab", "repo", "view", path, "-F", "json"], None, 60)
+    };
+    if rc != 0 {
+        return Some(format!(
+            "sorgu başarısız rc={rc}: ağ/DNS ya da giriş olabilir"
+        ));
+    }
+    let v = Json::parse(&out)
+        .ok()
+        .and_then(|j| {
+            Some(
+                j.as_object()?
+                    .get("visibility")?
+                    .as_str()?
+                    .trim()
+                    .to_lowercase(),
+            )
+        })
+        .filter(|s| !s.is_empty());
+    match v.as_deref() {
+        None => Some("yanıt okunamadı".into()),
+        Some("private") => None,
+        Some(o) => Some(format!(
+            "görünürlük {}",
+            o.chars().take(20).collect::<String>()
+        )),
+    }
+}
+
+/// Python `_push_block`: `rn`ye itmenin engeli ya da boş. git'in GERÇEKTEN iteceği her adres (`get-url --push`) tanınmalı ve şu
+/// an "private" okunmalı; doğrulanamayan hedef engeldir (hafıza herkese açık bir repoya gitmesin).
+fn push_block(cx: &Ctx, gd: &Path, repo: &Path, rn: &str) -> String {
+    let (rc, out) = cx.g(
+        gd,
+        &["remote", "get-url", "--push", "--all", rn],
+        Some(repo),
+        60,
+    );
+    let urls: Vec<&str> = if rc == 0 {
+        out.split_whitespace().collect()
+    } else {
+        Vec::new()
+    };
+    if urls.is_empty() {
+        return "itme adresi okunamadı".into();
+    }
+    for url in urls {
+        let Some((kind, path)) = parse_remote(url) else {
+            return "bilinmeyen host, private doğrulanamadı".into();
+        };
+        if let Some(why) = private_block(cx, kind, &path) {
+            return format!("{kind} {path} private doğrulanamadı ({why})");
+        }
+    }
+    String::new()
+}
+
+/// Python `_merge_prv_remote`: uzak main ileride/ayrıksa HEAD'e birleştirir (rebase/force YOK). Boş = push edilebilir, dolu = neden
+/// elle gerekiyor. Uzaktaki değişiklik `memory/` dışına taşıyorsa çalışma ağacına dokunulmaz.
+fn merge_prv_remote(cx: &Ctx, gd: &Path, rn: &str, repo: &Path) -> String {
+    let g = |args: &[&str], timeout: u64| cx.g(gd, args, Some(repo), timeout);
+    if g(&["fetch", "-q", rn, "main"], 120).0 != 0 {
+        return String::new(); // uzak dal yok/erişilemiyor: push kendi başına sonucu söyler
+    }
+    let (rc, out) = g(&["rev-parse", "-q", "--verify", "FETCH_HEAD"], 60);
+    let tip = out.trim();
+    if rc != 0 || tip.is_empty() {
+        return String::new();
+    }
+    if g(&["merge-base", "--is-ancestor", tip, "HEAD"], 60).0 != 1 {
+        return String::new();
+    }
+    let (rc, base) = g(&["merge-base", "HEAD", tip], 60);
+    if rc != 0 || base.trim().is_empty() {
+        return "uzak ileride, elle birleştir (ortak geçmiş yok)".into();
+    }
+    let (rc, names) = g(
+        &[
+            "diff",
+            "--name-only",
+            "--no-renames",
+            "-z",
+            base.trim(),
+            tip,
+        ],
+        60,
+    );
+    if rc != 0
+        || names
+            .split('\0')
+            .any(|n| !n.is_empty() && !n.starts_with("memory/"))
+    {
+        return "uzak ileride, elle birleştir (memory/ dışında değişiklik var)".into();
+    }
+    if g(&["merge", "-q", "--no-edit", tip], 60).0 != 0 {
+        if g(&["rev-parse", "-q", "--verify", "MERGE_HEAD"], 60).0 == 0 {
+            g(&["merge", "--abort"], 60);
+        }
+        return "uzak ileride, elle birleştir (merge yapılamadı)".into();
+    }
+    String::new()
+}
+
 /// Python `public_marks` sonrası: ayar sözlüğü (`memory_prv_public`) -> ad -> "on" | özel -prv adı. Sözlük değilse boş.
 /// Python `str(v)`nin kesin bilinmeyen biçimleri (kayan nokta, liste, sözlük) [`Unsupported`].
 pub fn marks_from_json(raw: Option<&Json>) -> R<BTreeMap<String, String>> {
@@ -439,11 +555,17 @@ pub struct Ent {
     pub remotes: Vec<(String, String)>,
     pub company: bool,
     pub tracked: Vec<String>,
+    /// Ana repodaki `memory/` altında hafıza kopyası OLMAYAN yollar (doluysa projeye hiç dokunulmaz).
+    pub foreign: Vec<String>,
+    /// Hafıza repodan çıkarılmış ama en az bir uzağa itilememiş.
+    pub untrack_unpushed: bool,
     /// "yeni" | "var"
     pub prv_state: String,
     /// (kind, repo adı, uzakta var mı)
     pub creates: Vec<(String, String, bool)>,
     pub changed: Vec<String>,
+    /// Kaynaktaki bütün `*.md` adları (sıralı).
+    pub names: Vec<String>,
     pub readme_changed: bool,
     pub result: Option<String>,
 }
@@ -472,9 +594,12 @@ impl Ent {
             remotes: Vec::new(),
             company: false,
             tracked: Vec::new(),
+            foreign: Vec::new(),
+            untrack_unpushed: false,
             prv_state: String::new(),
             creates: Vec::new(),
             changed: Vec::new(),
+            names: Vec::new(),
             readme_changed: false,
             result: None,
         }
@@ -483,6 +608,205 @@ impl Ent {
         self.reason = why.into();
         self
     }
+}
+
+/// Python `_is_our_readme`: `memory/README.md` bu aracın yazdığı mı.
+fn is_our_readme(text: &str) -> bool {
+    text.trim_start().starts_with("# Claude hafıza yedeği")
+}
+
+/// Python `_is_deleted_copy`: hafıza dizininden silinmiş bir dosyanın eski kopyası mı: üst düzey `.md` ve ona dokunan HER commit
+/// bu aracın yedek commit'i.
+fn is_deleted_copy(cx: &Ctx, repo: &Path, path: &str) -> bool {
+    let rel = path.strip_prefix("memory/").unwrap_or(path);
+    if !path.ends_with(".md") || rel.contains('/') {
+        return false;
+    }
+    let spec = format!(":(literal){path}");
+    let (rc, out) = cx.run(
+        &["git", "log", "--format=%s", "HEAD", "--", &spec],
+        Some(repo),
+        60,
+    );
+    rc == 0 && !out.is_empty() && out.lines().all(|s| s == BACKUP_MSG)
+}
+
+/// Python `_foreign_tracked`: ana repoda izlenen `memory/` yollarından hafıza kopyası OLMAYANLAR: hafıza dizininde adı geçen
+/// `.md`ler, kaynağı sonradan silinmiş yedek kopyaları (`is_deleted_copy`) ve bizim README kopyadır. Biri bile yabancıysa klasör
+/// projenin kendi kaynağıdır.
+fn foreign_tracked(
+    cx: &Ctx,
+    repo: &Path,
+    tracked: &[String],
+    names: &BTreeMap<String, String>,
+) -> Vec<String> {
+    let ours = |path: &String| {
+        let rel = path.strip_prefix("memory/").unwrap_or(path);
+        if names.contains_key(rel) {
+            return true;
+        }
+        if rel == "README.md" {
+            let (rc, txt) = cx.run(&["git", "show", ":memory/README.md"], Some(repo), 60);
+            if rc == 0 && is_our_readme(&txt) {
+                return true;
+            }
+        }
+        is_deleted_copy(cx, repo, path)
+    };
+    tracked.iter().filter(|p| !ours(p)).cloned().collect()
+}
+
+/// `git --git-dir=<gd> <head...> -- <paths...>`.
+fn g_paths(cx: &Ctx, gd: &Path, repo: &Path, head: &[&str], paths: &[String]) -> (i32, String) {
+    let mut a = head.to_vec();
+    a.push("--");
+    a.extend(paths.iter().map(String::as_str));
+    cx.g(gd, &a, Some(repo), 120)
+}
+
+/// Python `_prv_dirty`: -prv'nin HEAD'inde çalışma ağacındaki haliyle bulunmayan hafıza yolları (yeni/değişmiş, önceki koşuda
+/// commit'lenememiş dahil). Yalnız hafıza dizinindeki adlar ve bizim README.
+fn prv_dirty(cx: &Ctx, gd: &Path, repo: &Path, names: &[String]) -> Vec<String> {
+    let dest = repo.join("memory");
+    let mut paths: Vec<String> = names
+        .iter()
+        .filter(|f| dest.join(f).is_file())
+        .map(|f| format!("memory/{f}"))
+        .collect();
+    let ours = std::fs::read(dest.join("README.md"))
+        .is_ok_and(|b| is_our_readme(&String::from_utf8_lossy(&b)));
+    if ours {
+        paths.push("memory/README.md".into());
+    }
+    if paths.is_empty() {
+        return paths;
+    }
+    let ls = ["ls-tree", "-r", "-z", "--name-only", "HEAD", "--", "memory"];
+    let (rc, have) = cx.g(gd, &ls, Some(repo), 120);
+    if rc != 0 {
+        return paths; // henüz hiç commit yok
+    }
+    let have: HashSet<&str> = have.split('\0').collect();
+    let (rc, diff) = g_paths(cx, gd, repo, &["diff", "--name-only", "-z", "HEAD"], &paths);
+    let diff: HashSet<&str> = diff.split('\0').collect();
+    paths
+        .iter()
+        .filter(|x| rc != 0 || !have.contains(x.as_str()) || diff.contains(x.as_str()))
+        .cloned()
+        .collect()
+}
+
+/// Python `_prv_behind`: HEAD'i içermeyen (ya da okunamayan) -prv uzakları: gerçek uzak ref'e bakılır, yerel izleme ref'ine değil.
+fn prv_behind(
+    cx: &Ctx,
+    gd: &Path,
+    repo: &Path,
+    remotes: &[&'static str],
+    head: &str,
+) -> Vec<&'static str> {
+    let has_head = |rn: &str| {
+        let (rc, ls) = cx.g(gd, &["ls-remote", rn, "refs/heads/main"], Some(repo), 60);
+        let sha = ls.split_whitespace().next().filter(|_| rc == 0);
+        let Some(sha) = sha else { return false };
+        if sha == head {
+            return true;
+        }
+        // uzak ileride olabilir (başka makine itmiş): HEAD onun atasıysa itilecek bir şey yok
+        let fetch = ["fetch", "-q", rn, "refs/heads/main"];
+        cx.g(gd, &fetch, Some(repo), 120).0 == 0
+            && cx
+                .g(
+                    gd,
+                    &["merge-base", "--is-ancestor", head, sha],
+                    Some(repo),
+                    120,
+                )
+                .0
+                == 0
+    };
+    remotes.iter().copied().filter(|rn| !has_head(rn)).collect()
+}
+
+/// Python `_untrack_commit`: `rng` içindeki en yeni "hafıza repodan çıkarıldı" commit'i; yoksa ya da aralık çözülemezse boş dize.
+fn untrack_commit(cx: &Ctx, repo: &Path, rng: &str) -> String {
+    let grep = format!("--grep={UNTRACK_MSG}");
+    let (rc, out) = cx.run(
+        &[
+            "git",
+            "log",
+            "-1",
+            "--format=%H",
+            "--fixed-strings",
+            &grep,
+            rng,
+            "--",
+        ],
+        Some(repo),
+        60,
+    );
+    if rc == 0 {
+        out.trim().to_string()
+    } else {
+        String::new()
+    }
+}
+
+/// Ana reponun üzerinde olduğu dal; detached HEAD'de `None`.
+fn branch_of(cx: &Ctx, repo: &Path) -> Option<String> {
+    let (rc, br) = cx.run(
+        &["git", "symbolic-ref", "--short", "-q", "HEAD"],
+        Some(repo),
+        60,
+    );
+    (rc == 0).then(|| br.trim().to_string())
+}
+
+/// Python `_untrack_unpushed`: çıkarma commit'i yerelde olup bir uzağın (yerel izleme ref'ine göre) almadığı durum var mı. Ağsız; kesin
+/// karar itmeden önce.
+fn untrack_unpushed(cx: &Ctx, repo: &Path, remotes: &[(String, String)]) -> bool {
+    let Some(br) = branch_of(cx, repo) else {
+        return false;
+    };
+    if untrack_commit(cx, repo, "HEAD").is_empty() {
+        return false;
+    }
+    remotes.iter().any(|(rn, _)| {
+        let r = format!("refs/remotes/{rn}/{br}");
+        cx.run(&["git", "rev-parse", "-q", "--verify", &r], Some(repo), 60)
+            .0
+            != 0
+            || !untrack_commit(cx, repo, &format!("{r}..HEAD")).is_empty()
+    })
+}
+
+/// Python `_push_untrack`: çıkarma commit'ini (daha sonraki yerel commit'leri DEĞİL) almamış uzaklara iter. Dönüş: hâlâ hafızayı gösteren
+/// uzaklar.
+fn push_untrack(cx: &Ctx, repo: &Path, remotes: &[(String, String)]) -> Vec<String> {
+    let Some(br) = branch_of(cx, repo) else {
+        return vec!["detached HEAD".into()];
+    };
+    let r = format!("refs/heads/{br}");
+    let mut bad = Vec::new();
+    for (rn, _) in remotes {
+        let (rc, ls) = cx.run(&["git", "ls-remote", rn, &r], Some(repo), 60);
+        if rc == 0 && ls.trim().is_empty() {
+            continue; // dal uzakta hiç yok: orada hafıza da yok, yerel dalı yayımlama
+        }
+        if rc != 0 || cx.run(&["git", "fetch", "-q", rn, &r], Some(repo), 120).0 != 0 {
+            bad.push(format!("{rn}: okunamadı"));
+            continue;
+        }
+        let sha = untrack_commit(cx, repo, "FETCH_HEAD..HEAD");
+        if !sha.is_empty()
+            && cx
+                .run(&["git", "push", rn, &format!("{sha}:{r}")], Some(repo), 120)
+                .0
+                != 0
+        {
+            bad.push(format!("{rn}: push"));
+        }
+    }
+    bad
 }
 
 /// Python `_remote_repo_exists`: Some(true/false); sorgu belirsizse None (oluşturma denenmez).
@@ -617,16 +941,26 @@ pub fn plan_prv(
         if !excluded {
             acts.push("exclude /memory/".into());
         }
-        let (rc, tracked) = cx.run(&["git", "ls-files", "--", "memory"], Some(&rcwd), 60);
+        let (rc, tracked) = cx.run(&["git", "ls-files", "-z", "--", "memory"], Some(&rcwd), 60);
         ent.tracked = if rc == 0 {
             tracked
-                .lines()
+                .split('\0')
                 .filter(|x| !x.is_empty())
                 .map(String::from)
                 .collect()
         } else {
             Vec::new()
         };
+        ent.foreign = foreign_tracked(cx, &rcwd, &ent.tracked, &texts);
+        if !ent.foreign.is_empty() {
+            // repodan çıkarma, exclude ve kopyalama projenin kendi dosyalarına zarar verir: hiçbirini yapma
+            let why = format!(
+                "ana repodaki memory/ hafıza kopyası değil ({} yabancı dosya: {}): dokunulmadı, sahibe bildir",
+                ent.foreign.len(),
+                ent.foreign[..ent.foreign.len().min(3)].join(", ")
+            );
+            return Ok(ent.skip(why));
+        }
         if !ent.tracked.is_empty() {
             acts.push(format!(
                 "git rm --cached memory ({} dosya; geçmiş kalır{})",
@@ -637,6 +971,9 @@ pub fn plan_prv(
                     ", push"
                 }
             ));
+        } else if !ent.company && untrack_unpushed(cx, &rcwd, &ent.remotes) {
+            ent.untrack_unpushed = true;
+            acts.push("önceki koşuda itilememiş untrack commit'i -> push".into());
         }
     }
     let gd = ent.gitdir.clone();
@@ -684,8 +1021,9 @@ pub fn plan_prv(
         }
     }
     let dest = rcwd.join("memory");
-    let (_, changed) = changed_files(memdir, &dest)?;
+    let (texts, changed) = changed_files(memdir, &dest)?;
     ent.changed = changed;
+    ent.names = texts.into_keys().collect();
     ent.readme_changed = !dest.join("README.md").is_file();
     if !ent.changed.is_empty() || ent.readme_changed {
         acts.push(format!(
@@ -693,6 +1031,25 @@ pub fn plan_prv(
             ent.changed.len(),
             if ent.readme_changed { " + README" } else { "" }
         ));
+    }
+    if ent.prv_state == "var" {
+        let left = prv_dirty(cx, &gd, &rcwd, &ent.names)
+            .iter()
+            .filter(|x| !ent.changed.iter().any(|c| x["memory/".len()..] == *c))
+            .count();
+        if left > 0 {
+            acts.push(format!(
+                "önceki koşudan commit'lenmemiş {left} dosya -> commit + push"
+            ));
+        }
+        let unpushed = ent.targets.iter().any(|rn| {
+            let rng = format!("{rn}/main..HEAD");
+            let (_, n) = cx.g(&gd, &["rev-list", "--count", &rng], Some(&rcwd), 120);
+            !matches!(n.trim(), "0" | "")
+        });
+        if unpushed {
+            acts.push("önceki koşudan itilmemiş commit -> push".into());
+        }
     }
     ent.actions = acts;
     ent.status = Status::Ok;
@@ -724,8 +1081,9 @@ pub fn apply_prv(cx: &Ctx, ent: &Ent) -> R<String> {
     let (Some(repo), Some(name)) = (ent.repo.as_deref(), ent.name.as_deref()) else {
         return Err(Unsupported);
     };
-    let gd = ent.gitdir.as_path();
-    let mut msgs: Vec<String> = Vec::new();
+    let mut msgs: Vec<&str> = Vec::new();
+    // hafızayı hâlâ gösteren ana repo uzakları: yedek yine alınır, sonuç HATA olur
+    let mut main_bad: Vec<String> = Vec::new();
     if ent.has_repo {
         let exc_dir = repo.join(".git").join("info");
         if ent.actions.iter().any(|a| a == "exclude /memory/") {
@@ -739,6 +1097,9 @@ pub fn apply_prv(cx: &Ctx, ent: &Ent) -> R<String> {
             f.write_all(b"\n/memory/\n").map_err(|_| Unsupported)?;
         }
         if !ent.tracked.is_empty() {
+            if !ent.company && branch_of(cx, repo).is_none() {
+                return Ok("HATA: ana repo dal üzerinde değil (detached HEAD), untrack yapılmadı (sahibe bildir)".into());
+            }
             let (rc, staged) = cx.run(&["git", "diff", "--cached", "--name-only"], Some(repo), 60);
             if rc != 0 || !staged.trim().is_empty() {
                 return Ok("HATA: ana repoda hazırlanmış (staged) değişiklik var, untrack yapılmadı (sahibe bildir)".into());
@@ -751,34 +1112,33 @@ pub fn apply_prv(cx: &Ctx, ent: &Ent) -> R<String> {
             if rc != 0 {
                 return Ok("HATA: git rm --cached".into());
             }
-            let (rc, _) = cx.run(
-                &[
-                    "git",
-                    "commit",
-                    "-m",
-                    "chore: Claude hafızası artık -prv reposunda (git rm --cached; geçmiş kalır)",
-                ],
-                Some(repo),
-                60,
-            );
+            let (rc, _) = cx.run(&["git", "commit", "-m", UNTRACK_MSG], Some(repo), 60);
             if rc != 0 {
+                // indekste bırakma: sonraki koşu "izlenmiyor" sanıp vazgeçer
+                cx.run(&["git", "reset", "-q", "--", "memory"], Some(repo), 60);
                 return Ok("HATA: untrack commit".into());
             }
-            if !ent.company {
-                let (_, br) = cx.run(
-                    &["git", "rev-parse", "--abbrev-ref", "HEAD"],
-                    Some(repo),
-                    60,
-                );
-                let refspec = format!("HEAD:refs/heads/{}", br.trim());
-                for (rn, _) in &ent.remotes {
-                    cx.run(&["git", "push", rn, &refspec], Some(repo), 120);
-                }
-            } else {
-                msgs.push("şirket repo: untrack commit YEREL, itilmedi (sahibe bildir)".into());
+            if ent.company {
+                msgs.push("şirket repo: untrack commit YEREL, itilmedi (sahibe bildir)");
             }
         }
+        if (!ent.tracked.is_empty() || ent.untrack_unpushed) && !ent.company {
+            main_bad = push_untrack(cx, repo, &ent.remotes);
+        }
     }
+    let res = apply_prv_repo(cx, ent, repo, name, &msgs)?;
+    if main_bad.is_empty() {
+        return Ok(res);
+    }
+    Ok(format!(
+        "HATA: hafıza ana repodan kaldırıldı ama itilemedi, uzakta hâlâ görünüyor ({}); -prv: {res}",
+        main_bad.join(", ")
+    ))
+}
+
+/// Python `_apply_prv_repo`: `apply_prv`nin -prv ayağı: gerekirse repo/gitdir oluştur, kopyala, commit, it, doğrula.
+fn apply_prv_repo(cx: &Ctx, ent: &Ent, repo: &Path, name: &str, msgs: &[&str]) -> R<String> {
+    let gd = ent.gitdir.as_path();
     if ent.prv_state == "yeni" {
         for (kind, rname, exists) in &ent.creates {
             if *exists {
@@ -865,44 +1225,75 @@ pub fn apply_prv(cx: &Ctx, ent: &Ent) -> R<String> {
         let data = std::fs::read(ent.memdir.join(f)).map_err(|_| Unsupported)?;
         write_file(&dest.join(f), &data)?;
     }
-    let mut paths: Vec<String> = ent.changed.iter().map(|f| format!("memory/{f}")).collect();
     if ent.readme_changed {
         write_file(
             &dest.join("README.md"),
             prv_readme(name, &ent.memdir).as_bytes(),
         )?;
-        paths.push("memory/README.md".into());
+    }
+    // Neyin gideceğine bu koşuda kopyalanana değil -prv'nin gerçek durumuna bakılır: önceki koşuda add/commit/push düştüyse
+    // dosyalar kaynakla aynı görünür ama yedekte yoktur.
+    let paths = prv_dirty(cx, gd, repo, &ent.names);
+    if !paths.is_empty() {
+        if g_paths(cx, gd, repo, &["add"], &paths).0 != 0 {
+            return Ok("HATA: git add".into());
+        }
+        if g_paths(cx, gd, repo, &["commit", "-m", BACKUP_MSG], &paths).0 != 0 {
+            return Ok("HATA: git commit".into());
+        }
+    }
+    let (rc, head) = cx.g(gd, &["rev-parse", "HEAD"], Some(repo), 120);
+    let head = head.trim().to_string();
+    if rc != 0 || head.is_empty() {
+        return Ok("HATA: -prv HEAD okunamadı".into());
     }
     let tail = if msgs.is_empty() {
         String::new()
     } else {
         format!("; {}", msgs.join("; "))
     };
-    if paths.is_empty() {
+    let behind = if paths.is_empty() {
+        prv_behind(cx, gd, repo, &ent.targets, &head)
+    } else {
+        ent.targets.clone()
+    };
+    if behind.is_empty() {
         return Ok(format!("değişiklik yok{tail}"));
     }
-    let with_paths = |head: &[&str]| -> Vec<String> {
-        let mut a: Vec<String> = head.iter().map(|s| (*s).to_string()).collect();
-        a.push("--".into());
-        a.extend(paths.iter().cloned());
-        a
-    };
-    let gd_arg = format!("--git-dir={}", gd.display());
-    let gcmd = |args: Vec<String>, t: u64| -> (i32, String) {
-        let mut a = vec!["git".to_string(), gd_arg.clone()];
-        a.extend(args);
-        cx.sys.run(&a, Some(repo), t)
-    };
-    if gcmd(with_paths(&["add"]), 120).0 != 0 {
-        return Ok("HATA: git add".into());
+    if cx
+        .g(
+            gd,
+            &["rev-parse", "-q", "--verify", "MERGE_HEAD"],
+            Some(repo),
+            60,
+        )
+        .0
+        == 0
+    {
+        return Ok("HATA: -prv deposunda yarım kalmış birleştirme var (sahibe bildir)".into());
     }
-    if gcmd(with_paths(&["commit", "-m", COMMIT_MSG]), 120).0 != 0 {
-        return Ok("HATA: git commit".into());
-    }
-    let (_, head) = cx.g(gd, &["rev-parse", "HEAD"], Some(repo), 120);
-    let head = head.trim().to_string();
     let mut bad: Vec<String> = Vec::new();
-    for rn in &ent.targets {
+    let mut pushable = Vec::new();
+    for rn in &behind {
+        // önce hepsi birleştirilir, sonra aynı HEAD hepsine gider
+        let block = push_block(cx, gd, repo, rn); // yeni ya da var olan -prv: her itmeden önce
+        if !block.is_empty() {
+            bad.push(format!("{rn}: itilmedi, {block} (sahibe bildir)"));
+            continue;
+        }
+        let why = merge_prv_remote(cx, gd, rn, repo);
+        if why.is_empty() {
+            pushable.push(*rn);
+        } else {
+            bad.push(format!("{rn}: {why}"));
+        }
+    }
+    let head = cx
+        .g(gd, &["rev-parse", "HEAD"], Some(repo), 60)
+        .1
+        .trim()
+        .to_string();
+    for rn in &pushable {
         let (rc, _) = cx.g(gd, &["push", rn, "HEAD:refs/heads/main"], Some(repo), 180);
         if rc != 0 {
             bad.push(format!("{rn}: push"));
@@ -919,7 +1310,7 @@ pub fn apply_prv(cx: &Ctx, ent: &Ent) -> R<String> {
     Ok(format!(
         "yedeklendi ({} dosya, {} remote doğrulandı){tail}",
         paths.len(),
-        ent.targets.len()
+        behind.len()
     ))
 }
 
@@ -1026,7 +1417,7 @@ pub fn run_memory_prv(cx: &Ctx, apply: bool, marks: &BTreeMap<String, String>) -
         if apply
             && e.result
                 .as_deref()
-                .is_some_and(|r| r.starts_with("yedeklendi"))
+                .is_some_and(|r| r.contains("yedeklendi ("))
         {
             for (_k, n, ex) in &e.creates {
                 if !ex {
@@ -1045,6 +1436,11 @@ pub fn run_memory_prv(cx: &Ctx, apply: bool, marks: &BTreeMap<String, String>) -
         .filter(|e| e.reason.starts_with("sır taraması"))
         .map(roster_or_proj)
         .collect();
+    let foreign: Vec<String> = ents
+        .iter()
+        .filter(|e| !e.foreign.is_empty())
+        .map(roster_or_proj)
+        .collect();
     let mut msg = format!("{} proje", ok.len());
     if failed > 0 {
         msg += &format!(", {failed} hata");
@@ -1054,6 +1450,12 @@ pub fn run_memory_prv(cx: &Ctx, apply: bool, marks: &BTreeMap<String, String>) -
     }
     if !secret.is_empty() {
         msg += &format!(", SIR TARAMASINDA TAKILAN: {}", secret.join(", "));
+    }
+    if !foreign.is_empty() {
+        msg += &format!(
+            ", memory/ KAYNAK KLASÖRÜ (yedeklenmedi): {}",
+            foreign.join(", ")
+        );
     }
     if !apply {
         msg += " (plan)";

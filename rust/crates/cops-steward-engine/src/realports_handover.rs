@@ -205,12 +205,22 @@ pub struct HandoverEnv {
 
 impl HandoverEnv {
     /// `home`/`state_dir`: `$HOME` ve claudeops durum dizini (`cfg` ile tutarlı); `tmux` canlıda `Tmux::cops()`.
-    pub fn new(cfg: Config, home: &str, state_dir: &str, tmux: cops_tmux::Tmux, lang: &str) -> Self {
+    pub fn new(
+        cfg: Config,
+        home: &str,
+        state_dir: &str,
+        tmux: cops_tmux::Tmux,
+        lang: &str,
+    ) -> Self {
         HandoverEnv {
             live: LiveFacts::new(cfg, home, state_dir, tmux.clone()),
             pane: TmuxPane::new(tmux),
             docs: StateDocs::new(StateDir::at(state_dir)),
-            lang: if lang == "en" { "en".into() } else { "tr".into() },
+            lang: if lang == "en" {
+                "en".into()
+            } else {
+                "tr".into()
+            },
         }
     }
 
@@ -234,7 +244,13 @@ impl HandoverEnv {
         let tmux_backed = move |pid: u32| tmux.is_tmux_backed(pid);
         let has_conversation = |cli: &str| Cli::parse(cli).has_conversation();
         let open_dialog = |p: &Proc| {
-            owner_dialog::open_dialog_reason(cfg, &p.cli, &p.cwd, sid_of(Some(p.sid.as_str())), p.pid)
+            owner_dialog::open_dialog_reason(
+                cfg,
+                &p.cli,
+                &p.cwd,
+                sid_of(Some(p.sid.as_str())),
+                p.pid,
+            )
         };
         let prepare = |cli: &str, t: &str| Cli::parse(cli).prepare_input(t).into_owned();
         let message = |lang: &str| handover_message(lang);

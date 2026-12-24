@@ -70,6 +70,139 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
+const PEM_BEGIN: &str = "-----BEGIN RSA PRIVATE KEY-----";
+const PEM_END: &str = "-----END RSA PRIVATE KEY-----";
+
+/// 64 karakterlik sahte gövde satırları.
+fn pem_body() -> Vec<String> {
+    ["Q", "R", "S", "T"]
+        .iter()
+        .map(|c| format!("MIIEowIBAAKCAQEA{}", c.repeat(48)))
+        .collect()
+}
+
+fn js(s: &str) -> String {
+    serde_json::to_string(s).unwrap()
+}
+
+/// Python `RedactPrivateKeyTest` girdileri: kesik anahtar, yalnız başlığın adı, satır önekleri, iç içe JSON kaçışı.
+fn pem_corpus() -> Vec<String> {
+    let b = pem_body();
+    let mut lines = vec![PEM_BEGIN.to_string()];
+    lines.extend(b.iter().cloned());
+    let num = |sep: &str| {
+        let v: Vec<String> = lines
+            .iter()
+            .enumerate()
+            .map(|(i, x)| format!("{:6}{sep}{x}", i + 1))
+            .collect();
+        v.join("\n")
+    };
+    let wrap = |pre: &str, post: &str| {
+        let v: Vec<String> = lines.iter().map(|x| format!("{pre}{x}{post}")).collect();
+        v.join("\n")
+    };
+    let mut v = vec![
+        format!("grep '{PEM_BEGIN}' bulursa dur\nkural: anahtar yazma\n{{\"n\": 1}}\n"),
+        format!("{PEM_BEGIN}\n{}\nMIIkisa9\nsonraki paragraf duruyor\n", b.join("\n")),
+        format!("{PEM_BEGIN}\r\n{}\r\n\r\nsonraki paragraf", b.join("\r\n")),
+        format!("{PEM_BEGIN}\n{}\n{}", b[0], &b[1][..30]),
+        format!("{PEM_BEGIN}\n{}...", b[0]),
+        format!(
+            "{PEM_BEGIN}\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,ABCDEF0123456789\n\n{}\nson not",
+            b.join("\n")
+        ),
+        format!("{{\"t\": \"{PEM_BEGIN}\"}}\n{{\"text\": \"arada\"}}\n{{\"t\": \"{PEM_END}\"}}\n"),
+        format!("{PEM_BEGIN}\u{1c}{}\u{1f}{}\u{85}{} x", b[0], b[1], b[2]),
+        format!("{}{PEM_END}", format!("{PEM_BEGIN} y\n").repeat(300)),
+        format!("{PEM_BEGIN}\n{}{PEM_END}", "uzun ".repeat(10_000)), // END 32 KiB'den uzak
+    ];
+    for sep in ["\n", "\\n", "\\\\n"] {
+        v.push(format!(
+            "a {PEM_BEGIN}{sep}{}{sep}garip satir!{sep}{PEM_END} z",
+            b.join(sep)
+        ));
+    }
+    for t in [
+        lines.join("\n"),
+        num("\t"),
+        num("→"),
+        wrap("> ", ""),
+        wrap("-", ""),
+        wrap("    ", ""),
+        wrap("\u{1b}[0m# ", ""),
+        wrap("\"", "\\n\""),
+        wrap("    \"", "\","),
+        lines.join(" "),
+    ] {
+        let one = format!("{{\"c\": {}}}", js(&t));
+        let two = format!("{{\"c\": {}}}", js(&one));
+        for x in [t, one, two] {
+            v.push(format!("{x}\nnormal metin"));
+        }
+    }
+    let slashed: Vec<String> = b
+        .iter()
+        .map(|x| format!("{}\\/ab\\u003d{}", &x[..20], &x[20..]))
+        .collect();
+    v.push(format!(
+        "{PEM_BEGIN}\\n{}\", \"k\": 1}}",
+        slashed.join("\\n")
+    ));
+    // her satırı ayrı JSONL kaydında olan anahtar (uzun önek, Türkçe metin, kısa artık satır): `_pem_scan`
+    for pre in ["2026-12-22 sunucu-çıktısı şöyle | ", "x: ", ""] {
+        let rec = |x: &str| format!("{{\"ş\": {}}}\n", js(&format!("{pre}{x}")));
+        let mut t = rec(PEM_BEGIN);
+        for x in &b {
+            t.push_str(&rec(x));
+        }
+        t.push_str(&rec("MIIkisa9="));
+        t.push_str(&rec(
+            "/home/kullanıcı/proje/dosya_adı.rs 0123456789abcdef0123456789abcdef01234567",
+        ));
+        v.push(t.clone());
+        t.push_str(&rec(PEM_END));
+        v.push(t);
+    }
+    // PGP bloğu: başlık satırları (Version/Comment), END'li ve END'siz
+    let (pb, pe) = (
+        "-----BEGIN PGP PRIVATE KEY BLOCK-----",
+        "-----END PGP PRIVATE KEY BLOCK-----",
+    );
+    let head = "\nVersion: GnuPG v2\nComment: https://ornek.invalid/anahtar (test)\n\n";
+    for t in [
+        format!("{pb}{head}{}\n=aB3d\n{pe}", b.join("\n")),
+        format!("{pb}{head}{}\n", b.join("\n")),
+    ] {
+        let one = format!("{{\"c\": {}}}", js(&t));
+        v.push(format!("{t}\nnormal metin"));
+        v.push(format!("{one}\nnormal metin"));
+    }
+    // 40 karakterden kısa parçalar (`_pem_piece`): ayrı JSONL kayıtlarında ve dar sarılmış, END yok
+    let whole: Vec<String> = ["a", "b", "c", "d"]
+        .iter()
+        .map(|c| format!("Qz7+{c}K9mXp2/{c}Lr5tVw8{c}Ny3Bd6{c}Hf1Gj4{c}Sc0Ue7{c}Ia2Oq9{c}Zx5Mn8{c}Tk3{c}Pq4Rs6"))
+        .collect();
+    let recs: Vec<String> = std::iter::once(PEM_BEGIN)
+        .chain(whole.iter().flat_map(|x| [&x[..32], &x[32..]]))
+        .map(|x| format!("{{\"line\": {}}}", js(x)))
+        .collect();
+    v.push(format!(
+        "{}\n{{\"text\": \"sonraki kayit\"}}\n",
+        recs.join("\n")
+    ));
+    let wrapped: Vec<&str> = whole
+        .iter()
+        .flat_map(|x| [&x[..30], &x[30..60], &x[60..]])
+        .collect();
+    v.push(format!("{PEM_BEGIN}\n{}\nson not", wrapped.join("\n")));
+    // parça sayılmayanlar: ekli kimlik, rakamsız, önünde ayraç olmayan
+    v.push(format!(
+        "{PEM_BEGIN}\ntoolu_01AbCdEfGhIjKlMnOp\nSadeceHarflerdenOlusanSatir\nx=Ab3dEf6hIj9lMn2p son"
+    ));
+    v
+}
+
 // Sahte (gerçek olmayan) sır örnekleri; bazıları bilerek kenar durumunda.
 fn secret_corpus() -> Vec<Vec<u8>> {
     let mut v: Vec<Vec<u8>> = [
@@ -99,6 +232,7 @@ fn secret_corpus() -> Vec<Vec<u8>> {
     .iter()
     .map(|s| s.as_bytes().to_vec())
     .collect();
+    v.extend(pem_corpus().into_iter().map(String::into_bytes));
     // bozuk UTF-8
     let mut bad = b"password=abc\xff\xfedef ".to_vec();
     bad.extend_from_slice(b"sk-ant-abcdefgh\xc3 \xed\xa0\x80 \xf0\x9f\x98 tail");
@@ -152,6 +286,25 @@ fn redact_is_idempotent_and_hides_values() {
     let (t2, n2) = redact(&t).unwrap();
     assert_eq!(n2, 0);
     assert_eq!(t, t2);
+}
+
+/// B1: END'i olmayan başlık dosyanın geri kalanını silmez; uzun gövde motor sınırına takılmaz.
+#[test]
+fn redact_unterminated_key_keeps_the_rest() {
+    let rest = "\nkural: anahtar yazma\n".to_string()
+        + &"{\"n\": 1, \"text\": \"normal satir\"}\n".repeat(500);
+    let (t, n) = redact(&format!("grep '{PEM_BEGIN}' bulursa dur{rest}")).unwrap();
+    assert_eq!(n, 1);
+    assert!(t.ends_with(&rest) && !t.contains(PEM_BEGIN));
+    let b = pem_body();
+    let (t, _) = redact(&format!("{PEM_BEGIN}\n{}\nsonraki satir", b.join("\n"))).unwrap();
+    assert_eq!(t, format!("{REDACT}\nsonraki satir"));
+    // tek satırda 3 MB ve 50 bin satırlık gövde
+    for body in ["Q".repeat(3_000_000), format!("{}\n", b[0]).repeat(50_000)] {
+        let (t, n) = redact(&format!("{PEM_BEGIN}\n{body} son")).unwrap();
+        assert_eq!(n, 1);
+        assert!(t.ends_with(" son") && t.len() < 100, "{}", t.len());
+    }
 }
 
 // ------------------------------------------------------------------ plan / kaynaklar
@@ -246,6 +399,32 @@ fn fixture(home: &Path, cdir: &Path) {
     )
     .unwrap();
     put(home, ".copilot/data.db", b"SQLite format 3\0cop", t0);
+    // B6: canlı veritabanı; yeni yazım yalnız -wal'de (imza ve mtime -wal'i içerir, -wal ayrı yedeklenmez)
+    put(home, ".copilot/data.db-wal", b"wal", t0 + 50);
+    put(
+        home,
+        ".gemini/antigravity/brain/conv/Tmp.DB-wal",
+        b"wal",
+        t0 + 60,
+    );
+    put(
+        home,
+        ".gemini/antigravity/brain/conv/bos.sqlite3",
+        b"SQLite format 3\0",
+        t0,
+    );
+    put(
+        home,
+        ".gemini/antigravity/brain/conv/bos.sqlite3-WAL",
+        b"",
+        t0 + 70,
+    );
+    put(
+        home,
+        ".gemini/antigravity/brain/conv/tek.sqlite-wal",
+        b"\0w",
+        t0,
+    );
     put(home, ".copilot/command-history-state.json", b"{}", t0);
     put(home, ".copilot/session-state/s/events.jsonl", b"{}\n", t0);
     // ucli sohbetleri: derinlik sınırı (work/a/b/c/.ucli/chat 4 bileşen: tamam; 5 bileşen altı: budanır)

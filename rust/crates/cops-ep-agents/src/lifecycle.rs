@@ -11,7 +11,7 @@
 //! (`ops.sessions`) `parent_closed` içinde hata verirse HİÇBİR çocuk işaretlenmez ve token geçersiz kılınmaz (eskiden `_running`
 //! boş kabul edilir, çocuklar `ops.stop` OLMADAN işaretlenirdi).
 
-use crate::write::{AgentOps, StopErr};
+use crate::write::{stop_failure, AgentOps};
 use crate::{enabled, AgentsEnv};
 use cops_providers::pyjson::Py;
 use cops_providers::real::agents::AgentRegistry;
@@ -101,6 +101,16 @@ fn rec_str<'a>(rec: &'a Py, key: &str) -> Option<&'a str> {
     rec.get(key).and_then(Py::as_str)
 }
 
+fn diag_stop_failed(env: &dyn LifecycleEnv, name: &str, why: &str) {
+    env.diag(
+        "ucli_agent_stop_failed",
+        &[
+            ("name", name.to_string()),
+            ("error", why.chars().take(80).collect()),
+        ],
+    );
+}
+
 /// `_stop_children`: `Err` = Python'da yayılan istisna (defter yazımı), üst çağıran yakalar. `stopped` = işaretlenenler.
 fn stop_children(
     env: &dyn LifecycleEnv,
@@ -116,12 +126,11 @@ fn stop_children(
             continue;
         }
         if running.contains(&name) {
-            match ops.stop(&name) {
-                Ok(()) | Err(StopErr::NotRunning) => {}
-                Err(StopErr::Failed(_)) => {
-                    env.diag("ucli_agent_stop_failed", &[("name", name.clone())]);
-                    continue;
-                }
+            if let Some(why) = stop_failure(ops.stop(&name), || {
+                env.sessions().map(|s| s.contains(&name))
+            }) {
+                diag_stop_failed(env, &name, &why);
+                continue;
             }
         }
         env.registry().mark_stopped(&name, reason)?;
@@ -252,9 +261,11 @@ fn reap_inner(
             let cap = py_float(r.get("max_cost_usd"))?;
             if cap > 0.0 && env.cost_usd(&n) >= cap {
                 if apply {
-                    match ops.stop(&n) {
-                        Ok(()) | Err(StopErr::NotRunning) => {}
-                        Err(StopErr::Failed(_)) => continue,
+                    if let Some(why) =
+                        stop_failure(ops.stop(&n), || env.sessions().map(|s| s.contains(&n)))
+                    {
+                        diag_stop_failed(env, &n, &why);
+                        continue;
                     }
                     env.registry().mark_stopped(&n, "cost_cap")?;
                     env.diag("ucli_agent_cost_cap", &[("name", n.clone())]);
@@ -309,6 +320,17 @@ pub fn reap(
     out
 }
 
+/// `web_agents._reap_tick` kapısı: ayar açık YA DA durdurulmamış çocuk kaydı var (yoksa USD tavanı ve üst kapanışı
+/// ayar kapatılınca uygulanmaz).
+pub fn should_reap(env: &dyn LifecycleEnv) -> bool {
+    env.enabled()
+        || env
+            .registry()
+            .all_children()
+            .iter()
+            .any(|(_, r)| rec_str(r, "status") != Some("stopped"))
+}
+
 /// 30 sn zamanlayıcı İSKELETİ (iş parçacığı YOK): Python döngüsü önce `sleep(interval)`, sonra `ag.enabled()` ise `reap`.
 #[derive(Debug, Clone)]
 pub struct Scheduler {
@@ -341,7 +363,7 @@ impl Scheduler {
         misses: &Misses,
         mode: ReapMode,
     ) -> Option<ReapOutcome> {
-        if !self.due(now) || !env.enabled() || mode == ReapMode::Off {
+        if !self.due(now) || !should_reap(env) || mode == ReapMode::Off {
             return None;
         }
         Some(reap(env, ops, misses, mode))

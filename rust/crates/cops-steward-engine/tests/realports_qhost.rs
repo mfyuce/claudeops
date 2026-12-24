@@ -44,14 +44,26 @@ fn host(run: Arc<Run>, scan: Vec<LocalSess>) -> RealQuotaHost {
 }
 
 fn ls(name: &str, cli: &str) -> LocalSess {
-    LocalSess { name: name.into(), cli: cli.into(), cwd: "/x".into(), sid: None, pid: 1 }
+    LocalSess {
+        name: name.into(),
+        cli: cli.into(),
+        cwd: "/x".into(),
+        sid: None,
+        pid: 1,
+    }
 }
 
 #[test]
 fn counts_only_metered_clis() {
     let mut h = host(
         Arc::new(Run(Mutex::new(vec![]), None)),
-        vec![ls("a", "claude"), ls("b", "copilot"), ls("c", "agy"), ls("d", "ucli"), ls("e", "codex")],
+        vec![
+            ls("a", "claude"),
+            ls("b", "copilot"),
+            ls("c", "agy"),
+            ls("d", "ucli"),
+            ls("e", "codex"),
+        ],
     );
     assert_eq!(h.running_sessions(), 4);
 }
@@ -76,8 +88,17 @@ fn stop_goes_only_through_runner() {
 
 #[test]
 fn stop_failure_and_unsupported_are_errors() {
-    let mut h = host(Arc::new(Run(Mutex::new(vec![]), Some((400, r#"{"ok":false,"error":"x"}"#)))), vec![]);
+    let mut h = host(
+        Arc::new(Run(
+            Mutex::new(vec![]),
+            Some((400, r#"{"ok":false,"error":"x"}"#)),
+        )),
+        vec![],
+    );
     assert_eq!(h.stop_session("d", "n").unwrap_err(), "x");
     let mut h = host(Arc::new(Run(Mutex::new(vec![]), None)), vec![]);
-    assert!(h.stop_session("d", "n").unwrap_err().contains("karşılanmıyor"));
+    assert!(h
+        .stop_session("d", "n")
+        .unwrap_err()
+        .contains("karşılanmıyor"));
 }

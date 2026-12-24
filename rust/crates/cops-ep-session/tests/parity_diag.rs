@@ -26,6 +26,8 @@ struct K {
     lock_err: bool,
     spawn_err: bool,
     nowait: bool,
+    no_tmux: bool,
+    send_fail: bool,
 }
 
 #[derive(Clone)]
@@ -211,6 +213,28 @@ fn vectors() -> Vec<V> {
             lang: "en",
             ..v("ingilizce-spawn-reddi", r#"{"cli":"shell"}"#)
         },
+        V {
+            k: K {
+                send_fail: true,
+                ..K::default()
+            },
+            ..v("soru-gitmedi", "{}")
+        },
+        V {
+            k: K {
+                send_fail: true,
+                ..K::default()
+            },
+            lang: "en",
+            ..v("ingilizce-soru-gitmedi", "{}")
+        },
+        V {
+            k: K {
+                no_tmux: true,
+                ..K::default()
+            },
+            ..v("tmux-yok-soru-argv", r#"{"extra_question":"s"}"#)
+        },
         v("host-yok-sayilir", r#"{"host":"yuhem","cli":"codex"}"#),
         v(
             "cli-opts-yok-sayilir",
@@ -237,6 +261,7 @@ fn procs(rows: &[P]) -> Vec<Proc> {
 }
 
 struct FakeEnv {
+    no_tmux: bool,
     st: St,
     tail: Vec<String>,
 }
@@ -262,6 +287,9 @@ impl DiagEnv for FakeEnv {
             .into_iter()
             .map(String::from)
             .collect()
+    }
+    fn defers_first_prompt(&self, cli: &str) -> bool {
+        cli == "claude" && !self.no_tmux
     }
     fn diag_tail(&self, n: usize) -> Vec<String> {
         let from = self.tail.len().saturating_sub(n);
@@ -296,7 +324,12 @@ impl Host for FakeHost<'_> {
         panic!("diag/ask taramaz (kilit içi yeniden çözüm yok)")
     }
     fn spawn(&self, a: &[(String, String)]) -> Result<String, SpawnErr> {
-        let mut kv = a.to_vec();
+        // `first_prompt` spawn argümanı DEĞİL: Python'da `_send_first_prompt` çağrısı olarak ayrıca günlüğe düşer.
+        let mut kv: Vec<_> = a
+            .iter()
+            .filter(|(k, _)| k != "first_prompt")
+            .cloned()
+            .collect();
         kv.sort();
         self.l(format!(
             "spawn|{}",
@@ -314,6 +347,17 @@ impl Host for FakeHost<'_> {
     }
     fn trust(&self, _n: &str, _reg: bool) -> String {
         panic!("diag/ask güven diyaloğuna bakmaz")
+    }
+    fn send_first_prompt(&self, n: &str, cli: &str, text: &str, timeout: f64) -> String {
+        self.l(format!(
+            "first_prompt|{n}|{cli}|{}|{timeout}",
+            serde_json::to_string(text).unwrap()
+        ));
+        if self.k.send_fail {
+            "dialog:trust".into()
+        } else {
+            String::new()
+        }
     }
     fn wait_open(&self, _n: &str) -> Opened {
         panic!("diag/ask erken ölüm izlemez (yalnız wait_stable)")
@@ -447,6 +491,7 @@ fn rust_side(v: &V) -> Json {
     let docs = e.docs(Backend::Files);
     let body = Json::parse(&v.body).unwrap();
     let env = FakeEnv {
+        no_tmux: v.k.no_tmux,
         st: v.st.clone(),
         tail: v.tail.clone(),
     };
@@ -486,6 +531,8 @@ fn oracle(v: &V) -> Json {
             "lock_err": if v.k.lock_err { "guard lock timeout" } else { "" },
             "spawn_err": v.k.spawn_err,
             "nowait": v.k.nowait,
+            "no_tmux": v.k.no_tmux,
+            "send_fail": if v.k.send_fail { "dialog:trust" } else { "" },
         },
         "status": {
             "web_pid": v.st.web_pid,
@@ -538,6 +585,7 @@ fn ucli_defers_without_side_effects() {
         e.write("models.tsv", M);
         let docs = e.docs(Backend::Files);
         let env = FakeEnv {
+            no_tmux: false,
             st: st(),
             tail: vec![],
         };
@@ -561,6 +609,7 @@ fn plan_has_python_spawn_keys() {
     e.write("models.tsv", M);
     let docs = e.docs(Backend::Files);
     let env = FakeEnv {
+        no_tmux: false,
         st: st(),
         tail: vec![],
     };
@@ -583,6 +632,7 @@ fn plan_has_python_spawn_keys() {
             "cwd",
             "display",
             "effort",
+            "first_prompt",
             "force_new",
             "model",
             "name",
@@ -590,5 +640,7 @@ fn plan_has_python_spawn_keys() {
             "prompt"
         ]
     );
+    // claude: soru argv'ye girmez (C5).
+    assert!(kv.iter().any(|(k, v)| k == "prompt" && v == "None"));
     assert_eq!(p.calls.len(), 1);
 }

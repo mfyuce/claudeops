@@ -21,16 +21,18 @@
 //! kimlik/yetki kancası ([`cops_proxy::gate::LocalAuth`]), [`run_with_hooks`] ile ek olarak vekillenen istek ön süzgeci
 //! ([`cops_proxy::gate::ForwardFilter`]) ve Rust'ın kendisinin cevapladığı uçlar ([`cops_proxy::gate::RouteHook`], ör. enterprise
 //! `/api/auth/*`) takabilir; kanca yoksa davranış `copsd` ile aynıdır.
+pub mod agents_hook;
+pub mod agents_reaper;
 pub mod brain_route;
+pub mod engine_proxy;
+pub mod forget_hook;
 pub mod ho_stop;
 pub mod index;
 pub mod orch_hook;
 pub mod periodic_hooks;
 pub mod periodic_usage;
-pub mod forget_hook;
 pub mod registry_hook;
 pub mod review;
-pub mod engine_proxy;
 pub mod routes;
 pub mod session_hook;
 pub mod state;
@@ -516,6 +518,7 @@ where
     rctx.ws.token_file = tok_path.clone();
     rctx.ws.python = Some((up, ws_front));
     routes::register(&mut table, &rctx);
+    agents_reaper::start(&rctx);
     // B3b-2: poller sahibi Rust ise Python `get_cached` iç uçtan okur (loopback + gizli + uid; dışarıya 404).
     let proxy = match routes::owner_shadow(&rctx) {
         Some(sh) => {

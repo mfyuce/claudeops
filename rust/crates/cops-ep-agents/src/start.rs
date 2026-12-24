@@ -14,7 +14,7 @@
 //! Güvenlik: çocuk adı `<üst>_aj<N>`; ajan token'ı bu modülde HİÇ geçmez (çağıranın kimliği [`Caller`] yalnız üst adıdır);
 //! hata/günlük metinlerine girdi gövdesi sızdırılmaz.
 
-use crate::write::{fold_text, AgentOps};
+use crate::write::{fold_text, stop_failure, AgentOps};
 use crate::{catalog, enabled, err, obj, raised, AgentsEnv, Caller, Ctx, Raised, Reply, DISABLED};
 use cops_providers::pyfmt::{parse_float, str_of};
 use cops_providers::pyjson::Py;
@@ -294,14 +294,21 @@ fn start_inner(
     if ask_enabled(&settings) {
         cli_opts.push(("ask_dir".into(), Py::Bool(true)));
     }
-    if mode == "edit" && ask_edit_enabled(&settings) {
+    let parent_argv = ops.read_cmdline(psess.pid);
+    // üst `--ask-edit` ile açıldıysa çocuk da onaysız düzenleyemez (genel ayar kapalı olsa bile)
+    if mode == "edit"
+        && (ask_edit_enabled(&settings) || parent_argv.iter().any(|a| a == "--ask-edit"))
+    {
+        if !cli_opts.iter().any(|(k, _)| k == "ask_dir") {
+            cli_opts.push(("ask_dir".into(), Py::Bool(true)));
+        }
         cli_opts.push(("ask_edit".into(), Py::Bool(true)));
         cli_opts.push(("permission_mode".into(), Py::Str("allow-edit".into())));
     }
     if cap > 0.0 {
         cli_opts.push(("max_cost_usd".into(), Py::Float(cap)));
     }
-    let caps = parent_caps(&ops.read_cmdline(psess.pid));
+    let caps = parent_caps(&parent_argv);
     let fields = vec![
         ("cwd".to_string(), Py::Str(cwd.clone())),
         ("model".to_string(), Py::Str(model.clone())),
@@ -350,10 +357,20 @@ fn start_inner(
         )
         .map_err(Raised)?;
     if ops.send(&name, &task).is_err() {
-        let _ = ops.stop(&name);
-        env.registry()
-            .mark_stopped(&name, "task_not_delivered")
-            .map_err(Raised)?;
+        match stop_failure(ops.stop(&name), || Ok(env.running().contains(&name))) {
+            // çocuk hâlâ canlı olabilir: "running" kalsın ki sınır, tavan ve üst kapanışı onu görsün
+            Some(why) => ops.diag(
+                "ucli_agent_stop_failed",
+                &[
+                    ("name", name.clone()),
+                    ("error", why.chars().take(80).collect()),
+                ],
+            ),
+            None => env
+                .registry()
+                .mark_stopped(&name, "task_not_delivered")
+                .map_err(Raised)?,
+        }
         return Ok(err(
             "agent started but the task could not be delivered",
             502,

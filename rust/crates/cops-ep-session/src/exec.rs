@@ -77,6 +77,17 @@ pub trait Host {
     /// Sonraki `spawn`/`mark_started` için DOĞRULANMIŞ `cli_opts` (Python `str(dict)` metni ayrıştırılamadığı için yapısal taşınır).
     /// `None` = temizle. Varsayılan no-op: `cli_opts` desteği olmayan uygulayıcılarda `None` dışı `Call::Spawn` `cli_opts` reddedilir.
     fn set_cli_opts(&self, _opts: Option<serde_json::Map<String, serde_json::Value>>) {}
+    /// `handover._send_first_prompt(name, cli, text, timeout)` (C5): "" = gönderildi, dolu = gitmedi (neden; metin hiçbir
+    /// yere yazılmaz). Varsayılan KAPALI yön: gönderemeyen uygulayıcı "gönderildi" diyemez.
+    fn send_first_prompt(
+        &self,
+        _name: &str,
+        _cli: &str,
+        _text: &str,
+        _timeout_secs: f64,
+    ) -> String {
+        "no_pane".into()
+    }
 }
 
 /// Uygulayıcı yanıtı: planlayıcının başarı yanıtı + uygulama sonucu.
@@ -372,12 +383,31 @@ pub fn apply_reopen(h: &dyn Host, lang: &str, plan: &Plan, _adopt: bool) -> Appl
     reopen(h, lang, plan, Reopen::NewChat)
 }
 
+/// `web._DIAG_PROMPT_READY_SECONDS`.
+const DIAG_PROMPT_READY_SECS: f64 = 30.0;
+
 /// `/api/diag/ask` (Python `_diag_ask`): [`reopen`] + başarıda `diag_log("ask", name=, cli=)`. Kilit zaman aşımında kayıt KALIR
 /// (Python `except TimeoutError` kaydı silmez); spawn reddinde (`ValueError`) kayıt silinir.
 pub fn apply_diag_ask(h: &dyn Host, lang: &str, plan: &Plan) -> Applied {
     let applied = reopen(h, lang, plan, Reopen::Diag);
     if applied.reply.get("ok").is_some_and(Json::truthy) {
         if let Some(a) = spawn_args(plan) {
+            // Kilit bırakıldıktan sonra (Python `_diag_ask`); yazılamazsa oturum ve kayıt KALIR.
+            let text = pair(a, "first_prompt");
+            if !text.is_empty() {
+                let name = pair(a, "name");
+                let reason =
+                    h.send_first_prompt(name, pair(a, "cli"), text, DIAG_PROMPT_READY_SECS);
+                if !reason.is_empty() {
+                    return Applied {
+                        reply: crate::err_in(
+                            lang,
+                            "diag_question_not_sent",
+                            &[("name", name), ("reason", &reason)],
+                        ),
+                    };
+                }
+            }
             h.diag(
                 "ask",
                 vec![

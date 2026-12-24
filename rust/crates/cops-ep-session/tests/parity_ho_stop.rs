@@ -264,7 +264,17 @@ impl HoStopIo for Fake {
             pyopt(&baseline_marker)
         ));
         self.waiting.set(true);
-        let r = wait_local_via_turns(self, p, baseline, live, timeout, poll, stable_polls, marker, baseline_marker);
+        let r = wait_local_via_turns(
+            self,
+            p,
+            baseline,
+            live,
+            timeout,
+            poll,
+            stable_polls,
+            marker,
+            baseline_marker,
+        );
         self.waiting.set(false);
         let r = r?;
         self.l(format!(

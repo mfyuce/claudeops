@@ -7,7 +7,7 @@
 use crate::chat_backup::pj;
 use crate::chat_backup::{
     day_of, manifest_from_json, plan_chat_backup, prepare, py_int, Cfg, Entry, Env, Plan, Prepared,
-    DEST_PFX, MASK_VER,
+    CHUNK_MB, DEST_PFX, MASK_VER,
 };
 use crate::chat_index;
 use crate::schedule::Unsupported;
@@ -519,6 +519,30 @@ pub fn porcelain_z_paths(por: &str) -> Vec<String> {
     out
 }
 
+/// Python `_own_removal`: çalışma ağacında olmayan `rel`i araç mı kaldırdı: aynı içeriğin öteki biçimi (bütün <-> parçalar, daha az parça)
+/// yerinde mi. Commit edilemeden düşen koşudan kalmıştır; değilse dosya kaybolmuştur.
+fn own_removal(repo: &str, rel: &str) -> bool {
+    let full = |r: &str| Path::new(repo).join(r);
+    let part = rel.rsplit_once(".part").filter(|(base, n)| {
+        !base.is_empty() && n.len() >= 3 && n.bytes().all(|c| c.is_ascii_digit())
+    });
+    let Some((base, num)) = part else {
+        return full(&format!("{rel}.part000")).is_file();
+    };
+    if full(base).is_file() {
+        return true;
+    }
+    let sizes: Vec<u64> = (0u32..)
+        .map(|n| std::fs::metadata(full(&format!("{base}.part{n:03}"))))
+        .map_while(|m| m.ok().filter(std::fs::Metadata::is_file).map(|m| m.len()))
+        .collect();
+    let Ok(num) = num.parse::<usize>() else {
+        return false;
+    };
+    // son parça tam dolu değilse dizi tamdır, sonrası fazlalıktı; tam doluysa devamı kaybolmuş olabilir
+    sizes.len() <= num && sizes.last().is_some_and(|s| *s < CHUNK_MB * 1024 * 1024)
+}
+
 /// Python `_addable_paths`: diskte olmayan VE git'te izlenmeyen yol elenir.
 fn addable_paths(ctx: &Ctx, repo: &str, files: &[String]) -> Vec<String> {
     let mut out = Vec::new();
@@ -659,6 +683,7 @@ pub struct Stats {
     pub skipped_group: IndexMap<String, usize>,
     pub db: Vec<Entry>,
     pub write_err: Vec<String>,
+    pub read_err: Vec<String>,
 }
 
 /// Python `_write_changed`. `repos` = grup -> doğrulanmış repo yolu (olmayan/boş = o grup atlanır).
@@ -682,8 +707,14 @@ pub fn write_changed(
             *stats.skipped_group.entry(group).or_insert(0) += 1;
             continue;
         }
-        let Ok(raw) = std::fs::read(&ent.src) else {
-            continue;
+        let raw = match std::fs::read(&ent.src) {
+            Ok(raw) => raw,
+            // taramadan sonra silinmiş
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => {
+                stats.read_err.push(format!("{}: {}", ent.src, io_name(&e)));
+                continue;
+            }
         };
         let blobs = match prepare(ent, &raw, cfg)? {
             Prepared::Db => {
@@ -696,24 +727,6 @@ pub fn write_changed(
             }
         };
         let mut changed = false;
-        let keep: BTreeSet<&str> = blobs.iter().map(|(r, _)| r.as_str()).collect();
-        let base = ent.dest.clone();
-        let mut stale_all = vec![base.clone()];
-        stale_all.extend(list_parts(&repo, &base));
-        for stale in stale_all {
-            if !keep.contains(stale.as_str()) && Path::new(&pj(&repo, &stale)).is_file() {
-                std::fs::remove_file(pj(&repo, &stale)).map_err(|_| Unsupported)?;
-                written.push(stale.clone());
-                stats
-                    .days
-                    .entry(group.clone())
-                    .or_default()
-                    .entry(ent.day.clone())
-                    .or_default()
-                    .push(stale);
-                changed = true;
-            }
-        }
         let mut failed = String::new();
         for (rel, data) in &blobs {
             match put(Path::new(&pj(&repo, rel)), data) {
@@ -738,6 +751,25 @@ pub fn write_changed(
         if !failed.is_empty() {
             stats.write_err.push(failed);
             continue;
+        }
+        // boyut sınıfı değişti: eski parça/bütün dosya kalmasın; yazılamayan sürüm eskisini kaldırmaz
+        let keep: BTreeSet<&str> = blobs.iter().map(|(r, _)| r.as_str()).collect();
+        let base = ent.dest.clone();
+        let mut stale_all = vec![base.clone()];
+        stale_all.extend(list_parts(&repo, &base));
+        for stale in stale_all {
+            if !keep.contains(stale.as_str()) && Path::new(&pj(&repo, &stale)).is_file() {
+                std::fs::remove_file(pj(&repo, &stale)).map_err(|_| Unsupported)?;
+                written.push(stale.clone());
+                stats
+                    .days
+                    .entry(group.clone())
+                    .or_default()
+                    .entry(ent.day.clone())
+                    .or_default()
+                    .push(stale);
+                changed = true;
+            }
         }
         if !changed {
             stats.unchanged += 1;
@@ -1066,6 +1098,13 @@ pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -
     res.insert("redacted".into(), Json::Int(stats.redacted as i64));
     res.insert("skipped_big".into(), Json::Array(vec![]));
     res.insert("missing".into(), missing_j);
+    if let Some(first) = stats.read_err.first() {
+        warns.push(format!(
+            "{} kaynak dosya okunamadı, YEDEKLENMEDİ: {}",
+            stats.read_err.len(),
+            tail(first, 100)
+        ));
+    }
     if let Some(first) = stats.write_err.first() {
         warns.push(trunc(
             &format!("{} dosya yazılamadı: {first}", stats.write_err.len()),
@@ -1134,14 +1173,27 @@ pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -
         );
         if rc == 0 {
             let planned: BTreeSet<String> = days.values().flatten().cloned().collect();
+            let mut lost: Vec<String> = Vec::new();
             for rel in porcelain_z_paths(&por) {
                 if !rel.is_empty() && !rel.ends_with(".copstmp") && !planned.contains(&rel) {
+                    let gone = std::fs::symlink_metadata(Path::new(&repo).join(&rel)).is_err();
+                    if gone && !own_removal(&repo, &rel) {
+                        lost.push(rel); // yedek koşusu repodan silmez: kaybolan dosyanın silinmesi gönderilmez
+                        continue;
+                    }
                     let d = match std::fs::metadata(Path::new(&repo).join(&rel)) {
                         Ok(m) => day_of(m.mtime() as f64 + m.mtime_nsec() as f64 * 1e-9),
                         Err(_) => today_iso(),
                     };
                     days.entry(d).or_default().push(rel);
                 }
+            }
+            if let Some(first) = lost.first() {
+                warns.push(format!(
+                    "{g}: {} yedek dosyası çalışma ağacında yok, silme gönderilmedi (ör. {}); geri getir: git -C {repo} checkout HEAD -- local memory",
+                    lost.len(),
+                    tail(first, 120)
+                ));
             }
         }
         for (day, dfiles) in &days {
@@ -1399,6 +1451,34 @@ mod tests {
         assert_eq!(parse_remote("https://github.com/o/r.git").unwrap().1, "o/r");
         assert!(parse_remote("/tmp/x.git").is_none());
         assert_eq!(parse_remote("git@gitlab.com:o/r").unwrap().0, "gitlab");
+    }
+
+    #[test]
+    fn own_removal_rules() {
+        let td = tempfile::tempdir().unwrap();
+        let repo = td.path().to_str().unwrap();
+        let put = |n: &str, len: u64| {
+            let f = std::fs::File::create(td.path().join(n)).unwrap();
+            f.set_len(len).unwrap(); // seyrek dosya: 45 MiB yazılmaz
+        };
+        assert!(!own_removal(repo, "a"), "hiçbir biçimi yok: kaybolmuş");
+        put("a.part000", 1);
+        assert!(own_removal(repo, "a"), "bütün -> parçalar");
+        put("b", 1);
+        assert!(own_removal(repo, "b.part002"), "parçalar -> bütün");
+        put("c.part000", CHUNK_MB * 1024 * 1024);
+        put("c.part001", 5);
+        assert!(own_removal(repo, "c.part002"), "daha az parça");
+        assert!(
+            !own_removal(repo, "c.part001"),
+            "dizi içindeki parça kaybolmuş"
+        );
+        put("d.part000", CHUNK_MB * 1024 * 1024);
+        assert!(
+            !own_removal(repo, "d.part001"),
+            "son parça tam dolu: devamı kaybolmuş olabilir"
+        );
+        assert!(!own_removal(repo, "x.part01"));
     }
 
     #[test]

@@ -148,8 +148,14 @@ pub fn disk_summary(docs: &StateDocs, disk: Option<DiskUsage>) -> Result<Json, S
         _ => (Json::Null, Json::Null),
     };
     // `_read_raw`: ayar bozuksa (`_ConfigError`) hiçbir iş koşmaz: boş sözlük, "açık" gösterilmez
-    let (stored, broken) = match read_file(&docs.dir().join("periodic.json")) {
-        Read::Missing => (None, false),
+    let config = docs.dir().join("periodic.json");
+    let (stored, broken) = match read_file(&config) {
+        // `read_file` okuma hatasını da `Missing` sayar: yalnız gerçekten yoksa boş ayar (Python: `OSError` = `_ConfigError`)
+        Read::Missing => (
+            None,
+            std::fs::metadata(&config)
+                .map_or_else(|e| e.kind() != std::io::ErrorKind::NotFound, |_| true),
+        ),
         Read::Value(raw) | Read::Lossy(raw) if config_ok(&raw) => (
             raw.get("jobs").and_then(|j| j.get("disk_clean")).cloned(),
             false,

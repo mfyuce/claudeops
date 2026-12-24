@@ -195,5 +195,8 @@ async fn an_oversized_body_gets_pythons_400() {
     let _ = tokio::time::timeout(Duration::from_secs(10), s.read_to_end(&mut out)).await;
     let out = String::from_utf8_lossy(&out);
     assert!(out.starts_with("HTTP/1.1 400"), "{out}");
-    assert!(out.contains(r#"{"error": {"message": "missing/invalid/oversized Content-Length""#), "{out}");
+    assert!(
+        out.contains(r#"{"error": {"message": "missing/invalid/oversized Content-Length""#),
+        "{out}"
+    );
 }

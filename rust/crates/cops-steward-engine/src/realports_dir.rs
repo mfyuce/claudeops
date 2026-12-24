@@ -19,7 +19,12 @@ use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::path::Path;
 
-type Snap = (Config, IndexMap<String, Project>, World, serde_json::Map<String, Value>);
+type Snap = (
+    Config,
+    IndexMap<String, Project>,
+    World,
+    serde_json::Map<String, Value>,
+);
 
 fn unbound(what: &str) -> Value {
     json!({"ok": false, "code": "dirport_unbound", "error": format!("{what}: bu kapı Rust gerçek portunda bağlı değil (human_stop yolu kullanmaz)")})
@@ -41,7 +46,13 @@ impl RealDirPorts {
         world: World,
         remote: Box<dyn RemoteIo + Send>,
     ) -> Self {
-        RealDirPorts { sess, dir, projects, world, remote }
+        RealDirPorts {
+            sess,
+            dir,
+            projects,
+            world,
+            remote,
+        }
     }
 }
 
@@ -77,7 +88,13 @@ impl DirPorts for RealDirPorts {
     fn ask(&mut self, _data: &Value) -> Result<Value, String> {
         Err("ask bağlı değil".into())
     }
-    fn give_directive(&mut self, _p: &Project, _r: &DirectiveReq, _m: &str, _e: &str) -> Result<Value, String> {
+    fn give_directive(
+        &mut self,
+        _p: &Project,
+        _r: &DirectiveReq,
+        _m: &str,
+        _e: &str,
+    ) -> Result<Value, String> {
         Err("give_directive bağlı değil".into())
     }
     fn recent_dry(&mut self, _entry: Value) {}
@@ -154,12 +171,24 @@ pub fn with_engine_ctx(
         let index = reader.ownership_index(&settings)?;
         let state = reader.state(sid)?;
         let world = reader.world(sid, &cfg, &index, &state, None);
-        let owned = state.get("owned").and_then(Value::as_object).cloned().unwrap_or_default();
+        let owned = state
+            .get("owned")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
         Ok((cfg, projects, world, owned))
     })();
     let (cfg, projects, world, owned) = snap.unwrap_or_else(|_| {
-        let off = Config { enabled: false, ..Config::default() };
-        (off, IndexMap::new(), World::default(), serde_json::Map::new())
+        let off = Config {
+            enabled: false,
+            ..Config::default()
+        };
+        (
+            off,
+            IndexMap::new(),
+            World::default(),
+            serde_json::Map::new(),
+        )
     });
     let remote_actions = cfg.remote_actions;
     let gate = GateOwned {
@@ -172,9 +201,21 @@ pub fn with_engine_ctx(
         fresh_human: HashSet::new(),
         blueprints,
     };
-    let env = DocEnv { world: &world, remote_actions, known_hosts: &known_hosts, owned: &owned };
+    let env = DocEnv {
+        world: &world,
+        remote_actions,
+        known_hosts: &known_hosts,
+        owned: &owned,
+    };
     let cwd_of = |_: &str| String::new();
-    let ctx = DirCtx { dir, sid, now, gate: &gate, env: &env, cwd_of: &cwd_of };
+    let ctx = DirCtx {
+        dir,
+        sid,
+        now,
+        gate: &gate,
+        env: &env,
+        cwd_of: &cwd_of,
+    };
     let mut p = ports(projects, world.clone());
     f(&ctx, &mut p);
 }
