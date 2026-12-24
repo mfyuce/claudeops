@@ -3,7 +3,7 @@
 //! Karar gövdeden ÖNCE: parametre/boyut hataları Python ile aynı yanıtı Rust'ta verir; uzak host, bilinmeyen/belirsiz oturum,
 //! kök dışı hedef, geçersiz ad, var olan dosya (overwrite yok) = Python'a (gövde okunmadan, bayt bayt).
 use crate::hooks::FilesCfg;
-use crate::resolve::{pin_parent, within_roots, PinnedParent};
+use crate::resolve::{is_secret, pin_parent, within_roots, PinnedParent};
 use bytes::Bytes;
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_proxy::gate::{BodySink, RouteResponse, StreamHook, StreamStart};
@@ -144,6 +144,9 @@ impl UploadHook {
             return Err(None);
         }
         let mut dest = real_dir.join(&safe);
+        if is_secret(&dest, &cfg.state_dir) {
+            return Err(None); // Python `forbidden` yanıtını verir
+        }
         if std::fs::symlink_metadata(&dest)
             .map(|m| m.file_type().is_symlink())
             .unwrap_or(false)

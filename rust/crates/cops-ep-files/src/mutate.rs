@@ -14,7 +14,7 @@
 //! de geçici dosya + fsync + üzerine YAZMAYAN rename. TEK istisna yukarıdaki `None` kuralına: `create` yarışında hedef
 //! arada oluşmuşsa Rust Python'un `io_error` yanıtını (500) kendisi verir; `None` olsa Python yeniden dener ve ezerdi.
 use crate::hooks::{normpath, signed_forward, FilesCfg};
-use crate::resolve::{pin_parent, realpath, within_roots};
+use crate::resolve::{holds_state_dir, is_secret, pin_parent, realpath, within_roots};
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_proxy::gate::{BodyError, RouteHook, RouteRequest, RouteResponse};
 use cops_state::{pycompat::strip, Json, Map};
@@ -77,7 +77,8 @@ fn resolve_entry(path: &str, roots: &[(String, String)], state_dir: &Path) -> Op
     let lex = PathBuf::from(normpath(abs.to_str()?));
     if is_link(&lex) {
         let parent = within_roots(lex.parent()?.to_str()?, roots, state_dir)?;
-        return Some(parent.join(lex.file_name()?));
+        let entry = parent.join(lex.file_name()?);
+        return (!is_secret(&entry, state_dir)).then_some(entry);
     }
     within_roots(path, roots, state_dir)
 }
@@ -107,7 +108,7 @@ pub fn do_delete(cfg: &FilesCfg, name: &str, path: &str) -> Option<Json> {
     }
     let roots = writable_roots(cfg, name)?;
     let real = resolve_entry(path, &roots, &cfg.state_dir)?;
-    if is_a_root(&real, &roots) || !lexists(&real) {
+    if is_a_root(&real, &roots) || !lexists(&real) || holds_state_dir(&real, &cfg.state_dir) {
         return None;
     }
     let is_dir = std::fs::metadata(&real).is_ok_and(|m| m.is_dir()) && !is_link(&real);
@@ -159,11 +160,14 @@ pub fn do_rename(cfg: &FilesCfg, name: &str, path: &str, new_name: &str) -> Opti
     }
     let roots = writable_roots(cfg, name)?;
     let real = resolve_entry(path, &roots, &cfg.state_dir)?;
-    if is_a_root(&real, &roots) || !lexists(&real) {
+    if is_a_root(&real, &roots) || !lexists(&real) || holds_state_dir(&real, &cfg.state_dir) {
         return None;
     }
     let safe = safe_name(new_name)?;
     let new_real = real.parent()?.join(&safe);
+    if is_secret(&new_real, &cfg.state_dir) {
+        return None;
+    }
     let real_s = real.to_str()?.to_string();
     if new_real == real {
         return Some(ok_obj(&[("path", Json::Str(real_s))]));
@@ -219,7 +223,7 @@ pub fn do_mkdir(cfg: &FilesCfg, name: &str, dir_path: Option<&str>, folder: &str
     }
     let safe = safe_name(folder)?;
     let dest = real_dir.join(&safe);
-    if dest.exists() {
+    if is_secret(&dest, &cfg.state_dir) || dest.exists() {
         return None;
     }
     std::fs::create_dir(&dest).ok()?;

@@ -57,6 +57,19 @@ def _under(path: str, root: str) -> bool:
     return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
 
 
+def _is_secret(path: str) -> bool:
+    """Durum dizinindeki sır dosyası mı: ya adı ve yeri öyle, ya da o dosyalardan birinin (symlink ise) gerçek hedefi."""
+    state = os.path.realpath(CLAUDEOPS_DIR)
+    if os.path.basename(path) in _SECRET_BASENAMES and _under(path, state):
+        return True
+    return any(path == os.path.realpath(os.path.join(state, n)) for n in _SECRET_BASENAMES)
+
+
+def _holds_state_dir(path: str) -> bool:
+    """Durum dizini bu klasör ya da içinde mi: silmek/taşımak sırları yok eder ya da korumanın dışına çıkarır."""
+    return not os.path.islink(path) and os.path.isdir(path) and _under(os.path.realpath(CLAUDEOPS_DIR), path)
+
+
 def _absolute(path: str, roots: List[Tuple[str, str]]) -> str:
     """Göreli yol sunucu sürecinin cwd'sine değil ilk köke (oturumun proje klasörü) göre çözülür."""
     return path if os.path.isabs(path) or not roots else os.path.join(roots[0][1], path)
@@ -70,7 +83,7 @@ def _resolve_within_roots(path: str, roots: List[Tuple[str, str]]) -> Optional[s
         real = os.path.realpath(_absolute(path, roots))
     except (OSError, ValueError):       # ValueError: yolda NUL (Python 3.10) -> yanıtsız bağlantı kopması yerine reddet
         return None
-    if os.path.basename(real) in _SECRET_BASENAMES and _under(real, os.path.realpath(CLAUDEOPS_DIR)):
+    if _is_secret(real):
         return None          # panel token'ı / hosts / settings (byok anahtarları): dosya gezgininden asla okunmaz/yazılmaz
     for _key, root in roots:
         real_root = os.path.realpath(root)
@@ -93,9 +106,10 @@ def _resolve_entry(path: str, roots: List[Tuple[str, str]]) -> Optional[str]:
         lex = os.path.abspath(_absolute(path, roots))
         if os.path.islink(lex):
             parent = _resolve_within_roots(os.path.dirname(lex), roots)
-            if parent is not None:
-                return os.path.join(parent, os.path.basename(lex))
-            return None
+            if parent is None:
+                return None
+            entry = os.path.join(parent, os.path.basename(lex))
+            return None if _is_secret(entry) else entry
     except OSError:
         return None
     return _resolve_within_roots(path, roots)
@@ -234,6 +248,8 @@ def resolve_upload_target(s: Session, dir_path: Optional[str], filename: str,
     if not safe_name or safe_name in (".", "..") or "\x00" in safe_name:    # NUL: os.stat ValueError verip geçici dosyayı diskte bırakırdı
         return None, "bad_filename"
     dest = os.path.join(real_dir, safe_name)
+    if _is_secret(dest):
+        return None, "forbidden"
     if os.path.islink(dest):
         # Son bileşen symlink olabilir (dizin zaten çözüldü, dosya adı değil): hedefi köklerin DIŞINA çıkıyorsa reddet;
         # kök içindeyse gerçek yola çevir (asılı/dangling symlink dahil: realpath hedef var olmasa da çözer).
@@ -410,6 +426,8 @@ def delete_path(s: Session, path: str) -> dict:
         return {"ok": False, "error": "is_root"}
     if not os.path.lexists(real):
         return {"ok": False, "error": "not_found"}
+    if _holds_state_dir(real):
+        return {"ok": False, "error": "forbidden"}
     try:
         if os.path.isdir(real) and not os.path.islink(real):
             shutil.rmtree(real)
@@ -433,10 +451,14 @@ def rename_path(s: Session, path: str, new_name: str) -> dict:
         return {"ok": False, "error": "is_root"}
     if not os.path.lexists(real):
         return {"ok": False, "error": "not_found"}
+    if _holds_state_dir(real):
+        return {"ok": False, "error": "forbidden"}
     safe_name = os.path.basename((new_name or "").strip())
     if not safe_name or safe_name in (".", ".."):
         return {"ok": False, "error": "bad_filename"}
     new_real = os.path.join(os.path.dirname(real), safe_name)
+    if _is_secret(new_real):
+        return {"ok": False, "error": "forbidden"}
     if new_real == real:
         return {"ok": True, "path": real}
     if os.path.lexists(new_real):      # dangling symlink de "var" sayılır (exists onu yok görüp sessizce ezerdi)
@@ -489,6 +511,8 @@ def make_folder(s: Session, dir_path: Optional[str], folder_name: str) -> dict:
     if not safe_name or safe_name in (".", ".."):
         return {"ok": False, "error": "bad_filename"}
     dest = os.path.join(real_dir, safe_name)
+    if _is_secret(dest):
+        return {"ok": False, "error": "forbidden"}
     if os.path.exists(dest):
         return {"ok": False, "error": "exists"}
     try:

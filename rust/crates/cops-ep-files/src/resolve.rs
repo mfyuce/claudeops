@@ -57,14 +57,31 @@ pub fn realpath(p: &str) -> Option<PathBuf> {
 /// `files._SECRET_BASENAMES`: durum dizini altında bu adlar (panel token'ı, uzak hostlar, byok anahtarları) asla çözülmez.
 const SECRET_BASENAMES: [&str; 3] = ["web.token", "hosts.json", "settings.json"];
 
-fn is_secret(real: &Path, state_dir: &Path) -> bool {
-    real.file_name()
+///
+/// `files._is_secret`: ya adı ve yeri öyle, ya da o dosyalardan birinin (symlink ise) gerçek hedefi. Durum dizini
+/// çözülemiyorsa (döngü) kapalı yöne: adı sır olan her yol reddedilir.
+pub fn is_secret(path: &Path, state_dir: &Path) -> bool {
+    let named = path
+        .file_name()
         .and_then(|n| n.to_str())
-        .is_some_and(|n| SECRET_BASENAMES.contains(&n))
+        .is_some_and(|n| SECRET_BASENAMES.contains(&n));
+    let Some(state) = state_dir.to_str().and_then(realpath) else {
+        return named;
+    };
+    (named && path.starts_with(&state))
+        || SECRET_BASENAMES.iter().any(|n| {
+            let target = state.join(n);
+            target.to_str().and_then(realpath).as_deref() == Some(path)
+        })
+}
+
+/// `files._holds_state_dir`: durum dizini bu klasör ya da içinde; silmek/taşımak sırları korumanın dışına çıkarır.
+pub fn holds_state_dir(path: &Path, state_dir: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|m| m.is_dir())
         && state_dir
             .to_str()
             .and_then(realpath)
-            .is_some_and(|d| real.starts_with(d))
+            .is_none_or(|d| d.starts_with(path))
 }
 
 /// `_resolve_within_roots`: gerçek yol, köklerden birinin altında (ya da kendisi) ise. Göreli (ve boş) `path` copsd'nin
