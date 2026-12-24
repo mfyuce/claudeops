@@ -9,7 +9,7 @@ use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::WebSocketStream;
 
-use crate::endpoint::{urlencode, Endpoint};
+use crate::endpoint::{take_bearer, urlencode, Endpoint};
 use crate::net::Stream;
 use crate::proxy::HostClient;
 use crate::push::{FrameStream, Open, SkipLog};
@@ -80,16 +80,19 @@ impl HostClient {
         let signed_path = format!("{}{path}", ep.path);
         let mut q = vec![("token".to_string(), token.to_string())];
         q.extend_from_slice(extra);
+        let (target, bearer) = take_bearer(&format!("{signed_path}?{}", urlencode(&q)));
         let url = format!(
-            "{}://{}{signed_path}?{}",
+            "{}://{}{target}",
             if ep.https { "wss" } else { "ws" },
-            ep.authority(),
-            urlencode(&q)
+            ep.authority()
         );
         // Hata metni URL'yi (token) taşımasın.
         let mut req = url
             .into_client_request()
             .map_err(|_| "invalid websocket URL")?;
+        if let Some(v) = bearer {
+            req.headers_mut().insert(http::header::AUTHORIZATION, v);
+        }
         for (k, v) in self
             .sign_service(host_name, &signed_path)
             .map_err(|e| e.to_string())?

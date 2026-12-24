@@ -823,14 +823,16 @@ def chat_text(*vs):
 
 
 ALL3 = chat_text((0, "verified", "kodda var"), (1, "refuted", "koda aykırı"), (2, "unclear", "emin değilim"))
-vchat = lambda *by: {"/api/term/chat": [{"by_time": [{"from": t, "resp": ok({"ok": True, "supported": True, "assistant": a})} for t, a in by]}]}  # noqa: E731
-V("doğrulama: çalışan oturum, üç karar", dict(get={"/api/status": [{"resp": ok({"sessions": [LIVE]})}], **vchat((0, ALL3))}))
+seen = lambda a, supported=True: ok({"ok": True, "supported": supported, "assistant": a})  # noqa: E731
+# ilk okuma gönderimden ÖNCEKİ yanıttır (baseline); sonraki okumalar sırayla `texts`
+vchat = lambda *texts: {"/api/term/chat": [{"seq": [seen("önceki yanıt")] + [seen(a) for a in texts]}]}  # noqa: E731
+V("doğrulama: çalışan oturum, üç karar", dict(get={"/api/status": [{"resp": ok({"sessions": [LIVE]})}], **vchat(ALL3)}))
 V("doğrulama: oturum yok, açar ve kapatır", dict(get={"/api/status": [{"by_time": [{"from": 0, "resp": ok({"sessions": []})},
-                                                                                  {"from": 10, "resp": ok({"sessions": [LIVE]})}]}], **vchat((0, ALL3))}))
-V("doğrulama: İngilizce istem", dict(get={"/api/status": [{"resp": ok({"sessions": [LIVE]})}], **vchat((0, ALL3))}), lang="en")
+                                                                                  {"from": 10, "resp": ok({"sessions": [LIVE]})}]}], **vchat(ALL3)}))
+V("doğrulama: İngilizce istem", dict(get={"/api/status": [{"resp": ok({"sessions": [LIVE]})}], **vchat(ALL3)}), lang="en")
 V("doğrulama: yanlış kimlik ve eksik karar", dict(get={"/api/status": [{"resp": ok({"sessions": [LIVE]})}], **vchat(
-    (0, chat_text((0, "verified", "var"), (2, "bilinmez", "x"))), (100, chat_text((0, "verified", "var"), (2, "refuted", "yok"))))}))
-V("doğrulama: karar gelmez zaman aşımı", dict(get={"/api/status": [{"resp": ok({"sessions": [LIVE]})}], **vchat((0, "bir şey demedim"))}))
+    *[chat_text((0, "verified", "var"), (2, "bilinmez", "x"))] * 2, chat_text((0, "verified", "var"), (2, "refuted", "yok")))}))
+V("doğrulama: karar gelmez zaman aşımı", dict(get={"/api/status": [{"resp": ok({"sessions": [LIVE]})}], **vchat("bir şey demedim")}))
 V("doğrulama: sohbet desteklenmiyor", dict(get={"/api/status": [{"resp": ok({"sessions": [LIVE]})}],
                                          "/api/term/chat": [{"resp": ok({"ok": True, "supported": False, "assistant": ALL3})}]}))
 V("doğrulama: sohbet alanı supported yok", dict(get={"/api/status": [{"resp": ok({"sessions": [LIVE]})}],
@@ -840,7 +842,7 @@ V("doğrulama: sohbet hata", dict(get={"/api/status": [{"resp": ok({"sessions": 
 V("doğrulama: meşgul oturum", dict(get={"/api/status": [{"resp": ok({"sessions": [dict(LIVE, busy=True)]})}]}))
 V("doğrulama: iki çalışan oturum", dict(get={"/api/status": [{"resp": ok({"sessions": [LIVE, dict(LIVE, name="proj20261201")]})}]}))
 V("doğrulama: başka host satırı sayılmaz", dict(get={"/api/status": [{"resp": ok({"sessions": [dict(LIVE, host="h2"), dict(LIVE, name="proj_2", host="local")]})}],
-                                            **vchat((0, ALL3))}))
+                                            **vchat(ALL3)}))
 V("doğrulama: başlatma hatası", dict(get={"/api/status": [{"resp": ok({"sessions": []})}]},
                                   post={"/api/start": [{"resp": ok({"ok": False, "error": "kapasite " + "x" * 400})}]}))
 V("doğrulama: başlatma hatası gövde", dict(get={"/api/status": [{"resp": ok({"sessions": []})}]},
@@ -852,21 +854,26 @@ V("doğrulama: gönderim hatası", dict(get={"/api/status": [{"resp": ok({"sessi
 V("doğrulama: durum yanıtı sözlük değil", dict(get={"/api/status": [{"resp": ok(["x"])}]}))
 V("doğrulama: açılan oturum onay bekliyor kapatılmaz", dict(get={"/api/status": [{"by_time": [
     {"from": 0, "resp": ok({"sessions": []})}, {"from": 10, "resp": ok({"sessions": [dict(LIVE, waiting_for="onay bekliyor")]})}]}],
-    **vchat((0, ALL3))}))
-V("doğrulama: açılan oturum hiç görünmez", dict(get={"/api/status": [{"resp": ok({"sessions": []})}], **vchat((0, ALL3))}))
+    **vchat(ALL3)}))
+V("doğrulama: açılan oturum hiç görünmez", dict(get={"/api/status": [{"resp": ok({"sessions": []})}], **vchat(ALL3)}))
 V("doğrulama: durdurma yanıtı sözlük değil", dict(get={"/api/status": [{"by_time": [{"from": 0, "resp": ok({"sessions": []})},
                                                                                  {"from": 10, "resp": ok({"sessions": [LIVE]})}]}],
-                                                  **vchat((0, ALL3))}, post={"/api/stop": [{"resp": ok("x")}]}))
+                                                  **vchat(ALL3)}, post={"/api/stop": [{"resp": ok("x")}]}))
+V("doğrulama: gönderimden önceki yanıt sayılmaz", dict(get={"/api/status": [{"resp": ok({"sessions": [LIVE]})}],
+                                                       "/api/term/chat": [{"resp": seen(ALL3)}]}))
+V("doğrulama: açılan oturumda henüz sohbet yok", dict(get={"/api/status": [{"by_time": [
+    {"from": 0, "resp": ok({"sessions": []})}, {"from": 10, "resp": ok({"sessions": [LIVE]})}]}],
+    "/api/term/chat": [{"seq": [seen("", False), seen(ALL3)]}]}))
 V("doğrulama: bulgu yok", {}, rows_none=True)
 V("doğrulama: host yok", dict(get={"/api/status": [{"resp": ok({"sessions": [LIVE]})}]}), host="")
-V("doğrulama: host boşluklu", dict(get={"/api/status": [{"resp": ok({"sessions": [LIVE]})}], **vchat((0, ALL3))}), host=" h1 ", project=" proj ")
+V("doğrulama: host boşluklu", dict(get={"/api/status": [{"resp": ok({"sessions": [LIVE]})}], **vchat(ALL3)}), host=" h1 ", project=" proj ")
 V("doğrulama: doğrulanabilir durumda değil", dict(get={"/api/status": [{"resp": ok({"sessions": [LIVE]})}]}),
   states={"0": "approved", "1": "rejected", "2": "exported"})
-V("doğrulama: bir bulgu doğrulanabilir", dict(get={"/api/status": [{"resp": ok({"sessions": [LIVE]})}], **vchat((0, ALL3))}),
+V("doğrulama: bir bulgu doğrulanabilir", dict(get={"/api/status": [{"resp": ok({"sessions": [LIVE]})}], **vchat(ALL3)}),
   states={"0": "approved", "2": "exported"})
-V("doğrulama: arka plan iş parçacığı", dict(get={"/api/status": [{"resp": ok({"sessions": [LIVE]})}], **vchat((0, ALL3))}), background=True)
+V("doğrulama: arka plan iş parçacığı", dict(get={"/api/status": [{"resp": ok({"sessions": [LIVE]})}], **vchat(ALL3)}), background=True)
 V("doğrulama: sahte ilerleme geç gelen karar", dict(get={"/api/status": [{"resp": ok({"sessions": [LIVE]})}],
-                                                    **vchat((0, "henüz yok"), (200, ALL3))}))
+                                                    **vchat(*["henüz yok"] * 4, ALL3)}))
 
 # R: koşu ---------------------------------------------------------------------
 RUNW = lambda extra=None, rows=None: W(rows if rows is not None else [PROJ], remote_ref=[["proj", "/r/proj"]], **(extra or {}))  # noqa: E731

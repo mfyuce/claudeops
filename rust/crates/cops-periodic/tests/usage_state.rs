@@ -43,9 +43,11 @@ fn matches_python() {
         {"now": 1300.0, "source": "tick", "probe": 3500, "providers": {
             "claude": {"supported": true, "available": false, "reason": "read_failed"},
             "agy": {"supported": true, "available": false, "reason": "auth_required"}}},
-        // claude yine okunamadı: ok_at eski başarıdan taşınır
+        // claude yine okunamadı: son iyi değer ve ok_at eski başarıdan taşınır
         {"now": 1600.0, "source": "panel", "probe": 4000, "providers": {
             "claude": {"supported": true, "available": false, "reason": "not_installed"}}},
+        {"now": 1700.0, "source": "tick", "probe": 0, "providers": {
+            "claude": {"supported": true, "available": false, "reason": "read_failed"}}},
         // geri geldi
         {"now": 1900.0, "source": "panel", "probe": 0, "providers": {
             "claude": {"supported": true, "available": true, "checked_via": "fresh_tui", "entries": ent(20)},
@@ -96,6 +98,9 @@ fn matches_python() {
         )
         .unwrap();
         assert_eq!(file, py[i]["file"], "adım {i} dosya");
+        if (1..=3).contains(&i) {
+            assert_eq!(file["providers"]["claude"]["entries"], ent(10), "adım {i}: son iyi değer");
+        }
         let probe = s["probe"].as_f64().unwrap();
         assert_eq!(
             serde_json::json!(auth_backoff(&dir, now + probe)),

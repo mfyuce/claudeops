@@ -207,7 +207,7 @@ async fn extra_urls_fallback_runs_on_threshold_and_every_twentieth_failure() {
         assert_eq!(fed.book.fail_streak("a"), 20);
         assert!(!fed.book.cached("a").unwrap().ok);
         // Aday denemesi kayıtlı token'ı taşır (bu adres sahibin kaydı).
-        assert!(fb.recs()[0].query.contains("token="));
+        assert!(fb.recs()[0].header("authorization").is_some());
 
         mb.set(0);
         poll_to(39).await;

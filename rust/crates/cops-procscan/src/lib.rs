@@ -44,6 +44,8 @@ pub struct Config {
     pub agy_cache: PathBuf,
     /// claudeops'un öğrendiği agy ad -> sohbet eşlemesi (`agy_sids.json` aynası; yalnız okunur)
     pub agy_sids: PathBuf,
+    /// agy'nin konuşma veritabanları (`conversations/<kimlik>.db`)
+    pub agy_conversations: PathBuf,
     /// Yalnız bu gerçek uid'in süreçleri görülür.
     pub uid: u32,
     /// `sysconf(_SC_CLK_TCK)`
@@ -68,6 +70,7 @@ impl Config {
             proc_root: PathBuf::from("/proc"),
             agy_cache: home.join(".gemini/antigravity-cli/cache/last_conversations.json"),
             agy_sids: state_dir.join("agy_sids.json"),
+            agy_conversations: home.join(".gemini/antigravity-cli/conversations"),
             claude_dir: home.join(".claude"),
             uid,
             clk_tck: u64::try_from(tck).ok().filter(|t| *t > 0).unwrap_or(100),

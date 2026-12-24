@@ -427,12 +427,19 @@ pub fn report_bodyless(text: &str) -> bool {
     chars.is_empty() || (chars.len() >= 3 && chars.iter().all(|c| *c == chars[0]))
 }
 
-/// $/1M token fiyatı; bilinmeyen model en pahalı varsayım.
+/// $/1M token fiyatı; bilinmeyen model her sütunda en pahalısı.
 pub fn anthropic_price(model: &str) -> [f64; 4] {
     ANTHROPIC_PRICES
         .iter()
         .find(|(k, _)| model.contains(k))
-        .map_or_else(|| ANTHROPIC_PRICES[2].1, |(_, v)| *v)
+        .map_or_else(
+            || {
+                ANTHROPIC_PRICES
+                    .iter()
+                    .fold([0.0_f64; 4], |acc, (_, v)| std::array::from_fn(|i| acc[i].max(v[i])))
+            },
+            |(_, v)| *v,
+        )
 }
 
 /// Python `_scan_usage_windows` açılışı: `O_NONBLOCK` (FIFO açılışta bloklamaz). Olmayan dosya `Err(None)` (sorun

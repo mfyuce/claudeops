@@ -1,13 +1,13 @@
 //! Gerçek [`TurnIo`] (`/v1` ve ileride `orch` için): ekran (`Pane::capture`), transkript (`Live::last_exchange`,
 //! `Live::discover_live_sid`) ve saat/uyku (`Pane::monotonic/sleep`) olguları. Bağ yok; kimse kurmuyor.
 
+use crate::real_host::V1Env;
 use cops_providers::py_re;
 use cops_providers::pyjson::Py;
 use cops_providers::tui::{strip_ansi, Pane};
-use cops_providers::{Cli, Live};
+use cops_providers::{Cli, Diag, Live, LiveSnapshot};
 use cops_turns::TurnIo;
 use std::cell::RefCell;
-use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// `is_busy_now`in yakaladığı geçmiş satırı (Python `tmux_capture(name, lines=8)`).
@@ -20,9 +20,11 @@ pub struct PaneTurnIo<'a, P: Pane> {
     pub name: &'a str,
     pub cwd: &'a str,
     /// `live_snapshot` (yalnız sid yokken).
-    pub snapshot: Option<&'a BTreeSet<String>>,
+    pub snapshot: Option<&'a LiveSnapshot>,
     /// `cancel` olayı; yoksa hiç iptal yok.
     pub cancel: Option<&'a AtomicBool>,
+    /// Keşif için süreç taraması ve keşfedilen kimliğin kaydı; `None` = ikisi de yok (codex/copilot'ta kimlik bulunamaz).
+    pub env: Option<&'a dyn V1Env>,
     busy: BusyMatcher,
 }
 
@@ -62,7 +64,7 @@ impl<'a, P: Pane> PaneTurnIo<'a, P> {
         cli: Cli,
         name: &'a str,
         cwd: &'a str,
-        snapshot: Option<&'a BTreeSet<String>>,
+        snapshot: Option<&'a LiveSnapshot>,
         cancel: Option<&'a AtomicBool>,
     ) -> Self {
         PaneTurnIo {
@@ -73,8 +75,18 @@ impl<'a, P: Pane> PaneTurnIo<'a, P> {
             cwd,
             snapshot,
             cancel,
+            env: None,
             busy: BusyMatcher::default(),
         }
+    }
+
+    /// `diag_log(event, name=, <key>=)`.
+    fn log(&self, event: &'static str, key: &'static str, value: &str) {
+        let text = |s: &str| Py::Str(s.to_string()).to_value();
+        self.pane.diag(&Diag {
+            event,
+            fields: vec![("name", text(self.name)), (key, text(value))],
+        });
     }
 }
 
@@ -94,13 +106,32 @@ impl<P: Pane> TurnIo for PaneTurnIo<'_, P> {
         None
     }
     fn discover_live_sid(&self) -> Option<String> {
-        self.live.discover_live_sid(self.cli, self.snapshot)
+        let scan = || self.env.and_then(|e| e.scan().ok());
+        self.live.discover_live_sid(self.cwd, self.snapshot?, &scan)
+    }
+    fn live_sid_discovered(&self, sid: &str) {
+        self.log("live_sid_discovered", "sid", sid);
+    }
+    fn live_sid_unknown(&self) {
+        self.log("live_sid_unknown", "cli", self.cli.name());
     }
     fn last_exchange(&self, sid: Option<&str>) -> Option<Self::Exchange> {
         self.live.last_exchange(self.cli, self.cwd, sid)
     }
+    fn reply_marker(&self, sid: Option<&str>) -> Option<String> {
+        self.live.reply_marker_text(self.cli, self.cwd, sid)
+    }
+    fn remember_live_sid(&self, sid: &str) {
+        if let Some(env) = self.env {
+            env.remember_live_sid(self.name, sid);
+        }
+    }
     fn busy_now(&self, pattern: &str) -> bool {
         self.busy.busy_now(self.pane, self.name, pattern)
+    }
+    fn dialog_open(&self, sid: Option<&str>) -> bool {
+        self.env
+            .is_some_and(|e| local_dialog_open(e, self.cli, self.name, self.cwd, sid))
     }
     fn assistant(ex: &Self::Exchange) -> String {
         match &ex.assistant {
@@ -108,6 +139,34 @@ impl<P: Pane> TurnIo for PaneTurnIo<'_, P> {
             _ => String::new(),
         }
     }
+}
+
+/// `turns._dialog_open` (yerel), [`V1Env::open_dialog`] üzerinden: turda keşfedilen `sid` taramadakinin yerine geçer. Tarama
+/// olmazsa `true` (sonraki yoklamayı bekle); kapanmış oturumda yalnız transkripte bakılır.
+pub fn local_dialog_open(
+    env: &dyn V1Env,
+    cli: Cli,
+    name: &str,
+    cwd: &str,
+    sid: Option<&str>,
+) -> bool {
+    if cli != Cli::Claude {
+        return false;
+    }
+    let Ok(all) = env.scan() else {
+        return true;
+    };
+    let mut s =
+        all.into_iter()
+            .find(|s| s.name == name)
+            .unwrap_or_else(|| cops_procscan::Session {
+                name: name.to_string(),
+                cwd: cwd.to_string(),
+                cli: cli.name().to_string(),
+                ..Default::default()
+            });
+    s.sid = sid.map(String::from);
+    !env.open_dialog(&s).is_empty()
 }
 
 #[cfg(test)]

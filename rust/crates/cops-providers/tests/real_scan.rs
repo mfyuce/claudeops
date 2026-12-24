@@ -44,6 +44,7 @@ impl Fake {
             claude_dir: root.join("claude"),
             agy_cache: root.join("agy_cache.json"),
             agy_sids: root.join("agy_sids.json"),
+            agy_conversations: root.join("agy_conversations"),
             uid: ME,
             clk_tck: 100,
         };
@@ -164,6 +165,9 @@ fn fleet() -> Fake {
     f.add(11, "codex", &["COPS_NAME=cx"], "/w/b");
     f.add(12, "agy", &["COPS_NAME=ag"], "/w/proj");
     fs::write(&f.cfg.agy_cache, r#"{"/w/proj": " c1 "}"#).unwrap();
+    // süreç açılışından (btime 1000000) sonra yazılmış konuşma
+    fs::create_dir_all(&f.cfg.agy_conversations).unwrap();
+    fs::write(f.cfg.agy_conversations.join("c1.db"), "").unwrap();
     f
 }
 

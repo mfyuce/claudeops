@@ -126,6 +126,16 @@ class Prov:
                 cur = ex
         return val(copy.deepcopy(cur))
 
+    def reply_marker(self, cwd, sid):
+        if not st.waiting:
+            log.append(f"reply_marker|{cwd}|{sid}")
+            return SPEC.get("marker")
+        cur = SPEC.get("marker")
+        for t, m in SPEC.get("markers") or []:
+            if t <= st.t:
+                cur = m
+        return cur
+
     def snapshot_for_live_sid(self, cwd):
         log.append(f"snapshot_for_live_sid|{cwd}")
         return "SNAP" if SPEC["live_snapshot"] else None
@@ -161,12 +171,12 @@ turns.is_busy_now = lambda name, pattern: st.t < SPEC["busy_until"]
 _real_wait = turns.wait_for_reply
 
 
-def _wait(s, provider, baseline, live_snapshot=None, *, timeout, poll, stable_polls, require_marker, cancel, push_check=None):
-    log.append(f"wait|{s.name}|timeout={timeout:g}|poll={poll:g}|stable={stable_polls}|marker={require_marker}|live={live_snapshot is not None}|cancel={cancel}")
+def _wait(s, provider, baseline, live_snapshot=None, *, timeout, poll, stable_polls, require_marker, cancel, push_check=None, baseline_marker=None, **extra):
+    log.append(f"wait|{s.name}|timeout={timeout:g}|poll={poll:g}|stable={stable_polls}|marker={require_marker}|live={live_snapshot is not None}|cancel={cancel}|base={baseline_marker}")
     st.waiting = True
     try:
         r = _real_wait(s, provider, baseline, live_snapshot, timeout=timeout, poll=poll, stable_polls=stable_polls,
-                       require_marker=require_marker, cancel=cancel, push_check=push_check)
+                       require_marker=require_marker, cancel=cancel, push_check=push_check, baseline_marker=baseline_marker, **extra)
     finally:
         st.waiting = False
     log.append(f"wait_done|{s.name}|{r!r}|t={st.t:.3f}")
@@ -482,6 +492,22 @@ sc("yerel tam devir: bekleme döngüsü + _stop", spec_of(
     find={"kind": "exact", "procs": [PROC]},
     pattern="WORKING", busy_until=4,
     exchanges=[[6, {"user": "u", "assistant": "ok READY FOR HANDOVER"}]],
+), [
+    post(name="s1", ho=True),
+    RUN,
+    get("name=s1"),
+])
+sc("kimliği bilinmeyen oturum: anlık görüntü + işaret devirden ÖNCE, keşif bulunca okunur; aynı cevap işaretle tanınır", spec_of(
+    find={"kind": "exact", "procs": [dict(PROC, cli="codex", sid=None)]}, live_snapshot=True, discover="SID9",
+    baseline={"user": "u", "assistant": "READY FOR HANDOVER"}, marker="m1", markers=[[6, "m2"]],
+), [
+    post(name="s1", ho=True),
+    RUN,
+    get("name=s1"),
+])
+sc("kimlik hiç bulunamaz: transkript okunmaz, oturum KAPATILMAZ", spec_of(
+    find={"kind": "exact", "procs": [dict(PROC, cli="codex", sid=None)]}, live_snapshot=True,
+    exchanges=[[2, {"user": "u", "assistant": "kardeşin READY FOR HANDOVER"}]],
 ), [
     post(name="s1", ho=True),
     RUN,

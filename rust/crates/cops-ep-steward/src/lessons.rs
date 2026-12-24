@@ -221,7 +221,13 @@ fn lesson_rows(lessons: &[Lesson], states: &[Map], now: f64) -> Option<Vec<Json>
     let mut sent_at = Map::new();
     let mut fails: BTreeMap<String, i64> = BTreeMap::new();
     let mut done = Map::new();
+    let mut told: BTreeSet<String> = BTreeSet::new();
     for st in states {
+        let sigs = dict_or_empty(st.get("lessons_sent_sig"))?;
+        told.extend(
+            sigs.iter()
+                .filter_map(|(_, g)| g.as_str().map(String::from)),
+        );
         sent.extend(str_set(st.get("lessons_sent"))?);
         sent_at.extend(dict_or_empty(st.get("lessons_sent_at"))?);
         for (h, n) in dict_or_empty(st.get("lessons_fail"))? {
@@ -235,7 +241,7 @@ fn lesson_rows(lessons: &[Lesson], states: &[Map], now: f64) -> Option<Vec<Json>
     let mut out = Vec::new();
     for (h, ln) in lessons {
         let mut d = done.get(h).cloned().unwrap_or(Json::Null);
-        if !d.truthy() && !sent.contains(h) && dups.contains(h) {
+        if !d.truthy() && !sent.contains(h) && (dups.contains(h) || told.contains(&signature(ln))) {
             d = store::object([
                 ("status", Json::from("duplicate")),
                 ("note", Json::from("aynı imzalı ders daha önce üretilmişti")),

@@ -234,6 +234,7 @@ impl World {
             claude_dir: self.path("home/.claude"),
             agy_cache: self.path("agy_cache.json"),
             agy_sids: self.path("state/agy_sids.json"),
+            agy_conversations: self.path("state/agy_conversations"),
             uid: uid(),
             clk_tck: 100,
         }

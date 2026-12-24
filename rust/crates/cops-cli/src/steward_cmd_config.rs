@@ -162,6 +162,9 @@ pub fn run(
         .ok()?;
     let new_json = after.get(field)?.clone();
     let new = py_repr(&new_json)?;
+    if field == "enabled" && !new_json.truthy() {
+        crate::steward_cmd_toggle::mark_human_off(&docs, sid, now);
+    }
     // `_audit_cli`: caller/cwd/ppid + key/old/value (best-effort)
     if let Ok(cwd) = std::env::current_dir() {
         let root = cops_ep_steward::store::root(&docs, sid);

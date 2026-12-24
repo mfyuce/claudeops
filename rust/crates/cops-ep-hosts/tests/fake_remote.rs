@@ -49,8 +49,16 @@ async fn remote(seen: Seen) -> SocketAddr {
                     .lines()
                     .filter(|l| l.to_ascii_lowercase().starts_with("x-cops-fwd"))
                     .collect();
+                let auth = head
+                    .lines()
+                    .find_map(|l| {
+                        l.to_ascii_lowercase()
+                            .starts_with("authorization:")
+                            .then(|| l[14..].trim())
+                    })
+                    .map_or_else(String::new, |v| format!(" auth={v}"));
                 seen.lock().unwrap().push(format!(
-                    "{target}{}",
+                    "{target}{auth}{}",
                     if fwd.is_empty() {
                         String::new()
                     } else {
@@ -369,7 +377,7 @@ async fn python_error_codes_and_bodies() {
     assert_eq!(json_of(&r), json!({"ok": true, "echo": 1}));
     let seen = w.seen.lock().unwrap().clone();
     assert!(
-        seen.contains(&format!("/api/ucli/metrics?since=1&token={RTOK}")),
+        seen.contains(&format!("/api/ucli/metrics?since=1 auth=Bearer {RTOK}")),
         "{seen:?}"
     );
     assert!(
@@ -407,7 +415,7 @@ async fn instances_tagging_and_lite_from_old_remote() {
     assert_eq!(v["text"], json!("see https://x.test/p"));
     assert_eq!(v["urls"], json!(["https://x.test/p"]));
     assert!(w.seen.lock().unwrap().contains(&format!(
-        "/api/term/output?name=s&lang=tr&lite=1&token={RTOK}"
+        "/api/term/output?name=s&lang=tr&lite=1 auth=Bearer {RTOK}"
     )));
 }
 
@@ -517,7 +525,7 @@ async fn signer_refusal_is_502_and_signatures_are_sent() {
     let seen = w.seen.lock().unwrap().clone();
     assert_eq!(
         seen,
-        vec![format!("/api/session/facts?names=a&token={RTOK} x-cops-fwd-test: owner:far:GET:/api/session/facts")]
+        vec![format!("/api/session/facts?names=a auth=Bearer {RTOK} x-cops-fwd-test: owner:far:GET:/api/session/facts")]
     );
 }
 

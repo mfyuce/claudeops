@@ -45,8 +45,8 @@ pub trait GetPorts: Send + Sync {
     fn brain_running(&self, brain: &str) -> Option<bool>;
     /// `_ctx(sid)` süreç içi durumu. `None` = Python'a.
     fn runtime(&self, sid: &str) -> Option<Runtime>;
-    /// `_CARD_LOCK.locked()`.
-    fn cards_busy(&self) -> bool;
+    /// `_CARD_LOCK.locked()`. `None` = kart işi BAŞKA süreçte koşuyor olabilir, bilinmiyor (Python'a).
+    fn cards_busy(&self) -> Option<bool>;
     /// `_git_short(cwd)` (yalnız `cwd` dolu ve `.git` dizini varken çağrılır).
     fn git_short(&self, cwd: &str) -> Option<String>;
     /// `get_provider(cli).last_exchange(cwd, sid) or {}`; `None` = Python'a. İstisna Python'da `{}` olur: o durumda `Some({})` verin.
@@ -61,4 +61,50 @@ pub trait GetPorts: Send + Sync {
     }
     /// `time.strftime("%Y-%m-%d")` (yerel gün); `summary` ucunda tarih verilmezse.
     fn today(&self) -> String;
+}
+
+/// Salt dosyadan cevaplanabilen `PlusEndpoint` uçları için kapılar: süreç belleği/tarama gerektiren her yöntem "bilinmiyor"
+/// (`None`) der, o uçlar Python'da kalır. Yalnız [`crate::getplus::PlusEndpoint::DOCS_ONLY`] ile kullanılır (orada kapı çağrılmaz).
+pub struct DocsOnlyPorts;
+
+impl GetPorts for DocsOnlyPorts {
+    fn live(&self) -> Option<Vec<LiveSession>> {
+        None
+    }
+    fn remote_running(&self, _sid: &str) -> Option<Vec<Json>> {
+        None
+    }
+    fn open_tbd(&self, _sid: &str, _project: &str) -> Option<i64> {
+        None
+    }
+    fn open_work(&self, _sid: &str, _project: &str) -> Option<i64> {
+        None
+    }
+    fn remote_health(&self, _hosts: &[String]) -> Option<Json> {
+        None
+    }
+    fn brain_running(&self, _brain: &str) -> Option<bool> {
+        None
+    }
+    fn runtime(&self, _sid: &str) -> Option<Runtime> {
+        None
+    }
+    fn cards_busy(&self) -> bool {
+        false
+    }
+    fn git_short(&self, _cwd: &str) -> Option<String> {
+        None
+    }
+    fn last_exchange(&self, _cli: &str, _cwd: &str, _sid: Option<&str>) -> Option<Json> {
+        None
+    }
+    fn summary_text(&self, _sid: &str, _date: &str, _lang: &str) -> Option<String> {
+        None
+    }
+    fn today(&self) -> String {
+        let now = self.now();
+        cops_state::pytime::local_isoformat_seconds(now)
+            .map(|s| s.chars().take(10).collect())
+            .unwrap_or_default()
+    }
 }

@@ -307,10 +307,11 @@ def chat_ok(text="son", **kw):
 def last_case(name, script, targets, budget=10.0, slow=False, failed_in=()):
     reset(script)
     failed = set(failed_in)
-    out = ws._remote_last_assistant([tuple(t) for t in targets], budget, failed)
+    ok = set()
+    out = ws._remote_last_assistant([tuple(t) for t in targets], budget, failed, ok)
     _time.sleep(0.05)
     LAST.append({"name": name, "script": json.loads(json.dumps(SCRIPT)), "targets": targets, "budget": budget, "slow": slow, "failed_in": list(failed_in),
-                 "out": [[h, n, t] for (h, n), t in sorted(out.items())], "failed": sorted(failed), "gets": jsorted([list(g) for g in GETS])})
+                 "out": [[h, n, t] for (h, n), t in sorted(out.items())], "failed": sorted(failed), "ok": sorted(ok), "gets": jsorted([list(g) for g in GETS])})
 
 
 last_case("empty", {}, [])
@@ -379,7 +380,7 @@ def view_case(name, rows_by_host, fresh, script, budget=10.0, slow=False, with_h
     _time.sleep(0.05)
     rows = [dict(r, host=h) for h, rs in rows_by_host.items() for r in (rs or [])]
     VIEWS.append({"name": name, "rows": rows, "fresh": sorted(fresh), "script": json.loads(json.dumps(SCRIPT)), "budget": budget, "slow": slow,
-                  "with_hosts": with_hosts, "now": now, "views": [dataclasses.asdict(v) for v in views], "read_failed": sorted(rt.failed),
+                  "with_hosts": with_hosts, "now": now, "views": [dataclasses.asdict(v) for v in views], "read_failed": sorted(rt.failed), "read_ok": sorted(rt.read_ok),
                   "gets": jsorted([[g[0], g[1], g[2]] for g in GETS])})
 
 
@@ -430,6 +431,12 @@ view_case("slow_facts_host_blamed_no_fallback", {"yuhem": [srow("rp")]}, {"yuhem
           {"yuhem|/api/session/facts": dict(facts_ok({"rp": {"last_assistant": "a"}}), sleep=0.8), "yuhem|/api/term/chat|rp": chat_ok("c")}, budget=0.3, slow=True)
 view_case("slow_chat_alone_blamed", {"yuhem": [srow("rp")]}, {"yuhem"},
           {"yuhem|/api/session/facts": {"r": {}, "s": 404}, "yuhem|/api/term/chat|rp": dict(chat_ok("c"), sleep=0.8)}, budget=0.3, slow=True)
+
+view_case("clean_facts_slow_chat_not_blamed", {"yuhem": [srow("rp"), srow("rz")]}, {"yuhem"},
+          {**FS({"rp": {"last_assistant": ""}, "rz": {"last_assistant": "z"}}), "yuhem|/api/term/chat|rp": dict(chat_ok("c"), sleep=0.8)},
+          budget=0.3, slow=True)
+view_case("clean_facts_bad_chat_not_blamed", {"yuhem": [srow("rp")]}, {"yuhem"},
+          {**FS({"rp": {"last_assistant": ""}}), "yuhem|/api/term/chat|rp": {"r": {}, "s": 502}})
 
 shutil.rmtree(ROOT, ignore_errors=True)
 json.dump({"seq": SEQ, "apply": APPLY, "wait": WAIT, "last": LAST, "views": VIEWS, "seed": SEED}, open(OUT, "w"), ensure_ascii=False, indent=1)

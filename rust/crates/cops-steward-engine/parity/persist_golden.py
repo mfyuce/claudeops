@@ -17,6 +17,7 @@ if sys.flags.isolated:
     sys.path.insert(at, site.getusersitepackages())
 import time as _time  # noqa: E402
 from claudeops import hosts as hosts_mod  # noqa: E402
+from claudeops import review_remote  # noqa: E402
 from claudeops import steward as sw  # noqa: E402
 from claudeops.commands import web_steward as ws  # noqa: E402
 
@@ -234,7 +235,7 @@ LONG = "tamam bu işi şimdi yap ve sonra rapor ver"
 # ---- A) kapı (`_persist_if_due`) -----------------------------------------------------------------------------------------
 gate("gate_open", mkq("qa1", "p1", status="open"))
 gate("gate_no_project", mkq("qa2", ""))
-gate("gate_reviewer_where", mkq("qa3", "p1", source="reviewer-where"))
+gate("gate_reviewer_where", mkq("qa3", "p1", source="reviewer-where", text=review_remote.ask_text("p1", "yuhem")))
 gate("gate_answerer_empty", mkq("qa4", "p1", answered_by=""))
 gate("gate_answerer_unknown", mkq("qa5", "p1", answered_by="danis"))
 gate("gate_brain_short", mkq("qa6", "p1", answered_by="brain", answer="evet"))
@@ -259,12 +260,24 @@ gate("local_no_folder_brain_silent", mkq("qb14", "p5", answered_by="brain"), now
 gate("local_tbd_is_dir_error", mkq("qb15", "p2", answer="kısa"), now=T + 170, docs={"p2/TOBEDECIDED.md": {}})
 gate("local_todo_is_dir_after_tbd", mkq("qb16", "p1"), now=T + 180, docs={"p1/TODO.md": {}})
 gate("local_restore_todo", mkq("qb17", "p1", answer="ok"), now=T + 185, docs={"p1/TODO.md": "# TODO\n", "p2/TOBEDECIDED.md": None})
+# P3-07: sahip cevabını değiştirdi
+gate("changed_first", mkq("qb20", "p1"), now=T + 190)
+gate("changed_answer_updates_both", mkq("qb20", "p1", answer="vazgeçtim, bunun yerine ötekini yap lütfen"), now=T + 191)
+gate("changed_same_again", mkq("qb20", "p1", answer="vazgeçtim, bunun yerine ötekini yap lütfen"), now=T + 192)
+gate("changed_to_short_updates_todo", mkq("qb20", "p1", answer="B"), now=T + 193)
+gate("changed_short_opens_no_todo", mkq("qb21", "p1", answer="A"), now=T + 194)
+gate("changed_short_same_skips_todo", mkq("qb21", "p1", answer="A"), now=T + 194.5)
+gate("changed_short_again_no_todo", mkq("qb21", "p1", answer="B"), now=T + 195)
+# P3-08: yerel yazım hatası kuyruğa girer, öteki belge yine yazılır
+gate("local_todo_is_dir_queued", mkq("qb22", "p1"), now=T + 196, docs={"p1/TODO.md": {}})
+gate("local_restore_todo_again", mkq("qb23", "p1", answer="ok"), now=T + 197, docs={"p1/TODO.md": "# TODO\n"})
 # ---- C) uzak kol ---------------------------------------------------------------------------------------------------------
 Q = lambda i, **k: mkq(i, "p3", **k)
 gate("remote_written_tbd_short", Q("qc1", answer="evet"), now=T + 200, gets={TBD3: [G("# TBD\n"), G("# TBD\n")]})
 gate("remote_written_both", Q("qc2"), now=T + 210,
      gets={TBD3: [G("# TBD\n"), G("# TBD\n")], TODO3: [G("# TODO\n"), G("# TODO\n")]})
-gate("remote_already", Q("qc3", answer="evet"), now=T + 220, gets={TBD3: [G("# TBD\n- [qc3] var\n")]})
+gate("remote_already", Q("qc3", answer="evet"), now=T + 220, gets={TBD3: [G("# TBD\n- Sahip cevabı (x) [qc3]: evet\n")]})
+gate("remote_mention_is_not_an_answer", Q("qc4", answer="evet"), now=T + 221, gets={TBD3: [G("# TBD\n- [qc4] var\n")]})
 gate("remote_denied_actions_off_notifies", Q("qc4", answer="evet"), now=T + 230, actions=False)
 gate("remote_denied_stale_queued", Q("qc5", answer="evet"), now=T + 240, status="stale")
 gate("remote_unreadable_queued", Q("qc6", answer="evet"), now=T + 250, gets={TBD3: [({"ok": False}, 500)]})
@@ -330,6 +343,10 @@ step("rs_tie_by_qid", {"qr8": E(T + 100, T + 7000), "qr3": E(T + 100, T + 7000)}
 step("rs_tbd_written_todo_ok_removes", {"qr6": E(T + 100, T + 7000)}, T + 9100,
      gets={TBD3: [G("# TBD\n"), G("# TBD\n")], TODO3: [G("# TODO\n"), G("# TODO\n")]})
 step("rs_local_no_folder_retry_no_requeue", {"qr7": E(T + 100, T + 7000)}, T + 9200)
+step("rs_local_write_error_retried", {"qr9": E(T + 100, T + 7000)}, T + 9250, qs=[mkq("qr9", "p1")])
+step("rs_local_still_failing_notifies", {"qr9": E(T + 100, T + 7000)}, T + 9260, qs=[mkq("qr9", "p1", answer="başka bir iş yap ve rapor ver")], docs={"p1/TODO.md": {}})
+gate("remote_changed_to_short_updates_todo", Q("qc20", answer="B"), now=T + 9270,
+     gets={TBD3: [G("# TBD\n- Sahip cevabı (x) [qc20]: eski uzun cevap\n")] * 2, TODO3: [G("- [ ] (sahip cevabı qc20, x) eski uzun cevap\n")] * 2})
 step("rs_missing_first_age_zero", {"qr2": {"next": T + 100, "tries": 0}}, T + 9300, status="stale")
 step("rs_notified_already_stays", {"qr2": E(T + 100, T + 200, 2, notified=True)}, T + 100 + 4000, status="stale")
 step("rs_tries_as_string", {"qr2": E(T + 100, T + 200, "2")}, T + 9500, status="stale")

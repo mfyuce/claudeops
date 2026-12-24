@@ -5670,6 +5670,16 @@ null
 "timeout": 90
 },
 {
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
 "m": "post",
 "host": "h1",
 "path": "/api/term/input",
@@ -5680,6 +5690,536 @@ null
 "auto": true
 },
 "timeout": 60
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
 },
 {
 "m": "get",
@@ -5720,23 +6260,6 @@ null
 "f2"
 ]
 }
-],
-[
-"review_verdicts",
-"default",
-{
-"project": "proj",
-"session": "proj",
-"host": "h1",
-"findings": [
-"f1",
-"f2"
-],
-"verdicts": {
-"f1": "verified",
-"f2": "refuted"
-}
-}
 ]
 ],
 "diag": [],
@@ -5745,7 +6268,7 @@ null
 "findings": {
 "f1": {
 "project": "proj",
-"state": "verified",
+"state": "new",
 "severity": "P2",
 "title": "Başlık bir",
 "where": "a.py:3",
@@ -5755,14 +6278,11 @@ null
 "verify_sent_at": 0,
 "verify_session": "remote",
 "verify_baseline": "",
-"verdict": "kodda var",
-"verdict_at": 0,
-"verdict_session": "proj",
-"verdict_src": "ced16c60f9a3342dac757d3ee236a3711ac4a9e2"
+"verify_tries": 1
 },
 "f2": {
 "project": "proj",
-"state": "refuted",
+"state": "new",
 "severity": "P3",
 "title": "İkinci bulgu",
 "where": "b.py",
@@ -5772,13 +6292,10 @@ null
 "verify_sent_at": 0,
 "verify_session": "remote",
 "verify_baseline": "",
-"verdict": "koda aykırı",
-"verdict_at": 0,
-"verdict_session": "proj",
-"verdict_src": "ced16c60f9a3342dac757d3ee236a3711ac4a9e2"
+"verify_tries": 1
 }
 },
-"t": 45.0
+"t": 2430.0
 }
 },
 {
@@ -5916,6 +6433,16 @@ null
 "timeout": 90
 },
 {
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
 "m": "post",
 "host": "h1",
 "path": "/api/term/input",
@@ -5926,6 +6453,536 @@ null
 "auto": true
 },
 "timeout": 60
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
 },
 {
 "m": "get",
@@ -5964,21 +7021,6 @@ null
 "f2"
 ]
 }
-],
-[
-"review_verdicts",
-"default",
-{
-"project": "proj",
-"session": "proj",
-"host": "h1",
-"findings": [
-"f2"
-],
-"verdicts": {
-"f2": "refuted"
-}
-}
 ]
 ],
 "diag": [],
@@ -5997,7 +7039,7 @@ null
 },
 "f2": {
 "project": "proj",
-"state": "refuted",
+"state": "new",
 "severity": "P3",
 "title": "İkinci bulgu",
 "where": "b.py",
@@ -6007,13 +7049,10 @@ null
 "verify_sent_at": 0,
 "verify_session": "remote",
 "verify_baseline": "",
-"verdict": "koda aykırı",
-"verdict_at": 0,
-"verdict_session": "proj",
-"verdict_src": "035815eb273485b97018413e7869b2fbbf3b1b6e"
+"verify_tries": 1
 }
 },
-"t": 45.0
+"t": 2430.0
 }
 },
 {
@@ -6154,6 +7193,16 @@ null
 "timeout": 90
 },
 {
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
 "m": "post",
 "host": "h1",
 "path": "/api/term/input",
@@ -6164,6 +7213,536 @@ null
 "auto": true
 },
 "timeout": 60
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
 },
 {
 "m": "get",
@@ -6204,23 +7783,6 @@ null
 "f2"
 ]
 }
-],
-[
-"review_verdicts",
-"default",
-{
-"project": "proj",
-"session": "proj",
-"host": "h1",
-"findings": [
-"f1",
-"f2"
-],
-"verdicts": {
-"f1": "verified",
-"f2": "refuted"
-}
-}
 ]
 ],
 "diag": [],
@@ -6229,7 +7791,7 @@ null
 "findings": {
 "f1": {
 "project": "proj",
-"state": "verified",
+"state": "new",
 "severity": "P2",
 "title": "Başlık bir",
 "where": "a.py:3",
@@ -6239,14 +7801,11 @@ null
 "verify_sent_at": 0,
 "verify_session": "remote",
 "verify_baseline": "",
-"verdict": "kodda var",
-"verdict_at": 0,
-"verdict_session": "proj",
-"verdict_src": "ced16c60f9a3342dac757d3ee236a3711ac4a9e2"
+"verify_tries": 1
 },
 "f2": {
 "project": "proj",
-"state": "refuted",
+"state": "new",
 "severity": "P3",
 "title": "İkinci bulgu",
 "where": "b.py",
@@ -6256,13 +7815,10 @@ null
 "verify_sent_at": 0,
 "verify_session": "remote",
 "verify_baseline": "",
-"verdict": "koda aykırı",
-"verdict_at": 0,
-"verdict_session": "proj",
-"verdict_src": "ced16c60f9a3342dac757d3ee236a3711ac4a9e2"
+"verify_tries": 1
 }
 },
-"t": 45.0
+"t": 2430.0
 }
 },
 {
@@ -6553,6 +8109,16 @@ null
 "timeout": 90
 },
 {
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
 "m": "post",
 "host": "h1",
 "path": "/api/term/input",
@@ -6563,6 +8129,536 @@ null
 "auto": true
 },
 "timeout": 60
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
 },
 {
 "m": "get",
@@ -6589,6 +8685,16 @@ null
 "timeout": 90
 },
 {
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
 "m": "post",
 "host": "h1",
 "path": "/api/term/input",
@@ -6599,6 +8705,536 @@ null
 "auto": true
 },
 "timeout": 60
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/term/chat",
+"args": {
+"name": "proj",
+"mode": "last"
+},
+"timeout": 90
 },
 {
 "m": "get",
@@ -6639,21 +9275,6 @@ null
 }
 ],
 [
-"review_verdicts",
-"default",
-{
-"project": "proj",
-"session": "proj",
-"host": "h1",
-"findings": [
-"f1"
-],
-"verdicts": {
-"f1": "verified"
-}
-}
-],
-[
 "review_verify",
 "default",
 {
@@ -6678,21 +9299,6 @@ null
 "f2"
 ]
 }
-],
-[
-"review_verdicts",
-"default",
-{
-"project": "proj",
-"session": "proj",
-"host": "h1",
-"findings": [
-"f2"
-],
-"verdicts": {
-"f2": "refuted"
-}
-}
 ]
 ],
 "diag": [],
@@ -6701,7 +9307,7 @@ null
 "findings": {
 "f1": {
 "project": "proj",
-"state": "verified",
+"state": "new",
 "severity": "P2",
 "title": "Başlık bir",
 "where": "a.py:3",
@@ -6711,14 +9317,11 @@ null
 "verify_sent_at": 0,
 "verify_session": "remote",
 "verify_baseline": "",
-"verdict": "kodda var",
-"verdict_at": 0,
-"verdict_session": "proj",
-"verdict_src": "e1bfd9ce01252a08ee4de68a808f06cf234f3e62"
+"verify_tries": 1
 },
 "f2": {
 "project": "proj",
-"state": "refuted",
+"state": "new",
 "severity": "P3",
 "title": "İkinci bulgu",
 "where": "b.py",
@@ -6728,13 +9331,10 @@ null
 "verify_sent_at": 0,
 "verify_session": "remote",
 "verify_baseline": "",
-"verdict": "koda aykırı",
-"verdict_at": 0,
-"verdict_session": "proj",
-"verdict_src": "035815eb273485b97018413e7869b2fbbf3b1b6e"
+"verify_tries": 1
 }
 },
-"t": 90.0
+"t": 4860.0
 }
 },
 {
@@ -14791,6 +17391,471 @@ null
 "verdict_state": "unclear",
 "exported_to": "h1:/r/proj/TODO.md",
 "exported_at": 0
+}
+},
+"t": 0.0
+}
+},
+{
+"name": "export: arada reddedilen yazılmaz",
+"in": {
+"status": {
+"h1": [
+{
+"from": 0,
+"doc": {
+"ok": true,
+"sessions": [
+{
+"name": "proj",
+"blueprint": "proj",
+"running": true,
+"cwd": "/r/proj",
+"busy": false
+}
+]
+}
+}
+]
+},
+"findings": {
+"fa": {
+"project": "proj",
+"state": "approved",
+"severity": "P2",
+"title": "Birinci",
+"where": "a.py:3",
+"body": "Gövde.",
+"ref": "R-1",
+"review_file": "{ROOT}/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"fb": {
+"project": "proj",
+"state": "approved",
+"severity": "P3",
+"title": "İkinci",
+"where": "b.py",
+"body": "Gövde.",
+"ref": "R-2",
+"review_file": "{ROOT}/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"fc": {
+"project": "proj",
+"state": "new",
+"severity": "P2",
+"title": "Yeni",
+"where": "a.py:3",
+"body": "Gövde.",
+"ref": "R-3",
+"review_file": "{ROOT}/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"fd": {
+"project": "diger",
+"state": "approved",
+"severity": "P2",
+"title": "Başka proje",
+"where": "a.py:3",
+"body": "Gövde.",
+"ref": "R-4",
+"review_file": "{ROOT}/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"fe": {
+"project": "proj",
+"state": "unclear",
+"severity": "P2",
+"title": "Karar gerekir tercih",
+"where": "a.py:3",
+"body": "Gövde.",
+"ref": "R-5",
+"review_file": "{ROOT}/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+}
+},
+"reject_on_read": {
+"path": "{ROOT}/state/steward/findings.json",
+"ids": [
+"fa"
+]
+},
+"own": {
+"owners": {
+"proj": "default"
+},
+"hosts": {
+"proj": "h1"
+}
+},
+"projects": {
+"default": {
+"proj": {
+"review_where": "remote",
+"local_path": "",
+"host": "h1"
+}
+}
+},
+"remote_ref": [
+[
+"proj",
+"/r/proj"
+]
+],
+"files": {
+"/r/proj/TODO.md": "# TODO\n\n- eski\n",
+"/r/proj/TOBEDECIDED.md": "# TBD\n"
+},
+"ops": [
+{
+"op": "export",
+"project": "proj",
+"fname": "TODO.md",
+"at": 0
+}
+]
+},
+"py": {
+"results": [
+{
+"ok": true,
+"project": "proj",
+"file": "h1:/r/proj/TODO.md",
+"written": [
+"fb"
+],
+"already": [],
+"skipped_sensitive": [],
+"session_open": true,
+"notified": true,
+"commit": "not done (no remote shell API); commit/push the remote repo manually"
+}
+],
+"calls": [
+{
+"m": "get",
+"host": "h1",
+"path": "/api/files/read",
+"args": {
+"name": "proj",
+"path": "/r/proj/TODO.md"
+},
+"timeout": 10.0
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/files/read",
+"args": {
+"name": "proj",
+"path": "/r/proj/TODO.md"
+},
+"timeout": 10.0
+},
+{
+"m": "post",
+"host": "h1",
+"path": "/api/files/write",
+"args": {
+"name": "proj",
+"path": "/r/proj/TODO.md",
+"content": "# TODO\n\n- eski\n\n## Review bulguları (2026-12-11)\n- [ ] (review fb) [P3] b.py: İkinci (kaynak: proj/evren/glm-5.3/default/20261211144000/20261211144000.md)\n"
+},
+"timeout": 60.0
+},
+{
+"m": "get",
+"host": "h1",
+"path": "/api/files/read",
+"args": {
+"name": "proj",
+"path": "/r/proj/TODO.md"
+},
+"timeout": 10.0
+},
+{
+"m": "post",
+"host": "h1",
+"path": "/api/term/input",
+"args": {
+"name": "proj",
+"text": "Review bulguları TODO.md dosyasına eklendi (2 madde, 'Review bulguları' başlığı); sırası geldiğinde bak.",
+"exact": true,
+"auto": true
+},
+"timeout": 60.0
+}
+],
+"events": [
+[
+"review_export",
+"default",
+{
+"project": "proj",
+"file": "TODO.md",
+"written": [
+"fb"
+],
+"already": [],
+"remote": "h1"
+}
+]
+],
+"diag": [],
+"qlog": [],
+"files": {
+"/r/proj/TODO.md": "# TODO\n\n- eski\n\n## Review bulguları (2026-12-11)\n- [ ] (review fb) [P3] b.py: İkinci (kaynak: proj/evren/glm-5.3/default/20261211144000/20261211144000.md)\n",
+"/r/proj/TOBEDECIDED.md": "# TBD\n"
+},
+"findings": {
+"fa": {
+"project": "proj",
+"state": "rejected",
+"severity": "P2",
+"title": "Birinci",
+"where": "a.py:3",
+"body": "Gövde.",
+"ref": "R-1",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"fb": {
+"project": "proj",
+"state": "exported",
+"severity": "P3",
+"title": "İkinci",
+"where": "b.py",
+"body": "Gövde.",
+"ref": "R-2",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"exported_to": "h1:/r/proj/TODO.md",
+"exported_at": 0
+},
+"fc": {
+"project": "proj",
+"state": "new",
+"severity": "P2",
+"title": "Yeni",
+"where": "a.py:3",
+"body": "Gövde.",
+"ref": "R-3",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"fd": {
+"project": "diger",
+"state": "approved",
+"severity": "P2",
+"title": "Başka proje",
+"where": "a.py:3",
+"body": "Gövde.",
+"ref": "R-4",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"fe": {
+"project": "proj",
+"state": "unclear",
+"severity": "P2",
+"title": "Karar gerekir tercih",
+"where": "a.py:3",
+"body": "Gövde.",
+"ref": "R-5",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+}
+},
+"t": 0.0
+}
+},
+{
+"name": "export: arada hepsi reddedilirse bulgu yok",
+"in": {
+"status": {
+"h1": [
+{
+"from": 0,
+"doc": {
+"ok": true,
+"sessions": [
+{
+"name": "proj",
+"blueprint": "proj",
+"running": true,
+"cwd": "/r/proj",
+"busy": false
+}
+]
+}
+}
+]
+},
+"findings": {
+"fa": {
+"project": "proj",
+"state": "approved",
+"severity": "P2",
+"title": "Birinci",
+"where": "a.py:3",
+"body": "Gövde.",
+"ref": "R-1",
+"review_file": "{ROOT}/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"fb": {
+"project": "proj",
+"state": "approved",
+"severity": "P3",
+"title": "İkinci",
+"where": "b.py",
+"body": "Gövde.",
+"ref": "R-2",
+"review_file": "{ROOT}/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"fc": {
+"project": "proj",
+"state": "new",
+"severity": "P2",
+"title": "Yeni",
+"where": "a.py:3",
+"body": "Gövde.",
+"ref": "R-3",
+"review_file": "{ROOT}/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"fd": {
+"project": "diger",
+"state": "approved",
+"severity": "P2",
+"title": "Başka proje",
+"where": "a.py:3",
+"body": "Gövde.",
+"ref": "R-4",
+"review_file": "{ROOT}/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"fe": {
+"project": "proj",
+"state": "unclear",
+"severity": "P2",
+"title": "Karar gerekir tercih",
+"where": "a.py:3",
+"body": "Gövde.",
+"ref": "R-5",
+"review_file": "{ROOT}/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+}
+},
+"reject_on_read": {
+"path": "{ROOT}/state/steward/findings.json",
+"ids": [
+"fa",
+"fb"
+]
+},
+"own": {
+"owners": {
+"proj": "default"
+},
+"hosts": {
+"proj": "h1"
+}
+},
+"projects": {
+"default": {
+"proj": {
+"review_where": "remote",
+"local_path": "",
+"host": "h1"
+}
+}
+},
+"remote_ref": [
+[
+"proj",
+"/r/proj"
+]
+],
+"files": {
+"/r/proj/TODO.md": "# TODO\n\n- eski\n",
+"/r/proj/TOBEDECIDED.md": "# TBD\n"
+},
+"ops": [
+{
+"op": "export",
+"project": "proj",
+"fname": "TODO.md",
+"at": 0
+}
+]
+},
+"py": {
+"results": [
+{
+"ok": false,
+"error": "no findings to export",
+"project": "proj",
+"skipped_sensitive": []
+}
+],
+"calls": [
+{
+"m": "get",
+"host": "h1",
+"path": "/api/files/read",
+"args": {
+"name": "proj",
+"path": "/r/proj/TODO.md"
+},
+"timeout": 10.0
+}
+],
+"events": [],
+"diag": [],
+"qlog": [],
+"files": {
+"/r/proj/TODO.md": "# TODO\n\n- eski\n",
+"/r/proj/TOBEDECIDED.md": "# TBD\n"
+},
+"findings": {
+"fa": {
+"project": "proj",
+"state": "rejected",
+"severity": "P2",
+"title": "Birinci",
+"where": "a.py:3",
+"body": "Gövde.",
+"ref": "R-1",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"fb": {
+"project": "proj",
+"state": "rejected",
+"severity": "P3",
+"title": "İkinci",
+"where": "b.py",
+"body": "Gövde.",
+"ref": "R-2",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"fc": {
+"project": "proj",
+"state": "new",
+"severity": "P2",
+"title": "Yeni",
+"where": "a.py:3",
+"body": "Gövde.",
+"ref": "R-3",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"fd": {
+"project": "diger",
+"state": "approved",
+"severity": "P2",
+"title": "Başka proje",
+"where": "a.py:3",
+"body": "Gövde.",
+"ref": "R-4",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"fe": {
+"project": "proj",
+"state": "unclear",
+"severity": "P2",
+"title": "Karar gerekir tercih",
+"where": "a.py:3",
+"body": "Gövde.",
+"ref": "R-5",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
 }
 },
 "t": 0.0

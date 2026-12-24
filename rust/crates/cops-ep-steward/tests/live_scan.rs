@@ -45,6 +45,7 @@ impl FakeProc {
             claude_dir: root.join("claude"),
             agy_cache: root.join("agy_cache.json"),
             agy_sids: root.join("agy_sids.json"),
+            agy_conversations: root.join("agy_conversations"),
             uid,
             clk_tck: 100,
         };

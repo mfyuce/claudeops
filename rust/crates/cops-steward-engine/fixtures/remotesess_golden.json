@@ -837,6 +837,134 @@
    "posts": [],
    "pre_state": "{\n  \"owned\": {}\n}",
    "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n"
+  },
+  {
+   "name": "registered_other_name",
+   "now": 1700000030.0,
+   "tname": "p3",
+   "rows": [
+    {
+     "name": "eski-ad20261118",
+     "running": true,
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "post": [
+    {
+     "ok": true
+    },
+    200
+   ],
+   "payload": {
+    "n": 1
+   },
+   "owned": {
+    "p3": "eski-ad20261118"
+   },
+   "blocked": false,
+   "host": "ulak_31",
+   "reason": "r",
+   "res": {
+    "ok": true,
+    "host": "ulak_31"
+   },
+   "posts": [
+    [
+     "ulak_31",
+     "/api/term/input",
+     {
+      "name": "eski-ad20261118",
+      "text": "devam",
+      "exact": true,
+      "auto": true
+     },
+     60.0
+    ]
+   ],
+   "pre_state": "{\n  \"owned\": {\n    \"p3\": \"eski-ad20261118\"\n  }\n}",
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"api_nudge\", \"name\": \"eski-ad20261118\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n"
+  },
+  {
+   "name": "registered_other_name_full",
+   "now": 1700000031.0,
+   "tname": "eski-ad20261118",
+   "rows": [
+    {
+     "name": "eski-ad20261118",
+     "running": true,
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "post": [
+    {
+     "ok": true
+    },
+    200
+   ],
+   "payload": {
+    "n": 1
+   },
+   "owned": {
+    "p3": "eski-ad20261118"
+   },
+   "blocked": false,
+   "host": "ulak_31",
+   "reason": "r",
+   "res": {
+    "ok": true,
+    "host": "ulak_31"
+   },
+   "posts": [
+    [
+     "ulak_31",
+     "/api/term/input",
+     {
+      "name": "eski-ad20261118",
+      "text": "devam",
+      "exact": true,
+      "auto": true
+     },
+     60.0
+    ]
+   ],
+   "pre_state": "{\n  \"owned\": {\n    \"p3\": \"eski-ad20261118\"\n  }\n}",
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"api_nudge\", \"name\": \"eski-ad20261118\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n"
+  },
+  {
+   "name": "unregistered_other_name",
+   "now": 1700000032.0,
+   "tname": "p3",
+   "rows": [
+    {
+     "name": "eski-ad20261118",
+     "running": true,
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "post": [
+    {
+     "ok": true
+    },
+    200
+   ],
+   "payload": {
+    "n": 1
+   },
+   "owned": {},
+   "blocked": false,
+   "host": "ulak_31",
+   "reason": "r",
+   "res": {
+    "ok": false,
+    "error": "not running",
+    "host": "ulak_31"
+   },
+   "posts": [],
+   "pre_state": "{\n  \"owned\": {}\n}",
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"api_nudge\", \"name\": \"eski-ad20261118\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n"
   }
  ]
 }

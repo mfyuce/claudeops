@@ -152,22 +152,24 @@ impl Federation {
         host: &HostRecord,
         base_url: &str,
         timeout: Duration,
+        dedup: bool,
     ) -> Result<Value, String> {
         let query = [("token".to_string(), host.token.expose().to_string())];
-        let (status, body) = self
-            .client
-            .json(JsonCall {
-                host_name: &host.name,
-                base_url,
-                path: "/api/status",
-                query: &query,
-                body: None,
-                method: http::Method::GET,
-                timeout,
-                dedup: true,
-                caller: Caller::Unbound,
-            })
+        let call = self.client.json(JsonCall {
+            host_name: &host.name,
+            base_url,
+            path: "/api/status",
+            query: &query,
+            body: None,
+            method: http::Method::GET,
+            timeout,
+            dedup,
+            caller: Caller::Unbound,
+        });
+        // `timeout` yalnız adım başınadır; yanıtı damlatan tek host bütün turu `total_cap` kadar tutmasın.
+        let (status, body) = tokio::time::timeout(timeout.saturating_mul(2), call)
             .await
+            .map_err(|_| "timed out".to_string())?
             .map_err(|e| e.to_string())?;
         // Yetkisiz/hata yanıtı `sessions` taşımaz.
         if !(200..300).contains(&status) {
@@ -184,8 +186,13 @@ impl Federation {
 
     /// Yalnız `base_url` (`extra_urls` yedeği poller'da, nadiren).
     pub async fn fetch_status(&self, host: &HostRecord) -> HostStatus {
+        self.fetch_status_with(host, true).await
+    }
+
+    /// `dedup = false`: uçuşta aynı istek varsa önceki iyi yanıt taze başarı SAYILMASIN ("şimdi test et", değnekçi yoklaması).
+    async fn fetch_status_with(&self, host: &HostRecord, dedup: bool) -> HostStatus {
         match self
-            .status_from(host, &host.base_url, self.client.timeouts.status)
+            .status_from(host, &host.base_url, self.client.timeouts.status, dedup)
             .await
         {
             Ok(v) => status::finalize(&host.name, &v, epoch_now()),
@@ -197,24 +204,40 @@ impl Federation {
     pub async fn try_fallback_urls(&self, host: &HostRecord) -> Option<HostStatus> {
         let ports = self.source.reach_ports();
         for candidate in &host.extra_urls {
-            if !guard::candidate_allowed(&host.base_url, candidate, &ports) {
+            let base = guard::downgrade_base(&host.base_url, &host.extra_urls);
+            if !guard::candidate_allowed(base, candidate, &ports) {
                 self.client
                     .events
                     .log("host_fallback_http_skipped", json!({"name": host.name}));
                 continue;
             }
             if let Ok(v) = self
-                .status_from(host, candidate, self.client.timeouts.fallback)
+                .status_from(host, candidate, self.client.timeouts.fallback, true)
                 .await
             {
-                self.source.promote(&host.name, candidate);
+                self.promote(&host.name, candidate).await;
                 return Some(status::finalize(&host.name, &v, epoch_now()));
             }
         }
         None
     }
 
-    fn apply_probe_choice(&self, host: &HostRecord) {
+    /// Terfi yazımı engelleyicidir (`hosts.json` kilidi 30 sn'ye kadar bekleyebilir): tokio işçisinde koşmaz.
+    async fn promote(&self, name: &str, new_base_url: &str) {
+        let (source, name, url) = (
+            self.source.clone(),
+            name.to_string(),
+            new_base_url.to_string(),
+        );
+        if tokio::task::spawn_blocking(move || source.promote(&name, &url))
+            .await
+            .is_err()
+        {
+            self.client.events.log("host_promote_failed", json!({}));
+        }
+    }
+
+    async fn apply_probe_choice(&self, host: &HostRecord) {
         if host.extra_urls.is_empty() {
             return;
         }
@@ -223,9 +246,13 @@ impl Federation {
         };
         // Seçim yalnız kayıtlı adaylardan ve aynı https->http kuralıyla.
         if host.extra_urls.contains(&best)
-            && guard::candidate_allowed(&host.base_url, &best, &self.source.reach_ports())
+            && guard::candidate_allowed(
+                guard::downgrade_base(&host.base_url, &host.extra_urls),
+                &best,
+                &self.source.reach_ports(),
+            )
         {
-            self.source.promote(&host.name, &best);
+            self.promote(&host.name, &best).await;
             self.source.note_switch(&host.name);
             self.client
                 .events
@@ -300,7 +327,7 @@ impl Federation {
     }
 
     async fn poll_host(self: Arc<Self>, host: HostRecord) {
-        self.apply_probe_choice(&host);
+        self.apply_probe_choice(&host).await;
         if self.ensure_status_consumer(&host) {
             return;
         }
@@ -354,7 +381,7 @@ impl Federation {
             at.insert(name.to_string(), Instant::now());
         }
         let mark = self.book.push_mark(name);
-        let result = self.fetch_status(host).await;
+        let result = self.fetch_status_with(host, false).await;
         let ok = result.ok;
         self.book.record_pulled(name, mark, result, epoch_now());
         Some(ok)
@@ -365,7 +392,7 @@ impl Federation {
         let hosts = self.source.load();
         let host = record::find(&hosts, name)?;
         let mark = self.book.push_mark(name);
-        let result = self.fetch_status(host).await;
+        let result = self.fetch_status_with(host, false).await;
         self.book
             .record_pulled(name, mark, result.clone(), epoch_now());
         let tier = self.probe_tier(host).await;

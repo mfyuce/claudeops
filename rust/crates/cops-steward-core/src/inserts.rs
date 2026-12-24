@@ -1,6 +1,8 @@
 //! İletilemeyen sahip cevabının ve direktifin TODO/TOBEDECIDED içeriğine eklenmesi (grup 1, SAF metin işlevleri).
 
-use crate::consts_gen::{P_ITEM_START_RE, P_TBD_HEAD_RE, P_TBD_ID_RE, TBD_UNLINKED_ANSWERS_HEADING};
+use crate::consts_gen::{
+    P_ANSWER_CLOSED_RE, P_ANSWER_NOTE_RE, P_ITEM_START_RE, P_TBD_HEAD_RE, P_TBD_ID_RE, TBD_UNLINKED_ANSWERS_HEADING,
+};
 use crate::pyc;
 use std::sync::LazyLock;
 
@@ -9,6 +11,20 @@ static TBD_ID_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_TBD_ID_RE.as_str()));
 static ITEM_START_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_ITEM_START_RE.as_str()));
 // satır içi desen: `^- \[ \] \([^)]*direktif [0-9a-f]+\) (.*)$`
 static OPEN_DIRECTIVE_RE: Fancy = LazyLock::new(|| pyc::py_regex(r"^- \[ \] \([^)]*direktif [0-9a-f]+\) (.*)$"));
+
+static ANSWER_NOTE_RE: Fancy = LazyLock::new(|| pyc::py_regex(&format!("^(?:{})", P_ANSWER_NOTE_RE.as_str())));
+static ANSWER_CLOSED_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_ANSWER_CLOSED_RE.as_str()));
+
+/// Proje dosyasına yazılan tek satırlık cevap; kesildiyse tamamının nerede olduğu yazılır.
+///
+/// py: _file_answer
+pub fn file_answer(answer: &str, limit: usize, qid: &str) -> String {
+    let ans = pyc::collapse_ws(answer);
+    if pyc::len(&ans) <= limit {
+        return ans;
+    }
+    format!("{}… (tamamı: soru kaydı {qid})", pyc::head(&ans, limit))
+}
 
 fn collapsed_head(text: &str, n: usize) -> String {
     pyc::head(&pyc::collapse_ws(text), n).to_string()
@@ -49,17 +65,39 @@ pub fn tbd_section_end(lines: &[String], h: usize) -> usize {
     j
 }
 
+/// Kayıtlı cevap satırı `tail` ile bitiyor mu; oturumun sona eklediği not ("(YAPILDI ...)", "✅") farklı cevap sayılmaz, cevabın
+/// kendi parantezi ("evet (yalnız staging)") sayılır.
+///
+/// py: _line_has_answer
+pub fn line_has_answer(line: &str, tail: &str) -> bool {
+    let ends = line.char_indices().map(|(i, _)| i).chain([line.len()]);
+    ends.filter_map(|i| line.get(i..)?.strip_prefix(tail)).any(|rest| pyc::is_match(&ANSWER_NOTE_RE, rest))
+}
+
 /// İletilemeyen sahip cevabını TOBEDECIDED.md içeriğine ekler. Yer sırası: soru kimliğinin geçtiği başlığın bölümü, sorudaki
 /// `TBD#N`in başlığı (`## #N` / `### N)`), `TBD#N`in geçtiği maddenin bloğu, dosyada başlık varsa
-/// `TBD_UNLINKED_ANSWERS_HEADING` bölümü, yoksa dosyanın sonu. Aynı soru kimliği zaten varsa `None`.
+/// `TBD_UNLINKED_ANSWERS_HEADING` bölümü, yoksa dosyanın sonu. Aynı cevap zaten yazılıysa ya da kimliğin geçtiği satır kapanış
+/// diyorsa `None` (yalnız anma cevap değildir); cevap DEĞİŞTİYSE son cevap satırının altına "Sahip cevabı güncellendi" satırı.
 ///
 /// py: tbd_insert_answer
 pub fn tbd_insert_answer(text: &str, qid: &str, q_text: &str, answer: &str, date: &str) -> Option<String> {
-    if !qid.is_empty() && text.contains(&format!("[{qid}]")) {
-        return None;
-    }
-    let ans = collapsed_head(answer, 1500);
+    let ans = file_answer(answer, 1500, qid);
     let mut lines: Vec<String> = text.split('\n').map(str::to_string).collect();
+    let mark = format!("[{qid}]");
+    if !qid.is_empty() && text.contains(&mark) {
+        if let Some(last) = lines.iter().rposition(|l| l.contains(&mark) && l.contains("Sahip cevabı")) {
+            let line = lines.get(last)?.clone();
+            if line_has_answer(&line, &format!(": {ans}")) {
+                return None;
+            }
+            let pad = line.strip_suffix(pyc::lstrip(&line)).unwrap_or("");
+            lines.insert(last + 1, format!("{pad}- Sahip cevabı güncellendi ({date}, değnekçi) {mark}: {ans}"));
+            return Some(lines.join("\n"));
+        }
+        if lines.iter().any(|l| l.contains(&mark) && pyc::is_match(&ANSWER_CLOSED_RE, l)) {
+            return None;
+        }
+    }
     let full = format!("- Sahip cevabı ({date}, değnekçi) [{qid}] (soru: {}): {ans}", collapsed_head(q_text, 140));
     let under = |mut lines: Vec<String>, h: usize| {
         let j = tbd_section_end(&lines, h);
@@ -147,15 +185,27 @@ pub fn todo_insert_directive(body: &str, did: &str, summary: &str, date: &str) -
     Some(format!("{body}{sep}- [ ] ({date}, direktif {did}) {summary}\n"))
 }
 
-/// TODO.md içeriğine `(sahip cevabı <qid>)` satırı ekler. Aynı kimlik zaten varsa `None`.
+/// TODO.md içeriğine `(sahip cevabı <qid>)` satırı ekler. Aynı kimlik aynı cevapla zaten varsa `None`; cevap DEĞİŞTİYSE açık satır
+/// yenisiyle değiştirilir, kapatılmışsa yeni açık satır eklenir.
 ///
 /// py: todo_insert_answer
 pub fn todo_insert_answer(text: &str, qid: &str, answer: &str, date: &str) -> Option<String> {
-    if !qid.is_empty() && text.contains(&format!("(sahip cevabı {qid},")) {
-        return None;
+    let ans = file_answer(answer, 600, qid);
+    let new = format!("- [ ] (sahip cevabı {qid}, {date}) {ans}");
+    if !qid.is_empty() {
+        let mark = format!("(sahip cevabı {qid},");
+        let mut lines: Vec<&str> = text.split('\n').collect();
+        if let Some(i) = lines.iter().rposition(|l| l.contains(&mark)) {
+            if line_has_answer(lines[i], &format!(") {ans}")) {
+                return None;
+            }
+            if lines[i].starts_with("- [ ] (sahip cevabı ") {
+                lines[i] = &new;
+                return Some(lines.join("\n"));
+            }
+        }
     }
-    let ans = collapsed_head(answer, 600);
     let body = text.trim_end_matches('\n');
     let sep = if body.is_empty() { "" } else { "\n" };
-    Some(format!("{body}{sep}- [ ] (sahip cevabı {qid}, {date}) {ans}\n"))
+    Some(format!("{body}{sep}{new}\n"))
 }

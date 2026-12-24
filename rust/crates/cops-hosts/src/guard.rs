@@ -50,7 +50,18 @@ pub fn is_reach_loopback(url: &str, ports: &BTreeSet<u16>) -> bool {
     let Some(e) = Endpoint::parse(url) else {
         return false;
     };
-    !e.https && e.host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback()) && ports.contains(&e.port)
+    // Python `parts.port or 0`: portsuz URL muaf DEĞİL (80 ayarda olsa bile).
+    let authority = url.split_once("://").map_or("", |(_, r)| r);
+    let authority = authority.split('/').next().unwrap_or("");
+    let explicit_port = authority
+        .rsplit(']')
+        .next()
+        .and_then(|t| t.rsplit_once(':'))
+        .is_some_and(|(_, p)| !p.is_empty());
+    explicit_port
+        && !e.https
+        && e.host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
+        && ports.contains(&e.port)
 }
 
 /// Kayıt anı denetimi: ad çözülür, adreslerden biri engelliyse `true`. Çözülemez / zaman aşımı = `false` (karar
@@ -96,6 +107,19 @@ pub fn is_private_lan_http(url: &str) -> bool {
     }
 }
 
+/// [`candidate_allowed`]a verilecek taban: `base_url` LAN adresine terfi edince https adresi `extra_urls`e taşınır; koruma
+/// kaybolmasın diye kayıtlı adreslerden biri https ise o taban sayılır (Python `_candidate_allowed(..., extras)`).
+pub fn downgrade_base<'a>(base_url: &'a str, extra_urls: &'a [String]) -> &'a str {
+    let https = |u: &str| {
+        u.get(..8)
+            .is_some_and(|h| h.eq_ignore_ascii_case("https://"))
+    };
+    std::iter::once(base_url)
+        .chain(extra_urls.iter().map(String::as_str))
+        .find(|u| https(u))
+        .unwrap_or(base_url)
+}
+
 /// TBD#53 (b): `base_url` https ise token'ı şifresiz gönderecek http aday DENENMEZ (istisna: özel ağ literali, reach loopback).
 pub fn candidate_allowed(base_url: &str, candidate: &str, ports: &BTreeSet<u16>) -> bool {
     let is = |u: &str, s: &str| u.get(..s.len()).is_some_and(|h| h.eq_ignore_ascii_case(s));
@@ -117,6 +141,18 @@ mod tests {
 
     fn blocked(s: &str) -> bool {
         ip_is_blocked(s.parse().unwrap())
+    }
+
+    #[test]
+    fn https_in_extra_urls_keeps_the_downgrade_guard() {
+        let ports = reach_loopback_ports(None);
+        let extra = vec![
+            "https://tunnel.example".to_string(),
+            "http://public.example".to_string(),
+        ];
+        let base = downgrade_base("http://192.168.1.5:8765", &extra);
+        assert!(!candidate_allowed(base, "http://public.example", &ports));
+        assert!(candidate_allowed(base, "http://10.0.0.2", &ports));
     }
 
     #[test]
@@ -189,6 +225,21 @@ mod tests {
         assert!(!host_is_blocked_via("http://x.example", &to("10.1.2.3"), DNS_CHECK_TIMEOUT).await);
         // IP literali çözümleyiciye hiç sorulmaz.
         assert!(host_is_blocked_via("http://127.0.0.1:9", &hung, DNS_CHECK_TIMEOUT).await);
+    }
+
+    #[test]
+    fn reach_exception_needs_explicit_port() {
+        let ports = reach_loopback_ports(Some("80"));
+        assert!(is_reach_loopback("http://127.0.0.1:80", &ports));
+        assert!(is_reach_loopback("http://[::1]:80/x", &ports));
+        for u in [
+            "http://127.0.0.1",
+            "http://[::1]",
+            "http://127.0.0.1:",
+            "http://127.0.0.1/a:80",
+        ] {
+            assert!(!is_reach_loopback(u, &ports), "{u}");
+        }
     }
 
     #[test]

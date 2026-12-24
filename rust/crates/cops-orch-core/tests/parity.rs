@@ -91,6 +91,23 @@ fn w(name: &str, status: &str, verdict: &str) -> Value {
            "text":format!("  yanıt {name}  ")})
 }
 
+fn on(host: &str, mut r: Value) -> Value {
+    r["host"] = json!(host);
+    r
+}
+
+#[test]
+fn same_name_on_other_host_is_still_abstained() {
+    let rs = [
+        rr(&w("n", "ok", "A")),
+        rr(&on("h2", w("n", "timeout", ""))),
+    ];
+    assert_eq!(
+        resolve_outcome(&rs, false).abstained,
+        vec![("n".to_string(), "timeout".to_string())]
+    );
+}
+
 #[test]
 fn orchestration_core_matches_python() {
     let texts = [
@@ -149,6 +166,13 @@ fn orchestration_core_matches_python() {
         json!([w("a", "timeout", ""), w("b", "send_failed", "")]),
         json!([w("a", "ok", ""), w("b", "no_envelope", "")]),
         json!([w("a", "ok", "x"), w("a", "ok", "y"), w("b", "ok", "x")]),
+        // aynı ad iki host'ta: yanıtlamayan yine çekimser
+        json!([w("n", "ok", "A"), on("h2", w("n", "timeout", ""))]),
+        json!([
+            w("n", "ok", "A"),
+            on("h2", w("n", "ok", "a")),
+            on("h3", w("n", "no_envelope", ""))
+        ]),
     ];
     let sc = json!({"texts": texts, "norms": norms, "prompts": prompts, "cases": cases});
     let want = run_py(&sc);

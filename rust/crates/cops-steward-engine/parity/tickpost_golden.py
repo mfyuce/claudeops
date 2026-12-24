@@ -103,9 +103,12 @@ def case(name, now, actions, results, dry=(), logs=(), patch=None, views=(), mod
     verify = []
     for a, res in zip(actions, results):
         if a.kind in ws._JOURNAL_KINDS:
-            ws._journal_done(None, ws._journal_id(a))
+            # `store_failed` = Python'da `_apply`ın attığı `LockTimeout` (Rust `apply::STORE_FAILED`)
+            ws._journal_settle(None, a, ws._journal_id(a), sw.LockTimeout("x") if res.get("code") == "store_failed" else None)
         if isinstance(res, dict) and res.get("code") == "destructive_budget":
-            ws._defer_destructive(a, None, world)
+            ws._defer_destructive(a, None, world, before)
+        if a.kind == "tour" and isinstance(res, dict) and not res.get("ok"):
+            ws._undo_failed_tour(a, before, None)
         if isinstance(res, dict) and res.get("code") == "waiting_for":
             ws._requeue_waiting(a, before, world, None)
         ws._remember(a, res, ctx)
@@ -149,6 +152,31 @@ case("defer_destructive_and_waiting", T + 5000,
       {"ok": False, "code": "destructive_budget"}, {"ok": False, "code": "waiting_for"},
       {"ok": False, "code": "waiting_for"}, {"ok": False, "code": "waiting_for"}], views=V,
      prime={"ho_pending": {"p2": 1.0, "p1": 5.0}, "ho_close": {"p2": "x"}, "ho_pause": {"p2": "y"}})
+# P2-03: devri bitmiş kapanış bütçeye takıldı; faz izine (`done_pending`) değil devir izine döner
+case("defer_finished_handover_close", T + 5100,
+     [A("stop", "p1", "STEWARD-DONE: devir bitti → kapat"), A("stop", "p2", "keepwarm zinciri: devir bitti → kapat + paused")],
+     [{"ok": False, "code": "destructive_budget"}, {"ok": False, "code": "destructive_budget"}], views=V,
+     prime={"ho_pending": {"p1": 1.0, "p2": 2.0}, "ho_close": {"p1": "p1", "p2": "p2"}, "ho_pause": {"p2": "iş yok"}, "done_pending": {}},
+     patch={"ho_pending": {}, "ho_close": {}, "ho_pause": {}})
+# P2-09: geçici depo hatası girdiyi tutar (sayaç), beşincide bırakır
+FAILED = {"ok": False, "code": "store_failed", "error": "LockTimeout('x')"}
+case("journal_kept_on_store_failure", T + 5200, [A("ask_user", "p1", "q", project="p1", text="kilitli?"), A("idea", "p1", "i", text="olur")],
+     [FAILED, {"ok": True}], prime={"act_journal": []}, views=V)
+LAST = A("ask_user", "p1", "q", project="p1", text="son deneme?")
+case("journal_dropped_after_max_tries", T + 5300, [A("ask_user", "p2", "q", text="x?")], [{"ok": True}],
+     prime={"act_journal": []}, views=V)
+_je = ws._journal_entries
+ws._journal_entries = lambda acts, now: [dict(e, tries=4) for e in _je(acts, now)]
+case("journal_dropped_after_max_tries_2", T + 5400, [LAST], [FAILED], prime={"act_journal": []}, views=V)
+ws._journal_entries = _je
+# P2-10: beyne gitmeyen turun sayaçları geri alınır
+ITEMS = [{"kind": "blocked", "id": "q1", "name": "-"}, {"kind": "blocked", "id": "q2", "name": "-"}, {"kind": "ask", "id": "q3", "name": "p1"},
+         {"kind": "ask", "id": "q4", "name": "p1"}, {"kind": "review", "name": "p1"}, {"kind": "review", "name": "p2"}, {"kind": "idle", "name": "p2"}]
+case("failed_tour_gives_counters_back", T + 5500, [A("tour", "degnekci", "7 madde", items=ITEMS)], [{"ok": False, "error": "send failed"}], views=V,
+     prime={"blocked_tours": {"q1": 1, "q9": 1}, "ask_seen": {"q3": {"n": 2, "at": 5.0}}, "reviewed_at": {"p1": 7.0}},
+     patch={"blocked_tours": {"q1": 2, "q2": 1, "q9": 1}, "ask_seen": {"q3": {"n": 3, "at": 9.0}, "q4": {"n": 1, "at": 9.0}}, "reviewed_at": {"p1": 9.0, "p2": 9.0}})
+case("failed_tour_empty_counters", T + 5600, [A("tour", "degnekci", "1 madde", items=[ITEMS[2], ITEMS[4]])], [{"ok": False, "code": "waiting_for"}], views=V,
+     prime={"blocked_tours": {}, "ask_seen": {}, "reviewed_at": {}}, patch={"ask_seen": {"q3": {"n": 1, "at": 9.0}}, "reviewed_at": {"p1": 9.0}})
 shutil.rmtree(ROOT, ignore_errors=True)
 json.dump({"cfg": cfgd, "seed": SEED, "seed_n": SEED_N, "cases": cases}, open(OUT, "w"), ensure_ascii=False, indent=1)
 print("ok", len(cases))

@@ -66,6 +66,30 @@ pub(crate) const IDEA: &[Field] = &[
     ("reason", Some(s)),
 ];
 
+/// `(source, metnin tanıtıcı kalıpları)`: `steward.MANUAL_ASK_MARKS`, `review_remote.ASK_MARKS`.
+static ENGINE_MARKS: [(&str, [&str; 2]); 2] = [
+    ("owned_adopt", ["sizin açtığınız '", "your own session '"]),
+    (
+        "reviewer-where",
+        [
+            " uzak host'unda. Reviewer üzerinde nerede çalışsın",
+            "Where should the reviewer work on it",
+        ],
+    ),
+];
+
+/// `steward._own_source`: metni motorun sorusu olmayan kayıt oturum sorusudur, kaynağı boşalır (eski birleştirme ezmişti).
+fn own_source(row: &mut Map) {
+    let source = row.get("source").and_then(Json::as_str).unwrap_or("");
+    let Some((_, marks)) = ENGINE_MARKS.iter().find(|(s, _)| *s == source) else {
+        return;
+    };
+    let text = row.get("text").and_then(Json::as_str).unwrap_or("");
+    if !marks.iter().any(|m| text.contains(m)) {
+        row.insert("source".into(), Json::from(""));
+    }
+}
+
 /// `[ _from_dict(cls, d) for d in raw if isinstance(d, dict) and d.get("id") ]` + `asdict`. `None` = Python'a.
 pub(crate) fn records(raw: Option<Json>, fields: &[Field]) -> Option<Vec<Map>> {
     let Some(Json::Array(items)) = raw else {
@@ -88,9 +112,22 @@ pub(crate) fn records(raw: Option<Json>, fields: &[Field]) -> Option<Vec<Map>> {
                 (None, None) => return None, // TypeError: zorunlu alan yok
             };
         }
+        if row.contains_key("extra_texts") {
+            own_source(&mut row); // yalnız `QUESTION`
+        }
         out.push(row);
     }
     Some(out)
+}
+
+/// `load_questions` + `_question_public`: panele/beyne giden soru kayıtları, `/q/<id>?k=` anahtarı (`key`) OLMADAN. Anahtar token'sız
+/// sahip-cevabı kapısıdır; yanıtta görünürse beyin sahip adına cevap verebilirdi (WS-1). Saklanan kaydı yazanlar `records` kullanır.
+pub(crate) fn question_views(raw: Option<Json>) -> Option<Vec<Map>> {
+    let mut rows = records(raw, QUESTION)?;
+    for r in &mut rows {
+        r.shift_remove("key");
+    }
+    Some(rows)
 }
 
 fn wrap(key: &str, rows: Vec<Map>) -> Json {
@@ -112,7 +149,7 @@ pub fn questions(docs: &StateDocs, raw_query: &str) -> Option<Json> {
     let sid = store::sid(docs, raw_query)?;
     let status = store::param(raw_query, "status").unwrap_or_else(|| "open".into());
     let path = store::root(docs, &sid).join("questions.json");
-    let mut rows = records(store::load(docs, &path)?, QUESTION)?;
+    let mut rows = question_views(store::load(docs, &path)?)?;
     if status == "open" || status == "answered" {
         rows.retain(|r| status_is(r, &status));
     }

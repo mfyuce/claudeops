@@ -263,7 +263,7 @@
      },
      "stewards": {
       "beta": {
-       "enabled": "on"
+       "enabled": "off"
       },
       "delta": {
        "enabled": "off"

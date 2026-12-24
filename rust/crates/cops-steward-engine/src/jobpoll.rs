@@ -101,33 +101,44 @@ pub fn poll_jobs(
 ) -> PollRes {
     let mut res = PollRes::default();
     let jobs = store.reader().jobs(sid).unwrap_or_default();
-    let Ok(mut todo) = sj::due_jobs(&jobs, now, None, force) else {
+    let Ok(todo) = sj::due_jobs(&jobs, now, None, force) else {
         return res;
     };
-    todo.truncate(sj::POLL_MAX_PER_RUN);
     if todo.is_empty() {
         return res;
     }
-    let mut updates: Vec<crate::storewrite::JobUpdate> = vec![];
-    let mut down: HashSet<String> = HashSet::new();
-    for j in &todo {
-        let name = j
-            .get("service")
+    // Sınır yalnız gerçekten denenen işleri sayar: servisi olmayan/geri çekilmedeki/düşmüş işin `last_polled`ı ilerlemez, 20 tanesi
+    // ötekileri durdururdu (P5-12). Python önce hazır olmayanları eler (hepsi `skipped`), sonra sınıra dek dener.
+    let service_of = |j: &Doc| {
+        j.get("service")
             .map(py_str)
             .filter(|s| s != "None")
-            .unwrap_or_default();
+            .unwrap_or_default()
+    };
+    let (ready, waiting): (Vec<Doc>, Vec<Doc>) = todo.into_iter().partition(|j| {
+        let name = service_of(j);
+        let next = backoff
+            .0
+            .get(&(sid.to_string(), name.clone()))
+            .map_or(0.0, |b| b.next);
+        services.contains(&name) && (force || now >= next)
+    });
+    res.skipped = waiting.len();
+    let mut tried = 0;
+    let mut updates: Vec<crate::storewrite::JobUpdate> = vec![];
+    let mut down: HashSet<String> = HashSet::new();
+    for j in &ready {
+        if tried >= sj::POLL_MAX_PER_RUN {
+            break;
+        }
+        let name = service_of(j);
         let key = (sid.to_string(), name.clone());
-        if !services.contains(&name) || down.contains(&name) {
+        if down.contains(&name) {
             res.skipped += 1;
             continue;
         }
+        tried += 1;
         let bo = backoff.0.get(&key).cloned();
-        if let Some(b) = &bo {
-            if now < b.next && !force {
-                res.skipped += 1;
-                continue;
-            }
-        }
         let id = py_str(j.get("id").unwrap_or(&Value::Null));
         let project = j.get("project").cloned().unwrap_or(Value::Null);
         let frm = j.get("state").cloned().unwrap_or(Value::Null);

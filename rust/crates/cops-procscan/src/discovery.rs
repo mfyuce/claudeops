@@ -18,9 +18,18 @@ pub const GNOME_TERMINAL_SERVER: &str = "gnome-terminal-server";
 /// turda yeniden okunur (kabuk `exec claude` ile aynı pid + starttime'da aday olur; aynı `comm`la exec de olabilir).
 pub fn is_candidate_comm(comm: &[u8]) -> bool {
     comm.ends_with(b"sh")
-        || [&b"node"[..], b"python", b"claude", b"codex", b"agy", b"copilot", b"ucli"]
-            .iter()
-            .any(|p| comm.starts_with(p))
+        || [
+            &b"node"[..],
+            b"python",
+            b"claude",
+            b"codex",
+            b"agy",
+            b"copilot",
+            b"ucli",
+            b"claudeops",
+        ]
+        .iter()
+        .any(|p| comm.starts_with(p))
 }
 
 /// Aday olmayan `comm`a rağmen oturum/izleyici gibi görünen komut satırı önbelleğe GİRMEZ (savunma: beklenmedik `comm`).
@@ -345,8 +354,13 @@ pub fn find_sessions_cached(cfg: &Config, cpu: CpuMode<'_>, cache: Option<&ScanC
     let mut gnome = None;
     let mut seen = Vec::new();
     for p in procs {
-        let key = cache
-            .and_then(|_| Some((p.pid(), p.id()?.start_time, p.comm().filter(|c| !is_candidate_comm(c))?.to_vec())));
+        let key = cache.and_then(|_| {
+            Some((
+                p.pid(),
+                p.id()?.start_time,
+                p.comm().filter(|c| !is_candidate_comm(c))?.to_vec(),
+            ))
+        });
         if let (Some(c), Some(k)) = (cache, &key) {
             let hit = c.0.lock().unwrap_or_else(|e| e.into_inner()).get(k).copied();
             if let Some(is_gnome) = hit {
@@ -411,6 +425,7 @@ pub fn find_sessions_cached(cfg: &Config, cpu: CpuMode<'_>, cache: Option<&ScanC
 
     let mut agy = AgyState::load(cfg);
     scan.diag.agy_files_unreadable += agy.unreadable;
+    let boot = proc.boot_time();
     for (p, cmd, cli) in raw {
         let pid = p.pid();
         let cwd = p.try_cwd().unwrap_or_else(|_| {
@@ -425,6 +440,8 @@ pub fn find_sessions_cached(cfg: &Config, cpu: CpuMode<'_>, cache: Option<&ScanC
         if cwd.is_empty() {
             continue;
         }
+        // psutil `create_time()`
+        agy.started_at = boot.zip(p.id()).map(|(b, id)| b as f64 + id.start_time as f64 / cfg.clk_tck as f64);
         let info = cli.extract_info(&cmd, &cwd, &name, &mut agy);
         let resumed = Some(info.sid.as_deref().is_some_and(|s| !s.is_empty()));
         // Yalnız aynı sağlayıcının json kaydı sayılır (pid yeniden kullanımı).

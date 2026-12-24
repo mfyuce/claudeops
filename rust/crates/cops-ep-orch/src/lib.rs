@@ -5,6 +5,7 @@
 pub mod dispatch;
 pub mod guards;
 pub mod host;
+pub mod recover;
 pub mod remote_wait;
 pub mod runner;
 pub mod start;
@@ -21,12 +22,12 @@ use std::sync::{Arc, Mutex};
 pub type Key = (String, String, String);
 
 /// `_ACTIVE_RUN_ID`, `_CANCEL_EVENTS`, `_WAITING`, `_PUSHED` (süreç geneli; restart'ta kaybolur, Python aynı).
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct OrchState {
     inner: Mutex<Inner>,
 }
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct Inner {
     active: Option<String>,
     cancels: HashMap<String, Arc<AtomicBool>>,
@@ -119,42 +120,51 @@ impl OrchState {
     }
 
     /// `_LOCK` altında etkin koşu rezervasyonu: başka koşu etkinse (`briefing|working|deciding` ya da diske henüz yazılmamış
-    /// ama iptal olayı kayıtlı) hata; değilse yeni kimlik etkin olur ve iptal bayrağı kaydedilir.
+    /// ama iptal olayı kayıtlı) hata; değilse yeni kimlik etkin olur ve iptal bayrağı kaydedilir. Bu süreçte etkin olmasa da
+    /// diskte canlı görünen koşu ([`guards::live_run`]: Python'un başlattığı) da engeldir, iki koşu aynı pane'lere yazmasın.
+    ///
+    /// Belge okuması kilit DIŞINDA yapılır (`/api/status` aynı kilidi bekler); bu arada etkin koşu değiştiyse baştan bakılır.
     pub fn reserve(
         &self,
         store: &OrchStore<'_>,
         new_id: &dyn Fn() -> String,
+        now: f64,
     ) -> Result<String, String> {
-        let mut g = self.lock();
-        if let Some(active) = g.active.clone() {
-            let loaded = store.load_run(&active);
-            let pending = loaded.is_none() && g.cancels.contains_key(&active);
-            let live = loaded.as_ref().is_some_and(|r| {
-                matches!(
-                    r.get("status"),
-                    Some(Json::Str(s)) if matches!(s.as_str(), "briefing" | "working" | "deciding")
-                )
+        loop {
+            let active = self.active_run();
+            let loaded = active.as_deref().and_then(|id| store.load_run(id));
+            let elsewhere = guards::live_run(store, active.as_deref(), now);
+            let mut g = self.lock();
+            if g.active != active {
+                continue;
+            }
+            let ours = active.filter(|id| match &loaded {
+                None => g.cancels.contains_key(id),
+                Some(run) => guards::is_open(run),
             });
-            if pending || live {
+            if let Some(id) = ours.or(elsewhere) {
                 return Err(format!(
-                    "a run is already active ({active}) — cancel it or wait for it to finish"
+                    "a run is already active ({id}) — cancel it or wait for it to finish"
                 ));
             }
+            let id = new_id();
+            g.active = Some(id.clone());
+            g.cancels
+                .insert(id.clone(), Arc::new(AtomicBool::new(false)));
+            return Ok(id);
         }
-        let id = new_id();
-        g.active = Some(id.clone());
-        g.cancels
-            .insert(id.clone(), Arc::new(AtomicBool::new(false)));
-        Ok(id)
     }
 
-    /// Kurulum hatasında rezervasyonu geri al (Python `except BaseException`).
+    /// Kurulum hatasında rezervasyonu geri al (Python `except BaseException`). Koşunun bekleyen tur kayıtları da silinir: panikle
+    /// biten turun kaydı [`OrchState::end_wait`]e ulaşamaz, kalsaydı ölü koşuya itilen sonuç kabul edilirdi.
     pub fn release(&self, run_id: &str) {
         let mut g = self.lock();
         if g.active.as_deref() == Some(run_id) {
             g.active = None;
         }
         g.cancels.remove(run_id);
+        g.waiting.retain(|k| k.0 != run_id);
+        g.pushed.retain(|k, _| k.0 != run_id);
     }
 
     pub fn cancel_flag(&self, run_id: &str) -> Option<Arc<AtomicBool>> {
@@ -197,6 +207,43 @@ impl OrchState {
         g.pushed.insert(key, formatted);
         true
     }
+}
+
+/// `active_summary`: `/api/status` `orch.active` görünümü (tam sonuç metni YOK). Etkin koşu ya da kaydı yoksa `null`.
+pub fn active_summary(state: &OrchState, store: &OrchStore<'_>) -> Json {
+    let Some(run) = state.active_run().and_then(|id| store.load_run(&id)) else {
+        return Json::Null;
+    };
+    let field = |o: &Json, k: &str| o.get(k).cloned().unwrap_or(Json::Null);
+    let task_head: String = match run.get("task") {
+        Some(Json::Str(t)) => t.chars().take(120).collect(),
+        _ => String::new(),
+    };
+    let participants = match run.get("participants") {
+        Some(Json::Array(a)) => a
+            .iter()
+            .map(|p| {
+                obj(vec![
+                    ("host", field(p, "host")),
+                    ("name", field(p, "name")),
+                    ("cli", field(p, "cli")),
+                    ("role", field(p, "role")),
+                ])
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    let result_count = match run.get("results") {
+        Some(Json::Array(a)) => i64::try_from(a.len()).unwrap_or(i64::MAX),
+        _ => 0,
+    };
+    obj(vec![
+        ("id", field(&run, "id")),
+        ("status", field(&run, "status")),
+        ("task_head", Json::Str(task_head)),
+        ("participants", Json::Array(participants)),
+        ("result_count", Json::Int(result_count)),
+    ])
 }
 
 /// `http_runs`.
@@ -272,4 +319,37 @@ pub fn http_result(state: &OrchState, data: &Json) -> Out {
         );
     }
     out(ok_true(), false)
+}
+
+#[cfg(test)]
+mod active_summary_tests {
+    use super::*;
+    use cops_state::{Backend, StateDir, StateDocs};
+
+    #[test]
+    fn none_without_active_run_and_compact_view_with_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let sdir = StateDir::at(dir.path());
+        let docs = StateDocs::isolated(sdir.clone(), Some(Backend::Files), "");
+        let store = OrchStore {
+            docs: &docs,
+            dir: &sdir,
+        };
+        let state = OrchState::default();
+        assert_eq!(active_summary(&state, &store), Json::Null);
+        state.set_active(Some("r1".into()));
+        assert_eq!(active_summary(&state, &store), Json::Null); // kayıt henüz yok
+        let runs = dir.path().join("orchestration/runs");
+        std::fs::create_dir_all(&runs).unwrap();
+        let task = "ğ".repeat(130);
+        let doc = format!(
+            r#"{{"id":"r1","status":"working","task":"{task}","participants":[{{"host":"local","name":"a","cli":"claude","role":"worker","cwd":"/x"}}],"results":[{{}}]}}"#
+        );
+        std::fs::write(runs.join("r1.json"), doc).unwrap();
+        let head = "ğ".repeat(120);
+        let want = format!(
+            r#"{{"id":"r1","status":"working","task_head":"{head}","participants":[{{"host":"local","name":"a","cli":"claude","role":"worker"}}],"result_count":1}}"#
+        );
+        assert_eq!(active_summary(&state, &store), Json::parse(&want).unwrap());
+    }
 }

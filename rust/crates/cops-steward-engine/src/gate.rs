@@ -82,7 +82,12 @@ pub fn project_for_session<'a>(env: &'a GateEnv<'_>, name: &str) -> Option<&'a P
     } else {
         let key =
             cops_steward_core::identity::project_key(name, env.projects.keys().map(String::as_str));
-        (!key.is_empty()).then(|| &env.projects[key])
+        if key.is_empty() {
+            // adı projeden türemeyen ama `owned`da kayıtlı oturum
+            env.projects.get(&env.world.registered_project(name, None))
+        } else {
+            env.projects.get(key)
+        }
     };
     let p = p?;
     let cls = env.world.session_class(name, rec_bp.as_deref());
@@ -255,6 +260,55 @@ pub fn target(
     Some(Denied {
         result: json!({"ok": false, "error": "target denied: not the brain session or a registered steward project"}),
         event: ev(vec![]),
+    })
+}
+
+/// [`target`] + py `_manual_namesake` (L2): beyin/motor hedefi PROJE ADI ise ve o adla çalışan yerel oturum sahibin elle açtığıysa
+/// (kayıttaki ad değil) red; aksi hâlde `live_sessions` tam adla onu döndürüp yönergeyi/devri/durdurmayı ona götürürdü. `owned`:
+/// ŞİMDİKİ `state.owned` (tick içinde değişebilir; `None` = `env.world`deki). `running`: `_running(name)` (yalnız gerekince sorulur).
+pub fn target_live(
+    env: &GateEnv<'_>,
+    name: &str,
+    actor: &str,
+    kind: &str,
+    host: Option<&str>,
+    owned: Option<IndexMap<String, String>>,
+    running: &mut dyn FnMut(&str) -> bool,
+) -> Option<Denied> {
+    let denied = target(env, name, actor, kind, host);
+    // `target` izin verdiyse istenen host projenin host'udur: yerel hedef = projenin host'u boş
+    if denied.is_some()
+        || !matches!(actor, "brain" | "engine")
+        || name == env.cfg.brain_name
+        || !locate(name, env.projects, env.world).is_empty()
+    {
+        return denied;
+    }
+    let mut world = env.world.clone();
+    if let Some(o) = owned.filter(|_| !world.owned.is_empty()) {
+        world.owned = o;
+    }
+    if world.session_class(name, (env.blueprint_of)(name).as_deref()) != "manual" || !running(name)
+    {
+        return None;
+    }
+    let event = dedup_ok(env.sid, actor, name, "manual_session_running", env.now).then(|| {
+        (
+            "manual_hold".to_string(),
+            vec![
+                ("actor".into(), json!(actor)),
+                ("kind".into(), json!(kind)),
+                ("name".into(), json!(name)),
+                ("host".into(), json!("")),
+                ("code".into(), json!("manual_session_running")),
+                ("sessions".into(), json!([name])),
+            ],
+        )
+    });
+    Some(Denied {
+        result: json!({"ok": false, "code": "manual_session_running", "sessions": [name],
+            "error": format!("'{name}': the owner's own session is running under the project name; steward does not touch it")}),
+        event,
     })
 }
 

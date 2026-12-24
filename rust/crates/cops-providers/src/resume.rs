@@ -7,10 +7,12 @@
 //! (UTF-8 olmayan dosya, nesne olmayan satır, metin olmayan kimlik, okunamayan dizin) burada yalnız o aday atlanır.
 
 use crate::claude_resume::MetaCache;
+use crate::codex_resume::codex_file_sid;
 use crate::live::Live;
 use crate::provider::Cli;
-use crate::pyfmt::abspath;
-use std::collections::BTreeSet;
+use crate::pyfmt::{abspath, normpath};
+use cops_procscan::Session;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// İlk satır(lar) okumasının üst sınırı (Python sınırsız); sınırda yarım kalan satır yok sayılır.
 pub const HEAD_MAX_BYTES: u64 = 8 * 1024 * 1024;
@@ -34,6 +36,27 @@ pub fn ids_held_by_others(name: &str, live: Option<&[LiveSession<'_>]>) -> BTree
         .filter(|id| !id.is_empty())
         .map(String::from)
         .collect()
+}
+
+/// Süreç taraması (`find_sessions(measure_cpu=False)`); `None` = tarama yapılamadı.
+pub type ScanFn<'a> = &'a dyn Fn() -> Option<Vec<Session>>;
+
+/// [`Live::snapshot_for_live_sid`] sonucu (Python'daki opak değer). `pids`: o anda bu cwd'de çalışan aynı CLI oturumları,
+/// `None` = bilinmiyor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LiveSnapshot {
+    /// Var olan konuşma kimlikleri.
+    Agy(BTreeSet<String>),
+    /// Rollout dosyası -> boyut.
+    Codex {
+        pids: Option<BTreeSet<u32>>,
+        sizes: BTreeMap<String, u64>,
+    },
+    /// cwd'deki konuşma -> yanıtı dolu son `turn_index`; `None` = depo okunamadı.
+    Copilot {
+        pids: Option<BTreeSet<u32>>,
+        answered: Option<BTreeMap<String, i64>>,
+    },
 }
 
 impl Live<'_> {
@@ -72,24 +95,54 @@ impl Live<'_> {
         }
     }
 
-    /// Mesaj gönderilmeden ÖNCE alınan durum; [`Live::discover_live_sid`]e verilir. None = bu CLI'da gerekmiyor.
-    pub fn snapshot_for_live_sid(&self, cli: Cli) -> Option<BTreeSet<String>> {
+    /// Mesaj gönderilmeden ÖNCE alınan durum; [`Live::discover_live_sid`]e verilir. None = bu CLI'da gerekmiyor (claude kendi
+    /// kimliğini süreç kaydından okur). None dışı değer aynı zamanda "kimlik bulunana kadar cwd'nin en yenisini okuma"
+    /// demektir: o konuşma kardeş oturumunki olabilir.
+    pub fn snapshot_for_live_sid(&self, cli: Cli, cwd: &str, scan: ScanFn<'_>) -> Option<LiveSnapshot> {
         match cli {
-            Cli::Agy => Some(self.agy_conversation_ids()),
-            Cli::Claude | Cli::Codex | Cli::Copilot | Cli::Shell | Cli::Ucli => None,
+            Cli::Agy => Some(LiveSnapshot::Agy(self.agy_conversation_ids())),
+            Cli::Codex => Some(LiveSnapshot::Codex {
+                pids: self.live_pids_in(cli, cwd, scan),
+                sizes: self.codex_rollout_sizes(),
+            }),
+            Cli::Copilot => Some(LiveSnapshot::Copilot {
+                pids: self.live_pids_in(cli, cwd, scan),
+                answered: self.copilot_answered_turns(cwd),
+            }),
+            Cli::Claude | Cli::Shell | Cli::Ucli => None,
         }
     }
 
-    /// `snapshot`tan sonra beliren TEK yeni konuşma; hiç ya da birden çoksa None (tahmin yok).
-    pub fn discover_live_sid(
-        &self,
-        cli: Cli,
-        snapshot: Option<&BTreeSet<String>>,
-    ) -> Option<String> {
-        match cli {
-            Cli::Agy => self.agy_discover(snapshot?),
-            Cli::Claude | Cli::Codex | Cli::Copilot | Cli::Shell | Cli::Ucli => None,
+    /// `snapshot`tan sonra beliren (agy) ya da cevap yazılmış (codex, copilot) TEK konuşma; hiç ya da birden çoksa None
+    /// (tahmin yok). codex/copilot deposu konuşmanın hangi sürecin olduğunu yazmaz: aynı cwd'de başka oturum varsa da None.
+    pub fn discover_live_sid(&self, cwd: &str, snapshot: &LiveSnapshot, scan: ScanFn<'_>) -> Option<String> {
+        match snapshot {
+            LiveSnapshot::Agy(before) => self.agy_discover(before),
+            LiveSnapshot::Codex { pids, sizes } => self
+                .codex_discover(cwd, sizes)
+                .filter(|_| self.only_session(Cli::Codex, cwd, pids.as_ref(), scan))
+                .and_then(|path| codex_file_sid(&path)),
+            LiveSnapshot::Copilot { pids, answered } => self
+                .copilot_discover(cwd, answered.as_ref()?)
+                .filter(|_| self.only_session(Cli::Copilot, cwd, pids.as_ref(), scan)),
         }
+    }
+
+    /// Bu cwd'de çalışan `cli` oturumlarının süreçleri; tarama yapılamazsa None (bilinmiyor).
+    fn live_pids_in(&self, cli: Cli, cwd: &str, scan: ScanFn<'_>) -> Option<BTreeSet<u32>> {
+        let sessions = scan()?;
+        Some(
+            sessions
+                .iter()
+                .filter(|s| s.cli == cli.name() && normpath(&s.cwd) == normpath(cwd))
+                .map(|s| s.pid)
+                .collect(),
+        )
+    }
+
+    /// Tur boyunca cwd'deki tek `cli` oturumu aynı süreç miydi: değilse yeni yazılan konuşma kardeşinki olabilir.
+    fn only_session(&self, cli: Cli, cwd: &str, before: Option<&BTreeSet<u32>>, scan: ScanFn<'_>) -> bool {
+        before.is_some_and(|b| b.len() == 1 && self.live_pids_in(cli, cwd, scan).as_ref() == Some(b))
     }
 
     /// `normpath(abspath(a)) == normpath(abspath(b))`.

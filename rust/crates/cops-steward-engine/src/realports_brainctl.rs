@@ -85,6 +85,9 @@ pub fn kill_path_stop(cfg: Config, tmux: Tmux) -> StopArc {
             .into_iter()
             .filter(|s| s.name == n)
             .collect();
+        if rows.is_empty() {
+            return json!({"ok": false, "error": "no_exact_match"});
+        }
         if rows.len() != 1 {
             return json!({"ok": false, "error": format!("{} eşleşme", rows.len())});
         }

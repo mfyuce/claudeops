@@ -77,7 +77,11 @@ fn ensure_workspace_matches_python() {
         }
         let after = std::fs::read(&cm)
             .ok()
-            .map(|b| String::from_utf8(b).unwrap());
+            .map(|b| {
+                String::from_utf8(b)
+                    .unwrap()
+                    .replace(dec.to_str().unwrap(), "<DEC>")
+            });
         assert_eq!(after.as_deref(), c["after"].as_str(), "{name}: içerik");
     }
 }

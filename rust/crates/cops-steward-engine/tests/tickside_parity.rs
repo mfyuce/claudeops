@@ -207,7 +207,14 @@ fn tickside_matches_python() {
             brain_name: cfg.brain_name.clone(),
         };
         let changed = RefCell::new(0u32);
-        let mut apply_fn = |a: &Action| apply(a, &acfg, &mut fx);
+        let locked = c["locked"].as_bool().unwrap();
+        let mut apply_fn = |a: &Action| {
+            if locked {
+                // Python'da `_apply` `LockTimeout` atar
+                return json!({"ok": false, "code": "store_failed", "error": "LockTimeout('x')"});
+            }
+            apply(a, &acfg, &mut fx)
+        };
         // ntfy metinlerini `RealEffects` bildiricisi toplar (kayıt eylemi `_notify` çağırır); yan adımın kendi bildirimi yok
         let mut notify = |_: &str| true;
         let mut status = || *changed.borrow_mut() += 1;

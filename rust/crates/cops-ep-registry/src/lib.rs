@@ -204,6 +204,12 @@ pub fn edit(c: &Ctx, body: &Json) -> Reply {
     if new_cwd != old_cwd && (c.has_history)(&old_cli, &old_cwd) {
         warnings.push(warn("edit_warn_orphans_history", &old_cwd));
     }
+    if new_name != name {
+        // roster'dan ÖNCE (Python 2cd42218): burada hata olursa hiçbir şey değişmemiş olur; sonraki TSV yazımı düşerse yeniden deneme tutarlı kılar
+        if let Err(e) = Instances::new(c.docs).rename_blueprint(&name, &new_name) {
+            return internal(&format!("instances: {e}"));
+        }
+    }
     let guard = match roster.lock() {
         Ok(g) => g,
         Err(e) => return internal(&format!("io: {e}")),
@@ -218,11 +224,6 @@ pub fn edit(c: &Ctx, body: &Json) -> Reply {
         return internal(&format!("io: {e}"));
     }
     drop(guard);
-    if new_name != name {
-        if let Err(e) = Instances::new(c.docs).rename_blueprint(&name, &new_name) {
-            return internal(&format!("instances: {e}"));
-        }
-    }
     reply(
         200,
         ok_body(vec![
@@ -307,4 +308,32 @@ pub fn reactivate_toggle(c: &Ctx, name: &str) -> Option<Reply> {
 /// `POST /api/labels` (`labels.api_action`; insan-yalnız kapısı çağıranda, `host` alanı yok sayılır). Durum: ok 200, değilse 400.
 pub fn labels(docs: &StateDocs, body: &Json) -> Reply {
     labels::api_action(docs, body)
+}
+
+/// `POST /api/instances/forget` (`web._instance_forget`; yerel host). Geçmiş'ten gizler, kaydı SİLMEZ (isim rezerve kalır),
+/// konuşma geçmişine DOKUNMAZ. `None` = Python'a bırak (kayıt nesne değil / yazım reddedildi: Python kendi hatasını verir).
+/// Boş `name`: 400 `name_required` (Python `_json(..., status=400)`); olay YOK (uç `authz.EVENT_PATHS`te değil).
+pub fn instance_forget(c: &Ctx, body: &Json) -> Option<Reply> {
+    let name = pycompat::strip(&field(body, "name")).to_string();
+    if name.is_empty() {
+        let r = err_reply(c.lang, "name_required", &[]);
+        return Some(Reply { status: 400, ..r });
+    }
+    let inst = Instances::new(c.docs);
+    match inst.get(&name) {
+        None | Some(Json::Null) => {
+            return Some(err_reply(c.lang, "unknown_instance", &[("name", &name)]))
+        }
+        Some(Json::Object(rec)) => {
+            if rec.get("forgotten").is_some_and(Json::truthy) {
+                return Some(err_reply(c.lang, "unknown_instance", &[("name", &name)]));
+            }
+        }
+        Some(_) => return None,
+    }
+    if c.running.iter().any(|(n, _)| *n == name) {
+        return Some(err_reply(c.lang, "forget_running", &[("name", &name)]));
+    }
+    inst.forget(&name).ok()?;
+    Some(reply(200, ok_body(vec![]), None))
 }

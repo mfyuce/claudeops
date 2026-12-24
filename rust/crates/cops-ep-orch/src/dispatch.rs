@@ -1,6 +1,6 @@
 //! Katılımcıya enjekte edilen istemler (`web_orch._build_*_dispatch`, `_inline_or_file`, `_write_private`): gövde
 //! `INLINE_LIMIT_CHARS`'ı aşarsa TAMAMI koşu dizinine 0600 dosya olarak yazılır, enjekte edilen metin kısaltılmış baş +
-//! işaretçi + sözleşme kuyruğudur. Bağ yok.
+//! işaretçi + sözleşme kuyruğudur. Uzak katılımcı o dosyayı okuyamaz: ona tam metin gider ([`deliverable`]). Bağ yok.
 
 use cops_orch_core as orch;
 use cops_orch_store::OrchStore;
@@ -11,6 +11,38 @@ use std::path::Path;
 
 pub const INLINE_LIMIT_CHARS: usize = 4000;
 pub const INLINE_HEAD_CHARS: usize = 2000;
+
+/// `_TOO_LONG_REMOTE`.
+pub const TOO_LONG_REMOTE: &str = "prompt too long for a remote participant with this CLI (it cannot read the local run file); not sent";
+
+/// `_Dispatch`: yerel pane'e gidecek (gerekirse dosya işaretçili) `text` ve tam metin `full`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Dispatch {
+    pub text: String,
+    pub full: String,
+}
+
+impl Dispatch {
+    /// Kısaltılmamış istem: iki metin aynı.
+    pub fn inline(text: &str) -> Dispatch {
+        Dispatch {
+            text: text.to_string(),
+            full: text.to_string(),
+        }
+    }
+}
+
+/// `_deliverable`: `host`taki katılımcıya gidecek metin. Uzakta tam metin satır içi gider; sınırı aşıyorsa yalnız claude'a,
+/// diğerlerine `None` (gönderilmez).
+pub fn deliverable<'a>(host: &str, cli: &str, prompt: &'a Dispatch) -> Option<&'a str> {
+    if host == "local" {
+        return Some(&prompt.text);
+    }
+    if char_len(&prompt.full) > INLINE_LIMIT_CHARS && cli != "claude" {
+        return None;
+    }
+    Some(&prompt.full)
+}
 
 /// `_write_private`: her zaman 0600; geçici dosya `O_EXCL|O_NOFOLLOW` + `rename` (hedefteki symlink izlenmez, yerini alır).
 pub fn write_private(path: &Path, text: &str) -> std::io::Result<()> {
@@ -53,19 +85,23 @@ pub fn inline_or_file(
     head_source: &str,
     contract_tail: &str,
     filename: &str,
-) -> Result<String, String> {
+) -> Result<Dispatch, String> {
     if char_len(full_prompt) <= INLINE_LIMIT_CHARS {
-        return Ok(full_prompt.to_string());
+        return Ok(Dispatch::inline(full_prompt));
     }
     let d = store.run_dir(run_id)?;
     std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
     let fpath = d.join(filename);
     write_private(&fpath, full_prompt).map_err(|e| e.to_string())?;
     let head = prefix_chars(strip(head_source), INLINE_HEAD_CHARS);
-    Ok(format!(
+    let text = format!(
         "{head}\n\n[... truncated for delivery size (a large paste has been observed to crash one of this fleet's CLIs) — the complete text is at {}, read it if you need the rest before answering ...]\n\n{contract_tail}",
         fpath.display()
-    ))
+    );
+    Ok(Dispatch {
+        text,
+        full: full_prompt.to_string(),
+    })
 }
 
 pub fn build_dispatch_prompt(
@@ -73,7 +109,7 @@ pub fn build_dispatch_prompt(
     run_id: &str,
     task: &str,
     verdict_hint: &str,
-) -> Result<String, String> {
+) -> Result<Dispatch, String> {
     let full = orch::build_worker_prompt(task, verdict_hint);
     inline_or_file(
         store,
@@ -89,7 +125,7 @@ pub fn build_brief_dispatch(
     store: &OrchStore<'_>,
     run_id: &str,
     task: &str,
-) -> Result<String, String> {
+) -> Result<Dispatch, String> {
     let full = orch::build_brief_prompt(task);
     inline_or_file(
         store,
@@ -101,17 +137,17 @@ pub fn build_brief_dispatch(
     )
 }
 
-/// Decider: kısaltılan şey `task` değil `bundle`.
+/// Decider: kısaltılan şey `task` değil `bundle`; `task` tek başına sınırı aşıyorsa istemin tamamı `decider_prompt.md`ye.
 pub fn build_decider_dispatch(
     store: &OrchStore<'_>,
     run_id: &str,
     task: &str,
     verdict_hint: &str,
     bundle: &str,
-) -> Result<String, String> {
+) -> Result<Dispatch, String> {
     let full = orch::build_decider_prompt(task, verdict_hint, bundle);
     if char_len(&full) <= INLINE_LIMIT_CHARS {
-        return Ok(full);
+        return Ok(Dispatch::inline(&full));
     }
     let d = store.run_dir(run_id)?;
     std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
@@ -122,10 +158,22 @@ pub fn build_decider_dispatch(
     } else {
         format!("\n\nVerdict format hint: {}", strip(verdict_hint))
     };
-    Ok(format!(
+    let text = format!(
         "You are the decider for a team task. Task:\n{}{hint}\n\n[... worker answers too large to inline (a large paste has been observed to crash one of this fleet's CLIs) — read them from {} before answering ...]\n\n{}",
         strip(task),
         fpath.display(),
         orch::verdict_contract()
-    ))
+    );
+    if char_len(&text) > INLINE_LIMIT_CHARS {
+        // görev metninin kendisi uzun: tamamı tek dosyada
+        return inline_or_file(
+            store,
+            run_id,
+            &full,
+            task,
+            &orch::verdict_contract(),
+            "decider_prompt.md",
+        );
+    }
+    Ok(Dispatch { text, full })
 }

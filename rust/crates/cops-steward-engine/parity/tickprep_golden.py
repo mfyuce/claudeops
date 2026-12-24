@@ -164,7 +164,7 @@ case("adopt_not_idle_confirmed_asks", T2 + H, AV)
 case("adopt_observe_dry_p8", T2 + H + 5, AV, mode="observe", idle=["p8x"])
 case("adopt_act_adopts", T2 + H + 10, AV, idle=["p7x", "p8x"])
 case("adopt_revert_on_no", T2 + H + 20, AV,
-     act=lambda: (sw.add_question_ex("p7", "p7: '" + "p7x" + "' izlensin mi (evet), yoksa beklensin mi (hayır)?",
+     act=lambda: (sw.add_question_ex("p7", "p7: sizin açtığınız '" + "p7x" + "' izlensin mi (evet), yoksa beklensin mi (hayır)?",
                                      source=sw.OWNED_ADOPT_SOURCE, options=["evet", "hayır"], paths=None),
                   sw.answer_question([q for q in sw.load_questions(None) if q.project == "p7" and q.status == "open"][0].id,
                                      "hayır", None)),

@@ -343,3 +343,57 @@ fn binary_shadow_with_external_db_writes_nothing_into_state_dir() {
     assert!(!root.join("steward_engine.db").exists());
     assert!(db.exists(), "cikti --db yoluna yazilir");
 }
+
+/// R1-11: `db` ve `dual` arka uçta da gölge koşu canlı `claudeops.db`ye içe aktarma/uydurma YAPMAZ (dosyası olan, DB satırı olmayan
+/// belgeler; DB'de farklı duran belge).
+#[test]
+fn binary_shadow_never_imports_into_the_live_db() {
+    for backend in ["db", "dual"] {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("state");
+        std::fs::create_dir_all(&root).unwrap();
+        fixture(&root);
+        write(
+            &root.join("settings.json"),
+            &json!({"store_backend": backend, "steward": {"enabled": true, "mode": "act"}}),
+        );
+        write(&root.join("instances.json"), &json!({}));
+        {
+            let c = rusqlite::Connection::open(root.join("claudeops.db")).unwrap();
+            c.execute_batch(
+                "CREATE TABLE docs(name TEXT PRIMARY KEY, body TEXT, version INTEGER, updated REAL);
+                 INSERT INTO docs VALUES('steward/state', '{\"eski\": 1}', 1, 2.5);",
+            )
+            .unwrap();
+            c.pragma_update(None, "user_version", cops_state::store::SCHEMA_VERSION)
+                .unwrap();
+        }
+        let status = tmp.path().join("status.json");
+        write(&status, &json!({"sessions": rows(&root)}));
+        let before = snapshot(&root);
+        let db = tmp.path().join("shadow.db");
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_cops-stewardd"))
+            .env_remove("CLAUDEOPS_STORE_BACKEND")
+            .env_remove("CLAUDEOPS_DB_URL")
+            .arg("--state-dir")
+            .arg(&root)
+            .arg("--status-file")
+            .arg(&status)
+            .arg("--db")
+            .arg(&db)
+            .arg("--once")
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{backend}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(
+            snapshot(&root) == before,
+            "{backend}: gölge koşu durum dizinini değiştirdi"
+        );
+        let row = &ShadowDb::open(&db).unwrap().recent("default", 1).unwrap()[0];
+        assert_eq!(row.error, "", "{backend}: {row:?}");
+    }
+}

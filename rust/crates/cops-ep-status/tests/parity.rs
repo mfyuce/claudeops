@@ -182,7 +182,7 @@ fn rich_fixture_all_backends() {
         assert!(out.contains(r#""ANTHROPIC_API_KEY": true"#), "{out}");
         assert!(out.contains(r#""label_key": "ae""#), "{out}");
         assert!(out.contains(r#""count": 2, "mirrors": 2"#), "{out}");
-        assert!(out.contains(r#""pct": 90"#), "{out}");
+        assert!(out.contains(r#""pct": 95"#), "{out}");
         assert!(out.contains(r#""id": "r2""#) && !out.contains(r#""id": "r1""#));
     }
 }

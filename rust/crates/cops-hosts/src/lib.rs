@@ -12,6 +12,7 @@ pub mod guard;
 pub mod health;
 pub mod http;
 pub mod net;
+pub mod probe_choice;
 pub mod proxy;
 pub mod push;
 pub mod record;

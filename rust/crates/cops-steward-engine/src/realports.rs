@@ -439,6 +439,14 @@ impl RemoteIo for RealRemoteIo {
         }
     }
 
+    fn tick_begin(&mut self, hosts: &[String], now: f64) {
+        self.begin_tick(hosts, now);
+    }
+
+    fn tick_end(&mut self) -> Vec<Doc> {
+        self.end_tick().iter().map(change_fields).collect()
+    }
+
     /// py `rt.blocked(host)`; tick dışında (`rt is None`) hiç engellenmez.
     fn blocked(&mut self, host: &str) -> bool {
         self.snap.is_some() && self.tick.blocked(host)

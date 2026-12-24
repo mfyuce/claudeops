@@ -414,6 +414,7 @@ impl Runner {
                 "self",
                 self.env.now(),
                 &verify_model(&cfg.verify),
+                "",
             );
             if !done.is_empty() {
                 self.store

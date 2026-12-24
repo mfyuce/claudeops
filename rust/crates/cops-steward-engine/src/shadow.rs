@@ -249,14 +249,19 @@ pub fn shadow_tick_prep(
         let todo_sha = |p: &str| Some(fs.todo_sha(p));
         let ready = fs.ready_check();
         let gated = |p: &str| fs.open_work_gated(p);
+        let open_close = |p: &str| fs.open_work_close(p);
         let owner_todo = |p: &str| fs.owner_todo(p);
         let oldest = |p: &str| Some(fs.oldest_open(p));
         let reviewers: Vec<String> = cops_ep_steward::post::reviewer_ids(&settings)
             .into_iter()
             .collect();
         let lessons = crate::extras::lessons(reader, &cfg, &reviewers);
-        let advance =
+        let advance_read =
             crate::extras::advance_candidates(reader, &cfg, &reviewers, world, &cwd_of, None);
+        if let Err(e) = &advance_read {
+            eprintln!("cops-stewardd: steward_advance_candidates_failed: {sid}: {e}");
+        }
+        let advance = advance_read.clone().unwrap_or_default();
         let states = reader.all_states(&settings);
         let close = || {
             read_close_ctx(
@@ -265,7 +270,7 @@ pub fn shadow_tick_prep(
                 &cfg,
                 &settings,
                 now,
-                (&lessons, &states, &advance),
+                (&lessons, &states, &advance_read),
             )
         };
         let empty = Doc::new();
@@ -293,6 +298,7 @@ pub fn shadow_tick_prep(
                 todo_sha: &todo_sha,
                 ready_check: &ready,
                 open_work_gated: &gated,
+                open_work_close: &open_close,
                 owner_todo: &owner_todo,
                 oldest_open: &oldest,
             },

@@ -20,7 +20,7 @@ import sys, json, os
 sys.path.insert(0, sys.argv[1])
 from claudeops import host_probe
 from claudeops.commands import web_hosts as wh
-wh._candidate_allowed = lambda base, u, *_: not (base.lower().startswith("https://") and not u.lower().startswith("https://"))
+wh._candidate_allowed = lambda base, u, extras=(): not (any(str(x).lower().startswith("https://") for x in (base, *extras)) and not u.lower().startswith("https://"))
 case = json.load(sys.stdin)
 path = os.path.join(os.environ["CLAUDEOPS_DIR"], "host_probe.json")
 script = case["script"]
@@ -112,6 +112,8 @@ fn matches_python_two_rounds() {
         host("a", "https://a.example/", &["https://a2.example", "http://10.0.0.5:8765", "https://a.example", "http://pub.example"]),
         host("b", "http://b.example", &["http://b2.example/"]),
         host("solo", "http://solo.example", &[]),
+        // LAN adresine terfi: https artık extra_urls'te, açık http aday yine elenir
+        host("lan", "http://192.168.1.5:8765", &["https://lan.example", "http://pub.lan.example"]),
         {"name": "nobase", "base_url": "", "token": "t", "extra_urls": ["http://n1", "http://n2"]},
     ]);
     // yarıdan çifte yuvarlama: (1+2)/2=1.5 -> 2, (2+3)/2=2.5 -> 2; ms*1000 de .5'e düşer
@@ -121,6 +123,9 @@ fn matches_python_two_rounds() {
         "http://10.0.0.5:8765": [[1, ""], [2, ""], [2, ""], [3, ""]],
         "http://b.example": [[2, ""], [3, ""], [2, ""], [3, ""]],
         "http://b2.example": [[null, "unreachable"]],
+        "http://192.168.1.5:8765": [[4, ""]],
+        "https://lan.example": [[6, ""]],
+        "http://pub.lan.example": [[1, ""]],
         "http://n1": [[7, ""]],
         "http://n2": [[8, ""]],
     });

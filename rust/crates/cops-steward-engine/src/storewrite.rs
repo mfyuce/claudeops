@@ -16,15 +16,24 @@ use std::time::Duration;
 
 const LOCK_WAIT: Duration = Duration::from_secs(10);
 
+/// py `JOURNAL_MAX_TRIES`: geçici hatada (kilit, disk) kayıt eylemi bu kadar kez denenir.
+pub const JOURNAL_MAX_TRIES: i64 = 5;
+
 /// Rastgele hex kaynağı (`secrets.token_hex(n)`): testte sabit dizi verilir.
 pub type Hex<'a> = &'a mut dyn FnMut(usize) -> String;
 
-/// `/dev/urandom`dan `n` bayt, hex.
+/// Rastgele kaynak okunamadı: kayıt YAZILMAZ (tahmin edilebilir kimlik/`/q/` anahtarı üretmektense).
+const NO_RANDOM: &str = "random source unavailable";
+
+/// `/dev/urandom`dan `n` bayt, hex. Okunamazsa BOŞ metin: `StoreWriter` bunu hata sayar (`NO_RANDOM`), sıfır/saat türevi değer yok.
 pub fn urandom_hex(n: usize) -> String {
     use std::io::Read;
     let mut buf = vec![0u8; n];
-    if let Ok(mut f) = std::fs::File::open("/dev/urandom") {
-        let _ = f.read_exact(&mut buf);
+    if std::fs::File::open("/dev/urandom")
+        .and_then(|mut f| f.read_exact(&mut buf))
+        .is_err()
+    {
+        return String::new();
     }
     buf.iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -100,7 +109,8 @@ impl StoreWriter {
     }
 
     /// `_unique_question_key`: öteki kimliklerin anahtarlarıyla çakışmayan 16 hex.
-    fn unique_key(&self, hex: Hex) -> String {
+    /// Kaynak boş dönerse ya da hep aynı (kullanılmış) değeri verirse hata: kilit altında sonsuz dönmez.
+    fn unique_key(&self, hex: Hex) -> Result<String, String> {
         let mut taken = std::collections::HashSet::new();
         let steward_dir = self.reader.root("default");
         for other in cops_ep_steward::post::discover_ids(&steward_dir) {
@@ -110,12 +120,16 @@ impl StoreWriter {
                 }
             }
         }
-        loop {
+        for _ in 0..64 {
             let k = hex(8);
+            if k.is_empty() {
+                break;
+            }
             if !taken.contains(&k) {
-                return k;
+                return Ok(k);
             }
         }
+        Err(NO_RANDOM.into())
     }
 
     /// `_new_id(prefix)`: `<prefix><yyyymmdd_HHMMSS>_<4 hex>` (yerel saat).
@@ -147,7 +161,7 @@ impl StoreWriter {
         let Added { index, kind, dirty } =
             store::add_question_ex(&mut qs, ask, now, &mut mint).map_err(|e| e.to_string())?;
         if kind == AddKind::New && qs.len() > before {
-            qs[index].key = self.unique_key(hex);
+            qs[index].key = self.unique_key(hex)?;
         }
         if dirty {
             self.save_questions(&qs)?;
@@ -155,7 +169,7 @@ impl StoreWriter {
         Ok((qs[index].clone(), kind))
     }
 
-    /// `answer_question`: `None` = soru yok / `only_open` iken açık değil. Boş cevap `Err("empty answer")`.
+    /// `answer_question`: `None` = soru yok / `only_open` iken açık değil. Boş cevap `Err("empty answer")`, sınırı aşan `Err("answer too long ...")`.
     pub fn answer_question(
         &self,
         reply: Reply<'_>,
@@ -176,10 +190,8 @@ impl StoreWriter {
             Answered::Deferred(i) => i,
             Answered::Done { index, .. } => index,
         };
-        if qs.len() > before {
-            let k = self.unique_key(hex);
-            let last = qs.len() - 1;
-            qs[last].key = k;
+        for q in qs.iter_mut().skip(before) {
+            q.key = self.unique_key(&mut *hex)?;
         }
         self.save_questions(&qs)?;
         Ok(Some(qs[index].clone()))
@@ -300,6 +312,16 @@ impl StoreWriter {
 
     /// `steward_lessons.mark_sent`.
     pub fn lesson_mark_sent(&self, hashes: &[String], now: f64) -> Result<(), String> {
+        self.lesson_mark_sent_lines(hashes, &[], now)
+    }
+
+    /// `mark_sent(..., lines=...)`: `lines` (özetlerle aynı sırada) verilirse imzaları da saklanır (`lessons_sent_sig`).
+    pub fn lesson_mark_sent_lines(
+        &self,
+        hashes: &[String],
+        lines: &[String],
+        now: f64,
+    ) -> Result<(), String> {
         self.with_state(|st| {
             let cur: Vec<String> = st
                 .get("lessons_sent")
@@ -327,6 +349,19 @@ impl StoreWriter {
             }
             at.retain(|k, _| sent.contains(k));
             st.insert("lessons_sent_at".into(), Value::Object(at));
+            let mut sig: Map<String, Value> = st
+                .get("lessons_sent_sig")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            for (h, ln) in hashes.iter().zip(lines) {
+                let g = cops_steward_core::lessons::signature(ln);
+                sig.insert(h.clone(), Value::from(g));
+            }
+            if !sig.is_empty() {
+                sig.retain(|k, _| sent.contains(k));
+                st.insert("lessons_sent_sig".into(), Value::Object(sig));
+            }
             let mut fails: Map<String, Value> = st
                 .get("lessons_fail")
                 .and_then(Value::as_object)
@@ -616,18 +651,34 @@ impl StoreWriter {
     }
 
     /// py `tbd_questions.sync` kilit altındaki yarı: proje TOBEDECIDED belgelerinden soru aç/kapat. Dönen: açılan soru sayısı.
-    pub fn sync_tbd(&self, docs: &[(String, String)], now: f64, hex: Hex) -> Result<usize, String> {
+    /// `shared`: içeriği `docs`takiyle aynı projeler (`tbd::split_docs`): yeni soru açılmaz, kapanan maddesinin sorusu kapanır.
+    pub fn sync_tbd(
+        &self,
+        docs: &[(String, String)],
+        shared: &[(String, String)],
+        now: f64,
+        hex: Hex,
+    ) -> Result<usize, String> {
         if docs.is_empty() {
             return Ok(0);
         }
         let _l = self.lock()?;
         let mut qs = self.reader.questions(&self.sid)?;
+        let mut no_key: Option<String> = None;
         let mut mint = || Minted {
             id: Self::new_id("q", now, &mut *hex),
-            key: self.unique_key(&mut *hex),
+            key: self.unique_key(&mut *hex).unwrap_or_else(|e| {
+                no_key = Some(e);
+                String::new()
+            }),
         };
-        let res = cops_steward_core::tbd::sync_apply(docs, &mut qs, now, &mut mint)
+        let mut res = cops_steward_core::tbd::sync_apply(docs, &mut qs, now, &mut mint)
             .map_err(|e| e.to_string())?;
+        res.changed |= cops_steward_core::tbd::close_shared(shared, &mut qs, now)
+            .map_err(|e| e.to_string())?;
+        if let Some(e) = no_key {
+            return Err(e);
+        }
         if res.changed {
             self.save_questions(&qs)?;
         }
@@ -652,11 +703,18 @@ impl StoreWriter {
         }
         let _l = self.lock()?;
         let mut qs = self.reader.questions(&self.sid)?;
+        let mut no_key: Option<String> = None;
         let mut mint = || Minted {
             id: Self::new_id("q", now, &mut *hex),
-            key: self.unique_key(&mut *hex),
+            key: self.unique_key(&mut *hex).unwrap_or_else(|e| {
+                no_key = Some(e);
+                String::new()
+            }),
         };
         let res = cops_steward_core::tbd_bridge::sync_fmt(docs, &mut qs, now, &mut mint);
+        if let Some(e) = no_key {
+            return Err(e);
+        }
         if res.changed {
             self.save_questions(&qs)?;
         }
@@ -884,14 +942,138 @@ impl StoreWriter {
         self.save("state.json", &Value::Object(st))
     }
 
+    /// py `_journal_settle`: başarı ya da kalıcı hata = girdi silinir. Geçici hatada (`transient` = hata metni: kilit, disk)
+    /// girdi KALIR ve `tries` artar; `JOURNAL_MAX_TRIES`te `action_journal_dropped` ile bırakılır. Kalan girdiyi bir sonraki
+    /// tick oynatır (`tickside::replay_journal`).
+    pub fn journal_settle(
+        &self,
+        a: &cops_steward_core::types::Action,
+        jid: &str,
+        transient: Option<&str>,
+        now: f64,
+    ) -> Result<(), String> {
+        let Some(error) = transient else {
+            return self.journal_done(jid);
+        };
+        let mut dropped: Option<i64> = None;
+        {
+            let _l = self.lock()?;
+            let mut st = self.reader.state(&self.sid)?;
+            let mut left: Vec<Value> = Vec::new();
+            for e in st
+                .get("act_journal")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default()
+            {
+                let mut e = e;
+                if e.get("id").and_then(Value::as_str) == Some(jid) {
+                    let tries = e.get("tries").and_then(Value::as_i64).unwrap_or(0) + 1;
+                    if tries >= JOURNAL_MAX_TRIES {
+                        dropped = Some(tries);
+                        continue;
+                    }
+                    e["tries"] = Value::from(tries);
+                }
+                left.push(e);
+            }
+            if left.is_empty() {
+                st.shift_remove("act_journal");
+            } else {
+                st.insert("act_journal".into(), Value::Array(left));
+            }
+            self.save("state.json", &Value::Object(st))?;
+        }
+        if let Some(tries) = dropped {
+            let payload = Json::parse(&Value::Object(a.payload.clone()).to_string());
+            self.log(
+                "action_journal_dropped",
+                vec![
+                    ("kind", Json::from(a.kind.as_str())),
+                    ("name", Json::from(a.name.as_str())),
+                    ("tries", Json::from(tries)),
+                    (
+                        "error",
+                        Json::from(error.chars().take(200).collect::<String>().as_str()),
+                    ),
+                    ("payload", payload.unwrap_or(Json::Null)),
+                ],
+                now,
+            );
+        }
+        Ok(())
+    }
+
+    /// py `_undo_failed_tour`: tur beyne GİTMEDİ; `plan_tick`in gönderimden önce yazdığı sayaçlar (`blocked_tours`, `ask_seen`,
+    /// `reviewed_at`) bu turun maddeleri için `prev`e döner. `blocked` kaydı yoksa 0 yazılır (denendi, "acil" değil).
+    pub fn undo_failed_tour(
+        &self,
+        items: &[Value],
+        prev: &Map<String, Value>,
+    ) -> Result<(), String> {
+        let text = |it: &Value, k: &str| {
+            it.get(k)
+                .map(cops_steward_core::pyc::str_of)
+                .unwrap_or_else(|| "None".into())
+        };
+        let kind = |it: &Value, k: &str| it.get("kind").and_then(Value::as_str) == Some(k);
+        let truthy = |it: &Value| it.get("id").is_some_and(cops_steward_core::pyc::truthy);
+        let pick = |f: &dyn Fn(&Value) -> bool, k: &str| -> std::collections::BTreeSet<String> {
+            items
+                .iter()
+                .filter(|it| f(it))
+                .map(|it| text(it, k))
+                .collect()
+        };
+        let sets = [
+            ("blocked_tours", pick(&|it| kind(it, "blocked"), "id")),
+            ("ask_seen", pick(&truthy, "id")),
+            ("reviewed_at", pick(&|it| kind(it, "review"), "name")),
+        ];
+        let obj = |v: Option<&Value>| v.and_then(Value::as_object).cloned().unwrap_or_default();
+        self.edit_state(|st| {
+            for (field, names) in &sets {
+                let old = obj(prev.get(*field));
+                let mut cur = obj(st.get(*field));
+                for n in names {
+                    cur.shift_remove(n);
+                    if let Some(v) = old.get(n) {
+                        cur.insert(n.clone(), v.clone());
+                    } else if *field == "blocked_tours" {
+                        cur.insert(n.clone(), Value::from(0));
+                    }
+                }
+                if !cur.is_empty() || *field == "reviewed_at" {
+                    st.insert((*field).into(), Value::Object(cur));
+                } else {
+                    st.shift_remove(*field);
+                }
+            }
+        })
+    }
+
+    /// py `_mark_human_off`: insan değnekçiyi KAPALI istedi (`state.human_off`); kota bekçisi o kimliği kendiliğinden açmaz.
+    /// `off=false`: bekçi kimliği kendisi kapattı, iz silinir (iz yoksa dosyaya dokunulmaz).
+    pub fn mark_human_off(&self, off: bool, now: f64) -> Result<bool, String> {
+        self.edit_state_if(|st| {
+            if off {
+                st.insert("human_off".into(), Value::from(now));
+                return true;
+            }
+            st.shift_remove("human_off").is_some()
+        })
+    }
+
     /// py `_defer_destructive` (kilit altı): host'un yıkıcı bütçesine takılan eylemi bir SONRAKİ tick'e bırak. `project` =
-    /// `world.project_key(name)` (boşsa ad). `remote_deferred` olayı yalnız iz yazıldıysa. Dönen: iz yazıldı mı.
+    /// `world.project_key(name)` (boşsa ad); `prev` = planlamadan ÖNCEKİ state: devri bitmiş kapanış (`ho_close`) aynı izlerle
+    /// geri döner. `remote_deferred` olayı yalnız iz yazıldıysa. Dönen: iz yazıldı mı.
     pub fn defer_destructive(
         &self,
         kind: &str,
         name: &str,
         reason: &str,
         project: &str,
+        prev: &Map<String, Value>,
         now: f64,
     ) -> bool {
         let wrote = (|| -> Result<bool, String> {
@@ -908,6 +1090,22 @@ impl StoreWriter {
                 let mut m = sub(&mut st, "ho_pending");
                 m.insert(name.into(), Value::from(0.0));
                 st.insert("ho_pending".into(), Value::Object(m));
+            } else if kind == "stop"
+                && prev
+                    .get("ho_close")
+                    .and_then(Value::as_object)
+                    .is_some_and(|m| m.contains_key(name))
+            {
+                let mut m = sub(&mut st, "ho_pending");
+                m.insert(name.into(), Value::from(0.0));
+                st.insert("ho_pending".into(), Value::Object(m));
+                for key in ["ho_close", "ho_pause"] {
+                    if let Some(v) = prev.get(key).and_then(|m| m.get(name)) {
+                        let mut m = sub(&mut st, key);
+                        m.insert(name.into(), v.clone());
+                        st.insert(key.into(), Value::Object(m));
+                    }
+                }
             } else if kind == "stop" && reason.starts_with("STEWARD-DONE") {
                 let mut m = sub(&mut st, "done_pending");
                 let p = if project.is_empty() { name } else { project };
@@ -998,6 +1196,101 @@ impl StoreWriter {
         f: F,
     ) -> Result<bool, String> {
         self.with_state(f)
+    }
+
+    /// py `_fresh_start_wanted`: bayrak duruyor mu (okur, silmez; okunamayan durum = yok).
+    pub fn fresh_start_wanted(&self, project: &str) -> bool {
+        self.reader.state(&self.sid).is_ok_and(|st| {
+            st.get("fresh_start")
+                .and_then(Value::as_object)
+                .is_some_and(|m| m.contains_key(project))
+        })
+    }
+
+    /// py `_hold_directive` yazımı: `ho_on_open`da gönderilmeyen direktif `state.held_directives[project]`e eklenir (aynı metin
+    /// ikinci kez eklenmez).
+    pub fn hold_directive(&self, project: &str, text: &str, now: f64) -> Result<(), String> {
+        self.with_state(|st| {
+            let mut all: Map<String, Value> = st
+                .get("held_directives")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            let mut held: Vec<Value> = all
+                .get(project)
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+            if held
+                .iter()
+                .any(|h| h.get("text").and_then(Value::as_str) == Some(text))
+            {
+                return false;
+            }
+            let mut rec = Map::new();
+            rec.insert("text".into(), Value::from(text));
+            rec.insert("at".into(), Value::from(now));
+            held.push(Value::Object(rec));
+            all.insert(project.into(), Value::Array(held));
+            st.insert("held_directives".into(), Value::Object(all));
+            true
+        })
+        .map(|_| ())
+    }
+
+    /// py `_held_directives` okuması: metinler; oturum hâlâ devir yazıyorsa (`ho_pending`) boş.
+    pub fn held_directives(&self, project: &str, session: &str) -> Vec<String> {
+        let Ok(st) = self.reader.state(&self.sid) else {
+            return Vec::new();
+        };
+        if st
+            .get("ho_pending")
+            .and_then(Value::as_object)
+            .is_some_and(|m| m.contains_key(session))
+        {
+            return Vec::new();
+        }
+        st.get("held_directives")
+            .and_then(|m| m.get(project))
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|h| h.get("text").and_then(Value::as_str))
+                    .map(str::to_string)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// py `_drop_held_directive`.
+    pub fn drop_held_directive(&self, project: &str, text: &str) -> Result<(), String> {
+        self.edit_state(|st| {
+            let mut all: Map<String, Value> = st
+                .get("held_directives")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            let left: Vec<Value> = all
+                .get(project)
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter(|h| h.get("text").and_then(Value::as_str) != Some(text))
+                        .cloned()
+                        .collect()
+                })
+                .unwrap_or_default();
+            if left.is_empty() {
+                all.shift_remove(project);
+            } else {
+                all.insert(project.into(), Value::Array(left));
+            }
+            if all.is_empty() {
+                st.shift_remove("held_directives");
+            } else {
+                st.insert("held_directives".into(), Value::Object(all));
+            }
+        })
     }
 
     /// py `_consume_fresh_start`: `no_work_reopen` bayrağı (bir SONRAKİ yerel başlatma `--new`); tüketilir. Dönen: bayrak vardı mı.
@@ -1302,4 +1595,32 @@ fn tail_log_events(path: &Path, n: usize) -> Vec<Map<String, Value>> {
 /// `str(v)` metin değerleri için (sahiplik kaydı değerleri metindir).
 fn py_str_plain(v: &Value) -> String {
     v.as_str().map(str::to_string).unwrap_or_else(|| py_str(v))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn question_is_not_saved_without_randomness() {
+        let d = tempfile::tempdir().unwrap();
+        let w = StoreWriter::new(d.path(), "default");
+        let opts = Value::Null;
+        let ask = Ask {
+            project: "p",
+            text: "Hangi biçim?",
+            source: "s",
+            options: &opts,
+            routine: false,
+            detail: "",
+        };
+        let got = w.add_question_ex(ask, 1.0, &mut |_| String::new());
+        assert_eq!(got.map(|_| ()), Err(NO_RANDOM.to_string()));
+        assert!(w
+            .reader()
+            .questions("default")
+            .unwrap_or_default()
+            .is_empty());
+        assert_eq!(urandom_hex(8).len(), 16);
+    }
 }

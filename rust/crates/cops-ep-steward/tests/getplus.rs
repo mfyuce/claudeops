@@ -220,6 +220,7 @@ fn list_and_state() {
         assert!(out[3].contains("\"remote_hosts\"") && out[3].contains("\"shutdown\""));
         assert_defers(e, b, State, "steward=yok", &rich);
         assert_defers(e, b, State, "", &scn(e, r#"{"live_fails": true}"#));
+        assert_defers(e, b, Cards, "", &scn(e, r#"{"busy_unknown": true}"#));
     });
 }
 
@@ -296,6 +297,36 @@ fn file_context_summary() {
         assert_defers(e, b, File, "name=p2&path=PLAN.md", &plain);
         assert_defers(e, b, Summary, "steward=yok", &plain);
         assert_defers(e, b, Context, "steward=yok&name=p1", &plain);
+    });
+}
+
+/// R2-02: ad kalıbına uymayan (rakamla başlayan) roster adında da kimlik kapısı çalışır: `iso` kendisinin olmayan dosyayı okuyamaz.
+#[test]
+fn file_gate_covers_names_outside_the_pattern() {
+    all_backends(|e, b| {
+        let root = e.root.to_string_lossy().to_string();
+        e.write(
+            "roster.tsv",
+            format!("name\tcwd\tmodel\n3dmodel\t{root}/proj/p3\tm\nisoproj\t{root}/proj/iso\tm\n"),
+        );
+        e.write("models.tsv", "name\tmodel\n3dmodel\tm\nisoproj\tm\n");
+        let plain = scn(e, EMPTY);
+        let cases: Vec<(PlusEndpoint, &str, &Json)> = vec![
+            (File, "steward=iso&name=3dmodel&path=GOAL.md", &plain),
+            (File, "steward=iso&name=BAD!&path=GOAL.md", &plain),
+            (File, "steward=iso&name=&path=GOAL.md", &plain),
+            (File, "steward=iso&name=isoproj&path=PLAN.md", &plain),
+        ];
+        assert_plus(e, b, &cases);
+        let docs = e.ro(b);
+        let out = cops_ep_steward::fileview::file(
+            &docs,
+            &common::plus::Fake(scn(e, EMPTY)),
+            "steward=iso&name=3dmodel&path=GOAL.md",
+        )
+        .expect("yanıt");
+        assert_eq!(out.get("ok"), Some(&Json::Bool(false)), "{out:?}");
+        assert_eq!(out.get("text"), None, "{out:?}");
     });
 }
 
@@ -587,4 +618,24 @@ fn hook_routes_only_local_get_and_answers() {
     for ep in PlusEndpoint::ALL {
         assert!(ep.path().starts_with("/api/steward/"));
     }
+}
+
+/// `DOCS_ONLY` uçları gerçek bağda (`DocsOnlyPorts`) sahte kapıyla AYNI baytları verir ve dizine yazmaz: kapı çağrılmaz.
+#[test]
+fn docs_only_endpoints_do_not_need_ports() {
+    use cops_ep_steward::getplus::PlusEndpoint;
+    use cops_ep_steward::getports::DocsOnlyPorts;
+    all_backends(|e, b| {
+        let s = scn(e, EMPTY);
+        for ep in PlusEndpoint::DOCS_ONLY {
+            for q in ["", "steward=iso", "state=all", "state=done&project=p1"] {
+                let fake = common::plus::rust_plus(e, b, ep, q, &s);
+                let real = ep
+                    .answer(&e.ro(b), &DocsOnlyPorts, q)
+                    .map(|v| cops_ep_state::pyjson::dumps(&v));
+                assert!(real.is_some(), "{b:?} {} ?{q}: Python'a düştü", ep.path());
+                assert_eq!(real, fake, "{b:?} {} ?{q}", ep.path());
+            }
+        }
+    });
 }

@@ -1,19 +1,22 @@
 //! B2 bağı: [`crate::realports_sess::SessHooks`] kancalarının GERÇEK dolduruluşu. Kancalar motor durumuna (projeler, instances.json,
 //! ayarlar, dosya sistemi) bağlıdır; bu modül karar kurallarını Python'dan bire bir taşır, durum okumasını [`WireData`] arkasına koyar
 //! (gerçek: copsd-ent, `instances`/`projects`/`config` okuyucuları; testte sahte). `same_project` (`_live_sessions`), `jsonl_of`
-//! (`resolve_resume_id` + `jsonl_path_for`), `main_model_effort` (`_main_model_effort`), `resume_policy` (`_resume_lacks_ho` /
+//! (sürecin kendi kaydı + `jsonl_path_for`), `start_refusal` (`_start_refusal`), `main_model_effort` (`_main_model_effort`), `resume_policy` (`_resume_lacks_ho` /
 //! `_resume_ho_done` / `_oversized_resume`), `start_body` (`_launch_kwargs`). Açma/kapatma YENİ KOPYA DEĞİL (`SessionSvc`).
 //! Anahtar KAPALI, canlıya dokunmaz.
 use crate::facts::context_tokens;
 use crate::localsess::LocalSess;
 use crate::realports_sess::{ResumePolicy, SessHooks};
 use crate::worldx::base_name;
-use cops_steward_core::launch::{launch_kwargs, launch_needs_project_cli};
+use cops_steward_core::launch::{
+    api_blocked, launch_kwargs, launch_needs_project_cli, model_endpoint_mismatch, StartFails,
+};
 use cops_steward_core::prompts::{main_session_model_effort, phase_model_effort};
+use cops_steward_core::pyc;
 use cops_steward_core::types::{Config, Project};
 use serde_json::{json, Map, Value};
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 
 type Doc = Map<String, Value>;
 
@@ -33,6 +36,22 @@ pub trait WireData: Send + Sync {
     fn resume_id(&self, cwd: &str, name: &str) -> Option<String>;
     /// `jsonl_path_for(cwd, sid)`.
     fn jsonl_path(&self, cwd: &str, sid: Option<&str>) -> Option<PathBuf>;
+    /// Sürecin KENDİ kaydındaki konuşma, yalnız kayıt `idle` iken (`session_file_sid` + `session_record_status`); bilinmiyor = `None`.
+    fn idle_own_sid(&self, _pid: u32) -> Option<String> {
+        None
+    }
+    /// `subagent_active_for(cwd, sid, name=, cli="claude")`; bağlı değilse `true` (oturum durdurulmaz).
+    fn background_active(&self, _s: &LocalSess, _cwd: &str, _sid: &str) -> bool {
+        true
+    }
+    /// `_manual_sessions(name, sid)`: sahibin elle açtığı çalışan oturumlar; `Err` = motor durumu okunamadı.
+    fn manual_sessions(&self, _name: &str) -> Result<Vec<String>, String> {
+        Ok(Vec::new())
+    }
+    /// `settings.anthropic_api_block_until` ham değeri.
+    fn api_block_until(&self) -> Value {
+        Value::Null
+    }
     /// Kayıtlı proje (`sw.load_projects(sid)[name]`).
     fn project(&self, name: &str) -> Option<Project>;
     /// `steward_config(sid)`.
@@ -208,16 +227,85 @@ pub fn same_project(d: &dyn WireData, target: &str, session: &str) -> bool {
     }
 }
 
-/// Konuşma jsonl yolu (py `_live_ho_done`): claude olmayan = `None`.
+/// py `_live_ho_done`: `getattr(s, "cwd", "") or _cwd_resolver()(s.name)`.
+fn live_cwd(d: &dyn WireData, s: &LocalSess) -> Option<String> {
+    let cwd = if s.cwd.is_empty() {
+        d.cwd_of(&s.name)
+    } else {
+        s.cwd.clone()
+    };
+    (!cwd.is_empty()).then_some(cwd)
+}
+
+/// BOŞTAKİ canlı oturumun KENDİ konuşmasının jsonl yolu (py `_live_ho_done`): claude değil, süreç kaydı `idle` değil ya da konuşma
+/// bilinmiyor = `None`. Kimlik `resolve_resume_id`den GELMEZ: başlığa bakıp başka (eski) konuşmayı gösterebilir.
 pub fn jsonl_of(d: &dyn WireData, s: &LocalSess) -> Option<PathBuf> {
     if s.cli != "claude" {
         return None;
     }
-    let rid = d.resume_id(&s.cwd, &s.name)?;
-    d.jsonl_path(&s.cwd, Some(&rid))
+    let sid = d.idle_own_sid(s.pid)?;
+    d.jsonl_path(&live_cwd(d, s)?, Some(&sid))
 }
 
-/// Bağımsız kancalar (kart/etiket/beyin/ho_pending) [`Extra`] ile gelir; kalan beş karar bu modülden.
+/// Canlı oturumun arka plan işi var mı (py `_live_ho_done` sonu); konuşma bilinmiyorsa `true` (durdurulmaz).
+pub fn background_active(d: &dyn WireData, s: &LocalSess) -> bool {
+    match (d.idle_own_sid(s.pid), live_cwd(d, s)) {
+        (Some(sid), Some(cwd)) => d.background_active(s, &cwd, &sid),
+        _ => true,
+    }
+}
+
+/// py modül durumu `_START_FAILS`: süreç geneli (kancalar her tick yeniden kurulur, geri çekilme kaydı kalmalı).
+static START_FAILS: LazyLock<Mutex<StartFails>> = LazyLock::new(Mutex::default);
+
+fn lock_fails(fails: &Mutex<StartFails>) -> MutexGuard<'_, StartFails> {
+    fails.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// py `_start_refusal(name, sid, exact)`: şu an başlatılamayacaksa ret belgesi. Motor durumu okunamazsa da ret (kapalı yön).
+pub fn start_refusal(
+    d: &dyn WireData,
+    name: &str,
+    exact: bool,
+    fails: &Mutex<StartFails>,
+) -> Option<Value> {
+    let manual = if exact {
+        Ok(Vec::new())
+    } else {
+        d.manual_sessions(name)
+    };
+    let manual = match manual {
+        Ok(m) => m,
+        Err(e) => return Some(json!({"ok": false, "code": "start_state_unreadable", "error": e})),
+    };
+    if !manual.is_empty() {
+        d.log("manual_hold", json!({"name": name, "sessions": manual}));
+        let error = format!(
+            "{}: the owner's own session is running ({}); steward does not touch it",
+            pyc::repr_str(name),
+            manual.join(", ")
+        );
+        return Some(
+            json!({"ok": false, "code": "manual_session_running", "sessions": manual, "error": error}),
+        );
+    }
+    let rec = d.last_launch(name);
+    let blocked = model_endpoint_mismatch(name, rec.as_ref()).or_else(|| {
+        let today = crate::callers::local_stamp(d.now())?;
+        api_blocked(name, &d.api_block_until(), &today, rec.as_ref())
+    });
+    if let Some(b) = blocked {
+        d.log("api_blocked", json!({"name": name}));
+        return Some(Value::Object(b));
+    }
+    let wait = lock_fails(fails).remaining(name, d.now());
+    (wait > 0.0).then(|| {
+        let left = wait as i64;
+        json!({"ok": false, "error": format!("start backoff: retry in {left}s"), "code": "start_backoff", "retry_in": left})
+    })
+}
+
+/// Bağımsız kancalar (kart/etiket/beyin/ho_pending) [`Extra`] ile gelir; kalan kararlar bu modülden.
 pub struct Extra {
     pub act_handover: crate::realports_handover::HandoverHook,
     pub mark_card_stale: Box<dyn FnMut(&str) + Send>,
@@ -229,10 +317,14 @@ pub struct Extra {
 
 /// [`SessHooks`]u gerçek durumla kurar.
 pub fn sess_hooks(d: Arc<dyn WireData>, x: Extra) -> SessHooks {
-    let (a, b, c, e, f) = (d.clone(), d.clone(), d.clone(), d.clone(), d);
+    let (a, b, c, e, f) = (d.clone(), d.clone(), d.clone(), d.clone(), d.clone());
+    let (g, h, i) = (d.clone(), d.clone(), d);
     SessHooks {
         same_project: Box::new(move |t, s| same_project(&*a, t, s)),
         jsonl_of: Box::new(move |s| jsonl_of(&*b, s)),
+        background_active: Box::new(move |s| background_active(&*g, s)),
+        start_refusal: Box::new(move |n, exact| start_refusal(&*h, n, exact, &START_FAILS)),
+        note_start: Box::new(move |n, ok| lock_fails(&START_FAILS).note(n, ok, i.now())),
         main_model_effort: Box::new(move |p, n| main_model_effort(&*c, p, n)),
         resume_policy: Box::new(move |n, fr| resume_policy(&*e, n, fr)),
         start_body: Box::new(move |n, m, ef, fr| start_body(&*f, n, m, ef, fr)),
@@ -359,12 +451,12 @@ pub fn note_ho_pending(dir: &std::path::Path, sid: &str, real: &str, now: f64) -
         .is_ok()
 }
 
-/// `brain_start(cfg, fresh=True)` kancası: `BrainControl::start(sid)`; açılamadı = hata belgesi (Python her zaman sözlük döner).
+/// `brain_start(cfg, fresh=True)` kancası (yalnız motor tick'i içinden, kilit tutulurken): `BrainControl::start_in_tick(sid, true)`; açılamadı = hata belgesi (Python her zaman sözlük döner).
 pub fn brain_start_fresh_via(
     ctl: Arc<crate::realports_brain::BrainControl>,
     sid: String,
 ) -> Box<dyn FnMut() -> Value + Send> {
-    Box::new(move || match ctl.start(&sid) {
+    Box::new(move || match ctl.start_in_tick(&sid, true) {
         Some(j) => serde_json::from_str(&j.to_compact()).unwrap_or(Value::Null),
         None => json!({"ok": false, "error": "brain_start unavailable"}),
     })

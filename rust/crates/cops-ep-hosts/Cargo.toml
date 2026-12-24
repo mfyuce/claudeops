@@ -14,7 +14,10 @@ cops-state = { path = "../cops-state" }
 cops-hosts = { path = "../cops-hosts" }
 cops-ep-state = { path = "../cops-ep-state" }
 cops-ep-term = { path = "../cops-ep-term" }
+cops-ep-settings = { path = "../cops-ep-settings" }
+sha2 = "0.10"
 serde_json = { version = "1", features = ["float_roundtrip"] }
+libc = "0.2"
 tokio.workspace = true
 bytes.workspace = true
 http-body-util = { workspace = true, features = ["channel"] }

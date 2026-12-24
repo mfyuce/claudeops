@@ -83,36 +83,25 @@ fn all_read(sb: &Sandbox, what: &str, expect_rust: bool) {
     }
 }
 
-/// `secs` önce yaş kovasının (gün/saat/dakika) ORTASINA çekilir: Python ve Rust farklı anlarda koşar,
-/// yükte aradaki fark kova sınırında `2dk`/`3dk` sapması yaratırdı. 60 sn altı kova yok: olduğu gibi.
+/// `secs` önce yaş kovasının (gün/saat) ORTASINA çekilir: Python ve Rust farklı anlarda koşar, kova sınırına en az
+/// yarım saat kalmalı. Dakika/saniye kovası yükte sınırı geçer (`1dk`/`2dk`), burada kullanılmaz: dakikayı
+/// `minute_ages_match_python` sınar.
 fn ago_fix(secs: f64) -> String {
-    let unit = if secs >= 86400.0 {
-        86400.0
-    } else if secs >= 3600.0 {
-        3600.0
-    } else if secs >= 60.0 {
-        60.0
-    } else {
-        0.0
-    };
-    let mid = if unit > 0.0 {
-        (secs / unit).floor() * unit + unit / 2.0
-    } else {
-        secs
-    };
-    format!("{:.1}", now() - mid)
+    assert!(secs >= 3600.0, "kararsız yaş: {secs}");
+    let unit = if secs >= 86400.0 { 86400.0 } else { 3600.0 };
+    format!("{:.1}", now() - ((secs / unit).floor() * unit + unit / 2.0))
 }
 
 fn normal_questions() -> String {
-    questions_aged(90.0, 7500.0, 250.0)
+    questions_aged(4000.0, 7500.0, 11000.0)
 }
 
-/// `q1/q7/q8`, `q2` ve `q4`ün yaşı (sn) verilen [`normal_questions`].
+/// `q7/q8` (q1), `q2` ve `q4`ün yaşı (sn) verilen [`normal_questions`].
 fn questions_aged(q1: f64, q2: f64, q4: f64) -> String {
     let d = |s: f64| ago_fix(s);
     format!(
         r#"[
- {{"id":"q1","project":"cops","text":"Birinci soru: çğıöşü ÇĞİÖŞÜ 😀","created_at":{a},"status":"open","options":["evet","hayır","belki ş"],"answer":"","extra":1}},
+ {{"id":"q1","project":"cops","text":"Birinci soru: çğıöşü ÇĞİÖŞÜ 😀","created_at":{g},"status":"open","options":["evet","hayır","belki ş"],"answer":"","extra":1}},
  {{"id":"q2","project":"","text":"projesiz","created_at":{b},"status":"open","answer":"erken cevap"}},
  {{"id":"q3","project":"kitap","text":"cevaplandı teslim edildi","created_at":{c},"status":"answered","answer":"b","answered_at":1.5,"delivered_at":{c},"options":["a","b"]}},
  {{"id":"q4","project":"kitap","text":"cevaplandı teslim bekliyor","created_at":{e},"status":"answered","answer":"x","delivered_at":0}},
@@ -128,7 +117,9 @@ fn questions_aged(q1: f64, q2: f64, q4: f64) -> String {
         b = d(q2),
         c = d(3.0 * 86400.0 + 5000.0),
         e = d(q4),
-        f = (now() as i64) - 100_000
+        f = (now() as i64) - 100_000,
+        // gelecekteki damga iki tarafta da hep `0sn`
+        g = now() + 86400.0
     )
 }
 
@@ -166,6 +157,30 @@ fn missing_empty_and_normal_documents() {
     all_read(&sb, "normal", true);
 }
 
+/// Dakika yaşı saat ilerledikçe değişir: Rust iki Python koşusunun ARASINDA koşar. Python iki yanda da aynı metni
+/// verdiyse aradaki anda da onu verirdi (yaş azalmaz); vermediyse sınır geçilmiştir, yeniden denenir.
+#[test]
+fn minute_ages_match_python() {
+    let sb = Sandbox::new();
+    let args = ["steward", "questions"];
+    for _ in 0..20 {
+        let body = format!(
+            r#"[{{"id":"m1","project":"p","text":"dakika","created_at":{:.1},"status":"open"}}]"#,
+            now() - 90.0
+        );
+        put(&sb, "questions.json", body.as_bytes());
+        let before = sb.run(&py_cops(), args);
+        let rs = sb.run(&bin(), args);
+        let after = sb.run(&py_cops(), args);
+        if before.stdout == after.stdout {
+            assert!(String::from_utf8_lossy(&before.stdout).contains("dk"));
+            same(&before, &rs, "dakika yaşı");
+            return;
+        }
+    }
+    panic!("20 denemede dakika sınırı hep geçildi");
+}
+
 #[test]
 fn many_records() {
     let sb = Sandbox::new();
@@ -174,7 +189,7 @@ fn many_records() {
             format!(
                 r#"{{"id":"q{i}","project":"p{}","text":"soru {i} ş","created_at":{},"status":"{}","options":["a{i}","b"],"answer":"{}","delivered_at":{}}}"#,
                 i % 7,
-                ago_fix(95.0 + f64::from(i) * 777.0),
+                ago_fix(3700.0 + f64::from(i) * 777.0),
                 if i % 3 == 0 { "open" } else { "answered" },
                 if i % 5 == 0 { "cevap" } else { "" },
                 if i % 4 == 0 { "1.0" } else { "0" }

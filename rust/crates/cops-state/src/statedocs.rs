@@ -560,9 +560,9 @@ impl StateDocs {
         if file_first {
             // DB açılamasa da dosya (doğruluk kaynağı) döner: hata üst katta dosyaya düşer
             let st = self.store()?;
+            let sg = sig(path); // imza OKUMADAN ÖNCE (Python ile aynı): araya giren yazarın v2'si eski okumayla eşitlenmiş sayılmasın
             let r = read_file(path);
             if matches!(r, Read::Value(_) | Read::Lossy(_)) {
-                let sg = sig(path);
                 if self.lock().synced.get(name) != Some(&sg) {
                     let have = st.get_doc(name)?;
                     let same = match (&have, &r) {
@@ -580,7 +580,9 @@ impl StateDocs {
                         });
                         st.set_doc(name, &v)?;
                     }
-                    self.lock().synced.insert(name.to_string(), sg);
+                    if sig(path) == sg {
+                        self.lock().synced.insert(name.to_string(), sg); // okurken değiştiyse işaretleme: sonraki okuma yeniden karşılaştırır
+                    }
                 }
                 return Ok(r);
             }

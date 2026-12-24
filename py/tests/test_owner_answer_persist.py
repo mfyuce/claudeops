@@ -110,6 +110,9 @@ class Http(_Tmp):
 
     def test_brain_short_or_nudge_answer_not_persisted(self):
         self.assertNotIn("persisted", self._brain("evet"))
+        # ASK kapısından geçen beyin cevabı önekle saklanır; önekin sözcükleri eylem sayılmaz
+        self.assertFalse(sw.answer_has_action(sw.BRAIN_ASK_PREFIX + "evet"))
+        self.assertTrue(sw.answer_has_action(sw.BRAIN_ASK_PREFIX + "yuhem adımını atla, açılınca yap"))
         self.assertNotIn("persisted", self._brain("devam: şu işi bitir ve testleri çalıştır"))
 
 

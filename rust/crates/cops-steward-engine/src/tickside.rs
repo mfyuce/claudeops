@@ -10,7 +10,7 @@
 //! ve `{"ok": false}` döner. Anahtar KAPALI: canlı bağ yok.
 use crate::gate::{project_for_session, GateEnv};
 use crate::storewrite::StoreWriter;
-use crate::tickpost::remember;
+use crate::tickpost::{remember, transient_of, JOURNAL_KINDS};
 use cops_procscan::procfs::{OwnProc, ProcFs};
 use cops_state::Json;
 use cops_steward_core::identity::LOCAL_HOST_NAME;
@@ -229,6 +229,69 @@ pub fn passive_scan(c: &SideCtx<'_>, views: &[SessionView], ports: &mut SidePort
     }
 }
 
+/// py `_replay_journal(kinds=...)`: önceki tick/tarama yarıda kaldıysa ya da kayıt geçici hatayla düştüyse 'bekliyor' girdilerini
+/// bir kez uygula. `kinds`: kapalı kimliğin taraması yalnız soru/fikir yazar. Dönen: uygulanan sayısı.
+pub fn replay_journal(
+    store: &StoreWriter,
+    now: f64,
+    kinds: &[&str],
+    apply: &mut dyn FnMut(&Action) -> Value,
+) -> Result<usize, String> {
+    let mut n = 0;
+    let entries = store
+        .reader()
+        .state(&store.sid_str())?
+        .get("act_journal")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    for e in &entries {
+        let get = |k: &str| e.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+        let kind = get("kind");
+        if !kinds.contains(&kind.as_str()) {
+            continue;
+        }
+        let payload = e
+            .get("payload")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        let a = Action::new(&kind, &get("name"), get("reason"), payload);
+        let text: String = a
+            .payload
+            .get("text")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim()
+            .chars()
+            .take(2000)
+            .collect();
+        let dup = kind == "idea"
+            && store
+                .reader()
+                .ideas(&store.sid_str())?
+                .iter()
+                .any(|i| i.text == text && i.source == a.name);
+        let res = if dup {
+            json!({"ok": true, "skipped": "duplicate"})
+        } else {
+            apply(&a)
+        };
+        store.log(
+            "action_replayed",
+            vec![
+                ("kind", Json::from(kind.as_str())),
+                ("name", Json::from(a.name.as_str())),
+                ("ok", Json::from(res.get("ok").is_some_and(pyc::truthy))),
+            ],
+            now,
+        );
+        let _ = store.journal_settle(&a, &get("id"), transient_of(&res), now);
+        n += 1;
+    }
+    Ok(n)
+}
+
 fn passive_inner(
     c: &SideCtx<'_>,
     views: &[SessionView],
@@ -241,15 +304,34 @@ fn passive_inner(
     if projects.is_empty() && sid != "default" {
         return Ok(json!({"ok": true, "recorded": 0}));
     }
-    let state = reader.state(&sid)?;
+    let mut state = reader.state(&sid)?;
     let world = build_world(store, c.cfg, &state)?;
-    let (actions, new_state) =
+    if state.contains_key("act_journal") {
+        replay_journal(store, c.now, &["ask_user", "idea"], &mut *ports.apply)?;
+        state = reader.state(&sid)?;
+    }
+    let (actions, mut new_state) =
         cops_steward_core::tour::plan_markers(views, &projects, &state, c.cfg, Some(&world), c.now)
             .map_err(|e| format!("plan_markers: {e:?}"))?;
+    // 'bekliyor' girdileri state ile AYNI yazımda: servis arada durursa soru kaybolmaz
+    let entries = cops_steward_core::compose::journal_entries(&actions, c.now);
+    if !entries.is_empty() {
+        let mut all = new_state
+            .get("act_journal")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        all.extend(entries);
+        new_state.insert("act_journal".into(), Value::Array(all));
+    }
     store.commit_plan(&state, &new_state)?;
     let mut recorded = 0i64;
     for a in &actions {
         let res = (ports.apply)(a);
+        if JOURNAL_KINDS.contains(&a.kind.as_str()) {
+            let jid = cops_steward_core::compose::journal_id(a);
+            let _ = store.journal_settle(a, &jid, transient_of(&res), c.now);
+        }
         remember(store, a, &res, c.now);
         if res.get("ok").is_some_and(pyc::truthy) {
             recorded += 1;

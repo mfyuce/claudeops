@@ -1,6 +1,7 @@
 //! `guards::{open_runs, open_resumes}` birim testleri (copsdev'in geri dönüş/etkinleştirme betiği için).
 
-use cops_ep_orch::guards::{open_resumes, open_runs};
+use cops_ep_orch::guards::{live_run, open_resumes, open_runs};
+use cops_ep_orch::OrchState;
 use cops_orch_store::OrchStore;
 use cops_providers::approval::NewRun;
 use cops_providers::real::approval::ApprovalStore;
@@ -57,6 +58,43 @@ fn open_runs_sees_more_than_the_runs_endpoint_limit() {
     }
     // `/api/orch/runs` yalnız en yeni 20'yi gösterir; bekçi eski açık koşuyu da bulmalı
     assert_eq!(open_runs(&store), vec!["a-old-open"]);
+}
+
+/// Python'un başlattığı (bu süreçte etkin olmayan) koşu diskte canlıyken ikinci koşu açılmaz; uzun süredir yazılmayan artık
+/// kayıt ise `start`ı kapatmaz.
+#[test]
+fn a_live_run_on_disk_blocks_a_second_start() {
+    let t = tempfile::tempdir().unwrap();
+    let dir = StateDir::at(t.path());
+    let docs = StateDocs::isolated(dir.clone(), Some(Backend::Files), "");
+    let store = OrchStore {
+        docs: &docs,
+        dir: &dir,
+    };
+    let save = |id: &str, status: &str, updated: f64| {
+        let doc = format!(
+            r#"{{"id": "{id}", "status": "{status}", "updated_at": {updated:?}, "worker_timeout": 60.0, "results": []}}"#
+        );
+        store.save_run(&Json::parse(&doc).unwrap()).unwrap();
+    };
+    let now = 1_700_000_000.0;
+    let new = || "rust-1".to_string();
+    save("p0", "done", now);
+    save("p1", "working", now - 100_000.0);
+    assert_eq!(live_run(&store, None, now), None, "biten ve artık koşu");
+    save("p2", "briefing", now - 30.0);
+    assert_eq!(live_run(&store, None, now).as_deref(), Some("p2"));
+    assert_eq!(live_run(&store, Some("p2"), now), None);
+
+    let state = OrchState::default();
+    let err = state.reserve(&store, &new, now).unwrap_err();
+    assert!(err.contains("already active (p2)"), "{err}");
+    assert_eq!(state.active_run(), None, "red rezervasyon bırakmaz");
+    save("p2", "failed", now);
+    assert_eq!(state.reserve(&store, &new, now).unwrap(), "rust-1");
+    // kendi rezervasyonu (kaydı henüz yok) da engeller
+    let err = state.reserve(&store, &new, now).unwrap_err();
+    assert!(err.contains("already active (rust-1)"), "{err}");
 }
 
 #[test]

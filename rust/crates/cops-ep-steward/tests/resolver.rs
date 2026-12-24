@@ -82,6 +82,39 @@ fn worlds() -> Vec<World> {
             ],
         },
         World {
+            name: "kayitli baska ad",
+            settings: SETTINGS,
+            files: vec![
+                (
+                    "steward/projects.json",
+                    r#"{"oiso": {}, "cli": {}, "rem": {"host": "yuhem"}, "ortak": {}}"#,
+                ),
+                (
+                    "steward/stewards/iso/projects.json",
+                    r#"{"isoproj": {}, "ortak": {}}"#,
+                ),
+                (
+                    "instances.json",
+                    r#"{"version": 1, "instances": {"baska-ad": {"blueprint": "cli"}}}"#,
+                ),
+                (
+                    "steward/state.json",
+                    r#"{"owned": {"oiso": "eski-ad20261118", "cli": "oiso20261017", "rem": "uzak-ad", "ortak": "cakisan-ad", "yok": "kayitsiz-ad"}}"#,
+                ),
+            ],
+            queries: vec![
+                ("default", "oiso", vec!["eski-ad20261118"]),
+                ("default", "oiso", vec!["eski-ad20261118", "baska-ad"]),
+                ("default", "eski-ad20261118", vec!["oiso"]),
+                ("default", "cli", vec!["oiso20261017"]),
+                ("default", "cli", vec!["baska-ad"]),
+                ("default", "rem", vec!["uzak-ad"]),
+                ("default", "ortak", vec!["cakisan-ad"]),
+                ("default", "yok", vec!["kayitsiz-ad"]),
+                ("iso", "oiso", vec!["eski-ad20261118"]),
+            ],
+        },
+        World {
             name: "beyin adi ezmesi",
             settings: r#"{"steward": {"brain_name": "ozelbeyin"}, "stewards": {"iso": {}}}"#,
             files: vec![

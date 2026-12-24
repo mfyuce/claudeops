@@ -175,6 +175,7 @@ pub enum RecordError {
     InvalidExtraUrl,
     BlockedHost,
     TokenRequired,
+    InvalidToken,
     Corrupt,
 }
 
@@ -207,6 +208,10 @@ impl RecordError {
                 "this address points at a loopback or link-local IP (e.g. a cloud metadata service) — it cannot be registered as a remote host",
             ),
             RecordError::TokenRequired => ("yeni bir host için token zorunlu", "token is required for a new host"),
+            RecordError::InvalidToken => (
+                "geçersiz token — boşluk, satır sonu ya da ASCII dışı karakter içeremez",
+                "invalid token — must not contain spaces, line breaks or non-ASCII characters",
+            ),
             RecordError::Corrupt => (
                 "hosts.json bozuk/okunamıyor — kayıtların silinmemesi için yazma reddedildi (yedek: hosts.json.corrupt-*); dosyayı elle düzeltin",
                 "hosts.json is corrupt/unreadable — write refused so no records are lost (backup: hosts.json.corrupt-*); fix the file by hand",
@@ -278,9 +283,9 @@ impl Draft {
         if !d.extra_urls.iter().all(|u| ok(u)) {
             return Err(RecordError::InvalidExtraUrl);
         }
-        // Token başlığa/URL'e gider: denetim karakteri taşıyamaz.
-        if d.token.expose().chars().any(char::is_control) {
-            return Err(RecordError::TokenRequired);
+        // Token başlığa/URL'e gider: yalnız görünür ASCII (Python `save_host`).
+        if !d.token.expose().bytes().all(|b| b.is_ascii_graphic()) {
+            return Err(RecordError::InvalidToken);
         }
         let mut check: Vec<&str> = vec![&d.base_url];
         if !d.grpc_url.is_empty() {
@@ -298,6 +303,18 @@ impl Draft {
             }
         }
         Ok(d)
+    }
+
+    /// Temizlenmiş alanlar `(name, base_url, token, grpc_url, extra_urls)`: ham belge üstünde yazan çağıran için
+    /// (`apply` diğer kayıtları modelden yeniden kurar).
+    pub fn fields(&self) -> (&str, &str, &Secret, &str, &[String]) {
+        (
+            &self.name,
+            &self.base_url,
+            &self.token,
+            &self.grpc_url,
+            &self.extra_urls,
+        )
     }
 
     /// Upsert. Var olan adda boş token mevcut olanı KORUR; boş `grpc_url`/`extra_urls` KALDIRIR.
@@ -352,7 +369,8 @@ pub fn promote_base_url(
     }
     let mut hosts = current.hosts.clone();
     let h = hosts.iter_mut().find(|h| h.name == name)?;
-    if h.base_url == new_base_url {
+    // Aday bu arada silinmiş olabilir: yalnız hâlâ kayıtlı bir ek adres taban olur.
+    if h.base_url == new_base_url || !h.extra_urls.iter().any(|u| u == new_base_url) {
         return None;
     }
     let old = std::mem::replace(&mut h.base_url, new_base_url.to_string());
@@ -397,6 +415,23 @@ mod tests {
 
     fn err(r: Result<Draft, RecordError>) -> RecordError {
         r.expect_err("error expected")
+    }
+
+    #[tokio::test]
+    async fn token_outside_visible_ascii_is_refused() {
+        for bad in ["a b", "a\nb", "a\u{15f}"] {
+            let r = draft("a", "http://10.0.0.1", bad, "", "").await;
+            assert_eq!(err(r), RecordError::InvalidToken, "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn removed_candidate_is_not_promoted() {
+        let p = parse_document(
+            br#"[{"name":"a","base_url":"http://10.0.0.1","token":"t","extra_urls":["http://10.0.0.3"]}]"#,
+        );
+        assert!(promote_base_url(&p, "a", "http://10.0.0.2").is_none());
+        assert!(promote_base_url(&p, "a", "http://10.0.0.3").is_some());
     }
 
     #[test]

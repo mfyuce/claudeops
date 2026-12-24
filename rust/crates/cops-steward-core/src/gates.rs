@@ -84,6 +84,19 @@ pub fn is_readonly_job_request(text: &str) -> bool {
     READONLY_JOB_KINDS.contains(&kind.as_str())
 }
 
+/// Oturumun yazdığı gövdeden motora ait önekleri (tutulan cevap, iş isteği) atar: kapı muafiyeti taklit edilemesin (S18).
+///
+/// py: _strip_engine_prefix
+pub fn strip_engine_prefix(text: &str) -> &str {
+    let mut t = pyc::strip(text);
+    while let Some(rest) =
+        t.strip_prefix(P_HELD_ANSWER_PREFIX).or_else(|| t.strip_prefix(pyc::strip(JOB_REQUEST_PREFIX)))
+    {
+        t = pyc::strip(rest);
+    }
+    t
+}
+
 /// Beyin bu soruya cevap verebilir mi: (izin, neden).
 ///
 /// py: brain_may_answer
@@ -91,8 +104,10 @@ pub fn brain_may_answer(q: &Question) -> (bool, &'static str) {
     if !q.routine {
         return (false, "owner question (STEWARD-ASK): only the owner answers it");
     }
-    // Motorun "aç ya da atla" maddesi sahibin KENDİ cevabını alıntılar: içindeki "sil/kurulum" sahibin talimatı (28 Kas)
-    if owner_only(&q.text) && !is_readonly_job_request(&q.text) && !q.text.starts_with(P_HELD_ANSWER_PREFIX) {
+    // Motorun "aç ya da atla" maddesi sahibin KENDİ cevabını alıntılar: içindeki "sil/kurulum" sahibin talimatı (28 Kas).
+    // Muafiyet metne değil kaynağa bağlı: aynı öneki bir oturum da yazabilir (S18)
+    let held = q.source == HELD_ANSWER_SOURCE && q.text.starts_with(P_HELD_ANSWER_PREFIX);
+    if owner_only(&q.text) && !is_readonly_job_request(&q.text) && !held {
         return (false, "owner decision (force-push/install/delete/spend/credentials): only the owner answers it");
     }
     (true, "")

@@ -26,6 +26,7 @@ class Sess:
 
 class Prov:
     def __init__(s, cli): s.cli = cli
+    def reply_marker(s, cwd, sid): return "M:%s:%s" % (cwd, sid)
     def snapshot_for_live_sid(s, cwd): return "SNAP" if s.cli == "agy" else None
 
 class Inline:
@@ -56,7 +57,7 @@ def run_case(case):
         d = P[name]
         if d.get("raise") == "fetch": raise RuntimeError("boom")
         return d.get("baseline")
-    def send(host, name, cli, prompt):
+    def send(host, name, cli, prompt, session=None):
         log["send"].append([host, name, cli, prompt])
         d = P[name]
         if d.get("raise") == "send": raise RuntimeError("sendboom")
@@ -69,7 +70,7 @@ def run_case(case):
             else:
                 host, name, provider, baseline = a
             d = P[name]
-            log["wait"].append([kind, name, kw["timeout"], kw["poll"], kw["stable_polls"], kw["require_marker"], snap if kind == "local" else None, baseline])
+            log["wait"].append([kind, name, kw["timeout"], kw["poll"], kw["stable_polls"], kw["require_marker"], snap if kind == "local" else None, baseline, kw.get("baseline_marker")])
             if d.get("cancel_during_wait"): kw["cancel"].set()
             if d.get("push_text") is not None:
                 key = [k for k in w._WAITING if k[2] == name][0]
@@ -180,6 +181,9 @@ impl OrchHost for Fake<'_> {
     fn live_snapshot(&self, t: &Target) -> Option<String> {
         (t.cli == "agy").then(|| "SNAP".to_string())
     }
+    fn reply_marker(&self, t: &Target) -> Option<String> {
+        Some(format!("M:{}:{}", t.cwd, t.sid.as_deref().unwrap_or("None")))
+    }
     fn send_prompt(&self, host: &str, name: &str, cli: &str, prompt: &str) -> Result<bool, String> {
         self.send
             .lock()
@@ -220,7 +224,8 @@ impl OrchHost for Fake<'_> {
             } else {
                 Value::Null
             },
-            sv(baseline)
+            sv(baseline),
+            c.baseline_marker
         ]));
         let _ = t;
         let d = &self.parts[name];
@@ -552,6 +557,68 @@ fn runner_matches_python() {
         ),
         vec![w("a"), w("b")],
         "g",
+    );
+    // 21 uzun görev: uzak claude tam metni alır, uzak codex reddedilir, yerel dosya işaretçisi alır
+    let long = "soru ".repeat(2000);
+    let remote = |role: &str, n: &str| json!({"role":role,"host":"h2","name":n});
+    add(
+        r(
+            r(
+                r(
+                    base(&["a", "b", "l"]),
+                    "a",
+                    vec![("host", json!("h2")), ("reply", verdict("A"))],
+                ),
+                "b",
+                vec![
+                    ("host", json!("h2")),
+                    ("cli", json!("codex")),
+                    ("reply", verdict("A")),
+                ],
+            ),
+            "l",
+            vec![("reply", verdict("A"))],
+        ),
+        vec![remote("worker", "a"), remote("worker", "b"), w("l")],
+        &long,
+    );
+    // 22 uzun görev, uzak codex controller: brief ve devir gönderilmez
+    add(
+        r(
+            r(base(&["a", "c"]), "a", vec![("reply", verdict("Z"))]),
+            "c",
+            vec![("host", json!("h2")), ("cli", json!("codex"))],
+        ),
+        vec![w("a"), remote("controller", "c")],
+        &long,
+    );
+    // 23 uzun görev, uzak claude controller: devir tam metin
+    add(
+        r(
+            r(base(&["a", "c"]), "a", vec![("reply", verdict("Z"))]),
+            "c",
+            vec![("host", json!("h2")), ("reply", json!("br\nCOPS-BRIEF-END"))],
+        ),
+        vec![w("a"), remote("controller", "c")],
+        &long,
+    );
+    // 24 uzun görev yerelde: `decider_prompt.md` yedeği + sınırlı devir (`handoff.md`)
+    add(
+        r(
+            r(
+                r(base(&["a", "c", "d"]), "a", vec![("reply", verdict("Z"))]),
+                "c",
+                vec![("reply", json!("br\nCOPS-BRIEF-END"))],
+            ),
+            "d",
+            vec![("reply", verdict("Karar"))],
+        ),
+        vec![
+            w("a"),
+            json!({"role":"controller","name":"c"}),
+            json!({"role":"decider","name":"d"}),
+        ],
+        &long,
     );
 
     let pyroot = Path::new(env!("CARGO_MANIFEST_DIR"))

@@ -32,6 +32,7 @@ import subprocess
 import tempfile
 from typing import Any, Dict, List, Optional
 
+from .childgroup import _run_grouped
 from .paths import CLAUDEOPS_DIR
 from .settings import load_settings, save_settings
 
@@ -59,6 +60,12 @@ SCRIPT_INSTALLABLE: Dict[str, tuple] = {
 }
 
 ALL_CLIS = ("claude", "codex", "copilot", "agy")
+
+
+def _run(argv: List[str], timeout: float) -> subprocess.CompletedProcess:
+    """`subprocess.run(capture_output=True, text=True)` eşi; süre aşımında komutun KENDİ süreç grubu sonlandırılır:
+    yalnız doğrudan çocuk öldürülünce `npm`/betik torunları sağ kalıp aynı prefix'e yazmayı sürdürüyordu (FED-21)."""
+    return _run_grouped(argv, timeout=timeout, capture_output=True, text=True, stdin=subprocess.DEVNULL)
 
 
 def cli_status(cli_name: str) -> Dict[str, Any]:
@@ -106,8 +113,7 @@ def _ensure_node(lang: str) -> Optional[Dict[str, Any]]:
         os.makedirs(INSTALL_DIR, exist_ok=True)
         nvm_script = _temp_script("nvm")
         try:
-            dl = subprocess.run(["curl", "-fsSL", NVM_INSTALL_SCRIPT_URL, "-o", nvm_script],
-                                capture_output=True, text=True, timeout=60)
+            dl = _run(["curl", "-fsSL", NVM_INSTALL_SCRIPT_URL, "-o", nvm_script], timeout=60)
             if dl.returncode != 0:
                 return {"ok": False, "error": (dl.stderr or "nvm indirme başarısız").strip()[-2000:]}
             import hashlib
@@ -116,7 +122,7 @@ def _ensure_node(lang: str) -> Optional[Dict[str, Any]]:
             if got != NVM_INSTALL_SCRIPT_SHA256:      # özet tutmuyorsa ÇALIŞTIRMA (kurcalanmış/değişmiş indirme)
                 return {"ok": False, "error": ("nvm kurulum betiğinin sha256'sı beklenenle uyuşmuyor, çalıştırılmadı" if lang == "tr"
                                                else "nvm install script sha256 mismatch, not executed") + f" ({got[:12]})"}
-            r = subprocess.run(["bash", nvm_script], capture_output=True, text=True, timeout=120)
+            r = _run(["bash", nvm_script], timeout=120)
         except subprocess.TimeoutExpired:
             return {"ok": False, "error": "nvm kurulumu zaman aşımına uğradı (120sn)" if lang == "tr"
                     else "nvm install timed out (120s)"}
@@ -128,8 +134,7 @@ def _ensure_node(lang: str) -> Optional[Dict[str, Any]]:
         if r.returncode != 0 or not os.path.isfile(NVM_SH):
             return {"ok": False, "error": (r.stderr or "nvm kurulumu başarısız").strip()[-2000:]}
     try:
-        r = subprocess.run(["bash", "-c", f'source "{NVM_SH}" --no-use && nvm install --lts'],
-                            capture_output=True, text=True, timeout=180)
+        r = _run(["bash", "-c", f'source "{NVM_SH}" --no-use && nvm install --lts'], timeout=180)
     except subprocess.TimeoutExpired:
         return {"ok": False, "error": "Node.js kurulumu zaman aşımına uğradı (180sn)" if lang == "tr"
                 else "Node.js install timed out (180s)"}
@@ -143,11 +148,10 @@ def _run_npm(args: List[str], timeout: float) -> subprocess.CompletedProcess:
     nvm.sh source ederek kullanır -- ikisi de AYNI şekli (`CompletedProcess`)
     döner, çağıran hangi yoldan geldiğini bilmek zorunda kalmaz."""
     if shutil.which("npm"):
-        return subprocess.run(["npm", *args], capture_output=True, text=True, timeout=timeout)
+        return _run(["npm", *args], timeout=timeout)
     quoted = " ".join(shlex.quote(a) for a in args)
-    return subprocess.run(
-        ["bash", "-c", f'source "{NVM_SH}" --no-use && nvm use --lts >/dev/null && npm {quoted}'],
-        capture_output=True, text=True, timeout=timeout,
+    return _run(
+        ["bash", "-c", f'source "{NVM_SH}" --no-use && nvm use --lts >/dev/null && npm {quoted}'], timeout=timeout,
     )
 
 
@@ -180,12 +184,10 @@ def _install_via_script(binary_name: str, script_url: str, lang: str) -> Dict[st
     os.makedirs(INSTALL_DIR, exist_ok=True)
     script_path = _temp_script(binary_name)
     try:
-        dl = subprocess.run(["curl", "-fsSL", script_url, "-o", script_path],
-                             capture_output=True, text=True, timeout=60)
+        dl = _run(["curl", "-fsSL", script_url, "-o", script_path], timeout=60)
         if dl.returncode != 0:
             return {"ok": False, "error": (dl.stderr or "indirme başarısız").strip()[-2000:]}
-        r = subprocess.run(["bash", script_path, "--dir", INSTALL_DIR],
-                            capture_output=True, text=True, timeout=300)
+        r = _run(["bash", script_path, "--dir", INSTALL_DIR], timeout=300)
     except subprocess.TimeoutExpired:
         return {"ok": False, "error": "kurulum zaman aşımına uğradı (300sn)" if lang == "tr"
                 else "install timed out (300s)"}
@@ -248,6 +250,9 @@ def _ensure_tui_default_locked(path: str, atomic_write_json: Any) -> None:
 
 def install_cli(cli_name: str, lang: str = "tr") -> Dict[str, Any]:
     """Aynı anda TEK kurulum (hepsi aynı npm prefix'ini ve ayar anahtarlarını yazar): ikinci istek beklemez, hemen reddedilir."""
+    if cli_name not in NPM_INSTALLABLE and cli_name not in SCRIPT_INSTALLABLE:
+        return {"ok": False, "error": ("bu CLI için otomatik kurulum yok" if lang == "tr"
+                                        else "no automated install for this CLI")}
     from .atomic_json import LockError, _open_lock_file
     try:
         os.makedirs(INSTALL_DIR, exist_ok=True)
@@ -270,9 +275,6 @@ def _install_cli_locked(cli_name: str, lang: str) -> Dict[str, Any]:
     kurulmamışsa REDDEDER -- kullanıcının kendi kurduğu bir binary'nin
     üzerine asla yazmaz. claudeops'un KENDİ kurulumuysa tekrar çağrı = update
     (hem npm hem agy'nin script'i her seferinde en güncel sürümü çeker)."""
-    if cli_name not in NPM_INSTALLABLE and cli_name not in SCRIPT_INSTALLABLE:
-        return {"ok": False, "error": ("bu CLI için otomatik kurulum yok" if lang == "tr"
-                                        else "no automated install for this CLI")}
     status = cli_status(cli_name)
     if status["found"] and not status["managed_by_claudeops"]:
         return {"ok": False, "error": ("zaten kurulu (claudeops tarafından kurulmadı, dokunulmuyor)"

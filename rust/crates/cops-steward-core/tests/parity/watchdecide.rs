@@ -171,6 +171,9 @@ fn quota_reopen_check_vectors() {
                             SidIo::Failed("RuntimeError('cfg')".into())
                         } else if en.and_then(Value::as_bool) == Some(true) {
                             SidIo::AlreadyEnabled
+                        } else if op.get("human_off").and_then(Value::as_array).is_some_and(|a| a.contains(&json!(sid)))
+                        {
+                            SidIo::HumanOff
                         } else if save.and_then(|s| s.get(sid.as_str())).and_then(Value::as_str) == Some("raise") {
                             SidIo::Failed("RuntimeError('boom')".into())
                         } else {

@@ -7,11 +7,12 @@
 //!
 //! İki tarafta da claude/codex'te bozuk UTF-8, nesne olmayan satır ya da alan ve metin olmayan `text` yalnız o
 //! satırı/bloğu atlatır; ucli'de bozuk bayt ya da ayrışmayan satır dosyayı okunamaz (`None`) yapar.
-//! Eşlenmemiş vekil kaçışı U+FFFD olur. Dosya okumasına boyut sınırı YOKTUR (Python gibi).
+//! Eşlenmemiş vekil kaçışı U+FFFD olur. Dosya okumasına boyut sınırı YOKTUR (Python gibi); claude/codex'te son mesaj
+//! dosyanın SONUNDAN aranır, transkriptin tamamı yalnız geçmiş istenince okunur.
 
 use crate::live::{Live, SqlCell};
 use crate::provider::Cli;
-use crate::pyfmt::{is_path_part, join_path, strip};
+use crate::pyfmt::{basename, is_path_part, join_path, strip};
 use crate::pyjson::Py;
 use std::collections::BTreeSet;
 
@@ -29,6 +30,11 @@ pub const AGY_STEPS_DESC_SQL: &str = "SELECT step_type, step_payload FROM steps 
 /// copilot oturumunun turları (tek parametre: oturum kimliği).
 pub const COPILOT_TURNS_SQL: &str =
     "SELECT user_message, assistant_response FROM turns WHERE session_id = ? ORDER BY turn_index";
+
+/// agy [`Live::reply_marker`]: yeniden eskiye asistan adımları (tek parametre: adım türü).
+pub const AGY_MARKER_SQL: &str = "SELECT idx, step_payload FROM steps WHERE step_type = ? AND typeof(step_payload) = 'blob' ORDER BY idx DESC";
+/// copilot [`Live::reply_marker`]: yanıtı dolu son tur (tek parametre: oturum kimliği).
+pub const COPILOT_MARKER_SQL: &str = "SELECT turn_index FROM turns WHERE session_id = ? AND assistant_response IS NOT NULL AND assistant_response != '' ORDER BY turn_index DESC LIMIT 1";
 
 /// Bir sohbet satırı. claude/codex/agy'de ikisi de metindir; ucli dosyadaki `role`/`content` değerini, copilot SQLite
 /// hücresini olduğu gibi geçirir (Python gibi: `null`, sayı ya da liste olabilir).
@@ -73,12 +79,12 @@ impl Exchange {
 const TAIL_BYTES: u64 = 262_144;
 
 /// Metin kipinde okunan jsonl'ın ham satırları (`\n`, `\r`, `\r\n`; boş parçalar çağıranda elenir).
-fn raw_lines(data: &[u8]) -> impl DoubleEndedIterator<Item = &[u8]> {
+pub(crate) fn raw_lines(data: &[u8]) -> impl DoubleEndedIterator<Item = &[u8]> {
     data.split(|b| matches!(b, b'\n' | b'\r'))
 }
 
 /// Satırdaki JSON NESNESİ; boş, bozuk, UTF-8 olmayan ya da nesne olmayan satır None.
-fn object_line(raw: &[u8]) -> Option<Py> {
+pub(crate) fn object_line(raw: &[u8]) -> Option<Py> {
     let line = strip(std::str::from_utf8(raw).ok()?);
     if line.is_empty() {
         return None;
@@ -156,11 +162,28 @@ fn claude_content(row: &Py) -> Option<&Py> {
     row.get("message")?.get("content")
 }
 
-fn claude_last(data: &[u8]) -> Exchange {
+/// Sondan başa: son asistan yanıtı ve ONDAN ÖNCEKİ ilk gerçek kullanıcı mesajı; `None` = bu satırlarda yok.
+type LastPair = (Option<String>, Option<String>);
+
+/// Transkript SONUNDAN son çift. Yanıt ya da ondan önceki kullanıcı mesajı pencerede yoksa pencere dört katına çıkar;
+/// tavan yok (Python `_lines_newest_first` gibi dosya başına kadar gider). Okunamayan dosya boş çift.
+fn last_from_tail(
+    tail: impl Fn(u64) -> Option<Vec<u8>>,
+    pair: fn(&[u8]) -> LastPair,
+) -> Exchange {
+    tail_scan(tail, u64::MAX, |rows, whole| match pair(rows) {
+        (Some(answer), Some(user)) => Some(Exchange::new(user, answer)),
+        (Some(answer), None) if whole => Some(Exchange::new(String::new(), answer)),
+        _ => None,
+    })
+    .flatten()
+    .unwrap_or_else(Exchange::empty)
+}
+
+fn claude_pair(data: &[u8]) -> LastPair {
     let mut rows = raw_lines(data).rev().filter_map(object_line);
-    let Some(answer) = rows.find(|r| kind(r) == Some("assistant") && !flag(r, "isSidechain"))
-    else {
-        return Exchange::empty();
+    let Some(answer) = rows.find(claude_answer_row) else {
+        return (None, None);
     };
     let user = rows
         // Sıkıştırma özeti kullanıcının mesajı değildir.
@@ -171,9 +194,8 @@ fn claude_last(data: &[u8]) -> Exchange {
                     .any(|k| flag(r, k))
         })
         .find(|r| claude_real_user(claude_content(r)))
-        .map(|r| claude_text(claude_content(&r)))
-        .unwrap_or_default();
-    Exchange::new(user, claude_text(claude_content(&answer)))
+        .map(|r| claude_text(claude_content(&r)));
+    (Some(claude_text(claude_content(&answer))), user)
 }
 
 /// `compactMetadata` alanının `str()` hali (alan yoksa "").
@@ -214,9 +236,13 @@ fn claude_last_role(tail: impl Fn(u64) -> Option<Vec<u8>>) -> Option<Py> {
 /// Tavan: bu kadar baytı aşan sondan-okuma bırakılır (`None` = bilinmiyor; kapalı yön).
 const TAIL_MAX_BYTES: u64 = 256 * 1024 * 1024;
 
-/// claude'un SON asistan yanıtının metni, dosya SONUNDAN ([`claude_last_role`] penceresi: baştan ayrıştırma yok). `claude_last` ile aynı
-/// seçim (yan zincir olmayan en yeni `assistant` satırı). Pencerede yoksa dört katına çıkar; dosya hiç asistan satırı içermiyorsa "".
-fn claude_last_answer_tail(tail: impl Fn(u64) -> Option<Vec<u8>>) -> Option<String> {
+/// Dosya SONUNDAN büyüyen pencere: `scan(tam satırlar, dosyanın tamamı mı)` sonuç verene kadar pencere dört katına çıkar.
+/// Dış `None` = okunamadı ya da `max` baytlık pencerede de yok, iç `None` = dosyanın tamamında yok.
+fn tail_scan<T>(
+    tail: impl Fn(u64) -> Option<Vec<u8>>,
+    max: u64,
+    scan: impl Fn(&[u8], bool) -> Option<T>,
+) -> Option<Option<T>> {
     let mut window = TAIL_BYTES;
     loop {
         let data = tail(window)?;
@@ -224,25 +250,45 @@ fn claude_last_answer_tail(tail: impl Fn(u64) -> Option<Vec<u8>>) -> Option<Stri
         let rows: &[u8] = if whole {
             &data
         } else {
+            // ilk satır kesik olabilir: atlanır
             data.iter()
                 .position(|b| matches!(b, b'\n' | b'\r'))
                 .map_or(&[], |i| &data[i + 1..])
         };
-        if let Some(r) = raw_lines(rows)
-            .rev()
-            .filter_map(object_line)
-            .find(|r| kind(r) == Some("assistant") && !flag(r, "isSidechain"))
-        {
-            return Some(claude_text(claude_content(&r)));
+        if let Some(found) = scan(rows, whole) {
+            return Some(Some(found));
         }
         if whole {
-            return Some(String::new());
+            return Some(None);
         }
-        if window >= TAIL_MAX_BYTES {
+        if window >= max {
             return None;
         }
         window = window.saturating_mul(4);
     }
+}
+
+/// Transkriptin SONUNDAN başa ilk `pick` sonucu ([`tail_scan`]; tavan [`TAIL_MAX_BYTES`]).
+fn newest_row<T>(
+    tail: impl Fn(u64) -> Option<Vec<u8>>,
+    pick: impl Fn(&Py) -> Option<T>,
+) -> Option<Option<T>> {
+    tail_scan(tail, TAIL_MAX_BYTES, |rows, _| {
+        raw_lines(rows)
+            .rev()
+            .filter_map(object_line)
+            .find_map(|r| pick(&r))
+    })
+}
+
+fn claude_answer_row(row: &Py) -> bool {
+    kind(row) == Some("assistant") && !flag(row, "isSidechain")
+}
+
+/// claude'un SON asistan yanıtının metni; `claude_pair` ile aynı seçim (yan zincir olmayan en yeni `assistant` satırı). Dosya hiç asistan
+/// satırı içermiyorsa "".
+fn claude_last_answer_tail(tail: impl Fn(u64) -> Option<Vec<u8>>) -> Option<String> {
+    newest_row(tail, |r| claude_answer_row(r).then(|| claude_text(claude_content(r)))).map(Option::unwrap_or_default)
 }
 
 fn claude_history(data: &[u8]) -> Vec<ChatTurn> {
@@ -300,7 +346,7 @@ fn codex_real_user(text: &str) -> bool {
 }
 
 /// `response_item` + `payload.type == "message"` satırının `(role, content)`i.
-fn codex_message(row: &Py) -> Option<(&str, Option<&Py>)> {
+pub(crate) fn codex_message(row: &Py) -> Option<(&str, Option<&Py>)> {
     if kind(row) != Some("response_item") {
         return None;
     }
@@ -311,22 +357,20 @@ fn codex_message(row: &Py) -> Option<(&str, Option<&Py>)> {
     Some((payload.get("role")?.as_str()?, payload.get("content")))
 }
 
-fn codex_last(data: &[u8]) -> Exchange {
+fn codex_pair(data: &[u8]) -> LastPair {
     let mut rows = raw_lines(data).rev().filter_map(object_line);
     let answer = rows.find_map(|r| match codex_message(&r) {
         Some(("assistant", content)) => Some(codex_text(content)),
         _ => None,
     });
-    let Some(answer) = answer else {
-        return Exchange::empty();
-    };
-    let user = rows
-        .find_map(|r| match codex_message(&r) {
-            Some(("user", content)) => Some(codex_text(content)).filter(|t| codex_real_user(t)),
-            _ => None,
-        })
-        .unwrap_or_default();
-    Exchange::new(user, answer)
+    if answer.is_none() {
+        return (None, None);
+    }
+    let user = rows.find_map(|r| match codex_message(&r) {
+        Some(("user", content)) => Some(codex_text(content)).filter(|t| codex_real_user(t)),
+        _ => None,
+    });
+    (answer, user)
 }
 
 fn codex_history(data: &[u8]) -> Vec<ChatTurn> {
@@ -449,6 +493,17 @@ fn agy_step(row: &[SqlCell]) -> Option<(i64, &[u8])> {
 
 // ---------------------------------------------------------------------------------------------------------- copilot
 
+/// SQLite hücresinin değeri (BLOB metin olarak, bozuk UTF-8 U+FFFD).
+fn cell_value(cell: SqlCell) -> Py {
+    match cell {
+        SqlCell::Null => Py::Null,
+        SqlCell::Int(i) => Py::Int(i),
+        SqlCell::Real(f) => Py::Float(f),
+        SqlCell::Text(s) => Py::Str(s),
+        SqlCell::Blob(b) => Py::Str(String::from_utf8_lossy(&b).into_owned()),
+    }
+}
+
 /// `hücre or ""`.
 fn cell_or_empty(cell: &SqlCell) -> Py {
     match cell {
@@ -493,12 +548,8 @@ impl Live<'_> {
     /// Son kullanıcı mesajı + son asistan yanıtı; None = desteklenmiyor (shell) ya da ucli geçmişi okunamıyor.
     pub fn last_exchange(&self, cli: Cli, cwd: &str, sid: Option<&str>) -> Option<Exchange> {
         match cli {
-            Cli::Claude => Some(claude_last(
-                &self.transcript_bytes(self.jsonl_path_for(cwd, sid)),
-            )),
-            Cli::Codex => Some(codex_last(
-                &self.transcript_bytes(self.codex_rollout_path(cwd, sid)),
-            )),
+            Cli::Claude => Some(self.last_in(self.jsonl_path_for(cwd, sid), claude_pair)),
+            Cli::Codex => Some(self.last_in(self.codex_rollout_path(cwd, sid), codex_pair)),
             Cli::Agy => Some(self.agy_last(cwd, sid)),
             Cli::Copilot => Some(match self.copilot_turns(cwd, sid).pop() {
                 Some((user, assistant)) => Exchange { user, assistant },
@@ -548,6 +599,75 @@ impl Live<'_> {
             return claude_last_answer_tail(|n| self.probe.read_tail(&path, n));
         }
         self.last_exchange(cli, cwd, sid).map(|e| e.assistant.py_str())
+    }
+
+    /// [`Live::last_exchange`]teki SON asistan mesajının kimliği (opak, yalnız eşitlik): YALNIZ yeni asistan mesajı yazılınca
+    /// ilerler (kullanıcı mesajı eklenince değil), aynı cevabın ikinci kez gelmesi böyle tanınır. Transkriptin tamamı
+    /// ayrıştırılmaz. None = desteklenmiyor (ucli, shell) ya da henüz asistan mesajı yok.
+    pub fn reply_marker(&self, cli: Cli, cwd: &str, sid: Option<&str>) -> Option<Py> {
+        match cli {
+            Cli::Claude => {
+                let path = self.jsonl_path_for(cwd, sid)?;
+                // her içerik bloğu kendi `uuid`sini taşır
+                newest_row(
+                    |n| self.probe.read_tail(&path, n),
+                    |r| claude_answer_row(r).then(|| r.get("uuid").cloned()),
+                )??
+                .filter(|u| matches!(u, Py::Str(s) if !s.is_empty()))
+            }
+            Cli::Codex => {
+                // rollout mesajında kimlik her zaman yok: satırın `timestamp`i (+ varsa `id`) ve dosyası
+                let path = self.codex_rollout_path(cwd, sid)?;
+                let (ts, id) = newest_row(
+                    |n| self.probe.read_tail(&path, n),
+                    |r| {
+                        matches!(codex_message(r), Some(("assistant", _))).then(|| {
+                            let of = |v: Option<&Py>| v.cloned().unwrap_or(Py::Null);
+                            (of(r.get("timestamp")), of(r.get("payload").and_then(|p| p.get("id"))))
+                        })
+                    },
+                )??;
+                (ts.truthy() || id.truthy()).then(|| Py::Array(vec![Py::Str(path), ts, id]))
+            }
+            Cli::Agy => {
+                let db = self.agy_db(cwd, sid)?;
+                let mut found = None;
+                self.probe
+                    .sqlite_rows(&db, AGY_MARKER_SQL, &[SqlCell::Int(AGY_STEP_ASSISTANT)], &mut |row| {
+                        let mut cells = row.into_iter();
+                        if let (Some(idx), Some(SqlCell::Blob(payload))) = (cells.next(), cells.next()) {
+                            if !agy_assistant_text(&payload).is_empty() {
+                                found = Some(cell_value(idx));
+                            }
+                        }
+                        found.is_none()
+                    });
+                let id = basename(&db).strip_suffix(".db").unwrap_or_default().to_string();
+                found.map(|idx| Py::Array(vec![Py::Str(id), idx]))
+            }
+            Cli::Copilot => {
+                let session = self.copilot_session(cwd, sid)?;
+                let mut found = None;
+                let complete = self.probe.sqlite_rows(
+                    &self.paths.copilot_session_db(),
+                    COPILOT_MARKER_SQL,
+                    &[SqlCell::Text(session.clone())],
+                    &mut |row| {
+                        found = row.into_iter().next().map(cell_value);
+                        false
+                    },
+                );
+                found
+                    .filter(|_| complete)
+                    .map(|turn| Py::Array(vec![Py::Str(session), turn]))
+            }
+            Cli::Ucli | Cli::Shell => None,
+        }
+    }
+
+    /// [`Live::reply_marker`], bekleme döngüsünün (`cops_turns::TurnIo`) taşıdığı metin biçiminde.
+    pub fn reply_marker_text(&self, cli: Cli, cwd: &str, sid: Option<&str>) -> Option<String> {
+        self.reply_marker(cli, cwd, sid).map(|m| m.to_value().to_string())
     }
 
     /// Kronolojik olarak son satırın rolü (takılma tespiti); None = bilinmiyor. claude/codex'te son satır okunamıyorsa,
@@ -623,6 +743,14 @@ impl Live<'_> {
             });
         }
         Some((out, false))
+    }
+
+    /// Transkriptteki son çift (sondan okunur); yol yoksa ya da okunamazsa boş çift.
+    fn last_in(&self, path: Option<String>, pair: fn(&[u8]) -> LastPair) -> Exchange {
+        match path.filter(|p| !p.is_empty()) {
+            Some(p) => last_from_tail(|n| self.probe.read_tail(&p, n), pair),
+            None => Exchange::empty(),
+        }
     }
 
     /// Transkriptin tamamı; yol yoksa ya da okunamazsa boş.
@@ -710,15 +838,19 @@ impl Live<'_> {
         }
     }
 
-    /// `(kullanıcı, asistan)` turları; veritabanı yok ya da SQLite hatasında boş.
-    fn copilot_turns(&self, cwd: &str, sid: Option<&str>) -> Vec<(Py, Py)> {
-        let session = match sid.filter(|s| !s.is_empty()) {
+    /// Okunacak copilot konuşması: `sid`, yoksa cwd'nin en yenisi.
+    fn copilot_session(&self, cwd: &str, sid: Option<&str>) -> Option<String> {
+        match sid.filter(|s| !s.is_empty()) {
             Some(s) => Some(s.to_string()),
             None => self
                 .copilot_resume_id(cwd, &BTreeSet::new())
                 .filter(|s| !s.is_empty()),
-        };
-        let Some(session) = session else {
+        }
+    }
+
+    /// `(kullanıcı, asistan)` turları; veritabanı yok ya da SQLite hatasında boş.
+    fn copilot_turns(&self, cwd: &str, sid: Option<&str>) -> Vec<(Py, Py)> {
+        let Some(session) = self.copilot_session(cwd, sid) else {
             return Vec::new();
         };
         let mut out = Vec::new();
@@ -782,6 +914,26 @@ mod tests {
     }
 
     #[test]
+    fn newest_row_grows_the_window_and_tells_missing_from_unreadable() {
+        let mut data = b"{\"type\":\"assistant\",\"uuid\":\"A1\"}\n".to_vec();
+        for _ in 0..20_000 {
+            data.extend_from_slice(b"{\"type\":\"user\",\"uuid\":\"U\"}\n");
+        }
+        assert!(data.len() as u64 > TAIL_BYTES);
+        let asked = std::cell::RefCell::new(Vec::new());
+        let tail = |n: u64| {
+            asked.borrow_mut().push(n);
+            let from = data.len().saturating_sub(usize::try_from(n).unwrap());
+            Some(data[from..].to_vec())
+        };
+        let uuid = |r: &Py| claude_answer_row(r).then(|| r.get("uuid").cloned());
+        assert_eq!(newest_row(tail, uuid), Some(Some(Some(Py::Str("A1".into())))));
+        assert_eq!(*asked.borrow(), [TAIL_BYTES, TAIL_BYTES * 4]);
+        assert_eq!(newest_row(|_| Some(b"{}\n".to_vec()), uuid), Some(None));
+        assert_eq!(newest_row(|_| None, uuid), None);
+    }
+
+    #[test]
     fn huge_length_and_field_number_do_not_wrap() {
         let mut data = varint((19 << 3) | 2);
         data.extend(varint(u64::MAX));
@@ -818,7 +970,7 @@ mod tests {
     fn broken_transcript_lines_are_skipped_not_fatal() {
         let data = b"[1]\n\xff\xfe\n{\"type\":\"user\",\"message\":\"x\"}\n{\"type\":\"user\",\"message\":{\"content\":\"soru\"}}\n{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":5},{\"type\":\"text\",\"text\":\"cevap\"}]}}\n\"x\"\n{\"type\":\"assist";
         assert_eq!(
-            claude_last(data),
+            last_from_tail(|_| Some(data.to_vec()), claude_pair),
             Exchange::new("soru".into(), "cevap".into())
         );
         let roles: Vec<Py> = claude_history(data).into_iter().map(|t| t.role).collect();
@@ -847,7 +999,8 @@ mod tail_tests {
         // yan zincir ve kullanıcı satırları atlanır; ilk pencerede (256 KiB) asistan yok -> pencere büyür
         assert_eq!(got.as_deref(), Some("ilk"));
         assert!(asked.borrow().len() >= 2, "{:?}", asked.borrow());
-        assert_eq!(claude_last(file.as_bytes()).assistant.py_str(), "ilk");
+        let pair = claude_pair(file.as_bytes());
+        assert_eq!(pair, (Some("ilk".into()), None));
         // hiç asistan yok -> ""
         assert_eq!(claude_last_answer_tail(|_| Some(u.as_bytes().to_vec())).as_deref(), Some(""));
         // okunamayan -> None
@@ -855,6 +1008,59 @@ mod tail_tests {
     }
 
     use std::cell::RefCell;
+
+    /// (son çift, istenen pencere boyları)
+    fn last(file: &str, pair: fn(&[u8]) -> LastPair) -> (Exchange, Vec<u64>) {
+        let asked = RefCell::new(Vec::new());
+        let got = last_from_tail(
+            |n| {
+                asked.borrow_mut().push(n);
+                let b = file.as_bytes();
+                let n = usize::try_from(n).unwrap_or(usize::MAX).min(b.len());
+                Some(b[b.len() - n..].to_vec())
+            },
+            pair,
+        );
+        (got, asked.into_inner())
+    }
+
+    #[test]
+    fn last_exchange_reads_big_transcripts_from_the_end() {
+        let pair = |u: &str, a: &str| Exchange::new(u.into(), a.into());
+        // büyük geçmiş: yalnız ilk pencere
+        let file = format!("{}{USER}\n{REPLY}\n", filler(4 * TAIL_BYTES));
+        assert_eq!(
+            last(&file, claude_pair),
+            (pair("yap", "tamam"), vec![TAIL_BYTES])
+        );
+        // yanıt ilk pencerede, kullanıcı mesajı daha geride: pencere büyür
+        let file = format!("{USER}\n{}{REPLY}\n", filler(2 * TAIL_BYTES));
+        assert_eq!(
+            last(&file, claude_pair),
+            (pair("yap", "tamam"), vec![TAIL_BYTES, 4 * TAIL_BYTES])
+        );
+        // hiç kullanıcı yok: dosya başına kadar bakılır, yanıt yine döner; hiç yanıt yok: boş çift
+        let file = format!("{}{REPLY}\n", filler(2 * TAIL_BYTES));
+        assert_eq!(last(&file, claude_pair).0, pair("", "tamam"));
+        assert_eq!(last(USER, claude_pair).0, pair("", ""));
+        assert_eq!(last_from_tail(|_| None, claude_pair), pair("", ""));
+        // codex aynı pencere
+        let row = |role: &str, kind: &str, text: &str| {
+            format!(
+                r#"{{"type":"response_item","payload":{{"type":"message","role":"{role}","content":[{{"type":"{kind}","text":"{text}"}}]}}}}"#
+            )
+        };
+        let file = format!(
+            "{}{}\n{}\n",
+            filler(4 * TAIL_BYTES),
+            row("user", "input_text", "soru"),
+            row("assistant", "output_text", "cevap")
+        );
+        assert_eq!(
+            last(&file, codex_pair),
+            (pair("soru", "cevap"), vec![TAIL_BYTES])
+        );
+    }
 
     const USER: &str = r#"{"type":"user","message":{"content":"yap"}}"#;
     const REPLY: &str = r#"{"type":"assistant","message":{"content":"tamam"}}"#;

@@ -1,4 +1,4 @@
-//! Kehanet: gerçek `web_orch._wait_for_reply_remote` (sahte saat/uyku/`_remote_exchange`/`_remote_busy_now`).
+//! Kehanet: gerçek `web_orch._wait_for_reply_remote` (sahte saat/uyku/`_remote_exchange`/`_remote_busy_now`/`_remote_dialog_open`).
 
 use cops_ep_orch::remote_wait::*;
 use cops_state::Json;
@@ -19,7 +19,7 @@ class Prov:
 out = []
 for c in sc:
     clock = [0.0]
-    n = {"ex": 0, "busy": 0, "push": 0, "sleep": 0}
+    n = {"ex": 0, "busy": 0, "push": 0, "sleep": 0, "dlg": 0}
     cancel = threading.Event()
     log = []
     def exch(host, name):
@@ -31,6 +31,11 @@ for c in sc:
         i = n["busy"]; n["busy"] += 1
         log.append(["busy", pattern])
         return c["busy"][min(i, len(c["busy"]) - 1)]
+    def dialog(host, name):
+        i = n["dlg"]; n["dlg"] += 1
+        log.append(["dlg", i])
+        l = c.get("dlg", [False])
+        return l[min(i, len(l) - 1)]
     def sleep(s):
         clock[0] += s; n["sleep"] += 1
         if c.get("cancel_at_sleep") == n["sleep"]: cancel.set()
@@ -38,6 +43,7 @@ for c in sc:
         i = n["push"]; n["push"] += 1
         return c["push"][i] if i < len(c.get("push", [])) else None
     with mock.patch.object(w, "_remote_exchange", exch), mock.patch.object(w, "_remote_busy_now", busy), \
+         mock.patch.object(w, "_remote_dialog_open", dialog), \
          mock.patch.object(w.time, "monotonic", lambda: clock[0]), mock.patch.object(w.time, "sleep", sleep):
         r = w._wait_for_reply_remote("h", "n", Prov(c["pattern"]), c["baseline"], timeout=c["timeout"], poll=c["poll"],
                                      stable_polls=c["stable"], require_marker=c["marker"], cancel=cancel,
@@ -51,6 +57,7 @@ struct Io<'a> {
     clock: Cell<f64>,
     ex: Cell<usize>,
     busy: Cell<usize>,
+    dlg: Cell<usize>,
     push: Cell<usize>,
     sleeps: Cell<usize>,
     log: RefCell<Vec<Value>>,
@@ -85,6 +92,14 @@ impl RemoteIo for Io<'_> {
         let l = self.c["busy"].as_array().unwrap();
         self.log.borrow_mut().push(json!(["busy", pattern]));
         l[i.min(l.len() - 1)].as_bool().unwrap()
+    }
+    fn dialog_open(&self) -> bool {
+        let i = self.dlg.get();
+        self.dlg.set(i + 1);
+        self.log.borrow_mut().push(json!(["dlg", i]));
+        self.c["dlg"]
+            .as_array()
+            .is_some_and(|l| l[i.min(l.len() - 1)].as_bool().unwrap())
     }
     fn push_check(&self) -> Option<String> {
         let i = self.push.get();
@@ -229,6 +244,41 @@ fn remote_wait_matches_python() {
             json!([false]),
             json!({"marker": null, "stable": 1}),
         ),
+        // desenli: tur metin ile meşguliyet arasında biter, ara mesaj dönmez
+        c(
+            json!("p"),
+            json!([[ex("ara"), false], [done, false]]),
+            json!([true, false]),
+            json!({"marker": null}),
+        ),
+        // desenli: gönderimden hemen sonra pane henüz boşta, sonra meşgul
+        c(
+            json!("p"),
+            json!([[ex("ara"), false], [ex("ara"), false], [done, false]]),
+            json!([false, true, true, false]),
+            json!({"marker": null}),
+        ),
+        // desenli: diyalog açık kaldıkça bitmez
+        c(
+            json!("p"),
+            json!([[done, false]]),
+            json!([false]),
+            json!({"dlg": [true], "timeout": 4.0}),
+        ),
+        // desenli: diyalog tam denetimden önce kapandı, tur sürüyor, sonra biter
+        c(
+            json!("p"),
+            json!([[done, false]]),
+            json!([false, false, true, false]),
+            json!({"dlg": [true, false]}),
+        ),
+        // desensiz: kararlı metin + açık diyalog
+        c(
+            json!(null),
+            json!([[done, false]]),
+            json!([false]),
+            json!({"dlg": [true, true, false]}),
+        ),
     ];
     let pyroot = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../py")
@@ -262,6 +312,7 @@ fn remote_wait_matches_python() {
             clock: Cell::new(0.0),
             ex: Cell::new(0),
             busy: Cell::new(0),
+            dlg: Cell::new(0),
             push: Cell::new(0),
             sleeps: Cell::new(0),
             log: RefCell::default(),

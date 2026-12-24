@@ -4,6 +4,7 @@
 use crate::remotesess::RemoteIo;
 use crate::storewrite::StoreWriter;
 use crate::tododoc::{idea_appended, remote_append_idea, DocEnv};
+use crate::todofs::{doc_write_path, read_doc, write_doc};
 use cops_state::Json;
 use cops_steward_core::types::{Idea, Project};
 use indexmap::IndexMap;
@@ -64,15 +65,11 @@ pub fn idea_project(idea: &Idea, projects: &IndexMap<String, Project>) -> String
 
 /// py `_append_idea_item`: `Ok(true)` = yazıldı, `Ok(false)` = fikir zaten var; `Err` = G/Ç hatası (py `OSError`).
 pub fn append_idea_item(path: &Path, idea: &Idea, stamp: &str) -> Result<bool, String> {
-    let text = match std::fs::read(path) {
-        Ok(b) => String::from_utf8(b).map_err(|e| e.to_string())?,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(e) => return Err(e.to_string()),
-    };
+    let text = read_doc(path)?;
     let Some(new) = idea_appended(&text, &idea.id, &idea.text, stamp) else {
         return Ok(false);
     };
-    cops_state::fsutil::atomic_write_text(path, &new, None).map_err(|e| e.to_string())?;
+    write_doc(path, &new)?;
     Ok(true)
 }
 
@@ -166,7 +163,12 @@ pub fn idea_export(c: &ExportCtx<'_>, io: &mut dyn RemoteIo, data: &Value) -> Va
             skipped.push(n.clone());
             continue;
         }
-        match append_idea_item(&Path::new(&cwd).join(fname), &idea, c.stamp) {
+        // symlink belge (worktree) çözülür; proje kökü dışına çıkan bağa yazılmaz
+        let Some(path) = doc_write_path(&cwd, fname) else {
+            skipped.push(n.clone());
+            continue;
+        };
+        match append_idea_item(&path, &idea, c.stamp) {
             Ok(true) => written.push(n.clone()),
             Ok(false) => present.push(n.clone()),
             Err(_) => skipped.push(n.clone()),

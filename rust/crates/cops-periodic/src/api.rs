@@ -43,8 +43,7 @@ fn obj(pairs: Vec<(&str, Json)>) -> Json {
     Json::Object(pairs.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
 }
 
-/// Python `_used_pct(shutil.disk_usage("/"))`: `df` yüzdesi (kullanılan*100/(kullanılan+boş)); `toplam` ayrılmış blokları da sayar, doluluğu
-/// düşük gösterir. Okunamazsa `None`.
+/// `periodic._used_pct`: `df` yüzdesi used/(used+free) (ayrılmış bloklar sayılmaz), okunamazsa `None`.
 pub fn disk_used_pct() -> Option<f64> {
     // SAFETY: sıfırlanmış `statvfs` geçerli başlangıç; yol NUL'lu sabit.
     let mut s: libc::statvfs = unsafe { std::mem::zeroed() };

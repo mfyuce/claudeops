@@ -32,6 +32,17 @@ fn parity() {
     std::os::unix::fs::symlink(h.join(".ssh"), h.join("proj/link")).unwrap();
     let paths: Vec<String> = [
         "~/x.txt",
+        "~/.claude.json",
+        "~/.npmrc",
+        "~/.config/rclone/rclone.conf",
+        "~/.bash_history",
+        "~/proj/.npmrc",
+        "~/proj/.gizli/not.md",
+        "/proc/self/environ",
+        "/dev/shm/x",
+        "/sys/x",
+        "/devx/a",
+        "/tmp/proc/a",
         "~/.ssh/id_x",
         "~/.ssh",
         "~/proj/link/a",

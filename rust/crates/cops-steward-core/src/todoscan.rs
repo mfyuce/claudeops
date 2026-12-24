@@ -1,7 +1,7 @@
 //! Projenin TODO.md taraması (C8a): `py/claudeops/commands/web_steward.py`nin `_scan_todo`, `_todo_line_tagged`,
 //! `_todo_owned_by_other`, `_oldest_open_of`, `_open_work_gated_of` ve `_claim_check_of` işlevlerinin SAF çekirdeği.
 //!
-//! G/Ç (dosya bulma `_doc_path`, realpath, 2 MB sınırı, okuma, `_cwd_resolver`, git, pid) çağıranda kalır: buradaki
+//! G/Ç (dosya bulma `_doc_path`, realpath, `TODO_MAX_BYTES` sınırı, okuma, `_cwd_resolver`, git, pid) çağıranda kalır: buradaki
 //! işlevler çözülmüş metni ve değerleri alır. Metin, dosyanın `errors="replace"` ile çözülmüş HAM içeriğidir; Python'daki
 //! metin kipi okumasının satır sonu çevirisi (`\r\n`, tek `\r` -> `\n`; satırlar yalnız `\n`de bölünür, `\x0b \x0c \x1c-\x1e
 //! \x85 U+2028 U+2029` BÖLMEZ) burada yapılır (`pyc::readlines`).
@@ -113,12 +113,15 @@ pub fn scan_todo_text(text: &str, proj: &str, shared: bool, skip_cila: bool) -> 
 }
 
 /// `_oldest_open_of`: dosyada ilk açık sahipsiz kutulu madde metni; `Fable cila` maddeleri en sona (yalnız onlar kaldıysa
-/// ilki); yok = "".
+/// ilki); yok = "". `shared`: ortak dosya, başka projenin maddesi bu projeden istenmez (`scan_todo_text` ile aynı kural).
 ///
 /// py: web_steward._oldest_open_of
-pub fn oldest_open_text(text: &str) -> String {
+pub fn oldest_open_text(text: &str, proj: &str, shared: bool) -> String {
     let mut cila = String::new();
     for ln in pyc::readlines(text) {
+        if shared && !todo_line_tagged(&ln, proj) {
+            continue;
+        }
         if is_open_box(&ln) && !ci_search(&OWNER_WAIT, &ln) {
             let rest =
                 ITEM_PREFIX.as_ref().and_then(|r| r.find(&ln).ok().flatten()).map_or(ln.as_str(), |m| &ln[m.end()..]);
@@ -150,7 +153,8 @@ pub fn owned_by_other(proj: &str, own_real: &str, home: &str, others: &[(String,
 
 /// `_open_work_gated_of`in `count` gövdesi (Fable cila ters kapısı): `real` = cila hariç sayı, `all` = cila dahil sayı,
 /// `tbd` = açık TBD sayısı (hepsi `None` = bilinmiyor). Cila dışı iş varsa (ya da bilinmiyorsa) o sayı; yalnız cila
-/// kaldıysa açık TBD yokken cila sayısı, varken 0. Python `all`/`tbd` okumasını her zaman yapmaz (G/Ç, yan etkisiz).
+/// kaldıysa açık TBD yokken cila sayısı, varken 0. `all` okunamadıysa `None` ("cila yok" sayılmaz). Python `all`/`tbd` okumasını
+/// her zaman yapmaz (G/Ç, yan etkisiz).
 ///
 /// py: web_steward._open_work_gated_of
 pub fn gated_open_work(real: Option<i64>, all: Option<i64>, tbd: Option<i64>) -> Option<i64> {
@@ -158,7 +162,7 @@ pub fn gated_open_work(real: Option<i64>, all: Option<i64>, tbd: Option<i64>) ->
         Some(r) if r <= 0 => r,
         other => return other,
     };
-    let cila = all.unwrap_or(0).saturating_sub(real).max(0);
+    let cila = all?.saturating_sub(real).max(0);
     if cila != 0 && tbd.unwrap_or(0) > 0 {
         return Some(0);
     }

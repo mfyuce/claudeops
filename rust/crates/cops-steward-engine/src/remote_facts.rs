@@ -344,6 +344,7 @@ pub fn remote_last_assistant_many(
     budget: f64,
     max_par: usize,
     failed: &mut BTreeSet<String>,
+    ok: &mut BTreeSet<String>,
 ) -> BTreeMap<(String, String), String> {
     let mut out = BTreeMap::new();
     if targets.is_empty() {
@@ -376,17 +377,19 @@ pub fn remote_last_assistant_many(
         }
     }
     failed.extend(bad.difference(&good).cloned());
+    ok.extend(good);
     out
 }
 
 /// py `_remote_last_assistant(targets, budget, failed)`: {(host, ad): son asistan metni}. Süresi dolan ya da hata veren okuma sonuçta
 /// YOK (= "" bilinmiyor). `failed`: taşıma hatası/zaman aşımı alan host'lar (en az bir okuması TEMİZ dönen host suçlanmaz: yavaş olan
-/// TEK oturumdur). `mono` = `time.monotonic()`. Sıralı port notu için modül belgesine bak.
+/// TEK oturumdur); `ok`: en az bir okuması temiz dönenler. `mono` = `time.monotonic()`. Sıralı port notu için modül belgesine bak.
 pub fn remote_last_assistant(
     io: &mut dyn RemoteIo,
     targets: &[(String, String)],
     budget: f64,
     failed: &mut BTreeSet<String>,
+    ok: &mut BTreeSet<String>,
     mono: &mut dyn FnMut() -> f64,
 ) -> BTreeMap<(String, String), String> {
     let mut out = BTreeMap::new();
@@ -412,6 +415,7 @@ pub fn remote_last_assistant(
         }
     }
     failed.extend(bad.difference(&good).cloned());
+    ok.extend(good);
     out
 }
 
@@ -421,6 +425,8 @@ pub struct EnrichedViews {
     pub views: Vec<SessionView>,
     /// py `rt.failed |= read_failed`: facts/term-chat okumasında taşıma hatası ya da zaman aşımı alan host'lar (devre kesiciyi besler).
     pub read_failed: BTreeSet<String>,
+    /// py `rt.read_ok`: okuması temiz dönen host'lar (devre kesicinin "art arda" sayacını sıfırlar).
+    pub read_ok: BTreeSet<String>,
 }
 
 /// py `_remote_views(world, now, rt)` (zenginleştirmeli tam görünüm): `rows` = taze host satırları (her satır `host` taşır; Python
@@ -446,6 +452,7 @@ pub fn remote_views_enriched(
         return EnrichedViews {
             views: Vec::new(),
             read_failed,
+            read_ok: BTreeSet::new(),
         };
     }
     let fresh: BTreeSet<String> = fresh.intersection(&wanted).cloned().collect();
@@ -571,15 +578,28 @@ pub fn remote_views_enriched(
         }
     }
     let left = deadline - mono();
+    let mut text_failed: BTreeSet<String> = BTreeSet::new();
+    let mut text_ok: BTreeSet<String> = BTreeSet::new();
     let texts = if !fallback.is_empty() && left > 0.0 {
         if max_par > 1 {
-            remote_last_assistant_many(io, &fallback, left, max_par, &mut read_failed)
+            remote_last_assistant_many(io, &fallback, left, max_par, &mut text_failed, &mut text_ok)
         } else {
-            remote_last_assistant(io, &fallback, left, &mut read_failed, mono)
+            remote_last_assistant(io, &fallback, left, &mut text_failed, &mut text_ok, mono)
         }
     } else {
         BTreeMap::new()
     };
+    // facts'i bu tick'te temiz dönen host ulaşılabilirdir: yavaş kalan TEK oturumun metni host'u düşürmesin (P1-01)
+    read_failed.extend(
+        text_failed
+            .into_iter()
+            .filter(|h| got.get(h).is_none_or(|f| f.is_empty())),
+    );
+    let read_ok: BTreeSet<String> = got
+        .into_keys()
+        .chain(text_ok)
+        .filter(|h| !read_failed.contains(h))
+        .collect();
     for v in views.iter_mut() {
         if let Some(t) = texts.get(&(v.host.clone(), v.name.clone())) {
             if !t.is_empty() {
@@ -587,11 +607,16 @@ pub fn remote_views_enriched(
             }
         }
     }
-    EnrichedViews { views, read_failed }
+    EnrichedViews {
+        views,
+        read_failed,
+        read_ok,
+    }
 }
 
 /// Gölge tick için zenginleştirici ([`crate::shadow::Sources::remote_enriched`] gövdesi): uzak G/Ç + yetenek önbelleği + paralellik üst sınırı.
-/// `read_failed` (devre kesiciyi besleyen py `rt.failed`) gölgede YAZILMAZ; son turun kümesi [`RemoteEnricher::last_failed`]te kalır.
+/// `read_failed`/`read_ok` (devre kesiciyi besleyen py `rt.failed`/`rt.read_ok`) gölgede YAZILMAZ; son turun kümeleri
+/// [`RemoteEnricher::last_failed`] ve [`RemoteEnricher::last_ok`]ta kalır (canlı bağ: `cops_hosts::health::TickState`).
 pub struct RemoteEnricher {
     io: Box<dyn RemoteIo>,
     cache: CapsCache,
@@ -599,6 +624,7 @@ pub struct RemoteEnricher {
     budget: f64,
     started: std::time::Instant,
     pub last_failed: BTreeSet<String>,
+    pub last_ok: BTreeSet<String>,
 }
 
 impl RemoteEnricher {
@@ -610,6 +636,7 @@ impl RemoteEnricher {
             budget,
             started: std::time::Instant::now(),
             last_failed: BTreeSet::new(),
+            last_ok: BTreeSet::new(),
         }
     }
 
@@ -634,6 +661,7 @@ impl RemoteEnricher {
             &mut mono,
         );
         self.last_failed = r.read_failed;
+        self.last_ok = r.read_ok;
         r.views
     }
 }
@@ -778,13 +806,12 @@ mod par_tests {
             ("h2".to_string(), "b".to_string()),
         ];
         let mut failed = BTreeSet::new();
-        let out = remote_last_assistant_many(&mut io, &t, 5.0, 2, &mut failed);
-        assert_eq!(
-            out.get(&("h1".into(), "a".into())).map(String::as_str),
-            Some("hi h1")
-        );
+        let mut ok = BTreeSet::new();
+        let out = remote_last_assistant_many(&mut io, &t, 5.0, 2, &mut failed, &mut ok);
+        assert_eq!(out.get(&("h1".into(), "a".into())).map(String::as_str), Some("hi h1"));
         assert!(!out.contains_key(&("h2".into(), "b".into())));
         assert_eq!(failed, BTreeSet::from(["h2".to_string()]));
+        assert_eq!(ok, BTreeSet::from(["h1".to_string()]));
         assert_eq!(io.single, 0);
     }
 
@@ -792,6 +819,7 @@ mod par_tests {
     fn enricher_reads_facts_in_parallel_and_applies_them() {
         let mut world = World::default();
         world.hosts.insert("proj".into(), "h1".into());
+        world.owners.insert("proj".into(), "default".into()); // satır ancak kayıtlı projeye eşlenirse seçilir
         let row = |name: &str| {
             let mut d = Doc::new();
             d.insert("name".into(), json!(name));
@@ -810,6 +838,8 @@ mod par_tests {
         let mut e = RemoteEnricher::new(Box::new(io), 4, 10.0);
         let v = e.views(&rows, &world, &fresh, 1000.0);
         assert!(e.last_failed.is_empty());
+        assert_eq!(e.last_ok, fresh);
+        assert_eq!(v.len(), 1);
         for x in &v {
             assert_eq!(x.host, "h1");
         }

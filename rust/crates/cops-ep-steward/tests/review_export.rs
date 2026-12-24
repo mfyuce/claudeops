@@ -763,7 +763,7 @@ fn scenarios() -> Vec<Sc> {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(pdir(e, "proj"), std::fs::Permissions::from_mode(0o555)).unwrap();
     }));
-    v.push(defer("hedef UTF-8 değil", false, vec![req(proj)], |e| {
+    v.push(same("hedef UTF-8 değil", vec![req(proj)], |e| {
         simple_world(e, &[row("r1", e, "approved", "`alpha` x", "a.py:1")], &[]);
         std::fs::write(pdir(e, "proj").join("TODO.md"), [0xffu8, 0xfe, b'x']).unwrap();
     }));

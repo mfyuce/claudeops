@@ -533,40 +533,59 @@ impl Store {
 
     /// Dosyanın TÜM satırlarını tek işlemde değiştirir (Python `replace_tsv` ile aynı satır ayrıştırma).
     pub fn replace_tsv(&self, file: &str, text: &str) -> Result<usize> {
+        self.write(|tx| Self::put_tsv(tx, file, text))
+    }
+
+    /// [`Store::replace_tsv`]in açık işlem içindeki gövdesi.
+    fn put_tsv(tx: &Connection, file: &str, text: &str) -> Result<usize> {
         let lines = split_lines_keepends(text);
-        self.write(|tx| {
-            tx.execute("DELETE FROM tsv_rows WHERE file=?1", [file])?;
-            let mut ins = tx.prepare(
+        tx.execute("DELETE FROM tsv_rows WHERE file=?1", [file])?;
+        let mut ins = tx.prepare(
                 "INSERT INTO tsv_rows(file,seq,kind,active,name,c1,c2,c3,c4,cols,raw) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
             )?;
-            let none: Option<&str> = None;
-            for (seq, line) in lines.iter().enumerate() {
-                let stripped = py_strip(line);
-                let active = !stripped.starts_with('#');
-                let bare = if active { stripped } else { &stripped[1..] };
-                let parts: Vec<&str> = py_strip(bare).split('\t').collect();
-                let kind = if stripped.is_empty() {
-                    "blank"
-                } else if parts[0].is_empty() {
-                    "comment"
-                } else {
-                    "row"
-                };
-                if kind == "row" {
-                    let rest = &parts[1..];
-                    let cols = Json::Array(rest.iter().map(|s| Json::from(*s)).collect()).to_compact();
-                    let c = |i: usize| rest.get(i).copied();
-                    ins.execute(params![file, seq as i64, kind, i64::from(active), parts[0], c(0), c(1), c(2), c(3), cols, line])?;
-                } else {
-                    ins.execute(params![file, seq as i64, kind, none, none, none, none, none, none, none, line])?;
-                }
+        let none: Option<&str> = None;
+        for (seq, line) in lines.iter().enumerate() {
+            let stripped = py_strip(line);
+            let active = !stripped.starts_with('#');
+            let bare = if active { stripped } else { &stripped[1..] };
+            let parts: Vec<&str> = py_strip(bare).split('\t').collect();
+            let kind = if stripped.is_empty() {
+                "blank"
+            } else if parts[0].is_empty() {
+                "comment"
+            } else {
+                "row"
+            };
+            if kind == "row" {
+                let rest = &parts[1..];
+                let cols = Json::Array(rest.iter().map(|s| Json::from(*s)).collect()).to_compact();
+                let c = |i: usize| rest.get(i).copied();
+                ins.execute(params![
+                    file,
+                    seq as i64,
+                    kind,
+                    i64::from(active),
+                    parts[0],
+                    c(0),
+                    c(1),
+                    c(2),
+                    c(3),
+                    cols,
+                    line
+                ])?;
+            } else {
+                ins.execute(params![
+                    file, seq as i64, kind, none, none, none, none, none, none, none, line
+                ])?;
             }
-            if lines.is_empty() {
-                // boş dosya "hiç eşitlenmemiş" ile karışmasın
-                ins.execute(params![file, 0i64, "empty", none, none, none, none, none, none, none, ""])?;
-            }
-            Ok(lines.len()) // "empty" satırı sayılmaz (Python `n_rows`)
-        })
+        }
+        if lines.is_empty() {
+            // boş dosya "hiç eşitlenmemiş" ile karışmasın
+            ins.execute(params![
+                file, 0i64, "empty", none, none, none, none, none, none, none, ""
+            ])?;
+        }
+        Ok(lines.len()) // "empty" satırı sayılmaz (Python `n_rows`)
     }
 
     pub fn delete_tsv(&self, file: &str) -> Result<()> {
@@ -766,7 +785,6 @@ impl Store {
         if format != 1 {
             return Err(imp("desteklenmeyen dışa aktarım biçimi"));
         }
-        let mut n = ImportCounts::default();
         let items = |k: &str| -> Result<Vec<(String, Json)>> {
             match get(k) {
                 None => Ok(Vec::new()),
@@ -776,50 +794,50 @@ impl Store {
                 Some(_) => Err(imp(k)),
             }
         };
-        for (name, obj) in items("docs")? {
-            self.set_doc(&name, &obj)?;
-            n.docs += 1;
-        }
-        for (f, text) in items("tsv")? {
-            match text {
-                Json::Null => {}
-                Json::Str(t) => {
-                    self.replace_tsv(&f, &t)?;
-                    n.tsv += 1;
+        // Tümü TEK işlemde: ortada hata yarım içe aktarma bırakmaz (Python 477b75b3).
+        self.write(|tx| {
+            let mut n = ImportCounts::default();
+            for (name, obj) in items("docs")? {
+                Self::put(tx, &name, &obj.to_compact())?;
+                n.docs += 1;
+            }
+            for (f, text) in items("tsv")? {
+                match text {
+                    Json::Null => {}
+                    Json::Str(t) => {
+                        Self::put_tsv(tx, &f, &t)?;
+                        n.tsv += 1;
+                    }
+                    _ => return Err(imp("tsv")),
                 }
-                _ => return Err(imp("tsv")),
             }
-        }
-        for (st, rows) in items("logs")? {
-            let exists: Option<i64> = self
-                .conn()
-                .query_row("SELECT 1 FROM log WHERE stream=?1 LIMIT 1", [&st], |r| {
-                    r.get(0)
-                })
-                .optional()?;
-            if exists.is_some() {
-                n.logs_skipped += 1;
-                continue;
-            }
-            let rows = py_iter(&rows).ok_or_else(|| imp("logs"))?;
-            let mut parsed = Vec::with_capacity(rows.len());
-            for r in rows {
-                let pair = py_iter(r)
-                    .filter(|p| p.len() == 2)
-                    .ok_or_else(|| imp("logs"))?;
-                let ts = py_float_of(pair[0]).ok_or_else(|| imp("logs ts"))?;
-                parsed.push((ts, pair[1].to_compact()));
-            }
-            self.write(|tx| {
+            for (st, rows) in items("logs")? {
+                let exists: Option<i64> = tx
+                    .query_row("SELECT 1 FROM log WHERE stream=?1 LIMIT 1", [&st], |r| {
+                        r.get(0)
+                    })
+                    .optional()?;
+                if exists.is_some() {
+                    n.logs_skipped += 1;
+                    continue;
+                }
+                let rows = py_iter(&rows).ok_or_else(|| imp("logs"))?;
+                let mut parsed = Vec::with_capacity(rows.len());
+                for r in rows {
+                    let pair = py_iter(r)
+                        .filter(|p| p.len() == 2)
+                        .ok_or_else(|| imp("logs"))?;
+                    let ts = py_float_of(pair[0]).ok_or_else(|| imp("logs ts"))?;
+                    parsed.push((ts, pair[1].to_compact()));
+                }
                 let mut ins = tx.prepare("INSERT INTO log(stream, ts, body) VALUES(?1,?2,?3)")?;
                 for (ts, body) in &parsed {
                     ins.execute(params![st, ts, body])?;
                 }
-                Ok(())
-            })?;
-            n.logs += parsed.len();
-        }
-        Ok(n)
+                n.logs += parsed.len();
+            }
+            Ok(n)
+        })
     }
 
     /// `backup(dest)`: SQLite yedek API'siyle tutarlı anlık kopya; hedef 0600, aynı dizinde geçici dosya + fsync + rename.

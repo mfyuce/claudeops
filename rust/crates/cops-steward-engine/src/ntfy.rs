@@ -40,7 +40,8 @@ pub fn plan(state_dir: &Path, sid: &str, cfg_topic: &str, text: &str, click: &st
         title,
         // main `4f4d0ca4` (sahip kararı 14 Ara): soru bağlantısı (cevap anahtarı) ntfy'ye ASLA gitmez
         click: (!click.is_empty() && !click.contains("/q/")).then(|| click.to_string()),
-        body: text.to_string(),
+        // metin üçüncü tarafa gider: anahtar/token/DSN parolası kalıpları maskelenir (S1)
+        body: cops_review_core::redact::redact_secrets(text, &[]),
     })
 }
 

@@ -22,7 +22,7 @@ if sys.flags.isolated:
     at = next((i for i, p in enumerate(sys.path) if p.endswith("-packages")), len(sys.path))
     sys.path.insert(at, site.getusersitepackages())
 import time as _time  # noqa: E402
-from claudeops import steward as sw  # noqa: E402
+from claudeops import review_remote, steward as sw  # noqa: E402
 from claudeops import steward_ask  # noqa: E402
 from claudeops.commands import web_steward as ws  # noqa: E402
 
@@ -184,6 +184,8 @@ cases = []
 
 
 def mkq(id, project="p1", status="open", answer="", answered_by="", **kw):
+    if kw.get("source") == "reviewer-where":      # depo motor kaynağını yalnız kendi metniyle tutar
+        kw.setdefault("text", f"{id} projesi h" + review_remote.ASK_MARKS[0] + "?")
     return sw.Question(id=id, project=project, text=kw.pop("text", f"TBD#7 {id} hangi dil olsun?"), created_at=kw.pop("created_at", T - 100),
                        status=status, answer=answer, answered_by=answered_by, key=kw.pop("key", "K" + id.upper()), **kw)
 
@@ -233,6 +235,8 @@ def ask(name, data, sid="default", **kw):
     run(name, "ask", lambda: ws.http_ask(data, sid), now=kw.pop("now", at()), args={"data": data, "sid": sid}, **kw)
 
 
+ask("ask_brain_no_link", {"project": "p1", "text": "beynin sorusu?", "actor": "brain"}, qs=[])
+ask("ask_brain_dup_no_link", {"project": "p1", "text": "beynin sorusu?", "actor": "brain"})
 ask("ask_new_basic", {"project": "p1", "text": "hangi dili kullanalım?"}, qs=[])
 ask("ask_dup_same_text", {"project": "p1", "text": "hangi dili kullanalım?"})
 ask("ask_options_source_detail", {"project": "p2", "text": "hangisi?", "options": ["a", "b", "c"], "source": "cli", "detail": "uzun açıklama"})
@@ -253,6 +257,10 @@ ask("ask_reasked_answered_duplicate", {"project": "p2", "text": "kalıcı soru m
 ask("ask_aux_empty", {"project": "ax", "text": ""}, sid="aux")
 ask("ask_long_text_capped", {"project": "pp", "text": "u" * 5000})
 ask("ask_secret_masked", {"project": "ax", "text": "parola=abc123 ile giriş yapayım mı?"})
+WAKE = lambda: [mkq("wk1", "p2", text="`plan.md` ve `run.py` için hangi yöntem olsun?", options=["A", "B"], detail="eski", notified_at=T - 50, deferred_until=T + 10 ** 6)]
+ask("ask_wakes_deferred", {"project": "p2", "text": "`run.py` bitti; `plan.md` ACİL, yarın son gün: gönderilsin mi?", "options": ["Gönder", "Bekle"]}, qs=WAKE())
+ask("ask_deferred_small_rewording_stays_quiet", {"project": "p2", "text": "Şimdi `plan.md` ve `run.py` için hangi yöntem olsun?"}, qs=WAKE())
+ask("ask_engine_source_stands_alone", {"project": "p2", "text": "`plan.md` ve `run.py` için fable high kullanılsın mı?", "source": "upper_model"}, qs=WAKE())
 
 # ---- B) http_question_page -------------------------------------------------------------------------------------------------
 KN = ["default", "zed", "aux"]
@@ -296,6 +304,7 @@ page("page_post_done", "pg1", "KPG1", form={"answer": "evet bu işi yap ve rapor
 page("page_post_again_shows_already", "pg1", "KPG1", form={"answer": "ikinci"})
 page("page_post_option_number", "pg4", "KPG4", form={"answer": "2"})
 page("page_post_defer_keeps_open", "pg3", token_ok=True, form={"answer": "bekle"})
+page("page_post_too_long", "pg3", token_ok=True, form={"answer": "x" * 20001})
 page("page_post_review_where", "pg5", "KPG5", form={"answer": "local"})
 page("page_aux_by_sid", "pa1", "KAAA", sid="aux", qs=Q1(), qs_aux=[mkq("pa1", "ax", key="KAAA")])
 page("page_aux_post_done", "pa1", "KAAA", sid="aux", form={"answer": "tamam yap şu işi"})
@@ -339,6 +348,13 @@ ans("ans_by_motor_is_panel", {"id": "oa3", "answer": "motor cevabı", "by": "mot
 ans("ans_by_not_string", {"id": "oa1", "answer": "yeniden", "by": 5})
 ans("ans_empty_answer", {"id": "oa1", "answer": "  "})
 ans("ans_missing_answer", {"id": "oa1"})
+ans("ans_too_long", {"id": "oa1", "answer": "x" * 20001})
+ans("ans_button_splits_extra", {"id": "ob1", "answer": "evet"}, qs=[mkq("ob1", extra_texts=["ek soru", "ikinci ek"], options=["evet", "hayır"])])
+ans("ans_long_answer_kept", {"id": "ob2", "answer": "kural " * 500 + "SON KURAL"}, qs=[mkq("ob2")])
+ans("ans_stored_wrong_engine_source", {"id": "ob3", "answer": "evet, (a) 7 gün olsun lütfen"},
+    qs=[mkq("ob3", source=sw.OWNED_ADOPT_SOURCE), mkq("ob4", "p2", source="reviewer-where", text="oturum sorusu mu?")])
+ans("ans_stored_wrong_reviewer_source", {"id": "ob4", "answer": "hayır, bunu böyle yapma lütfen"})
+ans("ans_reset", {"id": "oa1", "answer": "x"}, qs=QA())
 ans("ans_unknown_id", {"id": "zzz", "answer": "x"})
 ans("ans_missing_id", {"answer": "x"})
 ans("ans_numeric_id", {"id": 12, "answer": 34})
@@ -357,7 +373,8 @@ BR = lambda: [mkq("br1", "bp", routine=True, text="rutin: devam edeyim mi?"),
               mkq("br3", "bp", text="STEWARD-ASK sorusu?"),
               mkq("br4", "bp", routine=True, text="rutin kısa"),
               mkq("br5", "bp", routine=True, text="rutin: parolayı sileyim mi?", source="x"),
-              mkq("br6", "bp", status="answered", answer="eski", answered_by="owner_panel", routine=True)]
+              mkq("br6", "bp", status="answered", answer="eski", answered_by="owner_panel", routine=True),
+              mkq("br7", "bp", status="answered", answer="gerek yok", answered_by="owner_panel", routine=True, text=sw.JOB_REQUEST_PREFIX + "embed a.txt")]
 B = lambda **d: {"actor": "brain", **d}
 ans("br_routine_ok_action_persisted", B(id="br1", answer="devam et ve bu işi şu şekilde tamamla lütfen"), qs=BR())
 ans("br_routine_ok_short_not_persisted", B(id="br4", answer="evet"))
@@ -365,7 +382,8 @@ ans("br_owner_only_routine_escalated", B(id="br2", answer="evet yap"))
 ans("br_owner_only_routine_second_denied_again", B(id="br5", answer="evet sil"))
 ans("br_non_routine_gate_off_denied", B(id="br3", answer="tamam"))
 ans("br_unknown_id_falls_to_answer", B(id="nope", answer="x"))
-ans("br_already_answered_routine_overwrites", B(id="br6", answer="yeniden bu şekilde yap lütfen"))
+ans("br_already_answered_job_red_no_question", B(id="br7", answer="RED: tür yok, bu iş için kayıtlı bir tür bulunamadı"))
+ans("br_already_answered_routine_refused", B(id="br6", answer="yeniden bu şekilde yap lütfen"))
 ans("br_empty_answer_error", B(id="br4", answer=""), qs=BR())
 ans("br_denied_state_prunes_old", B(id="br3", answer="x"), now=T + 20 * 86400,
     files={"state.json": json.dumps({"brain_denied": {"old": T, "new": T + 19 * 86400, "bad": "x", "flag": True}, "other": 1})})

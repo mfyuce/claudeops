@@ -141,7 +141,9 @@ fn live_socket_is_pythons() {
             .join("../../../py/claudeops/tmux_backend.py"),
     )
     .unwrap();
-    assert!(py.contains("\nTMUX_SOCKET = \"cops\"\n"));
+    // Canlıda `_default_socket()` "cops" döner; yalnız `python -m unittest` altında süreç başına ayrı soket.
+    assert!(py.contains("\nTMUX_SOCKET = _default_socket()\n"));
+    assert!(py.contains("\n        return \"cops\"\n"));
     assert_eq!(c.tmux.socket(), "cops");
 }
 

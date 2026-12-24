@@ -115,8 +115,8 @@ pub fn orphan_summary(docs: &StateDocs) -> Result<Json, StatusError> {
     ]))
 }
 
-/// `periodic.JOBS` adları (ayar girdisi sözlük olmalı; parite testi denetler).
-const JOBS: [&str; 7] = [
+/// `periodic.JOBS` adları.
+const JOB_NAMES: [&str; 7] = [
     "disk_clean",
     "chat_backup",
     "memory_prv",
@@ -126,52 +126,57 @@ const JOBS: [&str; 7] = [
     "orphan_watch",
 ];
 
-/// `load_config()["disk_clean"]`in dosyadaki hali; `None` = `_ConfigError` (dosya var ama okunamıyor/biçimi bozuk: hiçbir iş koşmaz).
-fn disk_clean_config(path: &Path) -> Option<Json> {
-    let doc = match read_file(path) {
-        Read::Value(v) | Read::Lossy(v) => v,
-        // `read_file` okuma hatasını da `Missing` sayar: yalnız gerçekten yoksa boş ayar
-        Read::Missing => {
-            let e = std::fs::metadata(path).err()?;
-            return (e.kind() == std::io::ErrorKind::NotFound).then(Json::object);
-        }
-        Read::Corrupt => return None,
-    };
-    let doc = doc.as_object()?;
-    if let Some(c) = doc.get("custom") {
-        c.as_object()?;
-    }
-    let Some(jobs) = doc.get("jobs") else {
-        return Some(Json::object());
-    };
-    let jobs = jobs.as_object()?;
-    if JOBS
-        .iter()
-        .any(|n| jobs.get(*n).is_some_and(|v| v.as_object().is_none()))
-    {
-        return None;
-    }
-    Some(jobs.get("disk_clean").cloned().unwrap_or_else(Json::object))
+/// `_read_raw`ın biçim şartı: kök ve `jobs`/`custom` sözlük; bilinen işin kaydı sözlük.
+fn config_ok(raw: &Json) -> bool {
+    let dict = |v: Option<&Json>| v.is_none_or(|v| matches!(v, Json::Object(_)));
+    matches!(raw, Json::Object(_))
+        && dict(raw.get("jobs"))
+        && dict(raw.get("custom"))
+        && raw
+            .get("jobs")
+            .is_none_or(|jobs| JOB_NAMES.iter().all(|n| dict(jobs.get(n))))
 }
 
 /// `disk_summary()`; `disk` = [`root_disk_usage`].
 pub fn disk_summary(docs: &StateDocs, disk: Option<DiskUsage>) -> Result<Json, StatusError> {
-    // int(round(_used_pct(u))): `df` yüzdesi used/(used+free) (`total` ayrılmış blokları da sayar); yarım değer çifte
-    let (pct, free) = match disk.filter(|d| d.used + d.free > 0) {
-        Some(d) => (
-            Json::Int((d.used as f64 * 100.0 / (d.used + d.free) as f64).round_ties_even() as i64),
+    // `_used_pct`: `df` yüzdesi used/(used+free); int(round()): yarım değer çifte
+    let (pct, free) = match disk.map(|d| (d, d.used.saturating_add(d.free))) {
+        Some((d, room)) if room > 0 => (
+            Json::Int((d.used as f64 * 100.0 / room as f64).round_ties_even() as i64),
             Json::Int(i64::try_from(d.free).unwrap_or(i64::MAX)),
         ),
-        None => (Json::Null, Json::Null),
+        _ => (Json::Null, Json::Null),
     };
-    let stored = disk_clean_config(&docs.dir().join("periodic.json"));
-    // `DEFAULT_DISK_CLEAN`in özetteki üç alanı (parite testi denetler). Ayar bozuksa hiçbir iş koşmuyor: "açık" gösterme, kip bilinmiyor
-    let cfg = |key: &str, default: &str| match &stored {
-        Some(s) => s.get(key).cloned().unwrap_or_else(|| default.into()),
-        None if key == "enabled" => "off".into(),
-        None => Json::Null,
+    // `_read_raw`: ayar bozuksa (`_ConfigError`) hiçbir iş koşmaz: boş sözlük, "açık" gösterilmez
+    let config = docs.dir().join("periodic.json");
+    let (stored, broken) = match read_file(&config) {
+        // `read_file` okuma hatasını da `Missing` sayar: yalnız gerçekten yoksa boş ayar (Python: `OSError` = `_ConfigError`)
+        Read::Missing => (
+            None,
+            std::fs::metadata(&config).map_or_else(|e| e.kind() != std::io::ErrorKind::NotFound, |_| true),
+        ),
+        Read::Value(raw) | Read::Lossy(raw) if config_ok(&raw) => (
+            raw.get("jobs").and_then(|j| j.get("disk_clean")).cloned(),
+            false,
+        ),
+        Read::Value(_) | Read::Lossy(_) | Read::Corrupt => (None, true),
     };
-    let enabled = pycompat::str_of(&cfg("enabled", "on"));
+    // `DEFAULT_DISK_CLEAN`in özetteki üç alanı (parite testi denetler)
+    let cfg = |key: &str, default: &str| {
+        if broken {
+            return Json::Null;
+        }
+        stored
+            .as_ref()
+            .and_then(|s| s.get(key))
+            .cloned()
+            .unwrap_or_else(|| default.into())
+    };
+    let enabled = if broken {
+        "off".to_string()
+    } else {
+        pycompat::str_of(&cfg("enabled", "on"))
+    };
     let enabled = !OFF_WORDS.contains(&pycompat::lower(pycompat::strip(&enabled)).as_str());
     let st = dict_or_empty(&load_state(docs), "disk_clean", "disk_clean")?;
     Ok(object([

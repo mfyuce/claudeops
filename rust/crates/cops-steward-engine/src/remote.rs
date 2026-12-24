@@ -115,6 +115,11 @@ pub fn remote_view(r: &Doc, host: &str, now: f64, world: &World) -> SessionView 
             v.blueprint = Some(key);
         }
     }
+    // adı projeden türemeyen ama `owned`da kayıtlı oturum projesinindir
+    let registered = world.registered_project(&v.name, v.blueprint.as_deref());
+    if !registered.is_empty() {
+        v.blueprint = Some(registered);
+    }
     v
 }
 
@@ -198,5 +203,28 @@ mod tests {
         );
         assert_eq!(v[0].last_activity, 95.0);
         assert!(v[0].subagent_unknown);
+    }
+
+    /// py: test_steward_remote_session_resolve.TestDirective.test_registered_session_with_another_name_counts_as_running,
+    /// test_steward_remote_session_resolve.TestDirective.test_unregistered_foreign_name_is_still_ignored
+    #[test]
+    fn registered_remote_session_with_another_name_counts_as_running() {
+        let other = "ancient-script-fd20261118";
+        let mut w = World::default();
+        w.hosts.insert("oiso".into(), "yuhem".into());
+        w.owners.insert("oiso".into(), "default".into());
+        let fresh: BTreeSet<String> = ["yuhem".to_string()].into();
+        let plain = d(json!({"name": other, "host": "yuhem", "running": true}));
+        let inst = d(
+            json!({"name": other, "host": "yuhem", "running": true, "instance": true, "blueprint": "ancient-script-fd"}),
+        );
+        // kayıtsız yabancı ad yok sayılır
+        assert!(remote_views(std::slice::from_ref(&plain), &w, &fresh, 100.0).is_empty());
+        w.owned.insert("oiso".into(), other.into());
+        for row in [plain, inst] {
+            let v = remote_views(&[row], &w, &fresh, 100.0);
+            let got: Vec<(&str, &str)> = v.iter().map(|v| (v.name.as_str(), v.project())).collect();
+            assert_eq!(got, [(other, "oiso")]);
+        }
     }
 }

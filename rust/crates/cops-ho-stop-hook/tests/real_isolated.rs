@@ -92,13 +92,12 @@ fn local_facts_see_a_real_isolated_session() {
     assert!(f.has_conversation("claude").unwrap());
     assert!(f.busy_pattern("claude").unwrap().is_some());
     // transkript yok: son alışveriş boş ama okunabilir (Some), cli `snapshot_for_live_sid`e doğrudan verilir (claude = None)
-    assert!(f
-        .last_exchange(&procs[0], procs[0].sid.as_deref())
-        .unwrap()
-        .is_some());
-    assert!(!f
-        .snapshot_for_live_sid(&procs[0].cwd, &procs[0].cli)
-        .unwrap());
+    assert!(f.last_exchange(&procs[0], procs[0].sid.as_deref()).unwrap().is_some());
+    assert_eq!(f.snapshot_for_live_sid(&procs[0].cwd, &procs[0].cli).unwrap(), None);
+    // codex: aynı cwd'de codex oturumu yok (taranan `claude` sayılmaz), depo boş
+    let snap = f.snapshot_for_live_sid(&procs[0].cwd, "codex").unwrap().unwrap();
+    assert_eq!(snap, cops_providers::LiveSnapshot::Codex { pids: Some(Default::default()), sizes: Default::default() });
+    assert_eq!(f.discover_live_sid(&procs[0], &snap).unwrap(), None);
     // yok adı: Kind::None
     assert_eq!(f.find_running("hofactsyok").unwrap().0, Kind::None);
     // boş ekran/yanıt: meşgul değil

@@ -400,6 +400,12 @@ ROWS = [[], [cd("f1", sev="P1", title="parola")], [cd(file=TODO), cd("f2", file=
 for rows in ROWS:
     for lang in (None, "tr", "en", "EN", "", "de"):
         msg(rows, lang)
+for rows in ([cd("f1", auto=True), cd("f2")], [cd("f1", auto=True, remote="h", body="b")], [cd("f1", auto=False)]):      # S21: kural onayı
+    for lang in ("tr", "en"):
+        msg(rows, lang)
+for by in ("auto", "owner", "", None, 5):
+    cand([{"f1": {"project": "ulak", "state": "approved", "title": "t", "decided_by": by},
+           "f2": {"project": "cli", "state": "exported", "title": "t", "decided_by": by}}], CWD, HOSTS)
 
 # ── tohumlu rastgele sahneler ──
 FIDS = [f"p:a:R-{i}" for i in range(1, 10)] + ["f1", "f2", "ulak:R-1", "ç:R-1"]

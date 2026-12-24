@@ -180,7 +180,7 @@ def build():
     io_names = set(load("io_functions.json"))
     for f, c, t, line in test_methods():
         key = f"{f}.{c}.{t}"
-        called = calls.get(key, [])
+        called = [fn for fn in calls.get(key, []) if fn not in why]      # kapsam dışı öğenin gerekçesi kendi satırında
         covered = sorted({x for fn in called for x in tests.get(fn, [])})
         uncovered = sorted(fn for fn in called if fn not in tests)
         direct = sorted(set(tests.get(key, [])))

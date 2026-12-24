@@ -173,8 +173,38 @@ pub fn lock_held_by_other(root: &Path) -> bool {
     }
 }
 
-/// Devir ön denetimi (tasarım 3.3 adım 1), salt okuma. `Err` = neden.
+/// Devir ön denetimi (tasarım 3.3 adım 1), salt okuma. `Err` = neden. YALNIZ devirde (CLI): Python'un başladığı işi Python bitirsin.
+/// Devirden sonra Python hiçbir şey yapmaz; açık günlüğü ve `persist_retry` kuyruğunu canlı tick kendisi boşaltır, tick kapısı
+/// [`tick_gate`]tir (R1-02: aynı denetim her tick'te uygulanınca motor kalıcı olarak duruyordu).
 pub fn precheck(reader: &Reader, sid: &str) -> Result<(), String> {
+    tick_gate(reader, sid)?;
+    let state = reader.state(sid)?;
+    let nonempty = |k: &str| match state.get(k) {
+        Some(Value::Object(m)) => !m.is_empty(),
+        Some(Value::Array(a)) => !a.is_empty(),
+        _ => false,
+    };
+    if nonempty("persist_retry") {
+        return Err("bekleyen uzak cevap yazımı var (persist_retry)".into());
+    }
+    if nonempty("act_journal") {
+        return Err("tamamlanmamış eylem günlüğü var (act_journal)".into());
+    }
+    Ok(())
+}
+
+/// `engine=rust` kimlikte panelin ve beynin BÜTÜN yazımlarını yapan var mı. Bugün YOK (R1-04): Python kapısı `engine_rust` ile reddeder,
+/// `cops-stewardd` yalnız bir kısmını sunar; devir sahibin cevabını, kapatmayı ve beynin araçlarını kilitlerdi.
+fn writes_served() -> Result<(), String> {
+    if crate::httpface::SERVES_WRITES {
+        Ok(())
+    } else {
+        Err("cops-stewardd yazma uçlarının (POST /api/steward/*) hepsini henüz sunmuyor: panel cevabı, açma/kapatma ve beyin araçları çalışmazdı".into())
+    }
+}
+
+/// Motorun her tick'inde geçerli kapı: Rust'ta karşılığı olmayan durumda (süren kapatma, `ask_gate`) eylem uygulanmaz.
+pub fn tick_gate(reader: &Reader, sid: &str) -> Result<(), String> {
     let settings = reader.settings()?;
     if !reader.sids(&settings).iter().any(|s| s == sid) {
         return Err(format!(
@@ -190,17 +220,6 @@ pub fn precheck(reader: &Reader, sid: &str) -> Result<(), String> {
         {
             return Err("süren kontrollü kapatma var (state.shutdown)".into());
         }
-    }
-    let nonempty = |k: &str| match state.get(k) {
-        Some(Value::Object(m)) => !m.is_empty(),
-        Some(Value::Array(a)) => !a.is_empty(),
-        _ => false,
-    };
-    if nonempty("persist_retry") {
-        return Err("bekleyen uzak cevap yazımı var (persist_retry)".into());
-    }
-    if nonempty("act_journal") {
-        return Err("tamamlanmamış eylem günlüğü var (act_journal)".into());
     }
     let cfg = reader.config(&settings, sid)?;
     let cfg_v = serde_json::to_value(&cfg).unwrap_or(Value::Null);
@@ -372,7 +391,7 @@ pub fn cli(dir: &Path, args: &[&str]) -> (String, i32) {
                 return (format!("{sid}: motor zaten {}\n", to.name()), 0);
             }
             if to == Engine::Rust {
-                if let Err(why) = precheck(&reader, sid) {
+                if let Err(why) = precheck(&reader, sid).and_then(|()| writes_served()) {
                     return (format!("{sid}: devir yapılmadı: {why}\n"), 1);
                 }
             }

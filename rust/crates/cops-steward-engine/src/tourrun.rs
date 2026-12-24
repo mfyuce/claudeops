@@ -139,7 +139,10 @@ pub fn run_tour(
     if !send(local, brain, &message) {
         return json!({"ok": false, "error": "send failed"});
     }
-    let _ = store.set_state_num("last_tour", now);
+    let _ = store.edit_state(|st| {
+        st.insert("last_tour".into(), json!(now));
+        st.insert("last_tour_sent".into(), json!(now));
+    });
     let mut f: Vec<(&str, Json)> = vec![
         ("items", Json::from(enriched.len() as i64)),
         ("chars", Json::from(prompt.chars().count() as i64)),
