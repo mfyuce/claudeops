@@ -353,7 +353,7 @@ impl Ops {
             review_where: &mut review_where,
             after_answer: &mut after_answer,
             job_red: match shared.as_mut() {
-                Some(g) => &mut **g,
+                Some(g) => g,
                 None => &mut unused,
             },
         };
@@ -515,7 +515,6 @@ impl Ops {
         let mut ports = OpsPorts {
             ops: self,
             sid,
-            now,
             gate: &gate,
             projects,
             fx,
@@ -688,7 +687,6 @@ pub fn tick_reply(row: &ShadowRow, rep: &TickReport) -> Value {
 struct OpsPorts<'a> {
     ops: &'a Ops,
     sid: &'a str,
-    now: f64,
     gate: &'a GateOwned,
     projects: IndexMap<String, Project>,
     fx: RealEffects,
