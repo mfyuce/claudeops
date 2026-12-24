@@ -14,7 +14,7 @@ claudeops'un kendi bin dizinine kurar.
 İkisi de native/curl installer'ların "hep ~/.local/bin'e kurar, hedef dizin
 seçilemiyor" kısıtından BAĞIMSIZ, claudeops'un kendi dizinine yönlendirilebiliyor.
 
-npm/Node.js kendisi de yoksa (2026-09-25, ulak_31'de canlı yaşandı --
+npm/Node.js kendisi de yoksa (2026-09-25, node_a'de canlı yaşandı --
 `provision-user.sh`/`bootstrap-remote-host.sh` Node.js'i hiç kurmuyor) resmi
 nvm script'iyle (https://github.com/nvm-sh/nvm) TAMAMEN kullanıcı-yerel
 (~/.nvm, sudo/sistem geneli hiçbir şey değişmez) bootstrap edilir, npm
@@ -206,11 +206,11 @@ def _seed_claude_tui_default(lang: str = "tr") -> None:
     `load_settings/save_settings`'inin yazdığı `CLAUDEOPS_DIR` altındaki
     ayrı dosyayla KARIŞTIRILMASIN, bambaşka bir dosya/amaç.
 
-    `"tui"` anahtarı hiç yoksa `"default"` yazar. Nedeni (2026-09-30, ulak_31'de
+    `"tui"` anahtarı hiç yoksa `"default"` yazar. Nedeni (2026-09-30, node_a'de
     canlı bulundu+doğrulandı, bkz. DONE.md): claude'un "fullscreen" (=tmux
     alternate-screen) kararı, hiçbir ayar yoksa, kurulum-bazlı rastgele
     cache'lenen bir GrowthBook feature-gate'ine (`tengu_pewter_brook`)
-    düşüyor -- bazı kurulumlar (ör. ulak_31) şansa bağlı olarak "true" bucket'ına
+    düşüyor -- bazı kurulumlar (ör. node_a) şansa bağlı olarak "true" bucket'ına
     düşüp tmux'ta gerçek scrollback'i kalıcı olarak kırıyor (TUI her tick'te
     kendi ekranını temizleyip yeniden çiziyor). `tui:"default"` bu gate'i hiç
     sormadan devre dışı bırakıyor -- izole testte hem TUI sağlam kaldı hem

@@ -66,7 +66,7 @@ fn todo_record_matches_python() {
             &reader.state("default").unwrap_or_default(),
             None,
         );
-        let known: HashSet<String> = ["ulak_31", "yuhem"].iter().map(|s| s.to_string()).collect();
+        let known: HashSet<String> = ["node_a", "node_b"].iter().map(|s| s.to_string()).collect();
         let owned = Map::new();
         let env = DocEnv {
             world: &world,

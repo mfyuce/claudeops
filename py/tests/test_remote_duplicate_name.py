@@ -267,7 +267,7 @@ class TestMirrorWindowTwins(unittest.TestCase):
 
     def open(self, rows, **kw):
         spawned, focused = [], []
-        mirrors = {"yuhem:s1": [1]} if kw.pop("open", False) else {}
+        mirrors = {"node_b:s1": [1]} if kw.pop("open", False) else {}
         with mock.patch.object(web, "get_host", lambda h: {"name": h}), \
                 mock.patch.object(web.web_hosts, "get_cached", lambda h: {"sessions": rows}), \
                 mock.patch.object(web, "detect_display", lambda: ":1"), \
@@ -275,7 +275,7 @@ class TestMirrorWindowTwins(unittest.TestCase):
                 mock.patch.object(web.mirrors, "running_mirrors", lambda: mirrors), \
                 mock.patch.object(web.mirrors, "focus_window", lambda *a: focused.append(a) or True), \
                 mock.patch.object(web, "open_mirror_window", lambda *a, **k: spawned.append(a) or True):
-            return web._open_mirror_window("s1", "yuhem", 8765, lang="en", **kw), spawned, focused
+            return web._open_mirror_window("s1", "node_b", 8765, lang="en", **kw), spawned, focused
 
     def row(self, cwd="/srv/a", **kw):
         return _row("s1", cwd=cwd, **kw)
@@ -286,7 +286,7 @@ class TestMirrorWindowTwins(unittest.TestCase):
                 res, spawned, focused = self.open(rows, **kw)
                 self.assertFalse(res["ok"], (rows, kw, res))
                 self.assertIn("more than one running session", res["error"])
-                self.assertIn("yuhem:s1, yuhem:s1", res["error"])
+                self.assertIn("node_b:s1, node_b:s1", res["error"])
                 self.assertEqual((spawned, focused), ([], []))
 
     def test_a_stopped_row_of_the_same_name_does_not_hide_the_running_one(self):

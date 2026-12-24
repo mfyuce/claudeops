@@ -25,8 +25,8 @@ class ShellIgnored(unittest.TestCase):
         w = _world()
         rows = [_row("tunnel"), _row("tunnel20261110_1", cli="shell"), _row("tunnel20261110_2", cli="shell", host="")]
         self.assertEqual([r["name"] for r in sw.select_rows(rows, w)], ["tunnel"])
-        remote = _row("tunnel20261110_1", cli="shell", host="ulak_31")
-        self.assertEqual(sw.select_rows([remote], w, {"ulak_31"}), [])
+        remote = _row("tunnel20261110_1", cli="shell", host="node_a")
+        self.assertEqual(sw.select_rows([remote], w, {"node_a"}), [])
 
     def test_other_clis_kept(self):
         w = _world()

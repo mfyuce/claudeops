@@ -315,7 +315,7 @@ sd_case("jobs_closed_shell_gone_ho", T + 40, [sv("p2", last_activity=T - 1000, b
         pids={"p4": 400}, tree={})
 sd_case("pids_error_still_ok", T + 50, [quiet("p2"), quiet("p3"), quiet("p4", last_assistant="READY FOR HANDOVER", last_activity=T + 45)],
         pids_err=True)
-sd_case("remote_host_view_no_shell", T + 60, [quiet("p2", host="ulak_31"), quiet("p3")], pids={"p2": 100, "p3": 100},
+sd_case("remote_host_view_no_shell", T + 60, [quiet("p2", host="node_a"), quiet("p3")], pids={"p2": 100, "p3": 100},
         tree={100: [kid("bash", ["bash", "-c", SNAP + "'x'"], T)]}, jobs=[], reset_sd={"started": T + 60, "items": {}})
 # başarısız eylemler: yeniden deneme + ho_failed + destructive_budget
 sd_case("fail_retry_setup", T + 100, [quiet("p1")], reset_sd={"started": T + 100, "items": {}})
@@ -346,7 +346,7 @@ sd_case("gone_done", T + 15010, [])
 
 # ---- D) _quota_skip_waiting -------------------------------------------------------------------------------------------
 qcases = []
-for i, v in enumerate([sv("p1", waiting_for="permission"), sv("p1x", waiting_for="input", host="ulak_31"), sv("p9", waiting_for="")]):
+for i, v in enumerate([sv("p1", waiting_for="permission"), sv("p1x", waiting_for="input", host="node_a"), sv("p9", waiting_for="")]):
     NOW[0] = T + 20000 + i
     ws._quota_skip_waiting("default", v)
     qcases.append({"now": T + 20000 + i, "view": dataclasses.asdict(v), "files": delta()})

@@ -95,7 +95,7 @@ def resolve_binary(binary: Optional[str] = None) -> str:
     override") `data.cli_list`'i döngüleyen satır zaten `ucli`'yi de
     kapsıyordu, sadece BU fonksiyon hiç okumuyordu. Alttaki adımlar (kendi
     kopya, PATH'te arama, kardeş proje build'i) BU MAKİNEYE özel kalmaya
-    devam ediyor — federasyonda (ör. yuhem) `ucli` PATH'te değilse, kendi
+    devam ediyor — federasyonda (ör. node_b) `ucli` PATH'te değilse, kendi
     kopya teslim edilmemişse ve unified-cli AYNI dizin yapısında yoksa hâlâ
     patlar, ama artık o host'un KENDİ (host-başına-ayrı) settings.json'ına
     `provider_bin.ucli` yazılarak atlanabiliyor.

@@ -1849,7 +1849,7 @@ impl Proxy {
             if let Some(hit) = cfg.mounts.lookup(req.uri().path()) {
                 return Ok(self.handle_mount(cfg, hit, req, peer, false, false).await);
             }
-            // Köke göre yazılan istek (`/api/x`, `/maya-ui/...`): Referer'ı bir `rootrel` mount'unun altındaysa o uygulamaya
+            // Köke göre yazılan istek (`/api/x`, `/sample-ui/...`): Referer'ı bir `rootrel` mount'unun altındaysa o uygulamaya
             // (`/<id>` + yol) gider; panelin kendi yollarını (`/api`) da kapsar, çünkü sayfa o uygulamanın sayfasıdır.
             let referer = req
                 .headers()
@@ -2192,7 +2192,7 @@ impl Proxy {
             _ => None,
         };
         // `Authorization` varsayılan olarak silinir. Tek istisna: panel kimliği ÇEREZLE doğrulanmış bir `rootrel` isteğinde
-        // uygulamanın kendi başlığı (Maya API çağrıları) aktarılır; panel token'ı ya da `cpu_` erişim jetonu taşıyorsa yine silinir.
+        // uygulamanın kendi başlığı (Sample API çağrıları) aktarılır; panel token'ı ya da `cpu_` erişim jetonu taşıyorsa yine silinir.
         let keep_auth = by_cookie
             && app_id
                 .as_deref()
@@ -2255,7 +2255,7 @@ impl Proxy {
         } else {
             None
         };
-        // Rootrel mount belgesi: upstream `<base href>`i mount DIŞINDA bir köke bakıyorsa (Maya `/maya-ui/`, Grafana `/grafana/`)
+        // Rootrel mount belgesi: upstream `<base href>`i mount DIŞINDA bir köke bakıyorsa (Sample `/sample-ui/`, Grafana `/grafana/`)
         // SPA `/<id>/...` adresinde açılmaz. Mount kökü (`/<id>/`) o köke, o kökün altındaki sayfa (`/<id>/grafana/d/x`, yalnız belge
         // gezintisi) öneksiz adresine yönlendirilir. Gövdeyi okuyabilmek için sıkıştırma istenmez.
         let doc_id = app_id

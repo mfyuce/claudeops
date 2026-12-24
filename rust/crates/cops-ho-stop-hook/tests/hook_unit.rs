@@ -166,13 +166,13 @@ fn gate_defers_before_any_side_effect() {
     let (h, rec) = hook_with(gate.clone(), Arc::new(AtomicBool::new(false)));
     assert!(h
         .post_stop(
-            &body(r#"{"ho": true, "name": " s1 ", "host": "yuhem", "exact": true}"#),
+            &body(r#"{"ho": true, "name": " s1 ", "host": "node_b", "exact": true}"#),
             None
         )
         .is_none());
     assert_eq!(
         *gate.calls.lock().unwrap(),
-        vec![("yuhem".to_string(), "s1".to_string(), true)]
+        vec![("node_b".to_string(), "s1".to_string(), true)]
     );
     assert!(rec.jobs.lock().unwrap().is_empty(), "iş başlatılmamalı");
     assert_eq!(
@@ -181,7 +181,7 @@ fn gate_defers_before_any_side_effect() {
         "iş tablosuna yazılmamalı"
     );
     assert_eq!(
-        h.get_status("name=s1&host=yuhem").body.to_compact(),
+        h.get_status("name=s1&host=node_b").body.to_compact(),
         cj(r#"{"ok":true,"state":"none"}"#)
     );
 }

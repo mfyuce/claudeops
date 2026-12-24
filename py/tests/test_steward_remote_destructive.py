@@ -103,7 +103,7 @@ class TestRemoteStop(_Destructive):
         self.assertEqual(self.calls, [])                                     # yerel `_act("stop")` (yerel adaş) YOK
 
     def test_done_confirmed_read_from_term_chat_when_facts_last_assistant_is_empty(self):
-        # iggy@ulak_31 (2026-10-29): facts yanıtlıyor ama last_assistant="" -> DONE-CONFIRMED hiç taranmıyordu (faz/stop yok)
+        # iggy@node_a (2026-10-29): facts yanıtlıyor ama last_assistant="" -> DONE-CONFIRMED hiç taranmıyordu (faz/stop yok)
         self.act()
         self.fake.set(HOST, [_row("oiso")])
         self.fake.facts["oiso"] = _facts("")                                     # facts var, metin boş
@@ -216,9 +216,9 @@ class TestRemoteStop(_Destructive):
     def test_one_destructive_action_per_host_per_tick(self):
         self.act()
         sw.upsert_project("oiso2", phase="planned", cadence_minutes=60, host=HOST)
-        sw.upsert_project("oiso3", phase="planned", cadence_minutes=60, host="yuhem")
+        sw.upsert_project("oiso3", phase="planned", cadence_minutes=60, host="node_b")
         self.fake.set(HOST, [_row("oiso"), _row("oiso2")])
-        self.fake.set("yuhem", [_row("oiso3")])
+        self.fake.set("node_b", [_row("oiso3")])
         for n in ("oiso", "oiso2", "oiso3"):
             self.fake.facts[n] = _facts("STEWARD-DONE-CONFIRMED: abc1234 kalan açık iş 0, kanıt")
         res = ws.tick_once("manual")
@@ -226,7 +226,7 @@ class TestRemoteStop(_Destructive):
         budget = f"one destructive action per host per tick ({HOST})"
         self.assertEqual(sorted(stops), [("oiso", True, ""), ("oiso2", False, budget), ("oiso3", True, "")])
         self.assertEqual(sorted((p[1], p[2]["name"]) for p in self.posts("/api/stop")),
-                         [(HOST, "oiso"), ("yuhem", "oiso3")])               # başka host'un hakkı ayrı
+                         [("node_b", "oiso3"), (HOST, "oiso")])               # başka host'un hakkı ayrı
         self.assertEqual(sw.load_state()["done_pending"], {"oiso2": "oiso2"})   # ertelendi, kaybolmadı
         self.assertEqual(self.log("remote_deferred")[0]["requeued"], True)
         res = ws.tick_once("manual")                                          # sonraki tick: ertelenen durdurma
@@ -237,9 +237,9 @@ class TestRemoteStop(_Destructive):
     def test_human_http_stop_gates(self):
         self.act()
         self.fake.set(HOST, [_row("oiso")])
-        self.fake.set("yuhem", [_row("oiso")])
+        self.fake.set("node_b", [_row("oiso")])
         codes = lambda body: ws.http_post("/api/steward/stop", body).get("code")   # noqa: E731
-        self.assertEqual(codes({"name": "oiso", "host": "yuhem"}), "host_mismatch")
+        self.assertEqual(codes({"name": "oiso", "host": "node_b"}), "host_mismatch")
         self.assertEqual(codes({"name": "oiso", "host": "local"}), "host_mismatch")   # yerel adaşa dokunulmaz
         self.assertEqual(codes({"name": "zzz", "host": HOST}), "host_mismatch")      # kayıtsız uzak oturum
         self.assertEqual((self.posts(), self.calls), ([], []))

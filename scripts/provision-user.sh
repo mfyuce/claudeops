@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# claudeops -- yeni bir makinede (ör. 10.20.4.31), claudeops'u arkadaşınızın
+# claudeops -- yeni bir makinede (ör. 192.0.2.31), claudeops'u arkadaşınızın
 # KENDİ kişisel hesabından İZOLE, ayrı bir kullanıcının home'una kurmak için.
 #
 # Kullanım (arkadaşınızın KENDİ hesabında, KENDİ sudo'suyla, bir kerelik):

@@ -4,8 +4,8 @@
    "name": "dolu",
    "files": {
     "settings.json": "{\"stewards\": {\"iso\": {}}}",
-    "steward/projects.json": "{\"rem\": {\"host\": \"yuhem\"}, \"loc\": {\"host\": \"local\"}, \"ortak\": {\"host\": \"yuhem\"}, \"fleetp\": {}, \"instonly\": {}, \"liveonly\": {}, \"uzakinst\": {\"host\": \"ulak\"}, \"instintcwd\": {\"host\": \"yuhem\"}, \"hostspace\": {\"host\": \"  yuhem  \"}, \"hostempty\": {\"host\": \"\"}, \"instrel\": {}}",
-    "steward/stewards/iso/projects.json": "{\"ortak\": {}, \"isoproj\": {\"host\": \"ulak\"}}",
+    "steward/projects.json": "{\"rem\": {\"host\": \"node_b\"}, \"loc\": {\"host\": \"local\"}, \"ortak\": {\"host\": \"node_b\"}, \"fleetp\": {}, \"instonly\": {}, \"liveonly\": {}, \"uzakinst\": {\"host\": \"acme\"}, \"instintcwd\": {\"host\": \"node_b\"}, \"hostspace\": {\"host\": \"  node_b  \"}, \"hostempty\": {\"host\": \"\"}, \"instrel\": {}}",
+    "steward/stewards/iso/projects.json": "{\"ortak\": {}, \"isoproj\": {\"host\": \"acme\"}}",
     "steward/services.json": "{\"varaka\": {}}",
     "roster.tsv": "name\tcwd\tmodel\tcli\nrem\t/r/rem/\tm\tagy\nloc\t/l//loc\tm\nfleetp\t/f/p\tm\tagy\nfleetempty\t\tm\tcodex\nfleetbad\t/fb\tm\tbogus\nortak\t/o\tm\nclosedp\t/c\tm\tshell\n#retiredp\t/rt\tm\tucli\nrem20261001\t/r2\tm\nvaraka\t/va\tm\ncokluad\t/c1\tm\tagy\ncokluad\t/c2\tm\tcodex\nuzakinst\t/u/inst/\tm\nfleetrel\trel/dir\tm\nfleetdots\t/a/./b/../c//d\tm\n",
     "models.tsv": "name\tmodel\nrem\tm\nloc\tm\nfleetp\tm\nfleetempty\tm\nfleetbad\tm\nortak\tm\n#closedp\tm\n#retiredp\tm\nrem20261001\tm\nvaraka\tm\ncokluad\tm\nsadecemodel\tm\nuzakinst\tm\nfleetrel\tm\nfleetdots\tm\n",
@@ -332,8 +332,8 @@
    "name": "bozuk instances",
    "files": {
     "settings.json": "{\"stewards\": {\"iso\": {}}}",
-    "steward/projects.json": "{\"rem\": {\"host\": \"yuhem\"}, \"loc\": {\"host\": \"local\"}, \"ortak\": {\"host\": \"yuhem\"}, \"fleetp\": {}, \"instonly\": {}, \"liveonly\": {}, \"uzakinst\": {\"host\": \"ulak\"}, \"instintcwd\": {\"host\": \"yuhem\"}, \"hostspace\": {\"host\": \"  yuhem  \"}, \"hostempty\": {\"host\": \"\"}, \"instrel\": {}}",
-    "steward/stewards/iso/projects.json": "{\"ortak\": {}, \"isoproj\": {\"host\": \"ulak\"}}",
+    "steward/projects.json": "{\"rem\": {\"host\": \"node_b\"}, \"loc\": {\"host\": \"local\"}, \"ortak\": {\"host\": \"node_b\"}, \"fleetp\": {}, \"instonly\": {}, \"liveonly\": {}, \"uzakinst\": {\"host\": \"acme\"}, \"instintcwd\": {\"host\": \"node_b\"}, \"hostspace\": {\"host\": \"  node_b  \"}, \"hostempty\": {\"host\": \"\"}, \"instrel\": {}}",
+    "steward/stewards/iso/projects.json": "{\"ortak\": {}, \"isoproj\": {\"host\": \"acme\"}}",
     "steward/services.json": "{\"varaka\": {}}",
     "roster.tsv": "name\tcwd\tmodel\tcli\nrem\t/r/rem/\tm\tagy\nloc\t/l//loc\tm\nfleetp\t/f/p\tm\tagy\nfleetempty\t\tm\tcodex\nfleetbad\t/fb\tm\tbogus\nortak\t/o\tm\nclosedp\t/c\tm\tshell\n#retiredp\t/rt\tm\tucli\nrem20261001\t/r2\tm\nvaraka\t/va\tm\ncokluad\t/c1\tm\tagy\ncokluad\t/c2\tm\tcodex\nuzakinst\t/u/inst/\tm\nfleetrel\trel/dir\tm\nfleetdots\t/a/./b/../c//d\tm\n",
     "models.tsv": "name\tmodel\nrem\tm\nloc\tm\nfleetp\tm\nfleetempty\tm\nfleetbad\tm\nortak\tm\n#closedp\tm\n#retiredp\tm\nrem20261001\tm\nvaraka\tm\ncokluad\tm\nsadecemodel\tm\nuzakinst\tm\nfleetrel\tm\nfleetdots\tm\n",
@@ -491,8 +491,8 @@
    "name": "instances sekli yanlis",
    "files": {
     "settings.json": "{\"stewards\": {\"iso\": {}}}",
-    "steward/projects.json": "{\"rem\": {\"host\": \"yuhem\"}, \"loc\": {\"host\": \"local\"}, \"ortak\": {\"host\": \"yuhem\"}, \"fleetp\": {}, \"instonly\": {}, \"liveonly\": {}, \"uzakinst\": {\"host\": \"ulak\"}, \"instintcwd\": {\"host\": \"yuhem\"}, \"hostspace\": {\"host\": \"  yuhem  \"}, \"hostempty\": {\"host\": \"\"}, \"instrel\": {}}",
-    "steward/stewards/iso/projects.json": "{\"ortak\": {}, \"isoproj\": {\"host\": \"ulak\"}}",
+    "steward/projects.json": "{\"rem\": {\"host\": \"node_b\"}, \"loc\": {\"host\": \"local\"}, \"ortak\": {\"host\": \"node_b\"}, \"fleetp\": {}, \"instonly\": {}, \"liveonly\": {}, \"uzakinst\": {\"host\": \"acme\"}, \"instintcwd\": {\"host\": \"node_b\"}, \"hostspace\": {\"host\": \"  node_b  \"}, \"hostempty\": {\"host\": \"\"}, \"instrel\": {}}",
+    "steward/stewards/iso/projects.json": "{\"ortak\": {}, \"isoproj\": {\"host\": \"acme\"}}",
     "steward/services.json": "{\"varaka\": {}}",
     "roster.tsv": "name\tcwd\tmodel\tcli\nrem\t/r/rem/\tm\tagy\nloc\t/l//loc\tm\nfleetp\t/f/p\tm\tagy\nfleetempty\t\tm\tcodex\nfleetbad\t/fb\tm\tbogus\nortak\t/o\tm\nclosedp\t/c\tm\tshell\n#retiredp\t/rt\tm\tucli\nrem20261001\t/r2\tm\nvaraka\t/va\tm\ncokluad\t/c1\tm\tagy\ncokluad\t/c2\tm\tcodex\nuzakinst\t/u/inst/\tm\nfleetrel\trel/dir\tm\nfleetdots\t/a/./b/../c//d\tm\n",
     "models.tsv": "name\tmodel\nrem\tm\nloc\tm\nfleetp\tm\nfleetempty\tm\nfleetbad\tm\nortak\tm\n#closedp\tm\n#retiredp\tm\nrem20261001\tm\nvaraka\tm\ncokluad\tm\nsadecemodel\tm\nuzakinst\tm\nfleetrel\tm\nfleetdots\tm\n",
@@ -570,8 +570,8 @@
    "name": "bozuk ayar",
    "files": {
     "settings.json": "{bozuk",
-    "steward/projects.json": "{\"rem\": {\"host\": \"yuhem\"}, \"loc\": {\"host\": \"local\"}, \"ortak\": {\"host\": \"yuhem\"}, \"fleetp\": {}, \"instonly\": {}, \"liveonly\": {}, \"uzakinst\": {\"host\": \"ulak\"}, \"instintcwd\": {\"host\": \"yuhem\"}, \"hostspace\": {\"host\": \"  yuhem  \"}, \"hostempty\": {\"host\": \"\"}, \"instrel\": {}}",
-    "steward/stewards/iso/projects.json": "{\"ortak\": {}, \"isoproj\": {\"host\": \"ulak\"}}",
+    "steward/projects.json": "{\"rem\": {\"host\": \"node_b\"}, \"loc\": {\"host\": \"local\"}, \"ortak\": {\"host\": \"node_b\"}, \"fleetp\": {}, \"instonly\": {}, \"liveonly\": {}, \"uzakinst\": {\"host\": \"acme\"}, \"instintcwd\": {\"host\": \"node_b\"}, \"hostspace\": {\"host\": \"  node_b  \"}, \"hostempty\": {\"host\": \"\"}, \"instrel\": {}}",
+    "steward/stewards/iso/projects.json": "{\"ortak\": {}, \"isoproj\": {\"host\": \"acme\"}}",
     "steward/services.json": "{\"varaka\": {}}",
     "roster.tsv": "name\tcwd\tmodel\tcli\nrem\t/r/rem/\tm\tagy\nloc\t/l//loc\tm\nfleetp\t/f/p\tm\tagy\nfleetempty\t\tm\tcodex\nfleetbad\t/fb\tm\tbogus\nortak\t/o\tm\nclosedp\t/c\tm\tshell\n#retiredp\t/rt\tm\tucli\nrem20261001\t/r2\tm\nvaraka\t/va\tm\ncokluad\t/c1\tm\tagy\ncokluad\t/c2\tm\tcodex\nuzakinst\t/u/inst/\tm\nfleetrel\trel/dir\tm\nfleetdots\t/a/./b/../c//d\tm\n",
     "models.tsv": "name\tmodel\nrem\tm\nloc\tm\nfleetp\tm\nfleetempty\tm\nfleetbad\tm\nortak\tm\n#closedp\tm\n#retiredp\tm\nrem20261001\tm\nvaraka\tm\ncokluad\tm\nsadecemodel\tm\nuzakinst\tm\nfleetrel\tm\nfleetdots\tm\n",
@@ -730,7 +730,7 @@
    "files": {
     "settings.json": "{\"stewards\": {\"iso\": {}}}",
     "steward/projects.json": "[1, 2",
-    "steward/stewards/iso/projects.json": "{\"ortak\": {}, \"isoproj\": {\"host\": \"ulak\"}}",
+    "steward/stewards/iso/projects.json": "{\"ortak\": {}, \"isoproj\": {\"host\": \"acme\"}}",
     "steward/services.json": "{\"varaka\": {}}",
     "roster.tsv": "name\tcwd\tmodel\tcli\nrem\t/r/rem/\tm\tagy\nloc\t/l//loc\tm\nfleetp\t/f/p\tm\tagy\nfleetempty\t\tm\tcodex\nfleetbad\t/fb\tm\tbogus\nortak\t/o\tm\nclosedp\t/c\tm\tshell\n#retiredp\t/rt\tm\tucli\nrem20261001\t/r2\tm\nvaraka\t/va\tm\ncokluad\t/c1\tm\tagy\ncokluad\t/c2\tm\tcodex\nuzakinst\t/u/inst/\tm\nfleetrel\trel/dir\tm\nfleetdots\t/a/./b/../c//d\tm\n",
     "models.tsv": "name\tmodel\nrem\tm\nloc\tm\nfleetp\tm\nfleetempty\tm\nfleetbad\tm\nortak\tm\n#closedp\tm\n#retiredp\tm\nrem20261001\tm\nvaraka\tm\ncokluad\tm\nsadecemodel\tm\nuzakinst\tm\nfleetrel\tm\nfleetdots\tm\n",
@@ -888,8 +888,8 @@
    "name": "fleet hata",
    "files": {
     "settings.json": "{\"stewards\": {\"iso\": {}}}",
-    "steward/projects.json": "{\"rem\": {\"host\": \"yuhem\"}, \"loc\": {\"host\": \"local\"}, \"ortak\": {\"host\": \"yuhem\"}, \"fleetp\": {}, \"instonly\": {}, \"liveonly\": {}, \"uzakinst\": {\"host\": \"ulak\"}, \"instintcwd\": {\"host\": \"yuhem\"}, \"hostspace\": {\"host\": \"  yuhem  \"}, \"hostempty\": {\"host\": \"\"}, \"instrel\": {}}",
-    "steward/stewards/iso/projects.json": "{\"ortak\": {}, \"isoproj\": {\"host\": \"ulak\"}}",
+    "steward/projects.json": "{\"rem\": {\"host\": \"node_b\"}, \"loc\": {\"host\": \"local\"}, \"ortak\": {\"host\": \"node_b\"}, \"fleetp\": {}, \"instonly\": {}, \"liveonly\": {}, \"uzakinst\": {\"host\": \"acme\"}, \"instintcwd\": {\"host\": \"node_b\"}, \"hostspace\": {\"host\": \"  node_b  \"}, \"hostempty\": {\"host\": \"\"}, \"instrel\": {}}",
+    "steward/stewards/iso/projects.json": "{\"ortak\": {}, \"isoproj\": {\"host\": \"acme\"}}",
     "steward/services.json": "{\"varaka\": {}}",
     "models.tsv": "name\tmodel\nrem\tm\nloc\tm\nfleetp\tm\nfleetempty\tm\nfleetbad\tm\nortak\tm\n#closedp\tm\n#retiredp\tm\nrem20261001\tm\nvaraka\tm\ncokluad\tm\nsadecemodel\tm\nuzakinst\tm\nfleetrel\tm\nfleetdots\tm\n",
     "instances.json": "{\"version\": 1, \"instances\": {\"fleetp\": {\"cwd\": \"/i/fleetp\", \"cli\": \"codex\"}, \"fleetempty\": {\"cwd\": \"/i/fe\", \"cli\": \"agy\"}, \"instonly\": {\"cwd\": \"/i/io\", \"cli\": \"codex\"}, \"instbadcli\": {\"cwd\": \"/i/b\", \"cli\": \"bogus\"}, \"instnullcwd\": {\"cwd\": null, \"cli\": \"shell\"}, \"instzerocwd\": {\"cwd\": 0}, \"instlistcwd\": {\"cwd\": []}, \"instintcwd\": {\"cwd\": 5}, \"instintcwd2\": {\"cwd\": 7}, \"instlistfull\": {\"cwd\": [\"/x\"]}, \"instdictcwd\": {\"cwd\": {\"a\": 1}}, \"insttruecwd\": {\"cwd\": true}, \"instemptycwd\": {\"cwd\": \"\"}, \"instempty\": {}, \"notdict\": 5, \"proj\\u00e9\": {\"cwd\": \"/i/\\u00e9\", \"cli\": \"ucli\"}, \"\\u043f\\u0440\\u043e\\u0435\\u043a\\u0442\": {\"cwd\": \"/i/ru\"}, \"instrel\": {\"cwd\": \"bagil/yol\"}, \"inslash\": {\"cwd\": \"/i/slash/\"}, \"rem\": {\"cwd\": \"/i/rem\"}, \"ortak\": {\"cwd\": \"/i/ortak\"}, \"uzakinst\": {\"cwd\": \"/i/uzakinst\"}, \"fleetbad\": {\"cli\": \"copilot\"}, \"liveonly\": {\"cli\": \"claude\"}, \"loc\": {\"cwd\": \"/i/loc\"}}}"
@@ -926,7 +926,7 @@
    "name": "yalniz instance",
    "files": {
     "instances.json": "{\"version\": 1, \"instances\": {\"fleetp\": {\"cwd\": \"/i/fleetp\", \"cli\": \"codex\"}, \"fleetempty\": {\"cwd\": \"/i/fe\", \"cli\": \"agy\"}, \"instonly\": {\"cwd\": \"/i/io\", \"cli\": \"codex\"}, \"instbadcli\": {\"cwd\": \"/i/b\", \"cli\": \"bogus\"}, \"instnullcwd\": {\"cwd\": null, \"cli\": \"shell\"}, \"instzerocwd\": {\"cwd\": 0}, \"instlistcwd\": {\"cwd\": []}, \"instintcwd\": {\"cwd\": 5}, \"instintcwd2\": {\"cwd\": 7}, \"instlistfull\": {\"cwd\": [\"/x\"]}, \"instdictcwd\": {\"cwd\": {\"a\": 1}}, \"insttruecwd\": {\"cwd\": true}, \"instemptycwd\": {\"cwd\": \"\"}, \"instempty\": {}, \"notdict\": 5, \"proj\\u00e9\": {\"cwd\": \"/i/\\u00e9\", \"cli\": \"ucli\"}, \"\\u043f\\u0440\\u043e\\u0435\\u043a\\u0442\": {\"cwd\": \"/i/ru\"}, \"instrel\": {\"cwd\": \"bagil/yol\"}, \"inslash\": {\"cwd\": \"/i/slash/\"}, \"rem\": {\"cwd\": \"/i/rem\"}, \"ortak\": {\"cwd\": \"/i/ortak\"}, \"uzakinst\": {\"cwd\": \"/i/uzakinst\"}, \"fleetbad\": {\"cli\": \"copilot\"}, \"liveonly\": {\"cli\": \"claude\"}, \"loc\": {\"cwd\": \"/i/loc\"}}}",
-    "steward/projects.json": "{\"rem\": {\"host\": \"yuhem\"}, \"loc\": {\"host\": \"local\"}, \"ortak\": {\"host\": \"yuhem\"}, \"fleetp\": {}, \"instonly\": {}, \"liveonly\": {}, \"uzakinst\": {\"host\": \"ulak\"}, \"instintcwd\": {\"host\": \"yuhem\"}, \"hostspace\": {\"host\": \"  yuhem  \"}, \"hostempty\": {\"host\": \"\"}, \"instrel\": {}}"
+    "steward/projects.json": "{\"rem\": {\"host\": \"node_b\"}, \"loc\": {\"host\": \"local\"}, \"ortak\": {\"host\": \"node_b\"}, \"fleetp\": {}, \"instonly\": {}, \"liveonly\": {}, \"uzakinst\": {\"host\": \"acme\"}, \"instintcwd\": {\"host\": \"node_b\"}, \"hostspace\": {\"host\": \"  node_b  \"}, \"hostempty\": {\"host\": \"\"}, \"instrel\": {}}"
    },
    "dirs": [],
    "queries": [
@@ -968,13 +968,13 @@
    "name": "reviewer kimlik",
    "files": {
     "settings.json": "{\"stewards\": {\"iso\": {}, \"rvw\": {\"role\": \"reviewer\"}}}",
-    "steward/projects.json": "{\"rem\": {\"host\": \"yuhem\"}, \"loc\": {\"host\": \"local\"}, \"ortak\": {\"host\": \"yuhem\"}, \"fleetp\": {}, \"instonly\": {}, \"liveonly\": {}, \"uzakinst\": {\"host\": \"ulak\"}, \"instintcwd\": {\"host\": \"yuhem\"}, \"hostspace\": {\"host\": \"  yuhem  \"}, \"hostempty\": {\"host\": \"\"}, \"instrel\": {}}",
-    "steward/stewards/iso/projects.json": "{\"ortak\": {}, \"isoproj\": {\"host\": \"ulak\"}}",
+    "steward/projects.json": "{\"rem\": {\"host\": \"node_b\"}, \"loc\": {\"host\": \"local\"}, \"ortak\": {\"host\": \"node_b\"}, \"fleetp\": {}, \"instonly\": {}, \"liveonly\": {}, \"uzakinst\": {\"host\": \"acme\"}, \"instintcwd\": {\"host\": \"node_b\"}, \"hostspace\": {\"host\": \"  node_b  \"}, \"hostempty\": {\"host\": \"\"}, \"instrel\": {}}",
+    "steward/stewards/iso/projects.json": "{\"ortak\": {}, \"isoproj\": {\"host\": \"acme\"}}",
     "steward/services.json": "{\"varaka\": {}}",
     "roster.tsv": "name\tcwd\tmodel\tcli\nrem\t/r/rem/\tm\tagy\nloc\t/l//loc\tm\nfleetp\t/f/p\tm\tagy\nfleetempty\t\tm\tcodex\nfleetbad\t/fb\tm\tbogus\nortak\t/o\tm\nclosedp\t/c\tm\tshell\n#retiredp\t/rt\tm\tucli\nrem20261001\t/r2\tm\nvaraka\t/va\tm\ncokluad\t/c1\tm\tagy\ncokluad\t/c2\tm\tcodex\nuzakinst\t/u/inst/\tm\nfleetrel\trel/dir\tm\nfleetdots\t/a/./b/../c//d\tm\n",
     "models.tsv": "name\tmodel\nrem\tm\nloc\tm\nfleetp\tm\nfleetempty\tm\nfleetbad\tm\nortak\tm\n#closedp\tm\n#retiredp\tm\nrem20261001\tm\nvaraka\tm\ncokluad\tm\nsadecemodel\tm\nuzakinst\tm\nfleetrel\tm\nfleetdots\tm\n",
     "instances.json": "{\"version\": 1, \"instances\": {\"fleetp\": {\"cwd\": \"/i/fleetp\", \"cli\": \"codex\"}, \"fleetempty\": {\"cwd\": \"/i/fe\", \"cli\": \"agy\"}, \"instonly\": {\"cwd\": \"/i/io\", \"cli\": \"codex\"}, \"instbadcli\": {\"cwd\": \"/i/b\", \"cli\": \"bogus\"}, \"instnullcwd\": {\"cwd\": null, \"cli\": \"shell\"}, \"instzerocwd\": {\"cwd\": 0}, \"instlistcwd\": {\"cwd\": []}, \"instintcwd\": {\"cwd\": 5}, \"instintcwd2\": {\"cwd\": 7}, \"instlistfull\": {\"cwd\": [\"/x\"]}, \"instdictcwd\": {\"cwd\": {\"a\": 1}}, \"insttruecwd\": {\"cwd\": true}, \"instemptycwd\": {\"cwd\": \"\"}, \"instempty\": {}, \"notdict\": 5, \"proj\\u00e9\": {\"cwd\": \"/i/\\u00e9\", \"cli\": \"ucli\"}, \"\\u043f\\u0440\\u043e\\u0435\\u043a\\u0442\": {\"cwd\": \"/i/ru\"}, \"instrel\": {\"cwd\": \"bagil/yol\"}, \"inslash\": {\"cwd\": \"/i/slash/\"}, \"rem\": {\"cwd\": \"/i/rem\"}, \"ortak\": {\"cwd\": \"/i/ortak\"}, \"uzakinst\": {\"cwd\": \"/i/uzakinst\"}, \"fleetbad\": {\"cli\": \"copilot\"}, \"liveonly\": {\"cli\": \"claude\"}, \"loc\": {\"cwd\": \"/i/loc\"}}}",
-    "steward/stewards/rvw/projects.json": "{\"rem\": {\"host\": \"ulak\"}, \"rvonly\": {\"host\": \"ulak\"}}"
+    "steward/stewards/rvw/projects.json": "{\"rem\": {\"host\": \"acme\"}, \"rvonly\": {\"host\": \"acme\"}}"
    },
    "dirs": [],
    "queries": [

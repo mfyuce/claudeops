@@ -31,10 +31,10 @@ INST = {"version": 1, "instances": {
     "instrel": {"cwd": "bagil/yol"}, "inslash": {"cwd": "/i/slash/"},
     "rem": {"cwd": "/i/rem"}, "ortak": {"cwd": "/i/ortak"}, "uzakinst": {"cwd": "/i/uzakinst"}, "fleetbad": {"cli": "copilot"},
     "liveonly": {"cli": "claude"}, "loc": {"cwd": "/i/loc"}}}
-PROJECTS = {"rem": {"host": "yuhem"}, "loc": {"host": "local"}, "ortak": {"host": "yuhem"}, "fleetp": {}, "instonly": {},
-            "liveonly": {}, "uzakinst": {"host": "ulak"}, "instintcwd": {"host": "yuhem"}, "hostspace": {"host": "  yuhem  "},
+PROJECTS = {"rem": {"host": "node_b"}, "loc": {"host": "local"}, "ortak": {"host": "node_b"}, "fleetp": {}, "instonly": {},
+            "liveonly": {}, "uzakinst": {"host": "acme"}, "instintcwd": {"host": "node_b"}, "hostspace": {"host": "  node_b  "},
             "hostempty": {"host": ""}, "instrel": {}}
-ISO = {"ortak": {}, "isoproj": {"host": "ulak"}}
+ISO = {"ortak": {}, "isoproj": {"host": "acme"}}
 J = lambda o: json.dumps(o)
 FULL = {"settings.json": J(SETTINGS), "steward/projects.json": J(PROJECTS), "steward/stewards/iso/projects.json": J(ISO),
         "steward/services.json": J({"varaka": {}}), "roster.tsv": ROSTER, "models.tsv": MODELS, "instances.json": J(INST)}
@@ -62,7 +62,7 @@ CWD_WORLDS = [
     {"name": "yalniz instance", "files": {"instances.json": J(INST), "steward/projects.json": J(PROJECTS)}, "dirs": [],
      "queries": ["instonly", "rem", "fleetp", "instrel"]},
     {"name": "reviewer kimlik", "files": sub(FULL, **{"settings.json": J({"stewards": {"iso": {}, "rvw": {"role": "reviewer"}}}),
-                                                       "steward/stewards/rvw/projects.json": J({"rem": {"host": "ulak"}, "rvonly": {"host": "ulak"}})}),
+                                                       "steward/stewards/rvw/projects.json": J({"rem": {"host": "acme"}, "rvonly": {"host": "acme"}})}),
      "dirs": [], "queries": ["rem", "rvonly", "fleetp"]},
 ]
 

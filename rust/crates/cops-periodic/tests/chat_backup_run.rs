@@ -809,7 +809,7 @@ fn default_hooks_refuse_network_paths() {
     assert!(run_chat_backup(&ctx, &cfg, true, &mut st).is_err());
     // uzak çekme ayarlı -> Unsupported
     let cfg = Json::parse(
-        &w.cfg(serde_json::json!({"dump_db": "off", "remote_pull": {"yuhem": "shell_yuhem"}}))
+        &w.cfg(serde_json::json!({"dump_db": "off", "remote_pull": {"node_b": "shell_node_b"}}))
             .to_string(),
     )
     .unwrap();

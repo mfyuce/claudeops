@@ -23,14 +23,14 @@ class BodySensitive(unittest.TestCase):
 
     def test_remote_candidate_body_omitted_not_skipped(self):
         r = rec(body="api_key değeri kodda")
-        rows = sa.candidates([{"F1": r}], lambda _p: "/w", remote_of=lambda _p: "yuhem", remote_todo_of=None)
+        rows = sa.candidates([{"F1": r}], lambda _p: "/w", remote_of=lambda _p: "node_b", remote_todo_of=None)
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["body"], "")
         self.assertTrue(rows[0]["body_omitted"])
         self.assertEqual(rows[0]["title"], "Sızıntı düzelt")
-        rows = sa.candidates([{"F1": rec(title="parola sızıyor")}], lambda _p: "/w", remote_of=lambda _p: "yuhem")
+        rows = sa.candidates([{"F1": rec(title="parola sızıyor")}], lambda _p: "/w", remote_of=lambda _p: "node_b")
         self.assertEqual(rows, [])                                                    # başlıkta desen: iletilmez
-        rows = sa.candidates([{"F1": rec()}], lambda _p: "/w", remote_of=lambda _p: "yuhem")
+        rows = sa.candidates([{"F1": rec()}], lambda _p: "/w", remote_of=lambda _p: "node_b")
         self.assertEqual(rows[0]["body"], "body")
 
     def test_redacted_row_strips_body_only_for_auto(self):

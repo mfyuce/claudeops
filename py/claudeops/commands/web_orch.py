@@ -52,7 +52,7 @@ INLINE_HEAD_CHARS = 2000
 # poll'unda tek bir geçici devtunnel hatası, 900sn'lik bir worker turunu
 # ANINDA iptal ediyordu (`_fetch_exchange` None dönünce direkt `return None`).
 # Canlı rapor (2026-09-14): "iki buddy session [claudeops API üstünden]
-# konuşunca yuhem bağlantısı kesiliyor" — tam bu hat. 5 ardışık hataya kadar
+# konuşunca node_b bağlantısı kesiliyor" — tam bu hat. 5 ardışık hataya kadar
 # sessizce bir sonraki tick'i bekle, SADECE eşik aşılırsa vazgeç.
 REMOTE_FETCH_FAILURES_BEFORE_GIVEUP = 5
 

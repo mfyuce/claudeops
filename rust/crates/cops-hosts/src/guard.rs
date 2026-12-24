@@ -274,7 +274,7 @@ mod tests {
         let p = reach_loopback_ports(None);
         let ok = |c| candidate_allowed("https://a.example", c, &p);
         assert!(ok("https://b.example"));
-        assert!(ok("http://10.20.4.1:8765"));
+        assert!(ok("http://10.0.0.1:8765"));
         assert!(ok("http://127.0.0.1:18765"));
         for c in [
             "http://b.example",

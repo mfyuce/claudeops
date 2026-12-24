@@ -107,12 +107,12 @@ class Adopt(_Step):
 
     def test_never_for_done_paused_only_task_or_remote_project(self):
         for kw in ({"phase": "done"}, {"phase": "paused"}, {"phase": "planned", "only_task": True},
-                   {"phase": "planned", "host": "yuhem"}):
+                   {"phase": "planned", "host": "node_b"}):
             self.assertNotAdopted(projects={"sesim": sw.Project(name="sesim", **kw)})
         self.assertNotAdopted(projects={})
-        self.assertNotAdopted(world=world(hosts={"sesim": "yuhem"}))
+        self.assertNotAdopted(world=world(hosts={"sesim": "node_b"}))
         self.assertNotAdopted(world=world(unavailable=frozenset({"sesim"})))
-        self.assertNotAdopted(views=[idle_view(host="yuhem")])
+        self.assertNotAdopted(views=[idle_view(host="node_b")])
 
     def test_planning_phase_adopts(self):
         self.assertEqual(len(self.step(projects={"sesim": sw.Project(name="sesim", phase="planning")})[1]), 1)
@@ -137,7 +137,7 @@ class Adopt(_Step):
         self.assertNotAdopted(views=[idle_view(running=False)])
 
     def test_session_signals_fail_closed(self):
-        bad = [{"cli": "codex"}, {"cli": "ucli"}, {"tmux": False}, {"host": "yuhem"}, {"busy": True}, {"busy": None}, {"subagent_active": True},
+        bad = [{"cli": "codex"}, {"cli": "ucli"}, {"tmux": False}, {"host": "node_b"}, {"busy": True}, {"busy": None}, {"subagent_active": True},
                {"subagent_active": True, "shell_only_stale": True}, {"subagent_unknown": True}, {"question_open": True},
                {"waiting_for": "permission prompt"}, {"last_activity": 0.0}, {"last_activity": NOW - 60},
                {"started_at": 0.0}, {"owner_input_at": 0.0}, {"owner_input_at": NOW - 60}]
@@ -201,7 +201,7 @@ class Adopt(_Step):
 
 class Refusals(_Step):
     def test_negative_answer_blocks_that_name_forever(self):
-        real = ('hayır. Sahip (29 Kas): "line yuhem lokal hali" ve "Dokunma, benim elimde": oturuma değnekçi dokunmasın.')
+        real = ('hayır. Sahip (29 Kas): "line node_b lokal hali" ve "Dokunma, benim elimde": oturuma değnekçi dokunmasın.')
         for answer in (real, "hayır", "Dokunma", "belki", "(sahip adına cops) hayır, beklesin", "evet ama sonra, hayır"):
             for text in (ASK_TR, ASK_EN):
                 if answer == "evet ama sonra, hayır":

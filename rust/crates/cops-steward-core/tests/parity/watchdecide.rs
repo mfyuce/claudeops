@@ -218,7 +218,7 @@ fn todo_record_directive_vectors() {
             DirectivePlan::Skip(r) => r,
             DirectivePlan::Insert { summary, host: true } => {
                 let rm = remote.unwrap_or(Value::Null);
-                let row = |tail: Value| json!(["remote", "ulak_31", pname, "TODO.md", sid, tail]);
+                let row = |tail: Value| json!(["remote", "node_a", pname, "TODO.md", sid, tail]);
                 match rm["mode"].as_str().unwrap_or("") {
                     "raise" => {
                         log.push(row(json!("raise")));

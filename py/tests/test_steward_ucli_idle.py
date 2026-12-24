@@ -220,7 +220,7 @@ class PlanTest(unittest.TestCase):
     def test_skips(self):
         for v in (view(busy=True), view(busy=None), view(cli="claude"), view(running=False), view(tmux=False),
                   view(name="cli_aj1"), view(subagent_active=True), view(subagent_unknown=True),
-                  view(idle=0), view(host="yuhem")):
+                  view(idle=0), view(host="node_b")):
             self.assertEqual(plan([v])[0], [], v)
         self.assertEqual(plan([view(idle_since=0.0)])[0], [])           # boşta değil/bilinmiyor
         self.assertEqual(plan([view()], proj("sıradaki: x", phase="paused"))[0], [])

@@ -83,9 +83,9 @@ ws._remote = _t.SimpleNamespace(status=lambda h: STATUS.get(h))
 ws.inst_mod.get_instance = lambda n: INST.get(n)
 ws.steward_config = lambda sid="default": sw.Config(mode="act", sid=sid, lang="tr", brain_name="degnekci",
                                                     remote_actions=CFG["remote_actions"], role=CFG["role"])
-KNOWN.update({"ulak_31", "yuhem"})
+KNOWN.update({"node_a", "node_b"})
 sw.upsert_project("p1", phase="planned")
-sw.upsert_project("p3", phase="planned", host="ulak_31")
+sw.upsert_project("p3", phase="planned", host="node_a")
 sw.upsert_project("p4", phase="planned")
 with open(os.path.join(STEW, "services.json"), "w") as f:
     json.dump({"varaka": {"url": "http://x", "match": "prefix"}, "exa": {"url": "http://y", "match": "exact"}}, f)
@@ -95,7 +95,7 @@ cases = []
 
 
 def case(name, now, tname, actor="engine", kind="directive", host=None, sid="default", remote_actions=False, role="steward",
-         fresh=(), human_fresh=(), inst=None, known=("ulak_31", "yuhem"), owned=None, owned_now=None, running=()):
+         fresh=(), human_fresh=(), inst=None, known=("node_a", "node_b"), owned=None, owned_now=None, running=()):
     NOW[0] = now
     KNOWN.clear(); KNOWN.update(known)
     CFG.update(remote_actions=remote_actions, role=role)
@@ -127,16 +127,16 @@ case("service_prefix_denied", T + 7, "varaka-x", actor="")
 case("service_exact_denied_even_prefix_no", T + 8, "exa", actor="")
 case("service_exact_no_prefix_match", T + 9, "exa2", actor="")
 case("reviewer_sid_denied", T + 10, "p1", sid="rev", role="reviewer")
-case("remote_disabled", T + 20, "p3", remote_actions=False, fresh=["ulak_31"])
-case("remote_disabled_again_dedup", T + 30, "p3", remote_actions=False, fresh=["ulak_31"])
-case("remote_host_down_auto", T + 40, "p3", remote_actions=True, fresh=[], human_fresh=["ulak_31"])
-case("remote_ok_auto", T + 50, "p3", remote_actions=True, fresh=["ulak_31"])
-case("remote_human_fresh_ok_despite_auto_down", T + 60, "p3", actor="", remote_actions=True, fresh=[], human_fresh=["ulak_31"])
-case("remote_human_stale_denied", T + 70, "p3", actor="", remote_actions=True, fresh=["ulak_31"], human_fresh=[])
-case("host_mismatch_local_asked_for_remote_project", T + 80, "p3", host="local", remote_actions=True, fresh=["ulak_31"])
-case("host_mismatch_remote_asked_for_local_project", T + 90, "p1", host="yuhem", remote_actions=True, fresh=["yuhem"])
-case("unknown_host", T + 100, "p3", host="nohost", remote_actions=True, fresh=["ulak_31"])
-case("remote_denied_logged_again_after_1h", T + 100 + 3700, "p3", remote_actions=False, fresh=["ulak_31"])
+case("remote_disabled", T + 20, "p3", remote_actions=False, fresh=["node_a"])
+case("remote_disabled_again_dedup", T + 30, "p3", remote_actions=False, fresh=["node_a"])
+case("remote_host_down_auto", T + 40, "p3", remote_actions=True, fresh=[], human_fresh=["node_a"])
+case("remote_ok_auto", T + 50, "p3", remote_actions=True, fresh=["node_a"])
+case("remote_human_fresh_ok_despite_auto_down", T + 60, "p3", actor="", remote_actions=True, fresh=[], human_fresh=["node_a"])
+case("remote_human_stale_denied", T + 70, "p3", actor="", remote_actions=True, fresh=["node_a"], human_fresh=[])
+case("host_mismatch_local_asked_for_remote_project", T + 80, "p3", host="local", remote_actions=True, fresh=["node_a"])
+case("host_mismatch_remote_asked_for_local_project", T + 90, "p1", host="node_b", remote_actions=True, fresh=["node_b"])
+case("unknown_host", T + 100, "p3", host="nohost", remote_actions=True, fresh=["node_a"])
+case("remote_denied_logged_again_after_1h", T + 100 + 3700, "p3", remote_actions=False, fresh=["node_a"])
 case("invalid_name_denied", T + 9000, "bad name!", actor="engine")
 OWN = {"p1": "p120261214"}
 case("manual_namesake_brain_denied", T + 9010, "p1", actor="brain", owned=OWN, running=["p1"])
@@ -150,7 +150,7 @@ REG = {"p1": "eski-ad20261118", "p3": "uzak-ad20261118"}
 case("registered_other_name_ok", T + 9100, "eski-ad20261118", owned=REG)
 case("registered_other_name_foreign_blueprint", T + 9110, "eski-ad20261118", owned=REG, inst={"eski-ad20261118": {"blueprint": "p4"}})
 case("registered_other_name_unregistered_denied", T + 9120, "baska-ad20261118", owned=REG)
-case("registered_remote_other_name_ok", T + 9130, "uzak-ad20261118", owned=REG, remote_actions=True, fresh=["ulak_31"])
+case("registered_remote_other_name_ok", T + 9130, "uzak-ad20261118", owned=REG, remote_actions=True, fresh=["node_a"])
 shutil.rmtree(ROOT, ignore_errors=True)
 json.dump({"seed": SEED, "cases": cases}, open(OUT, "w"), ensure_ascii=False, indent=1)
 print("ok", len(cases), [(c["name"][:22], (c["res"] or {}).get("code") or ("deny" if c["res"] else "ok")) for c in cases])

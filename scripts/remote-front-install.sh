@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# C10 (docs/rs-remote.md): uzak hosta (yuhem, ulak_31) statik musl `copsd` kurar. SSH YOK: yerel panelin uzak kabuk kanalı
+# C10 (docs/rs-remote.md): uzak hosta (node_b, node_a) statik musl `copsd` kurar. SSH YOK: yerel panelin uzak kabuk kanalı
 # (`/api/term/input`) üzerinden xz+base64 parçalarıyla aktarır.
 #
-#   scripts/remote-front-install.sh --host yuhem --shell shell_yuhem20261206              # KURU KOŞU (varsayılan): yalnız OKUR
-#   scripts/remote-front-install.sh --host yuhem --shell shell_yuhem20261206 --apply      # gerçek kurulum (S10: SAHİP ONAYI şart)
+#   scripts/remote-front-install.sh --host node_b --shell shell_node_b20261206              # KURU KOŞU (varsayılan): yalnız OKUR
+#   scripts/remote-front-install.sh --host node_b --shell shell_node_b20261206 --apply      # gerçek kurulum (S10: SAHİP ONAYI şart)
 #   scripts/remote-front-install.sh --self-test                                           # kanal olmadan xz/base64/sha256 turu
 #
 # Kuru koşu uzakta HİÇBİR şey yazmaz/başlatmaz: mimari, noexec, systemctl --user, iç port, web birimi ve `cops front on` PLANI

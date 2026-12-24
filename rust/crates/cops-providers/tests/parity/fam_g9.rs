@@ -793,7 +793,7 @@ fn window_cases(e: &Env) -> Vec<Case> {
             Case::new(
                 format!("ayna-{i}"),
                 "g9_mirror",
-                json!({"host": "ulak31", "name": "proje 1", "port": 8765, "display": ":0"}),
+                json!({"host": "nodea", "name": "proje 1", "port": 8765, "display": ":0"}),
             )
             .facts(facts.clone()),
         );
@@ -869,7 +869,7 @@ fn desktop_cases(e: &Env) -> Vec<Case> {
         Case::new(
             "masaustu-ayna",
             "g9_mirror",
-            json!({"host": "ulak31", "name": "proje 1", "port": 8765, "display": ":0"}),
+            json!({"host": "nodea", "name": "proje 1", "port": 8765, "display": ":0"}),
         )
         .facts(json!({"desktop_count": 4})),
     );

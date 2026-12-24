@@ -49,18 +49,18 @@ class FakeProc:
 class NoteMirrorTests(unittest.TestCase):
     def test_records_the_pid_under_the_spec(self):
         found = {}
-        mirrors.note_mirror(found, 10, WATCH + ["ulak_31:alerting"])
-        self.assertEqual(found, {"ulak_31:alerting": [10]})
+        mirrors.note_mirror(found, 10, WATCH + ["node_a:alerting"])
+        self.assertEqual(found, {"node_a:alerting": [10]})
 
     def test_same_spec_accumulates_pids(self):
         found = {}
-        mirrors.note_mirror(found, 10, WATCH + ["yuhem:a"])
-        mirrors.note_mirror(found, 11, WATCH + ["--port", "9", "yuhem:a"])
-        self.assertEqual(found, {"yuhem:a": [10, 11]})
+        mirrors.note_mirror(found, 10, WATCH + ["node_b:a"])
+        mirrors.note_mirror(found, 11, WATCH + ["--port", "9", "node_b:a"])
+        self.assertEqual(found, {"node_b:a": [10, 11]})
 
     def test_anything_else_leaves_the_dict_alone(self):
         found = {}
-        for cmdline in (None, [], ["claude", "--resume"], WATCH + ["yuhem:a", "--once"],
+        for cmdline in (None, [], ["claude", "--resume"], WATCH + ["node_b:a", "--once"],
                         ["python3", "-m", "claudeops", "web"], WATCH):
             mirrors.note_mirror(found, 1, cmdline)
         self.assertEqual(found, {})
@@ -83,18 +83,18 @@ class FindSessionsMirrorsOutTests(unittest.TestCase):
     def procs(self):
         return [
             FakeProc(500, [PROC_TAG], cops_name="zzz1"),                  # gerçek bir (shell) session
-            FakeProc(10, WATCH + ["yuhem:a"]),                            # iki açık pencere, aynı session
-            FakeProc(11, WATCH + ["yuhem:a", "--port", "9"]),
-            FakeProc(12, WATCH + ["ulak_31:b"]),
-            FakeProc(13, WATCH + ["yuhem:c", "--once"]),                  # tek kare basıp çıkan: pencere DEĞİL
-            FakeProc(14, WATCH + ["yuhem:d"], uid=ME + 1),                # başka kullanıcının süreci
+            FakeProc(10, WATCH + ["node_b:a"]),                            # iki açık pencere, aynı session
+            FakeProc(11, WATCH + ["node_b:a", "--port", "9"]),
+            FakeProc(12, WATCH + ["node_a:b"]),
+            FakeProc(13, WATCH + ["node_b:c", "--once"]),                  # tek kare basıp çıkan: pencere DEĞİL
+            FakeProc(14, WATCH + ["node_b:d"], uid=ME + 1),                # başka kullanıcının süreci
             FakeProc(15, ["python3", "-m", "claudeops", "web"]),
         ]
 
     def test_viewers_are_collected_in_the_same_pass(self):
         out = {}
         sessions, calls = self.scan(self.procs(), mirrors_out=out)
-        self.assertEqual(out, {"yuhem:a": [10, 11], "ulak_31:b": [12]})
+        self.assertEqual(out, {"node_b:a": [10, 11], "node_a:b": [12]})
         self.assertEqual(len(calls), 1)                                   # ek tarama YOK: tek process_iter turu
 
     def test_viewers_are_not_sessions_and_fleet_result_is_unchanged(self):
@@ -124,7 +124,7 @@ class FindSessionsMirrorsOutTests(unittest.TestCase):
 
 
 def _remote_row(name, **extra):
-    return {"name": name, "cwd": f"/w/{name}", "host": "yuhem", "running": True, "tmux": True, **extra}
+    return {"name": name, "cwd": f"/w/{name}", "host": "node_b", "running": True, "tmux": True, **extra}
 
 
 class MergeStatusMarkerTests(unittest.TestCase):
@@ -145,71 +145,71 @@ class MergeStatusMarkerTests(unittest.TestCase):
     def payload(self, local=()):
         return {"sessions": list(local), "closed": [], "retired": []}
 
-    def rows(self, merged, host="yuhem"):
+    def rows(self, merged, host="node_b"):
         return {r["name"]: r for r in merged["sessions"] if r.get("host") == host}
 
     def test_open_and_closed_are_stamped_per_remote_row(self):
-        self.cache("yuhem", [_remote_row("a"), _remote_row("b")])
-        merged = web_hosts.merge_status(self.payload(), open_mirrors={"yuhem:a"})
+        self.cache("node_b", [_remote_row("a"), _remote_row("b")])
+        merged = web_hosts.merge_status(self.payload(), open_mirrors={"node_b:a"})
         rows = self.rows(merged)
         self.assertIs(rows["a"]["mirror_open"], True)
         self.assertIs(rows["b"]["mirror_open"], False)
 
     def test_same_name_on_two_hosts_is_told_apart(self):
-        self.cache("yuhem", [_remote_row("a")])
-        self.cache("ulak_31", [_remote_row("a", host="ulak_31")])
-        merged = web_hosts.merge_status(self.payload(), open_mirrors={"ulak_31:a"})
-        self.assertIs(self.rows(merged, "yuhem")["a"]["mirror_open"], False)
-        self.assertIs(self.rows(merged, "ulak_31")["a"]["mirror_open"], True)
+        self.cache("node_b", [_remote_row("a")])
+        self.cache("node_a", [_remote_row("a", host="node_a")])
+        merged = web_hosts.merge_status(self.payload(), open_mirrors={"node_a:a"})
+        self.assertIs(self.rows(merged, "node_b")["a"]["mirror_open"], False)
+        self.assertIs(self.rows(merged, "node_a")["a"]["mirror_open"], True)
 
     def test_match_is_exact_not_a_prefix(self):
-        self.cache("yuhem", [_remote_row("ab"), _remote_row("a")])
-        merged = web_hosts.merge_status(self.payload(), open_mirrors={"yuhem:ab"})   # `a` DEĞİL yalnız `ab` açık
+        self.cache("node_b", [_remote_row("ab"), _remote_row("a")])
+        merged = web_hosts.merge_status(self.payload(), open_mirrors={"node_b:ab"})   # `a` DEĞİL yalnız `ab` açık
         rows = self.rows(merged)
         self.assertIs(rows["ab"]["mirror_open"], True)
         self.assertIs(rows["a"]["mirror_open"], False)
 
     def test_cached_rows_are_copied_not_mutated(self):
         original = _remote_row("a")
-        self.cache("yuhem", [original])
-        merged = web_hosts.merge_status(self.payload(), open_mirrors={"yuhem:a"})
+        self.cache("node_b", [original])
+        merged = web_hosts.merge_status(self.payload(), open_mirrors={"node_b:a"})
         self.assertNotIn("mirror_open", original)                 # poller önbelleğiyle paylaşımlı dict'e DOKUNULMADI
         self.assertIsNot(self.rows(merged)["a"], original)
-        self.assertNotIn("mirror_open", self.caches["yuhem"]["sessions"][0])
+        self.assertNotIn("mirror_open", self.caches["node_b"]["sessions"][0])
 
     def test_stale_value_from_upstream_is_overwritten(self):
-        self.cache("yuhem", [_remote_row("a", mirror_open=True)])           # uzak paneldeki (başka masaüstü) değer
+        self.cache("node_b", [_remote_row("a", mirror_open=True)])           # uzak paneldeki (başka masaüstü) değer
         merged = web_hosts.merge_status(self.payload(), open_mirrors=set())
         self.assertIs(self.rows(merged)["a"]["mirror_open"], False)
 
     def test_no_marker_at_all_when_the_state_is_unknown(self):
-        self.cache("yuhem", [_remote_row("a")])
+        self.cache("node_b", [_remote_row("a")])
         merged = web_hosts.merge_status(self.payload())                    # open_mirrors verilmedi: bilinmiyor
         self.assertNotIn("mirror_open", self.rows(merged)["a"])
 
     def test_empty_set_means_known_and_closed(self):
-        self.cache("yuhem", [_remote_row("a")])
+        self.cache("node_b", [_remote_row("a")])
         merged = web_hosts.merge_status(self.payload(), open_mirrors=frozenset())
         self.assertIs(self.rows(merged)["a"]["mirror_open"], False)        # None ile KARIŞMAZ
 
     def test_local_closed_and_retired_rows_are_not_stamped(self):
         local = {"name": "loc", "cwd": "/w/loc", "host": "local", "running": True, "tmux": True}
-        self.cache("yuhem", [_remote_row("a")], closed=[{"name": "c", "cwd": "/w/c", "host": "yuhem"}],
-                   retired=[{"name": "r", "cwd": "/w/r", "host": "yuhem"}])
-        merged = web_hosts.merge_status(self.payload([local]), open_mirrors={"yuhem:a", "local:loc", "yuhem:c"})
+        self.cache("node_b", [_remote_row("a")], closed=[{"name": "c", "cwd": "/w/c", "host": "node_b"}],
+                   retired=[{"name": "r", "cwd": "/w/r", "host": "node_b"}])
+        merged = web_hosts.merge_status(self.payload([local]), open_mirrors={"node_b:a", "local:loc", "node_b:c"})
         self.assertNotIn("mirror_open", self.rows(merged, "local")["loc"])
         self.assertNotIn("mirror_open", merged["closed"][0])
         self.assertNotIn("mirror_open", merged["retired"][0])
 
     def test_a_dict_works_as_the_container_like_find_sessions_hands_it_over(self):
-        self.cache("yuhem", [_remote_row("a")])
-        merged = web_hosts.merge_status(self.payload(), open_mirrors={"yuhem:a": [4242]})
+        self.cache("node_b", [_remote_row("a")])
+        merged = web_hosts.merge_status(self.payload(), open_mirrors={"node_b:a": [4242]})
         self.assertIs(self.rows(merged)["a"]["mirror_open"], True)
 
     def test_unpolled_host_adds_no_rows_and_no_crash(self):
-        self.caches["yuhem"] = None
-        with mock.patch.object(web_hosts.hosts_mod, "load_hosts", lambda: [{"name": "yuhem"}]):
-            merged = web_hosts.merge_status(self.payload(), open_mirrors={"yuhem:a"})
+        self.caches["node_b"] = None
+        with mock.patch.object(web_hosts.hosts_mod, "load_hosts", lambda: [{"name": "node_b"}]):
+            merged = web_hosts.merge_status(self.payload(), open_mirrors={"node_b:a"})
         self.assertEqual(merged["sessions"], [])
         self.assertEqual(merged["hosts"][0]["error"], "not polled yet")
 
@@ -219,7 +219,7 @@ class StatusPayloadWiringTests(unittest.TestCase):
 
     def setUp(self):
         self.find_calls = []
-        self.state = {"viewers": {"yuhem:a": [4242]}}
+        self.state = {"viewers": {"node_b:a": [4242]}}
 
         def fake_find(measure_cpu=True, mirrors_out=None):
             self.find_calls.append((measure_cpu, mirrors_out))
@@ -237,15 +237,15 @@ class StatusPayloadWiringTests(unittest.TestCase):
             mock.patch.object(web, "_fleet_status", lambda: {}),
             mock.patch.object(web, "PROVIDERS", {}),            # model_choices() alt süreç açabilir (agy), burada gerekmez
             mock.patch.object(web.mirrors, "running_mirrors", no_second_scan),
-            mock.patch.object(web_hosts.hosts_mod, "load_hosts", lambda: [{"name": "yuhem"}]),
-            mock.patch.object(web_hosts, "get_cached", lambda h: remote if h == "yuhem" else None),
+            mock.patch.object(web_hosts.hosts_mod, "load_hosts", lambda: [{"name": "node_b"}]),
+            mock.patch.object(web_hosts, "get_cached", lambda h: remote if h == "node_b" else None),
         ):
             p.start()
             self.addCleanup(p.stop)
 
     def test_remote_rows_carry_the_marker_from_the_fleet_scan(self):
         payload = web._status_payload()
-        rows = {r["name"]: r for r in payload["sessions"] if r["host"] == "yuhem"}
+        rows = {r["name"]: r for r in payload["sessions"] if r["host"] == "node_b"}
         self.assertIs(rows["a"]["mirror_open"], True)
         self.assertIs(rows["b"]["mirror_open"], False)
 
@@ -260,10 +260,10 @@ class StatusPayloadWiringTests(unittest.TestCase):
         self.assertIsInstance(mirrors_out, dict)
 
     def test_a_closed_window_flips_the_marker_on_the_next_tick(self):
-        first = {r["name"]: r for r in web._status_payload()["sessions"] if r["host"] == "yuhem"}
+        first = {r["name"]: r for r in web._status_payload()["sessions"] if r["host"] == "node_b"}
         self.assertIs(first["a"]["mirror_open"], True)
         self.state["viewers"] = {}                                           # kullanıcı pencereyi kapattı
-        second = {r["name"]: r for r in web._status_payload()["sessions"] if r["host"] == "yuhem"}
+        second = {r["name"]: r for r in web._status_payload()["sessions"] if r["host"] == "node_b"}
         self.assertIs(second["a"]["mirror_open"], False)
 
 

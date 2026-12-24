@@ -10,7 +10,7 @@ class FrameSanitize(unittest.TestCase):
         self.assertEqual(watch.truncate_ansi(s, 40), s)
 
     def test_osc_title_dropped(self):
-        self.assertEqual(watch.truncate_ansi("a\x1b]0;yuhem:baska\x07b", 40), "ab")
+        self.assertEqual(watch.truncate_ansi("a\x1b]0;node_b:baska\x07b", 40), "ab")
 
     def test_dcs_and_window_ops_dropped(self):
         self.assertEqual(watch.truncate_ansi("a\x1b[8;50;200tb\x1b[3;0;0tc", 40), "abc")

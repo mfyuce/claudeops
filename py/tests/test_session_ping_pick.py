@@ -32,7 +32,7 @@ class SessionPingPick(unittest.TestCase):
         self.assertEqual(pick("cops2026", [s("cops20261219_10"), s("cops20261219_2"), s("cops20261219")]), "cops20261219_10")
 
     def test_ignores_stopped_and_remote(self):
-        got = pick("cops2026", [s("cops20261219_5", running=False), s("cops20261219_6", host="yuhem"), s("cops20261218_1")])
+        got = pick("cops2026", [s("cops20261219_5", running=False), s("cops20261219_6", host="node_b"), s("cops20261218_1")])
         self.assertEqual(got, "cops20261218_1")
 
     def test_no_digits_falls_back_to_pid_and_none(self):

@@ -409,7 +409,7 @@ impl cops_steward_engine::remotesess::RemoteIo for CountingRemote {
     }
     fn tick_end(&mut self) -> Vec<Doc> {
         self.0.lock().unwrap().push("end".into());
-        vec![json!({"host": "yuhem", "state": "down"})
+        vec![json!({"host": "node_b", "state": "down"})
             .as_object()
             .cloned()
             .unwrap()]
@@ -443,5 +443,5 @@ fn live_tick_brackets_the_remote_breaker() {
         assert_eq!(calls.lock().unwrap().as_slice(), want);
     }
     let log = std::fs::read_to_string(d.join("steward/log.jsonl")).unwrap();
-    assert!(log.contains("remote_unreachable") && log.contains("yuhem"));
+    assert!(log.contains("remote_unreachable") && log.contains("node_b"));
 }

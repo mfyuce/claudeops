@@ -14,7 +14,7 @@ class Pure(unittest.TestCase):
     def test_action_heuristic(self):
         for a in ("evet", "ikisi de", "sıradan git", "sen devam", "A"):
             self.assertFalse(sw.answer_has_action(a), a)
-        self.assertTrue(sw.answer_has_action("yuhem menzil adımını atla, açılınca yap"))
+        self.assertTrue(sw.answer_has_action("node_b menzil adımını atla, açılınca yap"))
 
     def test_todo_insert_once(self):
         t = sw.todo_insert_answer("- [ ] x\n", "q1", "bunu şöyle yap lütfen", "2026-11-19")
@@ -37,7 +37,7 @@ class Http(_Tmp):
             return q, self.ws.http_answer(dict({"id": q.id, "answer": text}, **({"by": by} if by else {})), "default")
 
     def test_owner_answer_written_under_tbd_and_todo(self):
-        q, r = self.answer("yuhem adımını atla, açılınca yap")
+        q, r = self.answer("node_b adımını atla, açılınca yap")
         self.assertEqual(r["persisted"], {"tbd": "written", "todo": "written"})
         tbd = open(os.path.join(self.cwd, "TOBEDECIDED.md")).read()
         self.assertLess(tbd.index("TBD#7"), tbd.index(f"[{q.id}]"))
@@ -58,7 +58,7 @@ class Http(_Tmp):
     def test_phone_page_answer_persisted(self):
         q = sw.add_question("p", "TBD#7 telefon?", source="s")
         with mock.patch.object(self.ws, "_cwd_resolver", return_value=lambda n: self.cwd):
-            st, _html = self.ws.http_question_page(q.id, q.key, False, {"answer": "yuhem adımını atla, açılınca yap"})
+            st, _html = self.ws.http_question_page(q.id, q.key, False, {"answer": "node_b adımını atla, açılınca yap"})
         self.assertEqual(st, 200)
         self.assertIn(f"[{q.id}]", open(os.path.join(self.cwd, "TOBEDECIDED.md")).read())
         self.assertIn(f"(sahip cevabı {q.id}", open(os.path.join(self.cwd, "TODO.md")).read())
@@ -67,7 +67,7 @@ class Http(_Tmp):
         from claudeops.commands import steward as cli
         ap = __import__("argparse").ArgumentParser()
         cli.register(ap.add_subparsers())
-        args = ap.parse_args(["steward", "answer", q.id, "yuhem adımını atla, açılınca yap", "--as-owner"])
+        args = ap.parse_args(["steward", "answer", q.id, "node_b adımını atla, açılınca yap", "--as-owner"])
         out = __import__("io").StringIO()
         with mock.patch.object(cli.mcp_queue, "_api", api), mock.patch.object(self.ws, "_cwd_resolver", return_value=lambda n: self.cwd), \
                 __import__("contextlib").redirect_stdout(out):
@@ -112,7 +112,7 @@ class Http(_Tmp):
         self.assertNotIn("persisted", self._brain("evet"))
         # ASK kapısından geçen beyin cevabı önekle saklanır; önekin sözcükleri eylem sayılmaz
         self.assertFalse(sw.answer_has_action(sw.BRAIN_ASK_PREFIX + "evet"))
-        self.assertTrue(sw.answer_has_action(sw.BRAIN_ASK_PREFIX + "yuhem adımını atla, açılınca yap"))
+        self.assertTrue(sw.answer_has_action(sw.BRAIN_ASK_PREFIX + "node_b adımını atla, açılınca yap"))
         self.assertNotIn("persisted", self._brain("devam: şu işi bitir ve testleri çalıştır"))
 
 

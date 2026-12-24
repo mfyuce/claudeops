@@ -45,7 +45,7 @@ fn oracle(spec: &Value) -> Value {
 }
 
 const POOL: &[&str] = &[
-    "yuhem:x",
+    "node_b:x",
     "x",
     "--port",
     "9000",
@@ -470,9 +470,9 @@ fn run_in_pty_enters_draws_quits_and_restores() {
 fn route_watch_dispatches_known_forms_and_delegates_the_rest() {
     use cops_cli::{route, Route};
     let a = |v: &[&str]| -> Vec<OsString> { v.iter().map(OsString::from).collect() };
-    match route(&a(&["watch", "ulak:s1", "--port", "28765", "--once"])) {
+    match route(&a(&["watch", "acme:s1", "--port", "28765", "--once"])) {
         Route::Watch(w) => {
-            assert_eq!(w.target, "ulak:s1");
+            assert_eq!(w.target, "acme:s1");
             assert_eq!(w.port, 28765);
             assert!(w.once);
         }

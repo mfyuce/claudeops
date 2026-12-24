@@ -193,7 +193,7 @@ fn urlencode_matches_python() {
 #[test]
 fn panel_transport_runs_a_full_pull_against_the_fake_panel() {
     let td = tempfile::tempdir().unwrap();
-    let p = ".chatpull-yuhem-20261212.tgz.p";
+    let p = ".chatpull-node_b-20261212.tgz.p";
     let state = Arc::new(Mutex::new(0u32)); // pack komutu gönderildi mi
     let st = state.clone();
     let (a, log) = serve(Box::new(move |first, _head, body| {
@@ -211,7 +211,7 @@ fn panel_transport_runs_a_full_pull_against_the_fake_panel() {
             let done = *st.lock().unwrap() == 1;
             let es = if done {
                 format!(
-                    r#"[{{"name":"{p}000","is_dir":false}},{{"name":".chatpull-yuhem-20261212.done","is_dir":false}},{{"name":"d","is_dir":true}}]"#
+                    r#"[{{"name":"{p}000","is_dir":false}},{{"name":".chatpull-node_b-20261212.done","is_dir":false}},{{"name":"d","is_dir":true}}]"#
                 )
             } else {
                 "[]".into()
@@ -228,14 +228,14 @@ fn panel_transport_runs_a_full_pull_against_the_fake_panel() {
     }));
     let tx = PanelTransport {
         client: Client::new(a, tok(&td, "TT")),
-        host: "yuhem".into(),
-        session: "shell_yuhem".into(),
+        host: "node_b".into(),
+        session: "shell_node_b".into(),
     };
     assert!(tx.idle().unwrap());
     let dest = td.path().join("o/out.tgz");
     let r = pull(
         &tx,
-        "yuhem",
+        "node_b",
         "20261212",
         dest.to_str().unwrap(),
         None,
@@ -254,11 +254,11 @@ fn panel_transport_runs_a_full_pull_against_the_fake_panel() {
     assert!(
         l.iter()
             .filter(|(h, _)| h.starts_with("GET"))
-            .all(|(h, _)| h.lines().next().unwrap().contains("host=yuhem")),
+            .all(|(h, _)| h.lines().next().unwrap().contains("host=node_b")),
         "host yönlendirmesi"
     );
     assert!(l.iter().any(|(h, b)| h.starts_with("POST /api/term/input")
-        && String::from_utf8_lossy(b).contains(r#""host":"yuhem""#)
+        && String::from_utf8_lossy(b).contains(r#""host":"node_b""#)
         && String::from_utf8_lossy(b).contains(r#""auto":true"#)));
 }
 

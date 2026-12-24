@@ -16,7 +16,7 @@ const PROJECTS: &str = r#"{
  "alpha": {"phase": "planned", "priority": 2, "goal": "bir", "notes": "n", "visits": 3, "zzz": 1},
  "beta": {"phase": "paused", "priority": 4},
  "done1": {"phase": "done"},
- "ucuz": {"phase": "planned", "host": "yuhem"},
+ "ucuz": {"phase": "planned", "host": "node_b"},
  "bad name!": {"phase": "planned"},
  "bozuk": 5
 }"#;
@@ -988,7 +988,7 @@ fn project_parity() {
         proj(
             "beyin host",
             "",
-            r#"{"name": "alpha", "host": "yuhem", "actor": "brain"}"#,
+            r#"{"name": "alpha", "host": "node_b", "actor": "brain"}"#,
         ),
         proj(
             "beyin faz idea",
@@ -1051,38 +1051,38 @@ fn project_parity() {
         proj(
             "host aynı uzak",
             "",
-            r#"{"name": "ucuz", "host": "yuhem", "goal": "g"}"#,
+            r#"{"name": "ucuz", "host": "node_b", "goal": "g"}"#,
         )
-        .ports(r#"{"hosts": ["yuhem"]}"#),
+        .ports(r#"{"hosts": ["node_b"]}"#),
         proj("host bilinmeyen", "", r#"{"name": "alpha", "host": "yok"}"#),
-        proj("host değişir", "", r#"{"name": "alpha", "host": "yuhem"}"#)
-            .ports(r#"{"hosts": ["yuhem"]}"#)
+        proj("host değişir", "", r#"{"name": "alpha", "host": "node_b"}"#)
+            .ports(r#"{"hosts": ["node_b"]}"#)
             .defer(),
         proj("host null değişir", "", r#"{"name": "ucuz", "host": null}"#).defer(),
         proj(
             "host yeni proje",
             "",
-            r#"{"name": "rem", "host": "yuhem", "phase": "idea"}"#,
+            r#"{"name": "rem", "host": "node_b", "phase": "idea"}"#,
         )
-        .ports(r#"{"hosts": ["yuhem"]}"#),
+        .ports(r#"{"hosts": ["node_b"]}"#),
         proj(
             "host yeni proje planned",
             "",
-            r#"{"name": "rem", "host": "yuhem", "phase": "planned"}"#,
+            r#"{"name": "rem", "host": "node_b", "phase": "planned"}"#,
         )
-        .ports(r#"{"hosts": ["yuhem"], "remote_roster": ["rem@yuhem"]}"#),
+        .ports(r#"{"hosts": ["node_b"], "remote_roster": ["rem@node_b"]}"#),
         proj(
             "host yeni proje planned rosterda yok",
             "",
-            r#"{"name": "rem", "host": "yuhem", "phase": "planned"}"#,
+            r#"{"name": "rem", "host": "node_b", "phase": "planned"}"#,
         )
-        .ports(r#"{"hosts": ["yuhem"]}"#),
+        .ports(r#"{"hosts": ["node_b"]}"#),
         proj(
             "uzak proje planned",
             "",
             r#"{"name": "ucuz", "phase": "planned"}"#,
         )
-        .ports(r#"{"remote_roster": ["ucuz@yuhem"]}"#),
+        .ports(r#"{"remote_roster": ["ucuz@node_b"]}"#),
         proj(
             "uzak proje planned rosterda yok",
             "",
@@ -1315,35 +1315,35 @@ fn register_parity() {
             .files(&[("steward/projects.json", "{bozuk")])
             .defer(),
         // uzak kol
-        reg("uzak tipik", "", r#"{"name": "rem", "host": "yuhem", "cwd": "/uzak/rem", "goal": "uzak amaç"}"#)
-            .ports(r#"{"hosts": ["yuhem"], "gate_hosts": ["yuhem"], "remote_roster": ["rem@yuhem"]}"#),
-        reg("uzak faz alanlar", "", r#"{"name": "rem", "host": " yuhem ", "phase": "idea", "kind": "book", "priority": 2, "cadence_minutes": 5}"#)
-            .ports(r#"{"hosts": ["yuhem"], "gate_hosts": ["yuhem"], "remote_roster": ["rem@yuhem"]}"#),
-        reg("uzak kapı kapalı", "", r#"{"name": "rem", "host": "yuhem"}"#)
-            .ports(r#"{"hosts": ["yuhem"], "remote_roster": ["rem@yuhem"]}"#),
-        reg("uzak rosterda yok", "", r#"{"name": "rem", "host": "yuhem"}"#)
-            .ports(r#"{"hosts": ["yuhem"], "gate_hosts": ["yuhem"]}"#),
+        reg("uzak tipik", "", r#"{"name": "rem", "host": "node_b", "cwd": "/uzak/rem", "goal": "uzak amaç"}"#)
+            .ports(r#"{"hosts": ["node_b"], "gate_hosts": ["node_b"], "remote_roster": ["rem@node_b"]}"#),
+        reg("uzak faz alanlar", "", r#"{"name": "rem", "host": " node_b ", "phase": "idea", "kind": "book", "priority": 2, "cadence_minutes": 5}"#)
+            .ports(r#"{"hosts": ["node_b"], "gate_hosts": ["node_b"], "remote_roster": ["rem@node_b"]}"#),
+        reg("uzak kapı kapalı", "", r#"{"name": "rem", "host": "node_b"}"#)
+            .ports(r#"{"hosts": ["node_b"], "remote_roster": ["rem@node_b"]}"#),
+        reg("uzak rosterda yok", "", r#"{"name": "rem", "host": "node_b"}"#)
+            .ports(r#"{"hosts": ["node_b"], "gate_hosts": ["node_b"]}"#),
         reg("uzak bilinen host uyuşmaz", "", r#"{"name": "ucuz", "host": "baska"}"#)
-            .ports(r#"{"hosts": ["yuhem", "baska"], "gate_hosts": ["baska"], "remote_roster": ["ucuz@baska"]}"#),
+            .ports(r#"{"hosts": ["node_b", "baska"], "gate_hosts": ["baska"], "remote_roster": ["ucuz@baska"]}"#),
         reg("uzak bilinen host kendiliğinden", "", r#"{"name": "ucuz", "goal": "g"}"#)
-            .ports(r#"{"hosts": ["yuhem"], "gate_hosts": ["yuhem"], "remote_roster": ["ucuz@yuhem"]}"#),
+            .ports(r#"{"hosts": ["node_b"], "gate_hosts": ["node_b"], "remote_roster": ["ucuz@node_b"]}"#),
         reg("uzak kayıtlı alanlar kalır", "", r#"{"name": "ucuz", "priority": 1}"#)
-            .ports(r#"{"hosts": ["yuhem"], "gate_hosts": ["yuhem"], "remote_roster": ["ucuz@yuhem"]}"#),
+            .ports(r#"{"hosts": ["node_b"], "gate_hosts": ["node_b"], "remote_roster": ["ucuz@node_b"]}"#),
         reg("uzak beyin done yapamaz", "", r#"{"name": "ucuz", "phase": "done", "actor": "brain"}"#)
             .files(&[("settings.json", ACT)])
-            .ports(r#"{"hosts": ["yuhem"], "gate_hosts": ["yuhem"], "remote_roster": ["ucuz@yuhem"]}"#),
-        reg("uzak başkasının adı", "", r#"{"name": "isop", "host": "yuhem"}"#)
-            .ports(r#"{"hosts": ["yuhem"], "gate_hosts": ["yuhem"], "remote_roster": ["isop@yuhem"]}"#),
-        reg("uzak rezerve", "", r#"{"name": "degnekci_x", "host": "yuhem"}"#)
-            .ports(r#"{"hosts": ["yuhem"], "gate_hosts": ["yuhem"], "remote_roster": ["degnekci_x@yuhem"]}"#),
-        reg("uzak fikir", "", r#"{"name": "rem", "host": "yuhem", "idea_id": "i1"}"#)
+            .ports(r#"{"hosts": ["node_b"], "gate_hosts": ["node_b"], "remote_roster": ["ucuz@node_b"]}"#),
+        reg("uzak başkasının adı", "", r#"{"name": "isop", "host": "node_b"}"#)
+            .ports(r#"{"hosts": ["node_b"], "gate_hosts": ["node_b"], "remote_roster": ["isop@node_b"]}"#),
+        reg("uzak rezerve", "", r#"{"name": "degnekci_x", "host": "node_b"}"#)
+            .ports(r#"{"hosts": ["node_b"], "gate_hosts": ["node_b"], "remote_roster": ["degnekci_x@node_b"]}"#),
+        reg("uzak fikir", "", r#"{"name": "rem", "host": "node_b", "idea_id": "i1"}"#)
             .files(&[("steward/ideas.json", r#"[{"id": "i1", "text": "t", "created_at": 1}]"#)])
-            .ports(r#"{"hosts": ["yuhem"], "gate_hosts": ["yuhem"], "remote_roster": ["rem@yuhem"]}"#),
-        reg("uzak host bilinmeyen kayıt", "", r#"{"name": "rem", "host": "yuhem"}"#)
-            .ports(r#"{"gate_hosts": ["yuhem"], "remote_roster": ["rem@yuhem"]}"#),
-        reg("uzak reviewer", "steward=rev", r#"{"name": "rem", "host": "yuhem"}"#),
+            .ports(r#"{"hosts": ["node_b"], "gate_hosts": ["node_b"], "remote_roster": ["rem@node_b"]}"#),
+        reg("uzak host bilinmeyen kayıt", "", r#"{"name": "rem", "host": "node_b"}"#)
+            .ports(r#"{"gate_hosts": ["node_b"], "remote_roster": ["rem@node_b"]}"#),
+        reg("uzak reviewer", "steward=rev", r#"{"name": "rem", "host": "node_b"}"#),
         reg("uzak host local", "", r#"{"name": "yenip", "host": "local", "cwd": "@ROOT@/work/yenip"}"#),
-        reg("uzak ad geçersiz", "", r#"{"name": "Rem", "host": "yuhem"}"#),
+        reg("uzak ad geçersiz", "", r#"{"name": "Rem", "host": "node_b"}"#),
     ];
     run_all(v);
 }

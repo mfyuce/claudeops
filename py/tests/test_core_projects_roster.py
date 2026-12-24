@@ -9,7 +9,7 @@ from claudeops.roster import RosterEntry  # noqa: E402
 class T(unittest.TestCase):
     def test_roster_projects_included_with_cwd(self):
         proj = mock.Mock(host="")
-        remote = mock.Mock(host="ulak_31")
+        remote = mock.Mock(host="node_a")
         with mock.patch("claudeops.steward.load_projects", return_value={"a": proj, "r": remote}), \
              mock.patch("claudeops.commands.web_steward._cwd_resolver", return_value=lambda n: {"a": "/live/a"}.get(n, "")), \
              mock.patch("claudeops.roster.read_roster", return_value=[RosterEntry("a", "/ros/a", "m"), RosterEntry("b", "/ros/b", "m"), RosterEntry("r", "/ros/r", "m")]):

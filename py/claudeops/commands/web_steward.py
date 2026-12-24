@@ -474,7 +474,7 @@ REMOTE_PROBES_PER_TICK = 2     # tick başına en çok bu kadar bayat host yokla
 
 def _probe_stale_hosts(rt: "_RemoteTick") -> List[str]:
     """Tick anlık görüntüsünde taze OLMAYAN host'ları (kapalı/bayat; geri çekilmedekiler dahil) BİR hafif `/api/status` ile
-    yoklar: poller ya da push akışı sessiz kalsa bile host dönünce hemen taze olur (2026-10-29: ulak_31 ulaşılabilirken
+    yoklar: poller ya da push akışı sessiz kalsa bile host dönünce hemen taze olur (2026-10-29: node_a ulaşılabilirken
     18+ dk "kapalı" kaldı). Yoklama poller ile aynı kayıt yolundan geçer; host başına hız sınırı `probe_host`ta. Toparlanan
     host'ların görüntüsü `rt.refresh` ile yenilenir (başarısızlıkta ek önbellek okuması YOK). Toparlananlar döner. Fırlatmaz."""
     recovered: List[str] = []
@@ -627,7 +627,7 @@ def _remote_last_assistant(targets: List[Tuple[str, str]], budget: float = REMOT
     lock = threading.Lock()
     deadline = time.monotonic() + budget
     bad: set = set()      # bu çağrıda hata/zaman aşımı alan host'lar
-    good: set = set()     # en az bir okuması TEMİZ dönen host'lar: ulaşılabilir, yavaş olan TEK oturumdur (12 Kas ulak_31: agy2 13 sn > 10 sn bütçe, host 40 kez "kapalı" sayıldı)
+    good: set = set()     # en az bir okuması TEMİZ dönen host'lar: ulaşılabilir, yavaş olan TEK oturumdur (12 Kas node_a: agy2 13 sn > 10 sn bütçe, host 40 kez "kapalı" sayıldı)
 
     def work(host: str, name: str) -> None:
         try:
@@ -842,7 +842,7 @@ def _remote_views(world: sw.World, now: Optional[float] = None, rt: Optional[_Re
         if isinstance(f, dict) and f.get("running") is not False:
             _apply_facts(v, f, now, history.get((v.host, v.name)))
             if not v.last_assistant:
-                # facts yanıtladı ama `last_assistant` BOŞ (ulak_31 iggy, 2026-10-29): boş metin işaret taramasını (STEWARD-DONE-CONFIRMED
+                # facts yanıtladı ama `last_assistant` BOŞ (node_a iggy, 2026-10-29): boş metin işaret taramasını (STEWARD-DONE-CONFIRMED
                 # vb.) sessizce kapatıyordu; olgular (alt ajan, bağlam, yaş) kalır, yalnız METİN term/chat'ten tamamlanır
                 fallback.append((v.host, v.name))
         else:
@@ -1056,7 +1056,7 @@ def _target(name: str, actor: str, projects: Optional[Dict[str, sw.Project]] = N
 
     Host (uzak proje): verilmezse adın çözüldüğü projenin host'u (beyin/motor host vermez: proje kaydından); verilirse
     ("local" = yerel) o host'la aynı olmalı, aksi halde red (insan default bağlamında bile: `host=local` ile uzaktaki
-    `oiso` projesinin yerel adaşına, `host=ulak31` ile kayıtsız uzak oturuma dokunulmaz). Uzak hedef ayrıca
+    `oiso` projesinin yerel adaşına, `host=nodea` ile kayıtsız uzak oturuma dokunulmaz). Uzak hedef ayrıca
     `steward.remote_actions` açık, host kayıtlı ve taze (`rt`: tick'in anlık görüntüsü) ister (`_remote_denied`; A3);
     yıkıcı türün ek koşulları gönderim anında (`_remote_stop`, A4). Kimlik reddi (başka kimliğin projesi vb.) uzak
     reddinden önce gelir."""

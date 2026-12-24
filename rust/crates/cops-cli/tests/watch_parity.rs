@@ -182,7 +182,7 @@ fn size_follower_matches_python() {
         json!({"token": null, "ops": [{"op":"observe","t":0,"window":[50,10],"expected":[1,1]},{"op":"observe","t":1,"window":[50,10],"expected":[1,1]}],
                "replies": []}),
         // ad/host kaçışı (ensure_ascii)
-        json!({"host": "yuhem", "session": "ş\"x\\y\u{7f}\u{1f600}", "ops": [
+        json!({"host": "node_b", "session": "ş\"x\\y\u{7f}\u{1f600}", "ops": [
             {"op":"observe","t":0,"window":[50,10],"expected":[1,1]},{"op":"observe","t":1,"window":[50,10],"expected":[1,1]},
             {"op":"release","t":2}], "replies": [ok.clone(), ok.clone()]}),
     ];
@@ -321,7 +321,7 @@ fn lock_gate_matches_python() {
 fn focus_matches_python() {
     for (tag, rc) in [("ok", 0), ("fail", 1)] {
         let (d, path) = fake_env(&format!("f{tag}"), "", &[], rc);
-        let input = json!({"spec": "yuhem:hc54", "display": ":1"});
+        let input = json!({"spec": "node_b:hc54", "display": ":1"});
         let py = oracle("focus", &input, Some(&path), Some(&d));
         let py_log = std::fs::read_to_string(d.join("wmctrl.log")).unwrap();
         std::fs::remove_file(d.join("wmctrl.log")).unwrap();
@@ -329,7 +329,7 @@ fn focus_matches_python() {
             fake: d.clone(),
             log: RefCell::new(vec![]),
         };
-        let ok = focus_window(&ex, "yuhem:hc54", ":1");
+        let ok = focus_window(&ex, "node_b:hc54", ":1");
         assert_eq!(json!({"ok": ok}), py, "{tag}");
         assert_eq!(
             std::fs::read_to_string(d.join("wmctrl.log")).unwrap(),

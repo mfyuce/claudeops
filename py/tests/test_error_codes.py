@@ -20,7 +20,7 @@ class ErrorCodeTest(unittest.TestCase):
         self.assertEqual(watch.classify_frame({"ok": False, "error": "unreachable gibi", "code": "not_running"})[0], "waiting")
 
     def test_classify_falls_back_to_text_without_code(self):
-        self.assertEqual(watch.classify_frame({"ok": False, "error": "yuhem unreachable: x"})[0], "reconnecting")
+        self.assertEqual(watch.classify_frame({"ok": False, "error": "node_b unreachable: x"})[0], "reconnecting")
         self.assertEqual(watch.classify_frame({"ok": False, "error": "x: not running"})[0], "waiting")
 
 

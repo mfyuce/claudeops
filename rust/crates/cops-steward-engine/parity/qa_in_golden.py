@@ -58,7 +58,7 @@ with open(SETTINGS, "w", encoding="utf-8") as f:
 
 NOTES, DIAG, GITLOG, DIRS, GATE_CALLS, KINDS_CALLS, DETAIL, RW, AFTER, ACCESS = [], [], [], [], [], [], [], [], [], []
 ST = {"notify_ok": True, "gate": None, "kinds": [], "dir_raise": None, "pb": "https://t.example", "cfg": {}}
-HOSTS = {"ph": "ulak_31"}
+HOSTS = {"ph": "node_a"}
 ROOT = os.path.realpath(tempfile.mkdtemp(prefix="qa-in-"))
 PROJ = ("p1", "p2", "ax", "bp", "jp", "pp")
 CWDS = {}
@@ -361,7 +361,7 @@ ans("ans_numeric_id", {"id": 12, "answer": 34})
 ans("ans_overwrite_answered", {"id": "oa4", "answer": "yeni cevap bu"})
 ans("ans_defer_word", {"id": "oa6", "answer": "sonra"}, qs=QA())
 ans("ans_bare_choice_splits_extra", {"id": "oa6", "answer": "a"})
-ans("ans_review_where_port", {"id": "oa5", "answer": "yuhem /srv/x"})
+ans("ans_review_where_port", {"id": "oa5", "answer": "node_b /srv/x"})
 ans("ans_aux_sid", {"id": "oa1", "answer": "tamam şunu yapalım lütfen"}, sid="aux", qs_aux=[mkq("oa1", "ax")])
 ans("ans_persist_only_passthrough", {"persist_only": True, "id": "oa4"}, qs=QA())
 ans("ans_persist_only_unknown", {"persist_only": True, "id": "none"})

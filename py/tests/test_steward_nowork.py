@@ -116,7 +116,7 @@ class Plan(unittest.TestCase):
         # paused/done: oturum AÇIK kalmışsa artık denetlenir (sahip 21 Kas), bkz. PausedOpen
         self.assertEqual(plan([view(cli="codex")])[0], [])
         self.assertEqual(plan([view(tmux=False)])[0], [])
-        self.assertEqual(plan([view(host="yuhem")])[0], [])
+        self.assertEqual(plan([view(host="node_b")])[0], [])
 
     def test_same_idle_period_decided_once(self):
         _, st = plan([view()])

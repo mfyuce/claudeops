@@ -49,8 +49,8 @@ class _Flow(NoRealReviewMixin, _Engine):
         os.makedirs(self.proj_dir)
         sw.upsert_project("a", phase="planned")                  # sahibi: default
         sw.upsert_project("k", paths="kitap", phase="planned")   # sahibi: kitap
-        with mock.patch.object(sw.hosts_mod, "get_host", lambda h: {"name": h} if h == "ulak_31" else None):   # hosts.json'a bağımlı olma
-            sw.upsert_project("far", phase="planned", host="ulak_31")
+        with mock.patch.object(sw.hosts_mod, "get_host", lambda h: {"name": h} if h == "node_a" else None):   # hosts.json'a bağımlı olma
+            sw.upsert_project("far", phase="planned", host="node_a")
         self.sent = []
 
         def give(project, text, **kw):
@@ -404,12 +404,12 @@ class _FakeRemoteDrv:
 
     def export_file(self, fname, build, notify=""):
         if fname not in self.files:
-            return {"ok": False, "error": f"{fname} missing or unreadable on ulak_31: not created"}
+            return {"ok": False, "error": f"{fname} missing or unreadable on node_a: not created"}
         new, written = build(self.files[fname])
         if new is not None:
             self.files[fname] = new
         self.log.append(("notify", notify) if (self.open_session and written) else ("quiet",))
-        return {"ok": True, "path": "/r/far/" + fname, "written": written, "host": "ulak_31",
+        return {"ok": True, "path": "/r/far/" + fname, "written": written, "host": "node_a",
                 "session_open": self.open_session, "notified": bool(self.open_session and written)}
 
 
@@ -442,7 +442,7 @@ class TestRemoteExport(_Flow):
         self.assertIn("- mevcut", self.files["TODO.md"])
         st = self.findings()[f1]
         self.assertEqual(st["state"], "exported")
-        self.assertTrue(st["exported_to"].startswith("ulak_31:"))
+        self.assertTrue(st["exported_to"].startswith("node_a:"))
         self.assertFalse(self.post("export", project="far")["ok"])            # çift yazma yok
         self.assertEqual(self.files["TODO.md"].count(f"(review {f1})"), 1)
 
@@ -515,7 +515,7 @@ class TestRemoteExportRealDriver(_Flow):
         super().setUp()
         self.fids = self.seed(proj="far")
         self.posts, self.remote_files = [], {"/r/far/TODO.md": "# TODO\n- mevcut\n"}
-        drv = ws.RemoteReviewDriver("far", "ulak_31")
+        drv = ws.RemoteReviewDriver("far", "node_a")
 
         def post(host, path, body, timeout, *a, **k):
             self.posts.append(path)
@@ -542,7 +542,7 @@ class TestRemoteExportRealDriver(_Flow):
         self.assertTrue(r["ok"], r)
         self.assertIn(f"(review {f1})", self.remote_files[self._k])
         self.assertEqual(self.findings()[f1]["state"], "exported")
-        self.assertTrue(self.findings()[f1]["exported_to"].startswith("ulak_31:"))
+        self.assertTrue(self.findings()[f1]["exported_to"].startswith("node_a:"))
         self.assertFalse(self.post("export", project="far")["ok"])
         self.assertEqual(self.remote_files[self._k].count(f"(review {f1})"), 1)
         self.assertEqual(self.posts.count("/api/files/write"), 1)
@@ -629,7 +629,7 @@ class TestEvrenRemoteExportE2E(_Flow):
         super().setUp()
         self.remote = {self.HOST_FILE: "# TODO\n- mevcut\n"}
         self.posts, self.busy, self.fail_write = [], False, False
-        drv = ws.RemoteReviewDriver("far", "ulak_31")
+        drv = ws.RemoteReviewDriver("far", "node_a")
 
         def post(host, path, body, timeout, *a, **k):
             self.posts.append(path)
@@ -672,7 +672,7 @@ class TestEvrenRemoteExportE2E(_Flow):
         self.assertIn(f"(review {f2})", todo)
         self.assertNotIn(self.fids[2], todo)                   # onaysız (new) yazılmaz
         self.assertEqual(self.findings()[f1]["state"], "exported")
-        self.assertTrue(self.findings()[f1]["exported_to"].startswith("ulak_31:"))
+        self.assertTrue(self.findings()[f1]["exported_to"].startswith("node_a:"))
         self.assertFalse(self.post("export", project="far")["ok"])      # çift yazma yok
         self.assertEqual(self.remote[self.HOST_FILE], todo)
 
@@ -749,10 +749,10 @@ class TestRemoteExportConcurrency(_Flow):
                 new, written = build("# TODO\n")
                 if new is not None:
                     case.texts.append(new)
-                return {"ok": True, "written": written, "path": "/r/" + fname, "host": "ulak_31"}
+                return {"ok": True, "written": written, "path": "/r/" + fname, "host": "node_a"}
 
         for p in (mock.patch.object(wr, "_REMOTE_FN", lambda project, host: Drv()),
-                  mock.patch.object(wr, "ownership", lambda: {"hosts": {"far": "ulak_31"}})):
+                  mock.patch.object(wr, "ownership", lambda: {"hosts": {"far": "node_a"}})):
             p.start()
             self.addCleanup(p.stop)
 

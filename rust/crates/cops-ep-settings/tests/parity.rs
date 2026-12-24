@@ -226,7 +226,7 @@ fn passed() -> Vec<(Option<&'static str>, &'static str, &'static str)> {
         (
             Some(KEYS),
             b,
-            r#"{"cli":"claude","env":"A_B","value":"v","host":"yuhem"}"#,
+            r#"{"cli":"claude","env":"A_B","value":"v","host":"node_b"}"#,
         ),
         (
             Some(KEYS),

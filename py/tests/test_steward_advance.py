@@ -103,52 +103,52 @@ class PlanTest(unittest.TestCase):
 
 class RemoteAdvanceTest(unittest.TestCase):
     """TBD#117 ek 3: uzak projede `approved` bulgu, TODO denetimi olmadan; host'a gider, takip yerelde, tek iletim."""
-    HOSTS = {"ulak": "ulak_31"}
+    HOSTS = {"acme": "node_a"}
 
     def remote_of(self, name):
         return self.HOSTS.get(name, "")
 
     def test_remote_candidates_take_approved_without_todo_check(self):
-        data = {"f1": {"project": "ulak", "state": "approved", "severity": "P2", "title": "t", "body": "uzun\n gövde"},
-                "f2": {"project": "ulak", "state": "exported", "severity": "P3", "title": "u"},
-                "f3": {"project": "ulak", "state": "verified", "title": "onaysız"},
+        data = {"f1": {"project": "acme", "state": "approved", "severity": "P2", "title": "t", "body": "uzun\n gövde"},
+                "f2": {"project": "acme", "state": "exported", "severity": "P3", "title": "u"},
+                "f3": {"project": "acme", "state": "verified", "title": "onaysız"},
                 "f4": {"project": "cli", "state": "approved", "title": "yerel + approved: export bekler"}}
         got = sa.candidates([data], lambda n: "", self.remote_of)
-        self.assertEqual([(c["id"], c["todo"], c["remote"]) for c in got], [("f1", "open", "ulak_31"), ("f2", "open", "ulak_31")])
+        self.assertEqual([(c["id"], c["todo"], c["remote"]) for c in got], [("f1", "open", "node_a"), ("f2", "open", "node_a")])
         self.assertEqual(got[0]["body"], "uzun gövde")
 
     def test_remote_secret_in_body_is_stripped_not_held(self):
         # TBD#268 (c): gövdede desen = bulgu gider ama GÖVDE çıkar; başlıkta desen = tutulur
-        data = {"f1": {"project": "ulak", "state": "approved", "title": "x", "body": "DSN içinde parola var"},
-                "f2": {"project": "ulak", "state": "approved", "title": "x", "body": "temiz"},
-                "f3": {"project": "ulak", "state": "approved", "title": "parola sızıyor", "body": "temiz"}}
+        data = {"f1": {"project": "acme", "state": "approved", "title": "x", "body": "DSN içinde parola var"},
+                "f2": {"project": "acme", "state": "approved", "title": "x", "body": "temiz"},
+                "f3": {"project": "acme", "state": "approved", "title": "parola sızıyor", "body": "temiz"}}
         got = sa.candidates([data], lambda n: "", self.remote_of)
         self.assertEqual([c["id"] for c in got], ["f1", "f2"])
         self.assertEqual(got[0]["body"], "")
         self.assertEqual(got[1]["body"], "temiz")
 
     def test_plan_delivers_to_remote_view_and_sends_once(self):
-        projects = {"ulak": sw.Project(name="ulak", host="ulak_31")}
-        c = [cand("f1", project="ulak", remote="ulak_31", body="b")]
-        v = view("ulak", host="ulak_31")
+        projects = {"acme": sw.Project(name="acme", host="node_a")}
+        c = [cand("f1", project="acme", remote="node_a", body="b")]
+        v = view("acme", host="node_a")
         acts, st = sa.plan_advance_deliveries([v], projects, c, {}, NOW, [])
-        self.assertEqual([(a.kind, a.name) for a in acts], [("deliver_findings", "ulak")])
+        self.assertEqual([(a.kind, a.name) for a in acts], [("deliver_findings", "acme")])
         sent = {"advance_sent": {"f1": {"at": NOW - 99 * 3600, "n": sa.SEND_MAX_REMOTE}}}
         self.assertEqual(sa.plan_advance_deliveries([v], projects, c, sent, NOW, [])[0], [])    # uzakta ikinci iletim yok
 
     def test_remote_todo_state_tracks_and_resends(self):
-        data = {"f1": {"project": "ulak", "state": "approved", "title": "a"},
-                "f2": {"project": "ulak", "state": "approved", "title": "b"},
-                "f3": {"project": "ulak", "state": "approved", "title": "c"},
-                "f4": {"project": "ulak", "state": "approved", "title": "d"}}
+        data = {"f1": {"project": "acme", "state": "approved", "title": "a"},
+                "f2": {"project": "acme", "state": "approved", "title": "b"},
+                "f3": {"project": "acme", "state": "approved", "title": "c"},
+                "f4": {"project": "acme", "state": "approved", "title": "d"}}
         st = {"f1": "done", "f2": "open", "f3": "missing", "f4": ""}
         got = {c["id"]: c for c in sa.candidates([data], lambda n: "", self.remote_of, lambda p, f: st[f])}
         self.assertEqual(got["f1"]["todo"], "done")
         self.assertEqual(got["f2"].get("remote_state"), "tracked")
         self.assertEqual(got["f3"].get("remote_state"), "missing")
         self.assertNotIn("remote_state", got["f4"])
-        projects = {"ulak": sw.Project(name="ulak", host="ulak_31")}
-        v = view("ulak", host="ulak_31")
+        projects = {"acme": sw.Project(name="acme", host="node_a")}
+        v = view("acme", host="node_a")
         sent = {"advance_sent": {k: {"at": NOW - 99 * 3600, "n": 1} for k in st}}
         acts = sa.plan_advance_deliveries([v], projects, [got["f1"], got["f2"], got["f3"], got["f4"]], sent, NOW, [], limit=9)[0]
         self.assertEqual([r["id"] for a in acts for r in a.payload["rows"]], ["f3"])     # yalnız okunup satırı olmayan yeniden gider
@@ -158,7 +158,7 @@ class RemoteAdvanceTest(unittest.TestCase):
         self.assertEqual([sa.todo_status_text(t, f) for f in ("x1", "x2", "x3")], ["open", "done", "missing"])
 
     def test_remote_message_carries_detail_and_limits(self):
-        m = sa.build_advance_message([cand("f1", sev="P1", title="başlık", remote="ulak_31", body="ayrıntı metni")], "tr")
+        m = sa.build_advance_message([cand("f1", sev="P1", title="başlık", remote="node_a", body="ayrıntı metni")], "tr")
         for needle in ("f1", "ayrıntı metni", "TODO.md'sine", "YALNIZ", "dokunma"):
             self.assertIn(needle, m)
         self.assertIn("ONLY", sa.build_advance_message([cand(remote="h", body="b")], "en"))
@@ -170,12 +170,12 @@ class RemoteAdvanceTest(unittest.TestCase):
             got.update(kw, text=text)
             return {"ok": True}
         cfg = sw.Config(sid="default", lang="tr")
-        act = sw.Action("deliver_findings", "ulak", "advance", {"project": "ulak", "rows": [cand("f1", project="ulak")]})
+        act = sw.Action("deliver_findings", "acme", "advance", {"project": "acme", "rows": [cand("f1", project="acme")]})
         with mock.patch.object(ws, "_give_directive", give), mock.patch.object(ws, "_already_sent", lambda *a, **k: False), \
                 mock.patch.object(ws, "_mark_after_send", lambda *a, **k: None), mock.patch.object(ws.sw, "log_event"):
-            res = ws._deliver_findings(act, cfg, {"ulak": sw.Project(name="ulak", host="ulak_31")}, host="ulak_31")
+            res = ws._deliver_findings(act, cfg, {"acme": sw.Project(name="acme", host="node_a")}, host="node_a")
         self.assertTrue(res["ok"])
-        self.assertEqual(got["host"], "ulak_31")
+        self.assertEqual(got["host"], "node_a")
         self.assertFalse(got["start_if_stopped"])
 
 

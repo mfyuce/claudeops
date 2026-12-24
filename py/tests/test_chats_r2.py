@@ -16,11 +16,11 @@ class ChatsR2Test(unittest.TestCase):
 
     def test_remote_gemini_and_codex_db_sources(self):
         h = tempfile.mkdtemp()
-        ex = os.path.join(h, ".claude", "claudeops", "backups", "chat-mirror", "yuhem", "extract", ".gemini", "antigravity", "conversations")
+        ex = os.path.join(h, ".claude", "claudeops", "backups", "chat-mirror", "node_b", "extract", ".gemini", "antigravity", "conversations")
         os.makedirs(ex)
         open(os.path.join(ex, "x.db"), "w").close()
         got = chat_dump._db_sources(h)
-        self.assertIn(("gemini", "yuhem-antigravity", os.path.join(ex, "x.db")), got)
+        self.assertIn(("gemini", "node_b-antigravity", os.path.join(ex, "x.db")), got)
 
 
 if __name__ == "__main__":
@@ -30,7 +30,7 @@ if __name__ == "__main__":
 class ChatsR3Test(unittest.TestCase):
     def test_pack_checks_pipestatus(self):
         from claudeops import chat_remote as R
-        self.assertIn("PIPESTATUS", R.pack_command("yuhem", "20261107", outdir="/live"))
+        self.assertIn("PIPESTATUS", R.pack_command("node_b", "20261107", outdir="/live"))
 
     def test_pack_runs_and_fails_on_tar_error(self):
         import subprocess, shlex
@@ -63,8 +63,8 @@ class ChatsR3Test(unittest.TestCase):
 class ChatsR4Test(unittest.TestCase):
     def test_index_remote_codex_dump(self):
         from claudeops import chat_index
-        c = chat_index.classify("local/codex-dump/yuhem/proj/2026-11-01/s.jsonl")
-        self.assertEqual((c["host"], c["project"], c["day"]), ("yuhem", "proj", "2026-11-01"))
+        c = chat_index.classify("local/codex-dump/node_b/proj/2026-11-01/s.jsonl")
+        self.assertEqual((c["host"], c["project"], c["day"]), ("node_b", "proj", "2026-11-01"))
         c = chat_index.classify("local/codex-dump/proj/2026-11-01/s.jsonl")
         self.assertEqual((c["project"], c["day"]), ("proj", "2026-11-01"))
 

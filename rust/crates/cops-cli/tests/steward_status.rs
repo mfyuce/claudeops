@@ -451,11 +451,11 @@ fn remote_project_without_token_is_native() {
     put(
         &sb,
         "steward/projects.json",
-        &json!({"yerel": {}, "uzak": {"host": "yuhem"}}),
+        &json!({"yerel": {}, "uzak": {"host": "node_b"}}),
     );
     let out = check(&sb, "uzak, token yok");
     assert!(
-        out.contains("uzak host sağlığı: bilinmiyor (panel yanıt vermedi)  yuhem"),
+        out.contains("uzak host sağlığı: bilinmiyor (panel yanıt vermedi)  node_b"),
         "{out}"
     );
 }

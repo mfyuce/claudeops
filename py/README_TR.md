@@ -213,7 +213,7 @@ kaynak olarak değil — bir push hiç ulaşmadıysa gerçek güncel URL yukarı
 `~/.claude/claudeops/tunnel_url.txt`'te.
 
 claudeops'u birden fazla makinede mi çalıştırıyorsunuz (yukarıdaki "Host'lar")? `service install
---label AD` (ör. `--label yuhem`) o makinenin tunnel-değişti bildirimlerini etiketler, telefonda
+--label AD` (ör. `--label node_b`) o makinenin tunnel-değişti bildirimlerini etiketler, telefonda
 hangisinin hangi makine olduğunu ayırt edebilirsiniz — opsiyonel, sadece `service notify`'ı da
 kurduysanız işe yarar.
 
@@ -266,7 +266,7 @@ py/cops stuck     # takılı kalmış (idle ama "busy" görünen) session'ları 
 py/cops layout    # pencereleri masaüstlerine dağıt (X11)
 py/cops web       # kontrol paneli (yukarıda)
 py/cops watch     # TEK bir session'ın terminalini (yerel ya da uzak host'ta) bu terminal penceresinde canlı,
-                   #   salt-okunur aynalar: `py/cops watch ulak_31:rustrino20261009` (yalnız ad = yerel).
+                   #   salt-okunur aynalar: `py/cops watch node_a:rustrino20261009` (yalnız ad = yerel).
                    #   Yalnız yerel panelle konuşur (WS push, REST yedek); pencere başlığı `host:ad`,
                    #   1 satırlık durum çubuğu canlı/yeniden bağlanıyor/bekliyor gösterir; `q` ya da Ctrl-C çıkar.
                    #   Son kare hep ekranda kalır; sorun 3 sn'den uzun sürerse üstüne küçük bir `!` kutusu

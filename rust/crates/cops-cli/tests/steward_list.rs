@@ -212,7 +212,7 @@ fn projects_variants() {
         &sb,
         "projects.json",
         format!(
-            r#"{{"a1":{{"phase":"planned","host":"yuhem","goal":"uzak","last_visit":{}}},"b1":{{"phase":"planned","host":"local","goal":"yerel"}},"c1":{{"host":"  ulak_31 "}},"d1":{{"host":""}}}}"#,
+            r#"{{"a1":{{"phase":"planned","host":"node_b","goal":"uzak","last_visit":{}}},"b1":{{"phase":"planned","host":"local","goal":"yerel"}},"c1":{{"host":"  node_a "}},"d1":{{"host":""}}}}"#,
             ago(90.0)
         )
         .as_bytes(),

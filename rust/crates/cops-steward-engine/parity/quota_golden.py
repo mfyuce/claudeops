@@ -166,7 +166,7 @@ case("usage_unreadable_noop", T + 20, usage=None)
 case("shutdown_closes_enabled_not_reviewer_not_scoped", T + 30, usage=U(94.0), views={"default": [V("pa")], "b": [V("pb")]})
 case("same_level_no_repeat", T + 40, usage=U(94.5))
 case("hard_stop_with_waiting_skip", T + 50, usage=U(97.0), views={"default": [V("pa"), V("pa2", waiting="permission"), V("zz")],
-                                                                 "b": [V("pb", host="ulak_31", waiting="plan")]})
+                                                                 "b": [V("pb", host="node_a", waiting="plan")]})
 case("back_to_ok_first_poll_not_ready", T + 60, usage=U(40.0))
 case("ok_second_poll_gap_short_not_ready", T + 70, usage=U(40.0))
 case("ok_polls_after_30min_reopen_cold", T + 30 + 1900, usage=U(40.0), en={"default": False, "b": False})

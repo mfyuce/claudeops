@@ -28,7 +28,7 @@ from claudeops.commands import steward as cli, web_hosts as wh, web_steward as w
 
 _REAL_SETTINGS = os.path.expanduser("~/.claude/claudeops/settings.json")
 _HASH_BEFORE = None
-HOST = "ulak31"
+HOST = "nodea"
 
 
 def _sha(path):
@@ -106,7 +106,7 @@ class FakeHost:
 
 
 class _Remote(_Tmp):
-    """Bir kayıtlı uzak host (`ulak31`), sahte `_remote`, sahte oturum geri çağrıları; gerçek `_collect_views` koşar."""
+    """Bir kayıtlı uzak host (`nodea`), sahte `_remote`, sahte oturum geri çağrıları; gerçek `_collect_views` koşar."""
 
     def setUp(self):
         super().setUp()
@@ -114,7 +114,7 @@ class _Remote(_Tmp):
         hj = os.path.join(d, "hosts.json")
         with open(hj, "w", encoding="utf-8") as f:
             json.dump([{"name": HOST, "base_url": "http://127.0.0.1:9", "token": "t"},
-                       {"name": "yuhem", "base_url": "http://127.0.0.1:9", "token": "t"}], f)
+                       {"name": "node_b", "base_url": "http://127.0.0.1:9", "token": "t"}], f)
         ws._reset_contexts()
         ws._CAPS.clear()
         ws._HOST_HEALTH.clear()       # A3: süreç içi host sağlığı / red log tekrarsızlığı testler arası taşınmasın
@@ -186,7 +186,7 @@ class TestSelectRows(unittest.TestCase):
             {"name": "varaka1", "host": HOST},                                    # uzak servis
             {"name": "zzz", "host": HOST},                                        # uzak kayıtsız
             {"name": "loc", "host": HOST},                                        # yerel projenin uzak adaşı
-            {"name": "oiso", "host": "yuhem"},                                    # yanlış host
+            {"name": "oiso", "host": "node_b"},                                    # yanlış host
         ]
         self.assertEqual(self.names(rows), [("local", "loc"), ("local", "adhoc"), (HOST, "oiso")])
 
@@ -252,7 +252,7 @@ class TestPlanTickRemote(unittest.TestCase):
         self.assertEqual(sd["items"]["oiso"]["stage"], "wait")
 
     def test_subagent_unknown_but_quiet_idle_session_is_closed(self):
-        # iggy@ulak_31 (2026-10-29): facts'siz/yanıtsız host'ta `subagent_unknown` hep True -> teyit ASLA uygulanmıyordu
+        # iggy@node_a (2026-10-29): facts'siz/yanıtsız host'ta `subagent_unknown` hep True -> teyit ASLA uygulanmıyordu
         txt = "bitti\nSTEWARD-DONE-CONFIRMED: abc1234 kalan açık iş 0, kanıt"
         now = 100000.0
         busy_now = _view("oiso", host=HOST, subagent_unknown=True, last_assistant=txt, busy=True, last_activity=now - 600)
@@ -443,7 +443,7 @@ class TestEngineRemote(_Remote):
         self.assertEqual(got, {(HOST, "fast"): "ok"})
 
     def test_one_slow_session_does_not_blame_a_reachable_host(self):
-        """12 Kas ulak_31: tek yavaş oturum (agy2 13 sn) bütçeyi aşınca host 40 kez "kapalı" sayılıyordu; başka okuması dönen host suçlanmaz."""
+        """12 Kas node_a: tek yavaş oturum (agy2 13 sn) bütçeyi aşınca host 40 kez "kapalı" sayılıyordu; başka okuması dönen host suçlanmaz."""
         self.fake.chat[(HOST, "fast")] = "ok"
         self.fake.slow["slow"] = 1.0
         failed = set()

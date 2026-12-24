@@ -1943,22 +1943,22 @@ mod tests {
     fn remote_gates() {
         let a = act("nudge", "s", "", json!({"n": 1}));
         let mut r = Recorder {
-            host: "ulak".into(),
+            host: "acme".into(),
             ..Default::default()
         };
         assert_eq!(
             apply(&a, &cfg(), &mut r),
-            json!({"ok": true, "host": "ulak"})
+            json!({"ok": true, "host": "acme"})
         );
         let mut r = Recorder {
-            host: "ulak".into(),
+            host: "acme".into(),
             remote_denied: Some(json!({"ok": false, "error": "host_down"})),
             ..Default::default()
         };
         assert_eq!(apply(&a, &cfg(), &mut r)["error"], "host_down");
         let k = act("keepwarm", "s", "", json!({}));
         let mut r = Recorder {
-            host: "ulak".into(),
+            host: "acme".into(),
             tmux_sessions: vec!["s".into()],
             ..Default::default()
         };

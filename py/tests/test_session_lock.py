@@ -130,7 +130,7 @@ class Endpoint(unittest.TestCase):
         self.assertEqual((dl.call_args.args[0], kw["action"], kw["ip"], kw["actor"], kw["ok"]), ("session_lock", "lock", "192.168.1.9", "human", True))
 
     def test_remote_host_refused(self):
-        h, sl, _ = self.call("unlock", {"confirm": True, "host": "yuhem"})
+        h, sl, _ = self.call("unlock", {"confirm": True, "host": "node_b"})
         self.assertEqual((h.status, h.out["error"]), (400, "local_only"))
         sl.assert_not_called()
 

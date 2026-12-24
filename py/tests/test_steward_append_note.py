@@ -33,7 +33,7 @@ class AppendNote(unittest.TestCase):
 
     def test_conflicts_refused(self):
         self.assertEqual(cs.cmd_set(self.args(note="x")), 1)
-        self.assertEqual(cs.cmd_set(self.args(host="yuhem")), 1)
+        self.assertEqual(cs.cmd_set(self.args(host="node_b")), 1)
 
 
 if __name__ == "__main__":

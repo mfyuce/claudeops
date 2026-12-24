@@ -1,4 +1,4 @@
-"""Tireli proje adları (yuhem `ancient-script-pipeline-fd`)."""
+"""Tireli proje adları (node_b `ancient-script-pipeline-fd`)."""
 import unittest
 
 from claudeops import steward as sw
@@ -9,7 +9,7 @@ NAME = "ancient-script-pipeline-fd"
 
 class ValidNameTest(unittest.TestCase):
     def test_hyphen_rules(self):
-        for ok in (NAME, "a-b", "a_b-c2", "ncs", "cops31ulak"):
+        for ok in (NAME, "a-b", "a_b-c2", "ncs", "cops31acme"):
             self.assertTrue(sw.valid_name(ok), ok)
         for bad in ("-a", "a-", "a--b", "A-b", "a/b", "a-.b", "../a", "1-a", "", "a" * 49):
             self.assertFalse(sw.valid_name(bad), bad)

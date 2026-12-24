@@ -21,7 +21,7 @@ class PushTest(unittest.TestCase):
 
     def test_dry_run_touches_nothing(self):
         with mock.patch.object(up, "upload") as u:
-            r = up.push(1, "ulak_31", "s", binary=self.bin, dry=True)
+            r = up.push(1, "node_a", "s", binary=self.bin, dry=True)
         self.assertEqual((r["ok"], r["sha256"], r["size"]), (True, self.sha[:12], 900))
         u.assert_not_called()
 

@@ -1,4 +1,4 @@
-"""Büyük transkript okuma (29 Kas yuhem askısı): son mesajlar dosya sonundan, geçmiş artımlı okunur."""
+"""Büyük transkript okuma (29 Kas node_b askısı): son mesajlar dosya sonundan, geçmiş artımlı okunur."""
 import json
 import os
 import sys

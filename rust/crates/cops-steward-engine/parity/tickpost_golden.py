@@ -132,7 +132,7 @@ case("journal_and_ok_action", T,
 case("start_ok_verified_and_failures", T + 60,
      [A("start", "p1", "baslat"), A("directive", "p2", "yonerge", text="x"), A("nudge", "p1", "durt", text="y"),
       A("start", "p2", "var olan"), A("deliver_answer", "p1", "ans", question_id="q1")],
-     [{"ok": True, "name": "p1"}, {"ok": False, "error": "no tmux"}, {"ok": True, "host": "ulak_31"}, {"ok": True, "started": False},
+     [{"ok": True, "name": "p1"}, {"ok": False, "error": "no tmux"}, {"ok": True, "host": "node_a"}, {"ok": True, "started": False},
       {"ok": False, "detail": "ambiguous"}], logs=[("start_blocked", {"project": "p1", "why": "x"})], views=V)
 case("fail_repeat_suppressed", T + 120, [A("directive", "p2", "yonerge", text="x"), A("deliver_answer", "p1", "ans")],
      [{"ok": False, "error": "no tmux"}, {"ok": False, "detail": "ambiguous"}], views=V)

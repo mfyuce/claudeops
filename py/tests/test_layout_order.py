@@ -2,10 +2,10 @@
 
 Çalıştırma:  python3 py/tests/test_layout_order.py -v
 
-Kullanıcı notu (2026-10-13): "pencere sıralaması isme göre, remote ismi varsa `yuhem:ae2026..` gibi iki
-noktadan sonrası için sıralama olsun. `yuhem` sıralama için kullanılmasın. Böylece aynı isimler aynı yere
-toplanır." Eskiden `sorted()` başlığın TAMAMINA bakıyordu: önce tüm yerel adlar, sonra tüm `ulak_31:*`,
-sonra tüm `yuhem:*`; yerelde `hittite…` ile `yuhem:hittite…` ayrı desktop'lara düşüyordu.
+Kullanıcı notu (2026-10-13): "pencere sıralaması isme göre, remote ismi varsa `node_b:ae2026..` gibi iki
+noktadan sonrası için sıralama olsun. `node_b` sıralama için kullanılmasın. Böylece aynı isimler aynı yere
+toplanır." Eskiden `sorted()` başlığın TAMAMINA bakıyordu: önce tüm yerel adlar, sonra tüm `node_a:*`,
+sonra tüm `node_b:*`; yerelde `hittite…` ile `node_b:hittite…` ayrı desktop'lara düşüyordu.
 
 Gerçek pencere taşımaz, `wmctrl`/`xdotool` çağırmaz: `build_layout_plan` saf bir hesap.
 """
@@ -40,40 +40,40 @@ class SortKeyTests(unittest.TestCase):
         self.assertEqual(_layout_sort_key("hittite20260917"), ("hittite20260917", ""))
 
     def test_mirror_title_sorts_by_the_part_after_the_colon(self):
-        self.assertEqual(_layout_sort_key("yuhem:hittite20260924"), ("hittite20260924", "yuhem"))
+        self.assertEqual(_layout_sort_key("node_b:hittite20260924"), ("hittite20260924", "node_b"))
 
     def test_underscores_in_host_and_name_are_kept(self):
-        self.assertEqual(_layout_sort_key("ulak_31:shell_ulak20261002_1"), ("shell_ulak20261002_1", "ulak_31"))
+        self.assertEqual(_layout_sort_key("node_a:shell_node_a20261002_1"), ("shell_node_a20261002_1", "node_a"))
 
 
 class SingleWindowOrderTests(unittest.TestCase):
     def test_host_prefix_does_not_cluster_windows_by_host(self):
-        # eski davranış: c, f, ulak_31:b, ulak_31:d, yuhem:a, yuhem:e
+        # eski davranış: c, f, node_a:b, node_a:d, node_b:a, node_b:e
         self.assertEqual(
-            names(["ulak_31:b", "yuhem:a", "c", "ulak_31:d", "yuhem:e", "f"]),
-            ["yuhem:a", "ulak_31:b", "c", "ulak_31:d", "yuhem:e", "f"])
+            names(["node_a:b", "node_b:a", "c", "node_a:d", "node_b:e", "f"]),
+            ["node_b:a", "node_a:b", "c", "node_a:d", "node_b:e", "f"])
 
     def test_same_name_on_different_hosts_lands_side_by_side(self):
-        got = placed(["hittite20260917", "yuhem:hittite20260924", "ulak_31:japigw",
-                      "japigw20260924", "luwian20260923", "yuhem:luwian20260924"])
+        got = placed(["hittite20260917", "node_b:hittite20260924", "node_a:japigw",
+                      "japigw20260924", "luwian20260923", "node_b:luwian20260924"])
         self.assertEqual(got, [
-            ("hittite20260917", 1), ("yuhem:hittite20260924", 1),
-            ("ulak_31:japigw", 1), ("japigw20260924", 1),
-            ("luwian20260923", 2), ("yuhem:luwian20260924", 2)])
+            ("hittite20260917", 1), ("node_b:hittite20260924", 1),
+            ("node_a:japigw", 1), ("japigw20260924", 1),
+            ("luwian20260923", 2), ("node_b:luwian20260924", 2)])
 
     def test_equal_names_put_the_local_window_first_then_hosts_alphabetically(self):
         self.assertEqual(
-            names(["yuhem:mgw", "ulak_31:mgw", "mgw", "local:mgw"]),
-            ["mgw", "local:mgw", "ulak_31:mgw", "yuhem:mgw"])
+            names(["node_b:mgw", "node_a:mgw", "mgw", "local:mgw"]),
+            ["mgw", "local:mgw", "node_a:mgw", "node_b:mgw"])
 
     def test_a_longer_name_still_follows_its_own_prefix(self):
-        # `shell` < `shell20261006` < `shell_yuhem` (rakam, `_`'den önce); host sıralamayı değiştirmez
+        # `shell` < `shell20261006` < `shell_node_b` (rakam, `_`'den önce); host sıralamayı değiştirmez
         self.assertEqual(
-            names(["yuhem:shell_yuhem", "shell20261006", "shell"]),
-            ["shell", "shell20261006", "yuhem:shell_yuhem"])
+            names(["node_b:shell_node_b", "shell20261006", "shell"]),
+            ["shell", "shell20261006", "node_b:shell_node_b"])
 
     def test_result_does_not_depend_on_the_window_enumeration_order(self):
-        titles = ["yuhem:mgw", "mgw", "ulak_31:mgw", "ulak_31:abc", "zed"]
+        titles = ["node_b:mgw", "mgw", "node_a:mgw", "node_a:abc", "zed"]
         want = names(titles)
         for perm in itertools.permutations(titles):
             self.assertEqual(names(list(perm)), want, perm)
@@ -81,12 +81,12 @@ class SingleWindowOrderTests(unittest.TestCase):
 
 class PinsAndGroupsAreUntouchedTests(unittest.TestCase):
     def test_pinned_windows_still_take_desktop_zero_before_the_sorted_rest(self):
-        got = placed(["aaa", "yuhem:shell_yuhem", "ulak_31:bbb"], pinned=["yuhem:shell_yuhem"])
-        self.assertEqual(got, [("yuhem:shell_yuhem", 0), ("aaa", 1), ("ulak_31:bbb", 1)])
+        got = placed(["aaa", "node_b:shell_node_b", "node_a:bbb"], pinned=["node_b:shell_node_b"])
+        self.assertEqual(got, [("node_b:shell_node_b", 0), ("aaa", 1), ("node_a:bbb", 1)])
 
     def test_group_members_still_come_before_the_sorted_singles(self):
-        got = names(["zzz", "hc20261001", "aaa", "yuhem:bbb"], groups=[["hc"]])
-        self.assertEqual(got, ["hc20261001", "aaa", "yuhem:bbb", "zzz"])
+        got = names(["zzz", "hc20261001", "aaa", "node_b:bbb"], groups=[["hc"]])
+        self.assertEqual(got, ["hc20261001", "aaa", "node_b:bbb", "zzz"])
 
 
 if __name__ == "__main__":

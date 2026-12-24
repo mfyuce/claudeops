@@ -320,7 +320,7 @@ pub fn get_screen<E: Env + ?Sized>(
     ScreenGeometry::with_grid(0, screen_y.unwrap_or(0), w, h, cols, rows)
 }
 
-/// `_base_from_name`: `hc54` → `hc`, `yuhem:hc54` → `hc` (host öneki yok sayılır; `:` sonrası boşsa ad olduğu gibi).
+/// `_base_from_name`: `hc54` → `hc`, `node_b:hc54` → `hc` (host öneki yok sayılır; `:` sonrası boşsa ad olduğu gibi).
 pub fn base_from_name(name: &str) -> String {
     let n = match name.split_once(':') {
         Some((_, after)) if !after.is_empty() => after,
@@ -925,11 +925,11 @@ mod tests {
     #[test]
     fn names_and_sorting() {
         assert_eq!(base_from_name("hc54"), "hc");
-        assert_eq!(base_from_name("yuhem:hc54"), "hc");
+        assert_eq!(base_from_name("node_b:hc54"), "hc");
         assert_eq!(base_from_name("trino"), "trino");
         assert_eq!(base_from_name("host:"), "host:");
         assert_eq!(base_from_name("rustrino20260825_1"), "rustrino20260825_1");
-        assert_eq!(layout_sort_key("yuhem:hc54"), ("hc54", "yuhem"));
+        assert_eq!(layout_sort_key("node_b:hc54"), ("hc54", "node_b"));
         assert_eq!(layout_sort_key("hc54"), ("hc54", ""));
         // regex sezgisi yanlış pozitif verir (`x3`): known_names yolunun varlık sebebi
         assert!(is_claude_window("ssh x3", None));
@@ -937,7 +937,7 @@ mod tests {
         assert!(is_claude_window("hc54", None));
         assert!(is_claude_window("a b hc54\n", None));
         assert_eq!(
-            session_name_from_title("yuhem:hc54", None).as_deref(),
+            session_name_from_title("node_b:hc54", None).as_deref(),
             Some("hc54")
         );
         let k = names(&["trino"]);
@@ -967,13 +967,13 @@ mod tests {
     #[test]
     fn plan_pins_groups_and_singles() {
         let mut w = OrdMap::new();
-        for (i, t) in ["zz1", "hc54", "hcr54", "yuhem:aa2", "aa2", "p9"]
+        for (i, t) in ["zz1", "hc54", "hcr54", "node_b:aa2", "aa2", "p9"]
             .iter()
             .enumerate()
         {
             w.set(&format!("0x{i}"), t);
         }
-        let k = names(&["zz1", "hc54", "hcr54", "yuhem:aa2", "aa2", "p9"]);
+        let k = names(&["zz1", "hc54", "hcr54", "node_b:aa2", "aa2", "p9"]);
         let s = ScreenGeometry::with_grid(0, 0, 1000, 1000, 2, 2);
         let (p, n2w) = build_layout_plan(
             &w,
@@ -985,12 +985,12 @@ mod tests {
             1,
         );
         assert_eq!(n2w.len(), 6);
-        // reserve=1: desktop başına 3 yuva; pin ws0 yuva 0; hc grubu ws1; sonra aa2, yuhem:aa2, hcr54, zz1 sırası
+        // reserve=1: desktop başına 3 yuva; pin ws0 yuva 0; hc grubu ws1; sonra aa2, node_b:aa2, hcr54, zz1 sırası
         assert_eq!(p.assignments[0], ("0x5".into(), 0, 0, 0));
         assert_eq!(p.assignments[1], ("0x1".into(), 1, 0, 0));
         assert_eq!(p.assignments.len(), 6);
         assert_eq!(p.assignments[2], ("0x4".into(), 1, 500, 0)); // aa2 (çıplak önce)
-        assert_eq!(p.assignments[3], ("0x3".into(), 1, 0, 500)); // yuhem:aa2
+        assert_eq!(p.assignments[3], ("0x3".into(), 1, 0, 500)); // node_b:aa2
         assert_eq!(p.assignments[4].1, 2);
     }
 
@@ -1084,9 +1084,9 @@ mod tests {
             return;
         }
         let mon2 = "Screen 0: min\nHDMI-1 connected primary 1000x1000+0+0 (normal)\n   1920x1080 60.00*+\neDP-1 connected 1920x1080+0+1000 (normal)\nDP-2 disconnected\n";
-        let wm = "0x01 0 200 h ✳ hc54\n0x02 0 200 h trino\n0x03 0 999 h other7\n0x04 0 200 h yuhem:hc54\n0x05 0 200 h vim\n0x06 0 200 h ssh x3\n0x07 0 200 h ⠋ hcr54\n0x08 0 200 h zeta7\n0x09 0 200 h  aa2\n0x0a 0 200 h yuhem:aa2\n0x0b 0 200 h aa2\n";
+        let wm = "0x01 0 200 h ✳ hc54\n0x02 0 200 h trino\n0x03 0 999 h other7\n0x04 0 200 h node_b:hc54\n0x05 0 200 h vim\n0x06 0 200 h ssh x3\n0x07 0 200 h ⠋ hcr54\n0x08 0 200 h zeta7\n0x09 0 200 h  aa2\n0x0a 0 200 h node_b:aa2\n0x0b 0 200 h aa2\n";
         let scs = serde_json::json!([
-            {"monitors": mon2, "disp": "", "wm": wm, "known": ["hc54","trino","yuhem:hc54","zeta7","hcr54","aa2","yuhem:aa2"], "pinned": ["trino"], "groups": [["hc"]], "claude_only": true, "grid": 4, "reserve": 0, "screen_y": null, "stuck": [], "init": {"0x01": [0,0,500,500]}},
+            {"monitors": mon2, "disp": "", "wm": wm, "known": ["hc54","trino","node_b:hc54","zeta7","hcr54","aa2","node_b:aa2"], "pinned": ["trino"], "groups": [["hc"]], "claude_only": true, "grid": 4, "reserve": 0, "screen_y": null, "stuck": [], "init": {"0x01": [0,0,500,500]}},
             {"monitors": mon2, "disp": "", "wm": wm, "known": null, "pinned": [], "groups": [], "claude_only": true, "grid": 8, "reserve": 1, "screen_y": 1000, "stuck": ["0x02"], "init": {}},
             {"monitors": mon2, "disp": "", "wm": wm, "known": null, "pinned": ["hc54","hc54","zeta7"], "groups": [["hc","aa"],["trino"]], "claude_only": false, "grid": 2, "reserve": "1", "screen_y": null, "stuck": [], "init": {}},
             {"monitors": "", "disp": "1280 720", "wm": wm, "known": ["hc54","zeta7"], "pinned": [], "groups": [], "claude_only": true, "grid": 3, "reserve": 1.7, "screen_y": 40, "stuck": ["0x01","0x08"], "init": {}},

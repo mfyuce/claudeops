@@ -183,7 +183,7 @@ plan([view()], PROJ, {}, cfg(), open_work=WORK)
 plan([view()], PROJ, {"ho_pending": {"cli": NOW - 60}}, cfg(), open_work=WORK)
 for v in (view(busy=True), view(busy=None), view(subagent_active=True), view(subagent_unknown=True), view(context_tokens=50_000),
           view(context_tokens=None), view(last_activity=0.0), view(running=False), view(cli="codex"), view(tmux=False),
-          view(host="yuhem"), view(host=""), view("baska"), view(waiting_for="izin"), view(question_open=True)):
+          view(host="node_b"), view(host=""), view("baska"), view(waiting_for="izin"), view(question_open=True)):
     plan([v], PROJ, {}, cfg(), open_work=WORK)
     parts(v, PROJ, cfg(), open_work=WORK)
 for ph in ("done", "paused", "planning", "idea"):
@@ -284,7 +284,7 @@ AGES = [None, -5, 1, 30, 51.999, 52, 53, 54, 54, 54.25, 55.75, 57.999, 58, 58.5,
 
 def rnd_view(r, at):
     kw = dict(running=r.random() < 0.93, cwd="/w", cli=r.choice(["claude"] * 12 + ["codex", "ucli"]), tmux=r.random() < 0.93,
-              host=r.choice(["local"] * 12 + ["", "yuhem"]), busy=r.choice([False] * 12 + [True, None]),
+              host=r.choice(["local"] * 12 + ["", "node_b"]), busy=r.choice([False] * 12 + [True, None]),
               subagent_active=r.random() < 0.04, subagent_unknown=r.random() < 0.04,
               context_tokens=r.choice([300_000] * 6 + [None, 0, 99_999, 100_000]), last_assistant=r.choice(LAST),
               question_open=r.random() < 0.04, waiting_for="onay" if r.random() < 0.04 else "",

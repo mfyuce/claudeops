@@ -531,7 +531,7 @@ _TERM_POLL_SECONDS = 0.2  # bugünkü client POLL_INTERVAL_MS'le AYNI — bkz. y
 
 # `/ws/term?interval=<sn>`: bu bağlantının YOKLAMA aralığı. Her yoklama gerçek iş (3 tmux alt süreci + 2000
 # satırlık capture + regex) olduğundan, ekran değişmese bile 0,2 sn'de bir koşmak salt-izleyen pencerelere (`cops watch`)
-# fazla: 2026-10-13'te 17 mirror ulak_31 panelini %148, 7 mirror yuhem panelini %211 CPU'ya çıkardı (TODO.md
+# fazla: 2026-10-13'te 17 mirror node_a panelini %148, 7 mirror node_b panelini %211 CPU'ya çıkardı (TODO.md
 # 2026-10-13 (2)). 0,2'ye eşit/altı ya da geçersiz değer "parametre yok" sayılır (röle anahtarı/URL'si değişmesin, eski
 # davranış AYNEN kalsın); üst sınır bağlantıyı unutulmuş sayıp bayat kare göstermeyi önler.
 _TERM_MAX_INTERVAL_SECONDS = 5.0
@@ -636,7 +636,7 @@ def _term_poll_loop(client: _WSClient, fetch_fn: Callable[[], dict], poll_second
                 last_key = key
                 last_sent = now
         # `fetch_fn()` lokal için ~0ms ama uzak host proxy'sinde yüzlerce ms
-        # sürebilir (yuhem'de ölçüldü: ~450-600ms) — sabit `_TERM_POLL_SECONDS`
+        # sürebilir (node_b'de ölçüldü: ~450-600ms) — sabit `_TERM_POLL_SECONDS`
         # bekleme bunun ÜSTÜNE eklenirse döngü fetch-süresi+200ms'ye çıkar,
         # eski client-side `setInterval` (önceki fetch'i beklemeden yenisini
         # atan, bu yüzden örtüşen isteklerle daha sık güncelleyen) davranışından

@@ -25,11 +25,11 @@ def mk(path, members, fmt=tarfile.PAX_FORMAT):
             elif kind == "h":
                 ti.type = tarfile.LNKTYPE; ti.linkname = "ok.txt"; tf.addfile(ti)
 long = "deep/" + "d" * 120 + "/f.txt"
-mk(mir + "/yuhem/2026-12-01.tgz", [("f", "old.txt", b"old")])
-mk(mir + "/yuhem/2026-12-02.tgz", [("d", "dir", b""), ("f", "ok.txt", b"hello"), ("f", "dir/sub/n.txt", b"nested"),
+mk(mir + "/node_b/2026-12-01.tgz", [("f", "old.txt", b"old")])
+mk(mir + "/node_b/2026-12-02.tgz", [("d", "dir", b""), ("f", "ok.txt", b"hello"), ("f", "dir/sub/n.txt", b"nested"),
     ("f", "../escape.txt", b"x"), ("f", "/abs.txt", b"x"), ("f", "..dots", b"x"), ("s", "link", b""), ("h", "hard", b""),
     ("f", "a/../norm.txt", b"norm"), ("f", "./dot.txt", b"dot"), ("f", long, b"long"), ("f", "a/../../esc2", b"x")])
-mk(mir + "/ulak/2026-12-02.tgz", [("f", ".gemini/x.db", b"\x00\x01"), ("f", "z", b"")], fmt=tarfile.GNU_FORMAT)
+mk(mir + "/acme/2026-12-02.tgz", [("f", ".gemini/x.db", b"\x00\x01"), ("f", "z", b"")], fmt=tarfile.GNU_FORMAT)
 os.makedirs(mir + "/empty", exist_ok=True)
 os.makedirs(mir + "/bad", exist_ok=True)
 open(mir + "/bad/2026-12-02.tgz", "wb").write(b"not a gzip")
@@ -149,10 +149,10 @@ fn ingest_matches_python_including_hostile_members() {
     assert_eq!(tree(&p), tree(&r));
     // bilinçli sapma: Python `makedirs(mode=0o700)` ara dizinleri umask'ta (0775) bırakır; Rust açılan HER dizini 0700 yapar (daha sıkı)
     for d in [
-        "yuhem/extract",
-        "yuhem/extract/deep",
-        "yuhem/extract/dir/sub",
-        "ulak/extract/.gemini",
+        "node_b/extract",
+        "node_b/extract/deep",
+        "node_b/extract/dir/sub",
+        "acme/extract/.gemini",
     ] {
         assert_eq!(
             std::fs::metadata(r.join(d)).unwrap().mode() & 0o777,
@@ -168,8 +168,8 @@ fn ingest_matches_python_including_hostile_members() {
     assert!(!r.join("bad/extract.new").exists());
     // kaçış yok
     assert!(
-        !r.join("yuhem/escape.txt").exists()
+        !r.join("node_b/escape.txt").exists()
             && !r.join("escape.txt").exists()
-            && !r.join("yuhem/extract/..dots").exists()
+            && !r.join("node_b/extract/..dots").exists()
     );
 }

@@ -3,8 +3,8 @@
 Çalıştırma:  python3 py/tests/test_term_resolve_cache.py -v
 
 Kapsadığı hata (TODO.md 2026-10-13 (2)): önbellek 2 sn'ydi; her dolduğunda tüm sistemin psutil taraması bu oturum
-için yeniden koşuyordu (yuhem'de 1746 süreç: 69 ms, ulak_31'de 1080 süreç: 106 ms) ve bu, yoklama sıklığından
-BAĞIMSIZ oturum başına 0,5 tarama/sn demekti. 17 mirror ulak_31 panelini %148, 7 mirror yuhem panelini %211 CPU'ya
+için yeniden koşuyordu (node_b'de 1746 süreç: 69 ms, node_a'de 1080 süreç: 106 ms) ve bu, yoklama sıklığından
+BAĞIMSIZ oturum başına 0,5 tarama/sn demekti. 17 mirror node_a panelini %148, 7 mirror node_b panelini %211 CPU'ya
 çıkardı; tick'ler önbellekten uzun sürmeye başlayınca her tick tarama yapıp kendini besledi. İzole yeniden üretimde
 (17 oturum) yalnız TTL 2 → 30: panel CPU %181 → %14.
 """

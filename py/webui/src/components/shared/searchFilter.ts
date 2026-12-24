@@ -32,7 +32,7 @@ export interface Searchable {
 
 const LABEL_TERM = /^label:([a-z0-9_-]+)$/;
 
-/** Field terms (TODO 1166): `model:opus*`, `cli:agy`, `host:ulak_31`, `name:`, `cwd:`/`path:`, `kind:`, `blueprint:`. */
+/** Field terms (TODO 1166): `model:opus*`, `cli:agy`, `host:node_a`, `name:`, `cwd:`/`path:`, `kind:`, `blueprint:`. */
 export const SEARCH_FIELDS = ["model", "cli", "host", "name", "cwd", "path", "kind", "blueprint"] as const;
 export type SearchField = (typeof SEARCH_FIELDS)[number];
 const FIELD_TERM = new RegExp(`^(${SEARCH_FIELDS.join("|")}):(.+)$`);

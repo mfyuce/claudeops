@@ -16,7 +16,7 @@ struct World {
 const SETTINGS: &str = r#"{"stewards": {"iso": {}, "rev": {"role": "reviewer"}}}"#;
 
 fn worlds() -> Vec<World> {
-    let projects = r#"{"oiso": {}, "cli": {"phase": "planned"}, "rem": {"host": "yuhem"}, "loc": {"host": "local"}, "mtsyn": {}, "ortak": {}, "bad name": {}, "not": 3}"#;
+    let projects = r#"{"oiso": {}, "cli": {"phase": "planned"}, "rem": {"host": "node_b"}, "loc": {"host": "local"}, "mtsyn": {}, "ortak": {}, "bad name": {}, "not": 3}"#;
     let iso = r#"{"isoproj": {}, "ncs": {}, "ortak": {}}"#;
     let services = r#"{"varaka": {}, "ex": {"match": "exact"}, "Bad": {}}"#;
     let inst = r#"{"version": 1, "instances": {"oiso20261017": {"blueprint": "oiso"}, "adhocinst": {"blueprint": "mecdtfl"}, "x1": {"blueprint": "isoproj"}, "k1": {"blueprint": null}, "k2": {}}}"#;
@@ -87,7 +87,7 @@ fn worlds() -> Vec<World> {
             files: vec![
                 (
                     "steward/projects.json",
-                    r#"{"oiso": {}, "cli": {}, "rem": {"host": "yuhem"}, "ortak": {}}"#,
+                    r#"{"oiso": {}, "cli": {}, "rem": {"host": "node_b"}, "ortak": {}}"#,
                 ),
                 (
                     "steward/stewards/iso/projects.json",

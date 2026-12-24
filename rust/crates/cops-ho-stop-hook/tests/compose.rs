@@ -291,7 +291,7 @@ impl DirPorts for RecPorts {
     }
     fn name_host(&mut self, name: &str) -> String {
         self.0.l(format!("engine|name_host|{name}"));
-        "yuhem".to_string()
+        "node_b".to_string()
     }
     fn quota_blocks(&mut self, name: &str) -> bool {
         unreachable!()

@@ -39,15 +39,15 @@ class Dedup(unittest.TestCase):
 
 
 class ProxyRetry(unittest.TestCase):
-    BODY = {"name": "s", "host": "ulak_31", "text": "hi", "input_id": "u-1"}
+    BODY = {"name": "s", "host": "node_a", "text": "hi", "input_id": "u-1"}
 
     def test_retries_transport_failure_same_body_short_timeout(self):
         calls = []
         def fake(path, host, body, timeout=None):
             calls.append((dict(body), timeout))
-            return ({"ok": False, "error": "ulak_31 unreachable: timed out"}, 200) if len(calls) < 3 else ({"ok": True}, 200)
+            return ({"ok": False, "error": "node_a unreachable: timed out"}, 200) if len(calls) < 3 else ({"ok": True}, 200)
         with mock.patch.object(web_hosts, "proxy_action", side_effect=fake):
-            res, _ = web_hosts.proxy_term_action("/api/term/input", "ulak_31", self.BODY)
+            res, _ = web_hosts.proxy_term_action("/api/term/input", "node_a", self.BODY)
         self.assertTrue(res["ok"])
         self.assertEqual(len(calls), 3)
         self.assertTrue(all(b["input_id"] == "u-1" and t == web_hosts.TERM_ATTEMPT_TIMEOUT for b, t in calls))

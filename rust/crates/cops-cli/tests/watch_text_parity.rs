@@ -208,7 +208,7 @@ fn text_helpers_match_python() {
         json!({"ok": true, "text": "x"}),
         json!({"ok": true}),
         json!({"ok": 1, "text": 5}),
-        json!({"ok": false, "error": "yuhem unreachable: x"}),
+        json!({"ok": false, "error": "node_b unreachable: x"}),
         json!({"ok": false, "error": "RELAY: z"}),
         json!({"ok": false, "error": "hc: not running"}),
         json!({"ok": false, "code": "host_unreachable", "error": "e"}),
@@ -234,7 +234,7 @@ fn text_helpers_match_python() {
     let (mut cs, mut rs) = (vec![], vec![]);
     let details = [
         "",
-        "yuhem unreachable: x",
+        "node_b unreachable: x",
         "relay: down",
         "keepalive ping timeout",
         "Sunucudan",

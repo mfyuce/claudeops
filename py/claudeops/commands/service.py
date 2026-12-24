@@ -93,7 +93,7 @@ TUNNEL_APPLIED_FILE = Path(CLAUDEOPS_DIR) / "tunnel_applied.sha256"
 TUNNEL_LOG = Path(CLAUDEOPS_DIR) / "tunnel.log"
 TUNNEL_URL_FILE = Path(CLAUDEOPS_DIR) / "tunnel_url.txt"
 NTFY_TOPIC_FILE = Path(CLAUDEOPS_DIR) / "ntfy_topic.txt"
-# Sır DEĞİL (kısa bir makine etiketi, ör. "main"/"yuhem") — hosts.json'ın aksine
+# Sır DEĞİL (kısa bir makine etiketi, ör. "main"/"node_b") — hosts.json'ın aksine
 # 0600 gerekmiyor. web.py bu YOLU (CLAUDEOPS_DIR/"tunnel_label.txt") aynen bekliyor.
 TUNNEL_LABEL_FILE = Path(CLAUDEOPS_DIR) / "tunnel_label.txt"
 UNIT_NAMES = ["claudeops-web.service", "claudeops-tunnel.service"]
@@ -179,7 +179,7 @@ def register(sub):
                                  "kurulu değilse otomatik quick-tunnel'a düşer")
     p_install.add_argument("--label", default="", metavar="LABEL",
                             help="ntfy bildirimlerinde bu tünelin hangi makineye ait olduğunu "
-                                 "ayırt etmek için kısa bir etiket (ör. 'main', 'yuhem') — boş "
+                                 "ayırt etmek için kısa bir etiket (ör. 'main', 'node_b') — boş "
                                  "bırakılırsa mevcut davranış (etiketsiz) değişmez")
     p_install.add_argument("--cloudflared-protocol", default="", metavar="PROTO", dest="cloudflared_protocol",
                             help="cloudflared'a --protocol olarak geçilir (ör. 'http2') — bazı "
@@ -291,7 +291,7 @@ def run_install(args) -> int:
     # `enable --now` KULLANMA — unit ZATEN aktifse (ör. bir bayrak/env değişikliği
     # için `install`'ı tekrar çalıştırma senaryosu) "start" no-op'tur, unit dosyasındaki
     # DEĞİŞİKLİK (CLAUDEOPS_TUNNEL_PROTOCOL gibi) systemctl restart edilene kadar hiç
-    # uygulanmaz — canlı bulundu (2026-09-07, yuhem: --cloudflared-protocol eklendi,
+    # uygulanmaz — canlı bulundu (2026-09-07, node_b: --cloudflared-protocol eklendi,
     # daemon-reload oldu ama tünel restart olmadığı için eski (QUIC ile başarısız)
     # cloudflared süreci sessizce çalışmaya devam etti). `restart` fresh-install'da da
     # güvenli (unit henüz çalışmıyorsa start ile aynı davranır).

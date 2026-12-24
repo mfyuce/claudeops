@@ -100,7 +100,7 @@ fn written_already_no_folder_remote() {
     assert!(notes.borrow()[0].contains("proje klasörü bilinmiyor"));
 
     let mut h = HashMap::new();
-    h.insert("p1".to_string(), "yuhem".to_string());
+    h.insert("p1".to_string(), "node_b".to_string());
     let mut f3 = fx(
         &state,
         repo.to_string_lossy().into_owned(),

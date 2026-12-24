@@ -149,7 +149,7 @@ class CliProvider(ABC):
         döndürülmemeli. Aynı cwd'yi paylaşan iki session (farklı isim, aynı klasör
         ya da aynı proje kökü) yoksa bu küme boştur; varsa, ikisinin AYNI konuşmayı
         resume etmesi = tek bir jsonl'a iki process'in birden yazması = konuşma
-        truncation riski (2026-09-07 canlı yuhem vakası: `yuhem-agent` ile
+        truncation riski (2026-09-07 canlı node_b vakası: `node_b-agent` ile
         `ancient-script-pipeline-fd` ikisi de `resume:e2692367` döndü).
 
         `session_name`: hedef session'ın adı — provider'ın transcript'inde bir isim/
@@ -310,7 +310,7 @@ class CliProvider(ABC):
         """2026-09-14 canlı bulgu: `apply_live_model_switch()`'in kendi
         docstring'i "dialog bu fonksiyon döndükten SONRA açılabilir, bu
         ZARARSIZ bir kalıntı" diyordu — canlı ekran görüntüsü bunun pratikte
-        ZARARSIZ OLMADIĞINI gösterdi (yuhem'deki `hittite20260909`, Faz 1
+        ZARARSIZ OLMADIĞINI gösterdi (node_b'deki `hittite20260909`, Faz 1
         wrap-up mesajı gönderildikten SONRA "Switch model?" (claude-opus-5'e)
         dialog'unda TAKILI kaldı — mesaj OKUNMUYOR, session yanıt vermiyor).
         Bu, `handover_faz1()`'in wrap-up mesajını gönderdikten HEMEN SONRA

@@ -155,7 +155,7 @@ export function HostsSection() {
       </span>
       <label>
         {t.hostNameLabel}
-        <input type="text" placeholder="yuhem" value={name} onChange={(e) => setName(e.target.value)} />
+        <input type="text" placeholder="node_b" value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <label>
         {t.hostBaseUrlLabel}
@@ -175,7 +175,7 @@ export function HostsSection() {
         {t.hostExtraUrlsLabel}
         <textarea
           rows={2}
-          placeholder={"http://10.20.4.31:8765\nhttps://hfn7bs65-8765.euw.devtunnels.ms"}
+          placeholder={"http://10.0.0.31:8765\nhttps://abcd1234-8765.euw.devtunnels.ms"}
           value={extraUrls}
           onChange={(e) => setExtraUrls(e.target.value)}
         />

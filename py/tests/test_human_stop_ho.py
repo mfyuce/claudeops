@@ -35,7 +35,7 @@ class HumanStopHoTest(unittest.TestCase):
         self.assertIsNone(self.run_it(_cfg(mode="observe"))[0])
 
     def test_remote_unregistered_brain_fall_through(self):
-        self.assertIsNone(self.run_it(_cfg(), host="yuhem")[0])
+        self.assertIsNone(self.run_it(_cfg(), host="node_b")[0])
         self.assertIsNone(self.run_it(_cfg(), proj=None)[0])
         self.assertIsNone(self.run_it(_cfg(), real="degnekci")[0])
 

@@ -211,7 +211,7 @@ source of truth — `~/.claude/claudeops/tunnel_url.txt` (mentioned above) is wh
 URL if a push never arrives.
 
 Running claudeops on more than one machine (see "Hosts" above)? `service install --label NAME` (e.g.
-`--label yuhem`) tags that machine's tunnel-changed notifications so you can tell them apart on your
+`--label node_b`) tags that machine's tunnel-changed notifications so you can tell them apart on your
 phone — optional, only matters once you've also set up `service notify`.
 
 One more failure mode worth covering: on Linux, `systemd-oomd` can kill your *entire* login
@@ -262,7 +262,7 @@ py/cops stuck     # detect stuck sessions (idle but showing "busy")
 py/cops layout    # arrange windows across desktops (X11)
 py/cops web       # the control panel (above)
 py/cops watch     # mirror ONE session's terminal (local or on a remote host) live in this terminal
-                   #   window, read-only: `py/cops watch ulak_31:rustrino20261009` (just a name = local).
+                   #   window, read-only: `py/cops watch node_a:rustrino20261009` (just a name = local).
                    #   Talks only to the local panel (WS push, REST fallback); window title is `host:name`,
                    #   a 1-row status bar shows live/reconnecting/waiting; `q` or Ctrl-C quits.
                    #   The last frame always stays on screen; a problem lasting over 3 s also pops up a

@@ -3,7 +3,7 @@
   "state.json": "",
   "questions.json": "",
   "log.jsonl": "",
-  "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"yuhem\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+  "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"node_a\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"node_b\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
  },
  "cases": [
   {
@@ -87,7 +87,7 @@
     }
    },
    "sessions_by_host": {
-    "ulak_31": [
+    "node_a": [
      {
       "name": "p320261214",
       "running": true,
@@ -96,7 +96,7 @@
       "cli": "claude"
      }
     ],
-    "yuhem": [
+    "node_b": [
      {
       "name": "p420261214",
       "running": true,
@@ -132,7 +132,7 @@
      "title": "baslik",
      "file": "",
      "todo": "open",
-     "remote": "ulak_31",
+     "remote": "node_a",
      "body": "govde metni",
      "body_omitted": false,
      "remote_state": "tracked"
@@ -145,7 +145,7 @@
      "title": "baslik",
      "file": "",
      "todo": "done",
-     "remote": "ulak_31",
+     "remote": "node_a",
      "body": "govde metni",
      "body_omitted": false
     },
@@ -157,7 +157,7 @@
      "title": "baslik",
      "file": "",
      "todo": "open",
-     "remote": "ulak_31",
+     "remote": "node_a",
      "body": "govde metni",
      "body_omitted": false,
      "remote_state": "missing"
@@ -170,7 +170,7 @@
      "title": "baslik",
      "file": "",
      "todo": "open",
-     "remote": "yuhem",
+     "remote": "node_b",
      "body": "govde metni",
      "body_omitted": false,
      "remote_state": "missing"
@@ -178,7 +178,7 @@
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -186,7 +186,7 @@
      }
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/files/read",
      {
       "name": "p420261214",
@@ -210,7 +210,7 @@
     }
    },
    "sessions_by_host": {
-    "ulak_31": [
+    "node_a": [
      {
       "name": "p320261214",
       "running": true,
@@ -238,14 +238,14 @@
      "title": "baslik",
      "file": "",
      "todo": "open",
-     "remote": "ulak_31",
+     "remote": "node_a",
      "body": "govde metni",
      "body_omitted": false
     }
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -269,7 +269,7 @@
     }
    },
    "sessions_by_host": {
-    "ulak_31": [
+    "node_a": [
      {
       "name": "p320261214",
       "running": true,
@@ -290,7 +290,7 @@
      "title": "baslik",
      "file": "",
      "todo": "open",
-     "remote": "ulak_31",
+     "remote": "node_a",
      "body": "govde metni",
      "body_omitted": false
     }
@@ -312,7 +312,7 @@
     }
    },
    "sessions_by_host": {
-    "ulak_31": []
+    "node_a": []
    },
    "gets": {},
    "remote_actions": true,
@@ -325,7 +325,7 @@
      "title": "baslik",
      "file": "",
      "todo": "open",
-     "remote": "ulak_31",
+     "remote": "node_a",
      "body": "govde metni",
      "body_omitted": false
     }
@@ -356,7 +356,7 @@
     }
    },
    "sessions_by_host": {
-    "ulak_31": [
+    "node_a": [
      {
       "name": "p320261214",
       "running": true,
@@ -385,7 +385,7 @@
      "title": "baslik",
      "file": "",
      "todo": "open",
-     "remote": "ulak_31",
+     "remote": "node_a",
      "body": "",
      "body_omitted": true,
      "remote_state": "missing"
@@ -393,7 +393,7 @@
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",

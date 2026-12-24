@@ -3,7 +3,7 @@
 # Bash 'claudeops' (ROOT) CANLI fleet'i yönetir; bu Python sürümü yanında büyüyor.
 # Kullanım: py/cops list   /   py/cops ls --suffix 54
 cd "$(dirname "$0")" || exit 1
-# yuhem'de PATH'teki python3 miniconda'nınki, grpc YOK (servis .venv ile çalışır,
+# node_b'de PATH'teki python3 miniconda'nınki, grpc YOK (servis .venv ile çalışır,
 # CLI çıplak python3'e düşüyordu → ModuleNotFoundError). .venv varsa onu tercih et;
 # lokalde .venv yok, davranış aynı kalır.
 py=python3

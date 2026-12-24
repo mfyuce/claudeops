@@ -127,7 +127,7 @@ fn qa_in_matches_python() {
         .iter()
         .map(|p| (p.to_string(), root.join(p).to_string_lossy().into_owned()))
         .collect();
-    let hosts: HashMap<&str, &str> = HashMap::from([("ph", "ulak_31")]);
+    let hosts: HashMap<&str, &str> = HashMap::from([("ph", "node_a")]);
     let known_hosts: HashSet<String> = HashSet::new();
     let owned = Map::new();
     let mut n = 0u64;

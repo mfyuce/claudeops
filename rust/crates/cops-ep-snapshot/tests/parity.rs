@@ -353,7 +353,7 @@ fn save_matches_python() {
                       "sid2": {"file": "other.jsonl", "model": "zzz", "effort": "zzz"},
                       "sid3": {"file": "sid3.jsonl", "model": "nope", "effort": "nope"},
                       "sid5": {"file": "sid5.jsonl", "model": null, "effort": null}},
-            "mirrors": ["yuhem:ad1", "local:ad2", "yuhem:ad1", "ulak:ad0", "bozuk", ":x", "h:", "h:a:b"],
+            "mirrors": ["node_b:ad1", "local:ad2", "node_b:ad1", "acme:ad0", "bozuk", ":x", "h:", "h:a:b"],
             "snaps": old_snaps(3),
         })),
     );
@@ -431,8 +431,8 @@ fn resume_matches_python() {
             entry("", "/w/blank", "claude", "sonnet"),
             {"name": "nulls", "cwd": null, "model": null, "cli": null, "effort": null, "permission_mode": null},
             entry("tr20261104", "", "claude", "m"),
-        ], "mirrors": [{"host": "yuhem", "name": "a"}, {"host": "yuhem", "name": "b"}, {"host": "ulak", "name": "c"},
-                       {"host": "yuhem", "name": "a"}, 7, {"host": "", "name": "z"}, {"host": " ulak ", "name": " d "}]},
+        ], "mirrors": [{"host": "node_b", "name": "a"}, {"host": "node_b", "name": "b"}, {"host": "acme", "name": "c"},
+                       {"host": "node_b", "name": "a"}, 7, {"host": "", "name": "z"}, {"host": " acme ", "name": " d "}]},
     ]);
     let scen = |req: Value| {
         merge(json!({
@@ -444,7 +444,7 @@ fn resume_matches_python() {
             "blueprints": {"hc20261102x": "hc", "tr20261104": "tr"},
             "reg_fail": {"plainfail": "kayit yok"},
             "start_fail": {"startfail": "baslamadi", "plain": "x"},
-            "mirror_out": {"yuhem:b": "already", "ulak:c": "host yok", "ulak:d": "opened"},
+            "mirror_out": {"node_b:b": "already", "acme:c": "host yok", "acme:d": "opened"},
         }))
     };
     let mut sc = scen(json!({}));

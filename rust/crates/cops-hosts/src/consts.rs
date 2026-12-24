@@ -89,7 +89,7 @@ pub struct Timeouts {
     pub action: Duration,
     /// `extra_urls` aday denemesi.
     pub fallback: Duration,
-    /// Yavaş host'larda uzun okuma (yuhem; Python `chat_remote.TO`): çağıran bilerek seçer.
+    /// Yavaş host'larda uzun okuma (node_b; Python `chat_remote.TO`): çağıran bilerek seçer.
     pub long_read: Duration,
     /// Terminal girdisinde deneme başı sınır.
     pub term_attempt: Duration,

@@ -175,7 +175,7 @@ async fn missing_expired_forged_tickets_never_return_a_file_and_forward_unmodifi
     let mut tampered = good.clone();
     tampered.insert(5, 'A');
     let secret = issue(&r.token, "s1", &path_of(&r, "secret.txt"), "local", now()).unwrap(); // kök dışı
-    let remote = issue(&r.token, "s1", &p, "yuhem", now()).unwrap();
+    let remote = issue(&r.token, "s1", &p, "node_b", now()).unwrap();
     let unknown = issue(&r.token, "yok", &p, "local", now()).unwrap();
     // Geçersiz bilet: Rust Python'un 404'ünü AYNEN üretir (dosya yok, Python'a gitmez).
     for (what, url) in [
@@ -260,7 +260,7 @@ async fn ticket_endpoint_needs_token_and_passes_everything_unusual() {
         ),
         (
             "uzak host",
-            format!("{{\"name\":\"s1\",\"path\":{p:?},\"host\":\"yuhem\"}}"),
+            format!("{{\"name\":\"s1\",\"path\":{p:?},\"host\":\"node_b\"}}"),
         ),
         (
             "bilinmeyen oturum",

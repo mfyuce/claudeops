@@ -111,7 +111,7 @@ def fake_default(prov):
 ws.default_model_for = fake_default
 
 # ---- uzak host ------------------------------------------------------------------------------------------------------
-KNOWN = {"ulak_31", "yuhem", "ghost"}
+KNOWN = {"node_a", "node_b", "ghost"}
 hosts_mod.get_host = lambda h: {"name": h} if h in KNOWN else None
 ws.hosts_mod.get_host = hosts_mod.get_host
 STATUS = {}      # host -> status | None
@@ -151,8 +151,8 @@ ws._running_project_names = lambda sid="default": set(RUNNING[sid])
 KNOWN_ALL = KNOWN | {"ghost"}
 for name, kw in (("a1", {"priority": 5}), ("a2", {"phase": "planning", "priority": 1}), ("a3", {}), ("a4", {"phase": "paused"}),
                  ("a5", {}), ("a6", {}), ("a7", {}), ("a8", {"priority": 2}), ("a9", {"priority": 5}),
-                 ("r1", {"host": "ulak_31", "priority": 3}), ("r2", {"host": "ulak_31", "priority": 1}),
-                 ("r3", {"host": "ulak_31", "priority": 2}), ("r4", {"host": "yuhem"}), ("r5", {"host": "ghost"})):
+                 ("r1", {"host": "node_a", "priority": 3}), ("r2", {"host": "node_a", "priority": 1}),
+                 ("r3", {"host": "node_a", "priority": 2}), ("r4", {"host": "node_b"}), ("r5", {"host": "ghost"})):
     sw.upsert_project(name, **({"phase": "planned"} | kw))
 sw.upsert_project("d1", phase="done")
 KNOWN.discard("ghost")
@@ -377,20 +377,20 @@ rc("ref_local_en_lang", "a2", {"cwd": "a2"}, now=T + 120, cfg={"lang": "en"})
 # ---- C) refresh_card uzak kol -----------------------------------------------------------------------------------------------
 R1CWD = "/srv/r1"
 RDOC = {"TODO.md": "- [ ] uzak iş", "GOAL.md": "# G\nuzak amaç"}
-OKST = lambda now: {"ulak_31": fresh([row("r1", R1CWD), row("r2", "/srv/r2"), row("r3", "/srv/r3")], now)}
+OKST = lambda now: {"node_a": fresh([row("r1", R1CWD), row("r2", "/srv/r2"), row("r3", "/srv/r3")], now)}
 rc("ref_remote_ok", "r1", {"reason": "missing"}, now=T + 200, status=OKST(T + 200), gets=rdocs(R1CWD, RDOC))
 rc("ref_remote_gate_actions_off", "r1", {}, now=T + 210, status=OKST(T + 210), cfg={"actions": False}, gets=rdocs(R1CWD, RDOC))
-rc("ref_remote_host_stale", "r1", {}, now=T + 220, status={"ulak_31": fresh([row("r1", R1CWD)], now=T + 220 - 600)})
+rc("ref_remote_host_stale", "r1", {}, now=T + 220, status={"node_a": fresh([row("r1", R1CWD)], now=T + 220 - 600)})
 rc("ref_remote_host_no_status", "r1", {}, now=T + 230)
 rc("ref_remote_unknown_host", "r5", {}, now=T + 240, status={"ghost": fresh([row("r5", "/srv/r5")])})
 rc("ref_remote_documents_unreadable", "r1", {}, now=T + 250, status=OKST(T + 250), gets=rdocs(R1CWD, {}) | {R1CWD + "/TODO.md": [({"ok": False}, 500)]})
-rc("ref_remote_no_folder_in_status", "r2", {}, now=T + 260, status={"ulak_31": fresh([], T + 260)})
+rc("ref_remote_no_folder_in_status", "r2", {}, now=T + 260, status={"node_a": fresh([], T + 260)})
 rc("ref_remote_failure_writes_raw", "r3", {"reason": "missing"}, now=T + 270, status=OKST(T + 270), gets=rdocs("/srv/r3", {"PLAN.md": "plan"}),
    script=[("err", "kota")])
 rc("ref_remote_raw_given_skips_gate", "r1", {"raw": {"docs": {}, "git_log": [], "last_commit": 0.0, "git_unknown": True, "source_hash": "R"}},
    now=T + 280, cfg={"actions": False})
-rc("ref_remote_via_name_host_unregistered", "rz", {}, now=T + 290, nhost={"rz": "ulak_31"},
-   status={"ulak_31": fresh([row("rz", "/srv/rz")], T + 290)}, gets=rdocs("/srv/rz", {"TODO.md": "- [ ] z"}))
+rc("ref_remote_via_name_host_unregistered", "rz", {}, now=T + 290, nhost={"rz": "node_a"},
+   status={"node_a": fresh([row("rz", "/srv/rz")], T + 290)}, gets=rdocs("/srv/rz", {"TODO.md": "- [ ] z"}))
 
 # ---- D) refresh_due_cards yerel kol ------------------------------------------------------------------------------------------
 FRESHCARD = lambda n: dict(CA1, source_hash=raw_of(n)["source_hash"], updated_at=T + 1000.0 - 50.0)
@@ -446,8 +446,8 @@ due("due_aux_running_skipped", {"limit": 10}, sid="aux", cfg={"sid": "aux"}, now
 due("due_aux_budget_per_tick", None, sid="aux", cfg={"sid": "aux", "per_tick": 2}, now=T + 1320, cards={"x1": None})
 
 # ---- F) refresh_due_cards uzak kol ------------------------------------------------------------------------------------------------
-RST = lambda now=T: {"ulak_31": fresh([row("r1", "/srv/r1"), row("r2", "/srv/r2"), row("r3", "/srv/r3")], now),
-                    "yuhem": fresh([row("r4", "/srv/r4")], now - 900)}
+RST = lambda now=T: {"node_a": fresh([row("r1", "/srv/r1"), row("r2", "/srv/r2"), row("r3", "/srv/r3")], now),
+                    "node_b": fresh([row("r4", "/srv/r4")], now - 900)}
 RGETS = {**rdocs("/srv/r1", {"TODO.md": "- [ ] bir"}), **rdocs("/srv/r2", {"TODO.md": "- [ ] iki"}), **rdocs("/srv/r3", {"GOAL.md": "# Hedef\nüç"})}
 LOCALCLEAR = {n: FRESHCARD(n) for n in ("a1", "a2", "a7", "a8", "a9")}
 REMCLR = {"r1": None, "r2": None, "r3": None}
@@ -582,10 +582,10 @@ rn("run_unknown_session_adds_base_only", ["zzq3"])
 rn("run_blueprint_instance_resolves", ["scratch1"], inst={"scratch1": {"blueprint": "a2"}})
 rn("run_brain_session_not_a_project", ["degnekci"])
 rn("run_remote_project_local_namesake_filtered", ["r1", "a1"])
-rn("run_remote_running_rows_added", [], status={"ulak_31": fresh([row("r1", "/srv/r1"), row("r2", "/srv/r2", running=False)])})
-rn("run_remote_stale_host_ignored", [], status={"ulak_31": fresh([row("r1", "/srv/r1")], T - 900)})
-rn("run_remote_dated_row_resolves", [], status={"ulak_31": fresh([row("r320261201", "/srv/r3")])})
-rn("run_remote_shell_and_local_namesake_rows", [], status={"ulak_31": fresh([dict(row("r1", "/srv/r1"), cli="shell"), row("a1", "/srv/a1")])})
+rn("run_remote_running_rows_added", [], status={"node_a": fresh([row("r1", "/srv/r1"), row("r2", "/srv/r2", running=False)])})
+rn("run_remote_stale_host_ignored", [], status={"node_a": fresh([row("r1", "/srv/r1")], T - 900)})
+rn("run_remote_dated_row_resolves", [], status={"node_a": fresh([row("r320261201", "/srv/r3")])})
+rn("run_remote_shell_and_local_namesake_rows", [], status={"node_a": fresh([dict(row("r1", "/srv/r1"), cli="shell"), row("a1", "/srv/a1")])})
 rn("run_foreign_session_base_not_added", ["x1"], sid="default")
 rn("run_foreign_base_is_known_project_not_added", ["zed20261201"])
 rn("run_own_base_known_project_added", ["zed20261201"], sid="aux")

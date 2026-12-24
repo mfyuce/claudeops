@@ -83,7 +83,7 @@ class FakeRunner:
 
 
 class Rig:
-    def __init__(self, host="yuhem", runner="fake", live=True, size=(100, 6), **frame_extra):
+    def __init__(self, host="node_b", runner="fake", live=True, size=(100, 6), **frame_extra):
         self.clock = Clock()
         out = io.StringIO()
         self.screen = watch.Screen(out, title=f"{host}:s1", size_fn=lambda: size)
@@ -185,7 +185,7 @@ class ActionModeTests(unittest.TestCase):
         self.assertEqual(rig.bar()[1], watch.STYLE_INPUT)
         rig.press("r")
         text, style = rig.bar()
-        self.assertIn("Sıfırla: yuhem:s1?", text)
+        self.assertIn("Sıfırla: node_b:s1?", text)
         self.assertIn("konuşma bir daha görünmez", text)
         self.assertIn("y: onayla", text)
         self.assertEqual(style, watch.STYLE_RAW)
@@ -337,7 +337,7 @@ class RunnerTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def runner(self, run, **kw):
-        return watch.ActionRunner(8765, "yuhem", "s1", read_token_fn=lambda: "t", run=run,
+        return watch.ActionRunner(8765, "node_b", "s1", read_token_fn=lambda: "t", run=run,
                                   lock_factory=lambda host, name: wa.ActionLock(host, name, directory=self.tmp.name), **kw)
 
     def wait_done(self, runner, timeout=5.0):
@@ -371,7 +371,7 @@ class RunnerTests(unittest.TestCase):
         gate.set()
         action_id, result = self.wait_done(r)
         self.assertEqual((action_id, result.ok, result.name), ("restart", True, "s1_1"))
-        self.assertEqual(seen, {"port": 8765, "action": "restart", "host": "yuhem", "name": "s1"})
+        self.assertEqual(seen, {"port": 8765, "action": "restart", "host": "node_b", "name": "s1"})
         self.assertFalse(r.busy())
         self.assertIsNone(r.take_result())
         self.assertEqual([e for e, _ in self.events], ["watch_action_begin", "watch_action_end"])
@@ -379,7 +379,7 @@ class RunnerTests(unittest.TestCase):
     def test_a_lock_held_by_another_window_or_the_tmux_strip_refuses_without_running(self):
         called = []
         r = self.runner(lambda *a, **k: called.append(1) or wa.Result(True, "x"))
-        held = wa.ActionLock("yuhem", "s1", directory=self.tmp.name)
+        held = wa.ActionLock("node_b", "s1", directory=self.tmp.name)
         held.acquire()
         self.addCleanup(held.release)
         r.start("stop")
@@ -397,7 +397,7 @@ class RunnerTests(unittest.TestCase):
         _id, result = self.wait_done(r)
         self.assertFalse(result.ok)
         self.assertIn("iç hata: RuntimeError", result.message)
-        again = wa.ActionLock("yuhem", "s1", directory=self.tmp.name)
+        again = wa.ActionLock("node_b", "s1", directory=self.tmp.name)
         again.acquire()
         again.release()
         self.assertIn("watch_action_error", [e for e, _ in self.events])
@@ -411,15 +411,15 @@ class RunnerTests(unittest.TestCase):
         self.assertFalse(r._thread.is_alive())
 
     def test_end_to_end_against_a_fake_panel_a_restart_posts_stop_then_new_chat(self):
-        panel = FakePanel(status([row("s1", host="yuhem", registered=True)]))
+        panel = FakePanel(status([row("s1", host="node_b", registered=True)]))
         self.addCleanup(panel.close)
-        r = watch.ActionRunner(panel.port, "yuhem", "s1", read_token_fn=lambda: "test-token",
+        r = watch.ActionRunner(panel.port, "node_b", "s1", read_token_fn=lambda: "test-token",
                                lock_factory=lambda host, name: wa.ActionLock(host, name, directory=self.tmp.name))
         r.start("restart")
         _id, result = self.wait_done(r)
         self.assertTrue(result.ok, result.message)
         self.assertEqual(panel.paths(), ["/api/stop", "/api/new-chat"])
-        self.assertEqual({b["host"] for _p, b in panel.posts()}, {"yuhem"})
+        self.assertEqual({b["host"] for _p, b in panel.posts()}, {"node_b"})
 
 
 if __name__ == "__main__":

@@ -283,7 +283,7 @@ async fn local_pane_in_rust_remote_and_signed_in_python() {
         "{r}"
     );
     for (path, extra) in [
-        (format!("/api/term/output?name={name}&host=yuhem"), ""),
+        (format!("/api/term/output?name={name}&host=node_b"), ""),
         (
             format!("/api/term/history?name={name}&start=0&end=1&host=uzak"),
             "",

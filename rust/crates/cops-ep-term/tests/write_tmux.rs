@@ -328,7 +328,7 @@ async fn left_to_python_cases() {
     s.spawn("x", "cat >/dev/null");
     let t = term(&s, vec!["x"]);
     for body in [
-        r#"{"name": "x", "text": "a", "host": "yuhem"}"#,
+        r#"{"name": "x", "text": "a", "host": "node_b"}"#,
         r#"{"name": "x", "text": 5}"#,
         r#"{"name": 5, "text": "a"}"#,
         r#"[1]"#,
@@ -354,7 +354,7 @@ async fn left_to_python_cases() {
     v.headers.push(("x-cops-fwd-sig".into(), "1".into()));
     assert!(hook.route(&v).is_none());
     let mut v = view(write::INPUT_PATH);
-    v.raw_query = "host=yuhem".into();
+    v.raw_query = "host=node_b".into();
     assert!(hook.route(&v).is_none());
 }
 

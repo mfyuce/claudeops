@@ -64,7 +64,7 @@ fn remote_docs_match_python() {
             &reader.state("default").unwrap_or_default(),
             None,
         );
-        let known: HashSet<String> = ["ulak_31", "yuhem"].iter().map(|s| s.to_string()).collect();
+        let known: HashSet<String> = ["node_a", "node_b"].iter().map(|s| s.to_string()).collect();
         let owned = Map::new();
         let env = DocEnv {
             world: &world,
@@ -106,7 +106,7 @@ fn remote_docs_match_python() {
             "append" => json!(remote_append_idea(
                 &env,
                 &mut io,
-                "ulak_31",
+                "node_a",
                 tname,
                 a["fname"].as_str().unwrap(),
                 a["id"].as_str().unwrap(),
@@ -117,7 +117,7 @@ fn remote_docs_match_python() {
             "head" => {
                 let (t, cut, ok) = remote_file_head(
                     &mut io,
-                    "ulak_31",
+                    "node_a",
                     tname,
                     a["path"].as_str().unwrap(),
                     a["max"].as_u64().unwrap() as usize,
@@ -135,7 +135,7 @@ fn remote_docs_match_python() {
                 let r = remote_raw_card(
                     &env,
                     &mut io,
-                    "ulak_31",
+                    "node_a",
                     tname,
                     a["budget"].as_f64().unwrap(),
                     &mut || mono.pop_front().unwrap_or(f64::MAX),

@@ -172,17 +172,17 @@ mod tests {
     #[test]
     fn availability_and_views() {
         let mut w = World::default();
-        w.hosts.insert("rp".into(), "yuhem".into());
-        w.hosts.insert("rq".into(), "ulak".into());
+        w.hosts.insert("rp".into(), "node_b".into());
+        w.hosts.insert("rq".into(), "acme".into());
         w.owners.insert("rp".into(), "default".into());
         w.owners.insert("rq".into(), "default".into());
         let hosts = vec![
-            d(json!({"name":"yuhem","ok":true})),
-            d(json!({"name":"ulak","ok":false})),
+            d(json!({"name":"node_b","ok":true})),
+            d(json!({"name":"acme","ok":false})),
         ];
-        let wanted: BTreeSet<String> = ["yuhem".to_string(), "ulak".to_string()].into();
+        let wanted: BTreeSet<String> = ["node_b".to_string(), "acme".to_string()].into();
         let fresh = fresh_hosts(&hosts, &wanted);
-        assert_eq!(fresh, ["yuhem".to_string()].into());
+        assert_eq!(fresh, ["node_b".to_string()].into());
         let cfg = Config {
             mode: "observe".into(),
             ..Config::default()
@@ -191,15 +191,15 @@ mod tests {
         assert_eq!(w2.unavailable, ["rq".to_string()].into());
         let rows = vec![
             d(
-                json!({"name":"rp","host":"yuhem","running":true,"context":{"tokens":900},"cache":{"age":5.0},"history_size":10}),
+                json!({"name":"rp","host":"node_b","running":true,"context":{"tokens":900},"cache":{"age":5.0},"history_size":10}),
             ),
-            d(json!({"name":"rq","host":"ulak","running":true})),
+            d(json!({"name":"rq","host":"acme","running":true})),
         ];
         let v = remote_views(&rows, &w, &fresh, 100.0);
         assert_eq!(v.len(), 1);
         assert_eq!(
             (v[0].name.as_str(), v[0].host.as_str(), v[0].context_tokens),
-            ("rp", "yuhem", Some(900))
+            ("rp", "node_b", Some(900))
         );
         assert_eq!(v[0].last_activity, 95.0);
         assert!(v[0].subagent_unknown);
@@ -211,12 +211,12 @@ mod tests {
     fn registered_remote_session_with_another_name_counts_as_running() {
         let other = "ancient-script-fd20261118";
         let mut w = World::default();
-        w.hosts.insert("oiso".into(), "yuhem".into());
+        w.hosts.insert("oiso".into(), "node_b".into());
         w.owners.insert("oiso".into(), "default".into());
-        let fresh: BTreeSet<String> = ["yuhem".to_string()].into();
-        let plain = d(json!({"name": other, "host": "yuhem", "running": true}));
+        let fresh: BTreeSet<String> = ["node_b".to_string()].into();
+        let plain = d(json!({"name": other, "host": "node_b", "running": true}));
         let inst = d(
-            json!({"name": other, "host": "yuhem", "running": true, "instance": true, "blueprint": "ancient-script-fd"}),
+            json!({"name": other, "host": "node_b", "running": true, "instance": true, "blueprint": "ancient-script-fd"}),
         );
         // kayıtsız yabancı ad yok sayılır
         assert!(remote_views(std::slice::from_ref(&plain), &w, &fresh, 100.0).is_empty());

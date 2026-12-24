@@ -208,14 +208,14 @@ class TestRemoteReads(_Surface):
 
 class TestNotifyAndLog(_Surface):
     def test_ask_prefix(self):
-        self.assertEqual(sw.ask_prefix("oiso", "default", HOST), "[oiso@ulak31]")
-        self.assertEqual(sw.ask_prefix("oiso", "kitap", HOST), "[kitap/oiso@ulak31]")
+        self.assertEqual(sw.ask_prefix("oiso", "default", HOST), "[oiso@nodea]")
+        self.assertEqual(sw.ask_prefix("oiso", "kitap", HOST), "[kitap/oiso@nodea]")
         self.assertEqual(sw.ask_prefix("oiso"), "[oiso]")
         self.assertEqual(sw.ask_prefix("oiso", "kitap"), "[kitap/oiso]")
         self.assertEqual(sw.ask_prefix("oiso", "default", "local"), "[oiso]")
         self.assertEqual(sw.ask_prefix("", "default", HOST), "[degnekci]")
         q = sw.add_question("oiso", "x?")
-        self.assertTrue(sw.question_notification(q, "", "tr", "default", HOST).startswith("[oiso@ulak31] x?"))
+        self.assertTrue(sw.question_notification(q, "", "tr", "default", HOST).startswith("[oiso@nodea] x?"))
         self.assertTrue(sw.question_notification(q, "", "tr").startswith("[oiso] x?"))
 
     def test_ask_goes_out_with_host_prefix(self):
@@ -223,7 +223,7 @@ class TestNotifyAndLog(_Surface):
         with mock.patch.object(ws, "_notify", lambda cfg, text, click="": sent.append(text) or True):
             ws.http_post("/api/steward/ask", {"project": "oiso", "text": "uzak mı?"})
             ws.http_post("/api/steward/ask", {"project": "loc", "text": "yerel mi?"})
-        self.assertTrue(sent[0].startswith("[oiso@ulak31] uzak mı?"), sent[0])
+        self.assertTrue(sent[0].startswith("[oiso@nodea] uzak mı?"), sent[0])
         self.assertTrue(sent[1].startswith("[loc] yerel mi?"), sent[1])
 
     def test_action_log_host_only_remote(self):

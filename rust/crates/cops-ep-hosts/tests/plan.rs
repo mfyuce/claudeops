@@ -182,10 +182,10 @@ fn instances_are_tagged_with_the_request_host() {
         r#"{"ok": true, "instances": [{"name": "a", "host": "local"}, {"name": "b"}, 3]}"#,
     )
     .unwrap();
-    tag_instances(&mut v, "yuhem");
+    tag_instances(&mut v, "node_b");
     assert_eq!(
         cops_ep_state::pyjson::dumps(&v),
-        r#"{"ok": true, "instances": [{"name": "a", "host": "yuhem"}, {"name": "b", "host": "yuhem"}, 3]}"#
+        r#"{"ok": true, "instances": [{"name": "a", "host": "node_b"}, {"name": "b", "host": "node_b"}, 3]}"#
     );
     for s in [r#"{"instances": {"a": 1}}"#, r#"{"ok": false}"#, "[1]"] {
         let mut v = Json::parse(s).unwrap();

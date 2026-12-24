@@ -73,7 +73,7 @@ def snap():
 import types as _t, tempfile  # noqa: E402
 from claudeops import hosts as hosts_mod  # noqa: E402
 
-KNOWN = {"ulak_31", "yuhem"}
+KNOWN = {"node_a", "node_b"}
 hosts_mod.get_host = lambda h: {"name": h} if h in KNOWN else None
 ws.hosts_mod.get_host = hosts_mod.get_host
 ST = {"status": None}
@@ -89,7 +89,7 @@ ws._remote = _t.SimpleNamespace(
 CFG = {"remote_actions": True}
 ws.steward_config = lambda sid="default": sw.Config(mode="act", sid=sid, lang="tr", brain_name="degnekci", remote_actions=CFG["remote_actions"])
 sw.upsert_project("p1", phase="planned")
-sw.upsert_project("p3", phase="planned", host="ulak_31")
+sw.upsert_project("p3", phase="planned", host="node_a")
 LDIR = os.path.join(ROOT, "p1")
 os.makedirs(LDIR, exist_ok=True)
 CWDS = {"p1": LDIR}
@@ -99,7 +99,7 @@ from claudeops import review as rv  # noqa: E402
 FIND = {}
 rv.load_findings = lambda paths=None: dict(FIND)
 sw.reviewer_ids = lambda: ["rv"]
-sw.upsert_project("p4", phase="planned", host="yuhem")
+sw.upsert_project("p4", phase="planned", host="node_b")
 LOCAL_TODO = os.path.join(LDIR, "TODO.md")
 open(LOCAL_TODO, "w", encoding="utf-8").write("# TODO\n- [ ] (review f1) [P1] yer: baslik\n")
 SEED = snap()
@@ -138,13 +138,13 @@ f_local = {"f1": rec("p1", "exported", exported_to=LOCAL_TODO)}
 case("local_only", T, f_local, {}, {})
 case("remote_open_tracked_missing_done", T + 1,
      {"r1": rec("p3"), "r2": rec("p3"), "r3": rec("p3", "exported"), "r4": rec("p4"), "r5": rec("p3", state="new")},
-     {"ulak_31": [row("p320261214")], "yuhem": [row("p420261214", cwd="/srv/p4")]},
+     {"node_a": [row("p320261214")], "node_b": [row("p420261214", cwd="/srv/p4")]},
      {"p320261214": G("# TODO\n- [ ] (review r1) a\n- [x] (review r2) b\n"), "p420261214": G("# TODO\n")})
-case("remote_unreadable_gives_empty_state", T + 2, {"r1": rec("p3")}, {"ulak_31": [row("p320261214")]}, {"p320261214": ({"ok": False}, 500)})
-case("remote_actions_off_no_read", T + 3, {"r1": rec("p3")}, {"ulak_31": [row("p320261214")]}, {}, remote_actions=False)
-case("remote_no_folder_no_read", T + 4, {"r1": rec("p3")}, {"ulak_31": []}, {})
+case("remote_unreadable_gives_empty_state", T + 2, {"r1": rec("p3")}, {"node_a": [row("p320261214")]}, {"p320261214": ({"ok": False}, 500)})
+case("remote_actions_off_no_read", T + 3, {"r1": rec("p3")}, {"node_a": [row("p320261214")]}, {}, remote_actions=False)
+case("remote_no_folder_no_read", T + 4, {"r1": rec("p3")}, {"node_a": []}, {})
 case("remote_sensitive_skipped_body_omitted", T + 5, {"r1": rec("p3", title="parola rotasyonu"), "r2": rec("p3", body="api_key=abc")},
-     {"ulak_31": [row("p320261214")]}, {"p320261214": G("# TODO\n")})
+     {"node_a": [row("p320261214")]}, {"p320261214": G("# TODO\n")})
 shutil.rmtree(ROOT, ignore_errors=True)
 json.dump({"seed": SEED, "cases": cases}, open(OUT, "w"), ensure_ascii=False, indent=1)
 print("ok", len(cases), [(c["name"][:22], [(r["id"], r.get("todo"), r.get("remote_state")) for r in c["res"]]) for c in cases])

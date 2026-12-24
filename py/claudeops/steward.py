@@ -1811,7 +1811,7 @@ def ask_hint(question_id: str, sid: str = "default") -> str:
 
 def ask_prefix(project: str, sid: str = "default", host: str = "") -> str:
     """ntfy gövde öneki: default `[proje]` (eskisi), diğer kimlik `[<sid>/<proje>]` (K4). Uzak projede (`host`, A5)
-    ad `proje@host` olur (`[oiso@ulak_31]`); yerelde ("" / "local") çıktı DEĞİŞMEZ."""
+    ad `proje@host` olur (`[oiso@node_a]`); yerelde ("" / "local") çıktı DEĞİŞMEZ."""
     h = normalize_host(host)
     name = (project or 'degnekci') + (f"@{h}" if h and project else "")
     return f"[{name}]" if sid == "default" else f"[{sid}/{name}]"
@@ -3651,7 +3651,7 @@ DERIVED_TAIL_RE = re.compile(r"(?:20\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])
 
 def derived_of(name: str, key: str) -> bool:
     """TEK KURAL (L2 c, 10 Kas): oturum adı `key` projesinin oturumu mu = tam ad ya da `key` + [tarih soneki] + [`_N`].
-    Salt önek YETMEZ: `saseimplppr20260930`, `ncschr20261017`, `mtsyn20260909review`, `cops31ulak` başka oturumlardır
+    Salt önek YETMEZ: `saseimplppr20260930`, `ncschr20261017`, `mtsyn20260909review`, `cops31acme` başka oturumlardır
     (canlı filoda 26 ad gevşek önekle yanlış projeye çözülüyordu)."""
     return bool(key) and name.startswith(key) and bool(DERIVED_TAIL_RE.fullmatch(name[len(key):]))
 
@@ -5233,7 +5233,7 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
     def _quiet_idle(v: SessionView) -> bool:
         """Alt ajan durumu BİLİNMİYOR (uzak host `session_facts` bildirmiyor/yanıtsız) ama oturum kesin boşta (busy False) ve
         `SHUTDOWN_QUIET_SECONDS`tir sessiz: alt ajan sürüyor sayılmaz. Yoksa uzakta ertelenen STEWARD-DONE(-CONFIRMED) ASLA
-        uygulanmazdı (`subagent_unknown` uzak görünümde hep True başlar; iggy@ulak_31 2026-10-29)."""
+        uygulanmazdı (`subagent_unknown` uzak görünümde hep True başlar; iggy@node_a 2026-10-29)."""
         return bool(v.busy is False and v.last_activity and (now - v.last_activity) >= SHUTDOWN_QUIET_SECONDS)
 
     # 2b) Sahip/CLI projeyi paused yaptı ya da done/paused kapanışı diyalog yüzünden ertelendi (`state.pause_close`): oturum
@@ -6251,7 +6251,7 @@ _NEG_OPEN_LEAD_RE = re.compile(r"^[\s\"'`*_\-\[(]*(?:(?:evet|ok|yes|tamam)\b[\s,
 def is_open_answer(text: str) -> bool:
     """22 Kas (esneklikppr/genetarihppr yeniden açıldı): paused/done projede sahip cevabı YALNIZ açıkça olumlu iş vericiyse
     ("Aç", "evet", "başla", "planned", "devam") faz açar. Numaralı seçenek öneki ("2) ") atılır. Baştaki olumlu sözcük kazanır;
-    yoksa herhangi bir tutma kalıbı ("paused kalsın", "TBD'de kalsın", "yapma", "yuhem gelene dek", "sonra") TUTAR; hiçbiri yoksa
+    yoksa herhangi bir tutma kalıbı ("paused kalsın", "TBD'de kalsın", "yapma", "node_b gelene dek", "sonra") TUTAR; hiçbiri yoksa
     olumlu sözcük aranır; belirsiz cevap AÇMAZ (False). Olumsuzlanmış istek ("başlamasın", "devam etme") baştaysa AÇMAZ;
     sonradaysa olumlu sözcük sayılmaz ("Aç, eski oturuma devam etme" açar). SAF."""
     t = _OPT_NUM_RE.sub("", " ".join(_bare_answer(text).split()))

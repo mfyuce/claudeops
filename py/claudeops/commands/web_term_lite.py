@@ -1,7 +1,7 @@
 """`web_term_lite` — terminal karesinin "lite" biçimi (TODO.md 2026-10-08 "Terminal karesi çok büyük").
 
 Sorun: `web._term_output` her kareye `capture-pane -S -2000`'in TAMAMINI (scrollback +
-görünür ekran) koyuyor; ulak_31'de ~197 KB, oysa görünür bölge bunun yalnız %4-17'si. Tek bir
+görünür ekran) koyuyor; node_a'de ~197 KB, oysa görünür bölge bunun yalnız %4-17'si. Tek bir
 spinner karakteri bile tüm metni yeniden yollatıyor ve tarayıcı her seferinde 2000 satırı
 xterm'e baştan yazıyor.
 

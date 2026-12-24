@@ -143,11 +143,11 @@ mod tests {
             ("host=%20", true),
             ("host=+local+", true),
             ("lang=en&host=&host=local", true),
-            ("host=yuhem", false),
-            ("host=&host=yuhem", false),
-            ("ho%73t=yuhem", false),
+            ("host=node_b", false),
+            ("host=&host=node_b", false),
+            ("ho%73t=node_b", false),
             ("host=Local", false),
-            ("host=local&host=yuhem", true),
+            ("host=local&host=node_b", true),
             ("host=%1flocal", true), // Python strip U+001F'i de kırpar
         ] {
             assert_eq!(local_host(q), want, "{q}");

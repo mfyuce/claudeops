@@ -58,7 +58,7 @@ from ..settings import load_settings
 # `/api/live-model` 2026-10-08'e kadar BURADA YOKTU — `NamePayload`'ın kendi
 # client.ts yorumu "tüm tüketicileri HOST_ROUTED_PATHS'te" diyordu ama
 # `apiLiveModel` da `NamePayload` kullanıyor, bu kuralı SESSİZCE ihlal
-# ediyordu: uzak host'taki (yuhem/ulak_31) bir session için Terminal→Bilgi
+# ediyordu: uzak host'taki (node_b/node_a) bir session için Terminal→Bilgi
 # sekmesi hep yerel fleet'e bakıp "not_running" alıyor, frontend bunu SESSİZCE
 # yutup eski/donuk değeri göstermeye devam ediyordu (`_live_model`'in
 # TerminalView.tsx tarafı "silently falls back" diyor — tam bu senaryo,
@@ -102,7 +102,7 @@ FILE_UPLOAD_PATH = "/api/files/upload"  # download'ın YAZMA kardeşi — POST +
 #
 # 2026-09-14 güncelleme: 4.0 → 8.0. Canlı bulgu — TAM OLARAK
 # TERM_READ_TIMEOUT_SECONDS'ın altındaki 2026-09-07 notuyla AYNI sınıf sorun,
-# ama BU sabit o zaman atlanmış: yuhem "gitti" göründüğü anda kullanıcının
+# ama BU sabit o zaman atlanmış: node_b "gitti" göründüğü anda kullanıcının
 # AYNI makineye VS Code'un KENDİ remote tunnel'ı (kalıcı/zaten-kurulu bir
 # kanal, her istekte yeniden TLS handshake YAPMIYOR) üzerinden kesintisiz
 # eriştiği doğrulandı — buna karşılık bu poll'un `_http_json` çağrısı HER
@@ -123,7 +123,7 @@ STATUS_TIMEOUT_SECONDS = 8.0
 # çok daha CÖMERT olmak ucuz: bir devtunnel/VPN'in tipik geçici gecikmesini
 # gereksiz "unreachable"a çevirmez, frontend'in kendi ardışık-hata sayacıyla
 # (CONSECUTIVE_FAILURES_BEFORE_ERROR, TerminalView.tsx) birlikte çalışır —
-# canlı rapor 2026-09-07: yuhem'in devtunnel'ı isolated blip'ler yaşıyor,
+# canlı rapor 2026-09-07: node_b'in devtunnel'ı isolated blip'ler yaşıyor,
 # 4sn bunları gereksiz yere "okunamadı" hatasına çeviriyordu.
 TERM_READ_TIMEOUT_SECONDS = 12.0
 # web.py'nin COMPACT_TIMEOUT_SECONDS=180.0 — proxy edilen bir compact isteği
@@ -145,8 +145,8 @@ _EMPTY_REMOTE: Dict[str, Any] = {
 # hiç ele alınmamıştı (pooling YOK: requests/httpx kullanılmıyor, stdlib
 # http.client'ın kendi persistent-connection desteği de kullanılmamıştı — bu
 # BİLİNÇLİ bir tercih değildi, sadece hiç düşünülmemişti). Canlı kanıt
-# (2026-09-14): yuhem'in "yavaş handshake"le bilinen devtunnel relay'ine karşı
-# her 3 saniyede taze bir handshake açmak muhtemelen "yuhem koptu" döngüsünü
+# (2026-09-14): node_b'in "yavaş handshake"le bilinen devtunnel relay'ine karşı
+# her 3 saniyede taze bir handshake açmak muhtemelen "node_b koptu" döngüsünü
 # besliyordu — VS Code aynı relay'e TEK bağlantıyla (asla yeniden handshake
 # yapmadan) kesintisiz çalışabiliyorken.
 #
@@ -161,10 +161,10 @@ _conn_pool: Dict[str, List[http.client.HTTPConnection]] = {}
 # host YAVAŞ/ÇÖKMÜŞken her deneme BAŞARISIZ olur, başarısız bir bağlantı asla
 # havuza dönmez (`reusable=False`), yani her retry/poll kendi taze bağlantısını
 # açmak ZORUNDA kalır — pooling bu durumda hiç yardım etmez. Canlı kanıt
-# (2026-09-14, aynı gün üçüncü tur): yuhem'in devtunnel'ı gerçekten yavaşken
+# (2026-09-14, aynı gün üçüncü tur): node_b'in devtunnel'ı gerçekten yavaşken
 # (status poll "The read operation timed out" aldı) fd sayısı yine 69'a çıktı
 # + `/api/term/output`'ta ~14 saniyede ~30 "Broken pipe" (frontend'in kendi
-# ~200ms'lik poll'u, ÖNCEKİ istek hâlâ yuhem'den yanıt beklerken YENİ bir istek
+# ~200ms'lik poll'u, ÖNCEKİ istek hâlâ node_b'den yanıt beklerken YENİ bir istek
 # daha açıyor — üst üste binen onlarca eşzamanlı deneme).
 #
 # Bu YÜZDEN scope'u DAR tutulmalı: SADECE poll/okuma çağrıları (`fetch_remote_
@@ -182,7 +182,7 @@ _conn_pool: Dict[str, List[http.client.HTTPConnection]] = {}
 # `_dedup_last_good` — bounce'un KENDİSİ kullanıcıya HİÇ görünmemesi için: canlı
 # ekran görüntüsüyle yakalandı (2026-09-14, aynı gün DÖRDÜNCÜ tur) —
 # `TerminalView.tsx` bir `ok:false` aldığında pane'in İÇERİĞİNİ o hata
-# metniyle EZİYOR ("✗ yuhem unreachable: busy: ..." pane'de gerçek terminal
+# metniyle EZİYOR ("✗ node_b unreachable: busy: ..." pane'de gerçek terminal
 # çıktısı gibi göründü). Bounce olunca hata DEĞİL, o URL'in son BAŞARILI
 # sonucu döner — frontend hiçbir şeyin olmadığını, sadece bir tick'in
 # atlandığını hiç fark etmez. `_http_raw`'a (files/download, tek-seferlik
@@ -356,7 +356,7 @@ def _conn_is_alive(conn: http.client.HTTPConnection) -> bool:
     bağlantı sadece gerçek bir istek onu kullanmaya çalışıp patlayınca (ve
     LIFO havuzda yığının dibinde kalırsa bu HİÇ olmadan) fark ediliyordu — az
     eşzamanlılıklı trafikte (ör. sıralı tek-thread poller) süresiz gömülü
-    kalıp rastgele bir anda "yuhem gitti" gibi görünebiliyordu.
+    kalıp rastgele bir anda "node_b gitti" gibi görünebiliyordu.
 
     `MSG_PEEK` KULLANILMAZ: `ssl.SSLSocket.recv()` (buradaki TÜM bağlantılar
     https) `flags != 0` ile `ValueError` fırlatır, peek desteklemez. Bunun
@@ -477,7 +477,7 @@ def _http_json(method: str, url: str, body: Optional[dict], timeout: float, dedu
     bağlantıyı kapatma garantisi verir; bağlantı KURULURKEN (TCP connect/TLS
     handshake) timeout olursa `resp` hiç var olmaz, `with`in `__exit__`'i hiç
     çalışmaz, ve altındaki `except` bloğu soketi kapatmadan sadece hata
-    tuple'ı döner — temizlik tamamen GC'ye kalır. Canlı kanıt: yuhem'in
+    tuple'ı döner — temizlik tamamen GC'ye kalır. Canlı kanıt: node_b'in
     devtunnel relay IP'sine `ss -tanpo` ile 65 ESTABLISHED + 322 TIME-WAIT
     bağlantı bulundu, TÜMÜ claudeops-web'in kendi PID'inden (aynı hosta VS
     Code'un AÇIK kalan bağlantısı sadece 6) — STATUS_TIMEOUT_SECONDS'ı
@@ -572,7 +572,7 @@ def _http_json(method: str, url: str, body: Optional[dict], timeout: float, dedu
 # kontrolsüz `cliOpts.cyclable_modes.length` okur. Uzak host bizden eski bir
 # claudeops sürümü çalıştırıyorsa (`cyclable_modes` eb5c258'de eklendi) kendi
 # `/api/status`'unda bu alanı hiç döndürmez → normalize edilmeden geçirilirse
-# frontend'de TypeError ile panel çöküyor (2026-09-08 canlı rapor, yuhem).
+# frontend'de TypeError ile panel çöküyor (2026-09-08 canlı rapor, node_b).
 _CLI_OPTIONS_FIELDS = ("models", "permission_modes", "effort_levels", "cyclable_modes")
 
 
@@ -723,7 +723,7 @@ def _is_private_lan_http(url: str) -> bool:
 
 def _candidate_allowed(base_url: str, candidate: str, extras: Sequence[str] = ()) -> bool:
     """TBD#53 (b): kayıtlı `base_url` https:// ise http:// aday token'ı şifresiz göndereceği için DENENMEZ. İSTİSNA
-    (19 Kas, sahip isteği: ulak_31 LAN'dan hızlı erişim): aday özel-ağ IP literali ise (`_is_private_lan_http`) izinli.
+    (19 Kas, sahip isteği: node_a LAN'dan hızlı erişim): aday özel-ağ IP literali ise (`_is_private_lan_http`) izinli.
     Kural `extra_urls`'teki https adresine de bakar: `base_url` LAN adresine geçince https adresi oraya taşınır."""
     secure = any(str(u).lower().startswith("https://") for u in (base_url, *extras))
     if secure and not candidate.lower().startswith("https://"):
@@ -804,10 +804,10 @@ def _apply_stale_while_error(prev: Optional[Dict[str, Any]], result: Dict[str, A
     """Bir poll/test sonucunu cache'e yazmadan ÖNCE "stale-while-error" uygular:
     `result` başarısızsa VE öncesinde BAŞARILI bir `prev` varsa, sessions/
     closed/retired/cli_list/cli_options/dups eskisinden KORUNUR (sadece ok/
-    error güncellenir) — yuhem-tarzı "isolated blip" (TOBEDECIDED #19) tek
+    error güncellenir) — node_b-tarzı "isolated blip" (TOBEDECIDED #19) tek
     kötü bir pollda o host'un TÜM session satırlarını/terminal effort-mode-
     model kutularını sessizce kaybetmesin diye (2026-09-09 canlı rapor:
-    "ancient-script-pipeline-fd" (yuhem) terminalinde effort/perm kutuları
+    "ancient-script-pipeline-fd" (node_b) terminalinde effort/perm kutuları
     gitmişti — kök sebep TAM buydu: host'un normal blip'i sırasında
     `merge_status()`'un `data.sessions`'a eklediği satır TAMAMEN siliniyordu,
     sadece cli_options boş kalmıyordu — `TerminalView.tsx`'in `session =
@@ -823,11 +823,11 @@ def _apply_stale_while_error(prev: Optional[Dict[str, Any]], result: Dict[str, A
 
 
 # `TerminalView.tsx`'in kendi `CONSECUTIVE_FAILURES_BEFORE_ERROR` sabiti/deseniyle
-# AYNI eşik+gerekçe (yuhem'in "isolated blip"leri — TOBEDECIDED #19): tek bir
+# AYNI eşik+gerekçe (node_b'in "isolated blip"leri — TOBEDECIDED #19): tek bir
 # başarısız poll'u ANINDA "bağlı değil" saymak, VS Code'un kendi (uzun ömürlü,
 # tekrar-handshake gerektirmeyen) bağlantısıyla hiç kopmayan kullanıcıya karşı
 # panelin rozetini gereksiz/yanıltıcı biçimde kırmızıya çeviriyordu (2026-09-09
-# canlı rapor: "vscode'da hiç kopmuyorum ama UI'de yuhem hep kopmuş görünüyor").
+# canlı rapor: "vscode'da hiç kopmuyorum ama UI'de node_b hep kopmuş görünüyor").
 # 3sn'lik poll periyoduyla 5 ardışık hata ~15sn'lik bir tolerans penceresi
 # demek — gerçek/uzun süren bir kopuşu hâlâ doğru şekilde yakalar, sadece
 # tek-seferlik blip'leri rozete hiç yansıtmaz.
@@ -896,7 +896,7 @@ def _poll_host(h: Dict[str, Any]) -> None:
     result = fetch_remote_status(h)
     if not result["ok"] and h.get("extra_urls"):
         # Sağlıklı host bu bloğa hiç girmiyor (result["ok"] zaten True) --
-        # tam CONSECUTIVE_FAILURES_BEFORE_ERROR eşiğini geçerken (yuhem-tarzı
+        # tam CONSECUTIVE_FAILURES_BEFORE_ERROR eşiğini geçerken (node_b-tarzı
         # kısa blip'lerde ASLA, ilk kez "gerçek" arıza sayılan tick'te) bir
         # kez dene, sonra host gerçekten sürdürülen bir arızadaysa her 3sn'de
         # bir TÜM extra_urls'i yoklamak yerine ~20 tick'te (~60sn) bir.
@@ -1406,7 +1406,7 @@ def proxy_post_raw(path: str, host_name: str, query: Dict[str, str], body_stream
 # Capability tier'leri: her host için REST'in yanına (üstüne) gRPC/WS denenir.
 # TODO.md'nin gRPC maddesi + kullanıcı: "destekleyenlere grpc, desteklenmezse
 # websocket, desteklenmezse poll seklinde gidelim" — sıra ÖNEM: grpc > ws >
-# rest. `yuhem` gibi HTTP/2 desteklemeyen bir devtunnel'ın arkasındaki bir
+# rest. `node_b` gibi HTTP/2 desteklemeyen bir devtunnel'ın arkasındaki bir
 # host için gRPC probe'u BAŞARISIZ olması BEKLENEN bir durum (Microsoft'un
 # kendisi devtunnels.ms'de HTTP/2'yi "not planned" diye kapattı,
 # github.com/microsoft/dev-tunnels/issues/263) — WS'e düşmek bug değil,
@@ -1721,7 +1721,7 @@ def _ensure_status_consumer(host: Dict[str, str]) -> bool:
                 # `_record_poll_result`a hiçbir şey yazmaz; REST olmadan host süresiz "ok, bayat liste" görünürdü)
                 return bool(getattr(existing, "has_data", True))
             # Canlı görünüp sessiz kalan akış (yarı açık bağlantı): yoklama HİÇ yapılmadığı için `last_ok_at` bayatlar,
-            # host "kapalı" sanılırdı (2026-10-29, ulak_31 18+ dk). Eskisi atılır, yenisi kurulur, BU tick REST'e düşer.
+            # host "kapalı" sanılırdı (2026-10-29, node_a 18+ dk). Eskisi atılır, yenisi kurulur, BU tick REST'e düşer.
             diag_log("status_consumer_silent", name=name, tier=tier, silent=int(existing.silent_seconds()))
             _status_consumers.pop(name, None)
             silent_old = existing
@@ -1773,7 +1773,7 @@ _TERM_RELAY_IDLE_TTL_SECONDS = 10.0  # local /ws/term'ün 200ms poll'undan çok 
 # beri bu süre çoktan geçti) etkisiz: hemen yeniden kurulur.
 _TERM_RELAY_RESTART_MIN_INTERVAL_SECONDS = 2.0
 # Uzak host `/ws/term`e en geç ~30 sn'de bir kare yollar (içerik değişmese de); bundan uzun süre çerçeve gelmeyen WS yarı açıktır
-# (devtunnel/NAT: thread canlı, mesaj yok) ve `read()` donmuş karayı "canlı" diye verirdi (TBD#164, 6 Kas: ulak_31 mirror saatlerce bayat).
+# (devtunnel/NAT: thread canlı, mesaj yok) ve `read()` donmuş karayı "canlı" diye verirdi (TBD#164, 6 Kas: node_a mirror saatlerce bayat).
 _TERM_RELAY_SILENCE_SECONDS = 45.0
 
 
@@ -1857,7 +1857,7 @@ def term_output_relay(host_name: str, name: str, lang: str, lite: bool = False,
     döner (`_term_poll_loop`'un dedup'ı bunu normal bir tick gibi işler,
     ÖZEL bir durum değil).
 
-    2026-10-07 fix (canlı rapor, ulak_31: "yazılar bir eskiye bir yeniye
+    2026-10-07 fix (canlı rapor, node_a: "yazılar bir eskiye bir yeniye
     gidip geliyor... 30dk önceki text geliyor sonra yenisi"): bu fonksiyon
     `relay is None` dışında HİÇBİR şeye bakmıyordu — altındaki push-consumer
     (WS/gRPC bağlantısı) öldükten/sessizce takıldıktan SONRA bile AYNI
@@ -1875,7 +1875,7 @@ def term_output_relay(host_name: str, name: str, lang: str, lite: bool = False,
     relay kuruluyor.
 
     `lite` (2026-10-12, TODO.md "Uzak host'a `lite` iletilsin"): ws tier'inde uzak
-    `/ws/term`'e `&lite=1` eklenir, yani host↔host hop da küçük kare taşır (ulak_31'de pane
+    `/ws/term`'e `&lite=1` eklenir, yani host↔host hop da küçük kare taşır (node_a'de pane
     başına ~1,4 MB/sn → ~16 KB/sn). Uyumluluk iki yönlü: `lite`'ı bilmeyen eski bir uzak host
     parametreyi yok sayıp TAM kare yollar ve `web._term_fetch_fn`'in `to_lite` sarmalayıcısı
     onu yerelde kırpar; `lite:true` gelen kare ise `to_lite`'tan AYNEN geçer. gRPC tier'inde

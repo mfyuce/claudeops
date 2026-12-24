@@ -104,7 +104,7 @@ def push(port: int, host: str, session: str, directory: str = "", filename: str 
 def register(sub) -> None:
     p = sub.add_parser("ucli-push", help="yerel ucli ikilisini uzak host'a sahneleme adıyla gönder + sha256 doğrula "
                                          "(çalışan ucli'yi ezmez, uzakta komut çalıştırmaz, anahtar göndermez)")
-    p.add_argument("host", help="hosts.json'daki uzak host adı (örn. ulak_31)")
+    p.add_argument("host", help="hosts.json'daki uzak host adı (örn. node_a)")
     p.add_argument("--session", required=True, help="o host'ta çalışan/kayıtlı bir oturum adı (izinli kökleri belirler)")
     p.add_argument("--dir", default="", help="uzak hedef dizin (oturumun izinli köklerinden biri; boş = ilk kök)")
     p.add_argument("--filename", default="ucli.new", help="sahneleme adı (varsayılan ucli.new)")

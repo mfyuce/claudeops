@@ -31,7 +31,7 @@ fn scan_sha_tbd_and_gating() {
         "- [ ] bir\n- [ ] SAHİPTE iki\n- [x] üç\n- [ ] Fable cila: x (y)\n",
     );
     put(&a.join("TOBEDECIDED.md"), "## Açık\n### 1) soru — AÇIK\n");
-    let projects: IndexMap<String, Project> = [("alfa", ""), ("uzak", "yuhem")]
+    let projects: IndexMap<String, Project> = [("alfa", ""), ("uzak", "node_b")]
         .into_iter()
         .map(|(n, h)| (n.to_string(), proj(n, h, "")))
         .collect();

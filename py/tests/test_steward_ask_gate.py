@@ -30,7 +30,7 @@ class OwnerClassTest(unittest.TestCase):
             "destructive": ["Eski veriler silinsin mi?", "force-push yapayım mı?", "sudo ile paket kurayım mı?"],
             "external": ["HF formunu dolduralım mı?", "Makale arXiv'e gönderilsin mi?", "Başvuruyu yollayayım mı?",
                          "E-posta ile yazara soralım mı?", "Should I publish the release?"],
-            "owner_hands": ["Maya ekranını telefonda dener misin?", "Taslağı okuyup onaylar mısın?"],
+            "owner_hands": ["Sample ekranını telefonda dener misin?", "Taslağı okuyup onaylar mısın?"],
         }
         for cls, texts in cases.items():
             for t in texts:

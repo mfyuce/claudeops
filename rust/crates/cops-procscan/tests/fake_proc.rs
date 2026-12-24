@@ -143,7 +143,7 @@ fn discovers_each_cli_and_names() {
     });
     f.add(P {
         pid: 17,
-        cmd: "python3 -m claudeops watch yuhem:a",
+        cmd: "python3 -m claudeops watch node_b:a",
         ..Default::default()
     });
     let scan = find_sessions(&f.cfg, CpuMode::Skip);
@@ -154,7 +154,7 @@ fn discovers_each_cli_and_names() {
         (cl.sid.as_deref(), cl.resumed, cl.is_fresh()),
         (Some("S1"), Some(true), false)
     );
-    assert_eq!(scan.mirrors["yuhem:a"], [17]);
+    assert_eq!(scan.mirrors["node_b:a"], [17]);
 }
 
 #[test]
@@ -826,24 +826,24 @@ fn mirrors_terminal_and_ucli_flag_edges() {
     let f = Fake::new();
     f.add(P {
         pid: 130,
-        cmd: "python3 -m claudeops watch yuhem:a",
+        cmd: "python3 -m claudeops watch node_b:a",
         ..Default::default()
     });
     f.add(P {
         pid: 131,
         uid: OTHER,
-        cmd: "python3 -m claudeops watch yuhem:a",
+        cmd: "python3 -m claudeops watch node_b:a",
         ..Default::default()
     });
     f.add(P {
         pid: 132,
-        cmd: "python3 -m claudeops watch yuhem:b",
+        cmd: "python3 -m claudeops watch node_b:b",
         ..Default::default()
     });
     fs::remove_file(f.root.join("proc/132/cmdline")).unwrap(); // tarama sırasında kayboldu
     assert_eq!(
         running_mirrors(&f.cfg),
-        std::collections::BTreeMap::from([("yuhem:a".to_owned(), vec![130])])
+        std::collections::BTreeMap::from([("node_b:a".to_owned(), vec![130])])
     );
     let scan = find_sessions(&f.cfg, CpuMode::Skip);
     assert_eq!(scan.diag.cmdline_unreadable, 1);

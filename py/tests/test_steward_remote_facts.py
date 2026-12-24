@@ -247,7 +247,7 @@ class TestClient(_Remote):
         self.assertEqual(self.fake.posts, [])
 
     def test_empty_facts_last_assistant_falls_back_to_term_chat_but_keeps_facts(self):
-        # ulak_31 iggy (2026-10-29): facts last_assistant="" idi -> işaret taraması sessizce kapalıydı (DONE-CONFIRMED hiç görülmedi)
+        # node_a iggy (2026-10-29): facts last_assistant="" idi -> işaret taraması sessizce kapalıydı (DONE-CONFIRMED hiç görülmedi)
         self.fake.set(HOST, [_row("oiso", context={"tokens": 1000}, cache={"age": 30})])
         self.fake.facts["oiso"] = {"running": True, "started_age_s": 600.0, "subagent_active": False,
                                    "context_tokens": 77000, "last_assistant": "", "sid_known": True}

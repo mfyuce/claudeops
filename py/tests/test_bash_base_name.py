@@ -19,7 +19,7 @@ def base(name):
 class BaseNameTest(unittest.TestCase):
     def test_cases(self):
         for given, want in [("hc58", "hc"), ("hc", "hc"), ("cops20260930_1", "cops"), ("cops20260930", "cops"),
-                            ("cops_2", "cops"), ("shell_yuhem", "shell_yuhem"), ("mtsyn20261001_3", "mtsyn"), ("a1b2", "a1b")]:
+                            ("cops_2", "cops"), ("shell_node_b", "shell_node_b"), ("mtsyn20261001_3", "mtsyn"), ("a1b2", "a1b")]:
             self.assertEqual(base(given), want, given)
 
     def test_no_raw_sed_left(self):

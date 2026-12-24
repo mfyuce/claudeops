@@ -3,7 +3,7 @@
   "state.json": "",
   "questions.json": "",
   "log.jsonl": "",
-  "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+  "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"node_a\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
  },
  "cases": [
   {
@@ -56,7 +56,7 @@
    "res": "written",
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -65,7 +65,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -76,7 +76,7 @@
    ],
    "posts_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/write",
      {
       "name": "p320261214",
@@ -137,7 +137,7 @@
    "res": "written",
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -146,7 +146,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -157,7 +157,7 @@
    ],
    "posts_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/write",
      {
       "name": "p320261214",
@@ -211,7 +211,7 @@
    "res": "already",
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -266,7 +266,7 @@
    "res": "would",
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -417,7 +417,7 @@
    "res": "unreadable",
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -426,7 +426,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -530,7 +530,7 @@
    "res": "written",
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -539,7 +539,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -548,7 +548,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -559,7 +559,7 @@
    ],
    "posts_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/write",
      {
       "name": "p320261214",
@@ -621,7 +621,7 @@
    "res": "remote_conflict",
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -630,7 +630,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -692,7 +692,7 @@
    "res": "write_failed",
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -701,7 +701,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -712,7 +712,7 @@
    ],
    "posts_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/write",
      {
       "name": "p320261214",
@@ -773,7 +773,7 @@
    "res": "written",
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -782,7 +782,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -793,7 +793,7 @@
    ],
    "posts_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/write",
      {
       "name": "p320261214",
@@ -849,7 +849,7 @@
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -906,7 +906,7 @@
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -962,7 +962,7 @@
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -1063,7 +1063,7 @@
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -1172,7 +1172,7 @@
    },
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -1181,7 +1181,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -1190,7 +1190,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -1199,7 +1199,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -1208,7 +1208,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -1217,7 +1217,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -1331,7 +1331,7 @@
    },
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -1340,7 +1340,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -1349,7 +1349,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -1358,7 +1358,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -1367,7 +1367,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -1376,7 +1376,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -1474,7 +1474,7 @@
    "res": null,
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -1483,7 +1483,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -1492,7 +1492,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -1501,7 +1501,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -1510,7 +1510,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -1519,7 +1519,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -1623,7 +1623,7 @@
    "res": null,
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -1632,7 +1632,7 @@
      2.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",

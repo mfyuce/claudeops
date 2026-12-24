@@ -111,7 +111,7 @@ mod tests {
 
     const NOW: f64 = 10000.0;
     const BASE: &str = "https://x.example";
-    const LAN: &str = "http://10.20.4.31:8765";
+    const LAN: &str = "http://10.0.0.31:8765";
 
     fn rec(med: u64, n_fail: usize) -> Value {
         let mut w: Vec<Value> = [med, med + 20, med.saturating_sub(20)]

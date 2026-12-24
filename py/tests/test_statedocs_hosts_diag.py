@@ -19,8 +19,8 @@ class HostsDiagDual(unittest.TestCase):
         [p.stop() for p in self.ps]; self.st.close()
 
     def test_hosts_dual_roundtrip_and_perm(self):
-        H.save_host("ulak", "http://x:1", "tok")
-        self.assertEqual([h["name"] for h in H.load_hosts()], ["ulak"])
+        H.save_host("acme", "http://x:1", "tok")
+        self.assertEqual([h["name"] for h in H.load_hosts()], ["acme"])
         self.assertEqual(self.st.get_doc("hosts")[0]["token"], "tok")
         self.assertEqual(oct(os.stat(H.HOSTS_JSON).st_mode & 0o777), "0o600")
 

@@ -186,7 +186,7 @@ class TestApi(_L):
 
     def test_post_flow_ignores_host_field(self):
         with mock.patch.object(web_hosts, "proxy_action", side_effect=AssertionError("must not proxy")):
-            st, body = self.post({"name": "ae", "add": ["stuck"], "host": "ulak_31"})
+            st, body = self.post({"name": "ae", "add": ["stuck"], "host": "node_a"})
         self.assertEqual((st, body), (200, {"ok": True, "labels": ["stuck"]}))
         self.assertEqual(labels.assignments(), {"ae": ["stuck"]})
         self.assertEqual(self.post({"delete": "stuck"})[0], 400)           # sistem etiketi silinemez

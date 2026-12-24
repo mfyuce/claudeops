@@ -63,7 +63,7 @@ class RemoteVerifyTest(_Flow):
 
     def run_verify(self, io):
         rows = wr.verify_candidates(self.cfg, "a")
-        return rows, wr.remote_verify(self.cfg, "a", "ulak_31", rows, io=io, now=self.now, sleep=self.sleep,
+        return rows, wr.remote_verify(self.cfg, "a", "node_a", rows, io=io, now=self.now, sleep=self.sleep,
                                       background=False)
 
     def test_opens_asks_applies_and_closes_own_session(self):
@@ -73,7 +73,7 @@ class RemoteVerifyTest(_Flow):
         self.assertTrue(res["ok"], res)
         self.assertEqual([self.findings()[r["id"]]["state"] for r in rows], ["verified"] * len(rows))
         self.assertEqual([c[0] for c in io.calls], ["start", "send", "stop"])
-        self.assertEqual(io.calls[0][1:], ("ulak_31", "a"))
+        self.assertEqual(io.calls[0][1:], ("node_a", "a"))
 
     def test_running_session_is_used_and_left_open(self):
         self.seed()

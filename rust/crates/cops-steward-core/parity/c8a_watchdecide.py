@@ -469,7 +469,7 @@ def record(project, name, text, did, actor, reason, date, sid, todo, remote=None
         log.append(row + [new])
         return "already" if new is None else "written"
 
-    p = None if project is None else sw.Project(name=project["name"], host="ulak_31" if project["host"] else "")
+    p = None if project is None else sw.Project(name=project["name"], host="node_a" if project["host"] else "")
     data = {"actor": actor, "reason": reason}
     strf = lambda fmt, *a: date if fmt == "%Y-%m-%d" else REAL_STRFTIME(fmt, *a)
     with mock.patch.object(ws, "_cwd_resolver", lambda: (lambda n: cwd)), mock.patch.object(ws, "_remote_edit_doc", fake_remote), \
@@ -516,9 +516,9 @@ for rm in [{"mode": "apply", "text": "# TODO\n"}, {"mode": "fixed", "res": "alre
            {"mode": "apply", "text": "- [ ] (2026-01-01, direktif c1c1c1c1c1c1) şunu yap lütfen şimdi\n"},
            {"mode": "apply", "text": "- [ ] (2026-01-01, direktif zz) şunu  yap lütfen şimdi\n"}, {"mode": "apply", "text": "# TODO"}, {"mode": "apply", "text": ""}]:
     for txt in ["şunu yap lütfen şimdi", "x y z w", "  ", "uzak " * 90]:
-        record({"name": "oiso", "host": "ulak_31"}, "oiso", txt, "c1c1c1c1c1c1", "", "", "2026-12-13", "default", {"mode": "nofile"}, rm)
-        record({"name": "oiso", "host": "ulak_31"}, "oisoX", txt, "c1c1c1c1c1c1", "brain", "", "2026-12-13", "u1", {"mode": "nofile"}, rm)
-    record({"name": "oiso", "host": "ulak_31"}, "oiso", "x y z w", "d", "", "restart", "2026-12-13", "default", {"mode": "nofile"}, rm)
+        record({"name": "oiso", "host": "node_a"}, "oiso", txt, "c1c1c1c1c1c1", "", "", "2026-12-13", "default", {"mode": "nofile"}, rm)
+        record({"name": "oiso", "host": "node_a"}, "oisoX", txt, "c1c1c1c1c1c1", "brain", "", "2026-12-13", "u1", {"mode": "nofile"}, rm)
+    record({"name": "oiso", "host": "node_a"}, "oiso", "x y z w", "d", "", "restart", "2026-12-13", "default", {"mode": "nofile"}, rm)
 # dosya durumları
 for mode in ["nocwd", "nofile", "dir", "symlink_out"]:
     rec_local("şunu yap lütfen", mode=mode)

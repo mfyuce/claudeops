@@ -649,7 +649,7 @@ def tmux_pane_size(name: str) -> Optional[tuple]:
     codex'in normal interaktif TUI modunun kullandığı mod). tmux (evrensel terminal
     davranışı) alternate-screen'e yazılanı normal scrollback'e HİÇ eklemez — yani bu
     moddayken `history_size` YAPISAL olarak ~0'da donar, gerçek konuşma/iş hacminden
-    tamamen bağımsız (TODO.md 2026-09-29, oiso/ulak_31 canlı doğrulaması: 100×30 gibi
+    tamamen bağımsız (TODO.md 2026-09-29, oiso/node_a canlı doğrulaması: 100×30 gibi
     tamamen normal bir pane'de bile `hist=0`). AYNI `list-panes` çağrısına eklendi,
     yine ekstra subprocess YOK — çağıranın `history_size`'ı alternate-screen'deyken
     yanıltıcı (sürekli "0/2000") göstermek yerine gizlemesi/farklı yorumlaması için."""

@@ -3,7 +3,7 @@
   "state.json": "",
   "questions.json": "",
   "log.jsonl": "",
-  "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+  "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"node_a\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
  },
  "cases": [
   {
@@ -22,13 +22,13 @@
    },
    "owned": {},
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": false,
     "error": "host_down",
     "code": "host_down",
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "posts": [],
    "pre_state": "{\n  \"owned\": {}\n}",
@@ -57,15 +57,15 @@
    },
    "owned": {},
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": true,
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "posts": [
     [
-     "ulak_31",
+     "node_a",
      "/api/term/input",
      {
       "name": "p320261214",
@@ -77,7 +77,7 @@
     ]
    ],
    "pre_state": "{\n  \"owned\": {}\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n"
   },
   {
    "name": "full_name_ok_custom_text",
@@ -103,15 +103,15 @@
    },
    "owned": {},
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": true,
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "posts": [
     [
-     "ulak_31",
+     "node_a",
      "/api/term/input",
      {
       "name": "p320261214",
@@ -123,7 +123,7 @@
     ]
    ],
    "pre_state": "{\n  \"owned\": {}\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n"
   },
   {
    "name": "confirm_event",
@@ -149,15 +149,15 @@
    },
    "owned": {},
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": true,
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "posts": [
     [
-     "ulak_31",
+     "node_a",
      "/api/term/input",
      {
       "name": "p320261214",
@@ -169,7 +169,7 @@
     ]
    ],
    "pre_state": "{\n  \"owned\": {}\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n"
   },
   {
    "name": "old_name_other_session",
@@ -194,21 +194,21 @@
    },
    "owned": {},
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": false,
     "code": "other_session_running",
-    "host": "ulak_31",
+    "host": "node_a",
     "sessions": [
      "p320261214"
     ],
-    "error": "'p320261201' is not running on ulak_31; project 'p3' runs as 'p320261214'",
+    "error": "'p320261201' is not running on node_a; project 'p3' runs as 'p320261214'",
     "project": "p3"
    },
    "posts": [],
    "pre_state": "{\n  \"owned\": {}\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n"
   },
   {
    "name": "two_sessions_ambiguous_logged",
@@ -239,22 +239,22 @@
    },
    "owned": {},
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": false,
     "code": "ambiguous_sessions",
-    "host": "ulak_31",
+    "host": "node_a",
     "sessions": [
      "p320261214",
      "p320261215"
     ],
-    "error": "target denied: project 'p3' has 2 running sessions on ulak_31 (p320261214, p320261215); refusing to guess",
+    "error": "target denied: project 'p3' has 2 running sessions on node_a (p320261214, p320261215); refusing to guess",
     "project": "p3"
    },
    "posts": [],
    "pre_state": "{\n  \"owned\": {}\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n"
   },
   {
    "name": "two_sessions_ambiguous_dedup",
@@ -285,22 +285,22 @@
    },
    "owned": {},
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": false,
     "code": "ambiguous_sessions",
-    "host": "ulak_31",
+    "host": "node_a",
     "sessions": [
      "p320261214",
      "p320261215"
     ],
-    "error": "target denied: project 'p3' has 2 running sessions on ulak_31 (p320261214, p320261215); refusing to guess",
+    "error": "target denied: project 'p3' has 2 running sessions on node_a (p320261214, p320261215); refusing to guess",
     "project": "p3"
    },
    "posts": [],
    "pre_state": "{\n  \"owned\": {}\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n"
   },
   {
    "name": "not_running",
@@ -325,16 +325,16 @@
    },
    "owned": {},
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": false,
     "error": "not running",
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "posts": [],
    "pre_state": "{\n  \"owned\": {}\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n"
   },
   {
    "name": "no_rows_no_session",
@@ -352,16 +352,16 @@
    },
    "owned": {},
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": false,
     "error": "not running",
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "posts": [],
    "pre_state": "{\n  \"owned\": {}\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n"
   },
   {
    "name": "not_tmux",
@@ -386,16 +386,16 @@
    },
    "owned": {},
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": false,
     "error": "not tmux-backed (cannot inject)",
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "posts": [],
    "pre_state": "{\n  \"owned\": {}\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n"
   },
   {
    "name": "manual_owner_session",
@@ -422,16 +422,16 @@
     "p3": "p3reg"
    },
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": false,
     "error": "not running",
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "posts": [],
    "pre_state": "{\n  \"owned\": {\n    \"p3\": \"p3reg\"\n  }\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n"
   },
   {
    "name": "unknown_name_exact_row",
@@ -456,15 +456,15 @@
    },
    "owned": {},
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": true,
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "posts": [
     [
-     "ulak_31",
+     "node_a",
      "/api/term/input",
      {
       "name": "degnekci",
@@ -476,7 +476,7 @@
     ]
    ],
    "pre_state": "{\n  \"owned\": {}\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n"
   },
   {
    "name": "unknown_name_two_same_rows",
@@ -507,21 +507,21 @@
    },
    "owned": {},
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": false,
     "code": "ambiguous_sessions",
-    "host": "ulak_31",
+    "host": "node_a",
     "sessions": [
      "degnekci",
      "degnekci"
     ],
-    "error": "target denied: 2 running sessions named 'degnekci' on ulak_31; refusing to guess"
+    "error": "target denied: 2 running sessions named 'degnekci' on node_a; refusing to guess"
    },
    "posts": [],
    "pre_state": "{\n  \"owned\": {}\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n"
   },
   {
    "name": "post_transport_error",
@@ -538,7 +538,7 @@
    "post": [
     {
      "ok": false,
-     "error": "ulak_31 unreachable: boom"
+     "error": "node_a unreachable: boom"
     },
     0
    ],
@@ -547,17 +547,17 @@
    },
    "owned": {},
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": false,
-    "error": "ulak_31 unreachable: boom",
+    "error": "node_a unreachable: boom",
     "code": "host_down",
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "posts": [
     [
-     "ulak_31",
+     "node_a",
      "/api/term/input",
      {
       "name": "p320261214",
@@ -569,7 +569,7 @@
     ]
    ],
    "pre_state": "{\n  \"owned\": {}\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n"
   },
   {
    "name": "post_gateway_502",
@@ -594,17 +594,17 @@
    },
    "owned": {},
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": false,
     "code": "host_down",
-    "host": "ulak_31",
+    "host": "node_a",
     "error": "send failed"
    },
    "posts": [
     [
-     "ulak_31",
+     "node_a",
      "/api/term/input",
      {
       "name": "p320261214",
@@ -616,7 +616,7 @@
     ]
    ],
    "pre_state": "{\n  \"owned\": {}\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n"
   },
   {
    "name": "post_404",
@@ -641,17 +641,17 @@
    },
    "owned": {},
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": false,
-    "error": "remote endpoint not found on ulak_31: /api/term/input",
+    "error": "remote endpoint not found on node_a: /api/term/input",
     "code": "remote_not_found",
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "posts": [
     [
-     "ulak_31",
+     "node_a",
      "/api/term/input",
      {
       "name": "p320261214",
@@ -663,7 +663,7 @@
     ]
    ],
    "pre_state": "{\n  \"owned\": {}\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n"
   },
   {
    "name": "post_app_error",
@@ -690,17 +690,17 @@
    },
    "owned": {},
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": false,
     "error": "boom",
     "code": "x",
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "posts": [
     [
-     "ulak_31",
+     "node_a",
      "/api/term/input",
      {
       "name": "p320261214",
@@ -712,7 +712,7 @@
     ]
    ],
    "pre_state": "{\n  \"owned\": {}\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n"
   },
   {
    "name": "post_app_error_no_text",
@@ -737,16 +737,16 @@
    },
    "owned": {},
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": false,
     "error": "send failed",
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "posts": [
     [
-     "ulak_31",
+     "node_a",
      "/api/term/input",
      {
       "name": "p320261214",
@@ -758,7 +758,7 @@
     ]
    ],
    "pre_state": "{\n  \"owned\": {}\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n"
   },
   {
    "name": "post_bad_response",
@@ -781,16 +781,16 @@
    },
    "owned": {},
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": false,
-    "error": "bad response from ulak_31",
-    "host": "ulak_31"
+    "error": "bad response from node_a",
+    "host": "node_a"
    },
    "posts": [
     [
-     "ulak_31",
+     "node_a",
      "/api/term/input",
      {
       "name": "p320261214",
@@ -802,7 +802,7 @@
     ]
    ],
    "pre_state": "{\n  \"owned\": {}\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n"
   },
   {
    "name": "blocked_by_circuit_breaker",
@@ -827,16 +827,16 @@
    },
    "owned": {},
    "blocked": true,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": false,
     "error": "host_down",
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "posts": [],
    "pre_state": "{\n  \"owned\": {}\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n"
   },
   {
    "name": "registered_other_name",
@@ -863,15 +863,15 @@
     "p3": "eski-ad20261118"
    },
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": true,
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "posts": [
     [
-     "ulak_31",
+     "node_a",
      "/api/term/input",
      {
       "name": "eski-ad20261118",
@@ -883,7 +883,7 @@
     ]
    ],
    "pre_state": "{\n  \"owned\": {\n    \"p3\": \"eski-ad20261118\"\n  }\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"api_nudge\", \"name\": \"eski-ad20261118\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"api_nudge\", \"name\": \"eski-ad20261118\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n"
   },
   {
    "name": "registered_other_name_full",
@@ -910,15 +910,15 @@
     "p3": "eski-ad20261118"
    },
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": true,
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "posts": [
     [
-     "ulak_31",
+     "node_a",
      "/api/term/input",
      {
       "name": "eski-ad20261118",
@@ -930,7 +930,7 @@
     ]
    ],
    "pre_state": "{\n  \"owned\": {\n    \"p3\": \"eski-ad20261118\"\n  }\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"api_nudge\", \"name\": \"eski-ad20261118\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"api_nudge\", \"name\": \"eski-ad20261118\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n"
   },
   {
    "name": "unregistered_other_name",
@@ -955,16 +955,16 @@
    },
    "owned": {},
    "blocked": false,
-   "host": "ulak_31",
+   "host": "node_a",
    "reason": "r",
    "res": {
     "ok": false,
     "error": "not running",
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "posts": [],
    "pre_state": "{\n  \"owned\": {}\n}",
-   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"ulak_31\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"api_nudge\", \"name\": \"eski-ad20261118\", \"host\": \"ulak_31\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:21\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 2, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"done_confirm_asked\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"project\": \"p3\", \"sessions\": [\"p320261214\", \"p320261215\"]}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"api_nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"remote_ambiguous\", \"actor\": \"engine\", \"kind\": \"nudge\", \"name\": \"degnekci\", \"host\": \"node_a\", \"code\": \"ambiguous_sessions\", \"sessions\": [\"degnekci\", \"degnekci\"]}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"api_nudge\", \"name\": \"p320261214\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": false}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"api_nudge\", \"name\": \"eski-ad20261118\", \"host\": \"node_a\", \"n\": 1, \"reason\": \"r\", \"ok\": true}\n"
   }
  ]
 }

@@ -29,7 +29,7 @@ class AnsweredSweep(unittest.TestCase):
         self.assertEqual(sweep(3), ["ask_user"])
 
     def test_hold_answer_is_not_asked_again_even_with_the_answer_line(self):
-        for answer in ("Paused kalsın", "(sahip adına cops) Paused kalsın", "hayır", "yuhem gelene dek"):
+        for answer in ("Paused kalsın", "(sahip adına cops) Paused kalsın", "hayır", "node_b gelene dek"):
             for n in (2, 3, 4):      # 4 = eski 3 + cevabın kendi TODO satırı
                 self.assertEqual(sweep(n, answer), [], (answer, n))
 

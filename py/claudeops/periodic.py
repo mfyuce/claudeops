@@ -199,7 +199,7 @@ DEFAULT_CHAT_BACKUP: Dict[str, Any] = {
     "raw_remote": "gdrive:chat-raw",   # ham .db/.sqlite buraya (rclone); boş = yükleme yok
     "dump_db": True,             # codex/gemini .db -> JSONL döküm (chat_dump)
     "sources": ["local"],
-    "remote_pull": {},           # {host: shell_oturum_adı}, örn {"yuhem": "shell_yuhem"}; boş = uzak çekme KAPALI (chat_remote)
+    "remote_pull": {},           # {host: shell_oturum_adı}, örn {"node_b": "shell_node_b"}; boş = uzak çekme KAPALI (chat_remote)
     "remote_tgz_keep": 3,        # uzak host başına saklanan en yeni tgz sayısı
     "remote_tgz_prune": "dry",   # dry = yalnız günlüğe listele (varsayılan) | on = sil | off; silme yalnız commit+push doğrulanınca, en yeni tgz açılmışsa
     "max_file_mb": 50,           # tek metin dosya sınırı; aşan ATLANMAZ (hiçbir chat kaybolmasın), CHUNK_MB'lık .partNNN parçalara bölünür. Üst sınır 95 (GitHub blob 100 MB)
@@ -1131,7 +1131,7 @@ def run_chat_backup(cfg: Dict[str, Any], apply: bool, state: Dict[str, Any]) -> 
             if not r.get("ok") and not r.get("skipped"):
                 warns.append(f"uzak çekme {host}: {r.get('msg')}"[:120])
     if apply and "local" in (cfg.get("sources") or []):
-        try:                               # uzak host arşivlerini (yuhem, ulak_31 tgz) güvenle aç
+        try:                               # uzak host arşivlerini (node_b, node_a tgz) güvenle aç
             from . import chat_dump
             ing = chat_dump.ingest_remote_archives(os.path.join(CLAUDEOPS_DIR, "backups", "chat-mirror"))
             diag_log(f"periodic chat_backup: uzak arşiv {ing}")
@@ -1464,7 +1464,7 @@ def run_model_watch(cfg: Dict[str, Any], apply: bool, state: Dict[str, Any]) -> 
 
 
 DEFAULT_HOST_PROBE: Dict[str, Any] = {
-    "enabled": "on",             # sahip 19 Kas: ulak_31 LAN/devtunnel adres seçimi; yalnız okur ve depoya yazar
+    "enabled": "on",             # sahip 19 Kas: node_a LAN/devtunnel adres seçimi; yalnız okur ve depoya yazar
     "schedule": "",
     "start": "00:00",
     "interval_hours": 3 / 60,    # 3 dk
@@ -1550,7 +1550,7 @@ DEFAULT_DISK_CLEAN: Dict[str, Any] = {
     "scratch_cargo_idle_days": 1,  # /tmp/claude-*/*/*/scratchpad altındaki CACHEDIR.TAG'li derleme dizinleri bu kadar gün boşta kalınca
     "scratch": "on",
     "scratch_idle_days": 3,
-    "docker": "off",             # ortak daemon: paylaşımlı hostta (ulak_31, yuhem) KAPALI; yalnız kendi makinede host ayarıyla açılır
+    "docker": "off",             # ortak daemon: paylaşımlı hostta (node_a, node_b) KAPALI; yalnız kendi makinede host ayarıyla açılır
 }
 
 

@@ -17,7 +17,7 @@ const PROJECTS: &str = r#"{
  "beta": {"phase": "paused", "priority": 4},
  "done1": {"phase": "done"},
  "dupe": {"phase": "planned"},
- "ucuz": {"phase": "planned", "host": "yuhem"},
+ "ucuz": {"phase": "planned", "host": "node_b"},
  "bad name!": {"phase": "planned"},
  "bozuk": 5
 }"#;

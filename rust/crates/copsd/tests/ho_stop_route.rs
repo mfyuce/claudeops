@@ -308,7 +308,7 @@ async fn remote_host_fwd_bad_body_unauthorized_and_multi_user_go_elsewhere() {
     let w = world(opt(true, true)).await;
     let a = serve(&w).await;
     for b in [
-        r#"{"ho":true,"name":"a","host":"yuhem"}"#,
+        r#"{"ho":true,"name":"a","host":"node_b"}"#,
         r#"{"ho":true,"name":"a","host":7}"#,
         "{bozuk",
         "[1, 2]",
@@ -371,7 +371,7 @@ async fn status_is_answered_locally_not_host_routed() {
     let (_h, body) = req(
         a,
         "GET",
-        &format!("{STATUS}?name=a&host=yuhem"),
+        &format!("{STATUS}?name=a&host=node_b"),
         "",
         true,
         "",
@@ -387,7 +387,7 @@ async fn status_is_answered_locally_not_host_routed() {
         calls(&w),
         vec![
             "GET name=a&host=local".to_string(),
-            "GET name=a&host=yuhem".to_string(),
+            "GET name=a&host=node_b".to_string(),
             "GET ".to_string()
         ]
     );
@@ -482,7 +482,7 @@ async fn stop_is_a_single_registration_shared_with_session_close() {
             a,
             "POST",
             STOP,
-            r#"{"ho":true,"name":"a","host":"yuhem"}"#,
+            r#"{"ho":true,"name":"a","host":"node_b"}"#,
             true,
             ""
         )

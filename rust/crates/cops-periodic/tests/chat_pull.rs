@@ -31,7 +31,7 @@ class T:
         return sz
 t = T(); clk = [0.0]; sl = []
 def sleep(x): sl.append(x); clk[0] += x
-r = c.pull(t, sc.get("tag","yuhem"), sc.get("day","20261212"), dest, paths=sc.get("paths"), wait_s=sc.get("wait", 60), poll_s=sc.get("poll", 15), sleep=sleep, clock=lambda: clk[0])
+r = c.pull(t, sc.get("tag","node_b"), sc.get("day","20261212"), dest, paths=sc.get("paths"), wait_s=sc.get("wait", 60), poll_s=sc.get("poll", 15), sleep=sleep, clock=lambda: clk[0])
 files = sorted(os.listdir(os.path.dirname(dest))) if os.path.isdir(os.path.dirname(dest)) else []
 data = open(dest,"rb").read().decode() if os.path.exists(dest) else None
 print(json.dumps({"r": {k: r[k] for k in ("ok","msg")} | ({"skipped": True} if r.get("skipped") else {}), "sent": t.sent, "sleeps": sl, "files": files, "data": data}))
@@ -145,7 +145,7 @@ fn scenario(sc: Value) {
     });
     let r = pull(
         &t,
-        sc.get("tag").and_then(Value::as_str).unwrap_or("yuhem"),
+        sc.get("tag").and_then(Value::as_str).unwrap_or("node_b"),
         sc.get("day").and_then(Value::as_str).unwrap_or("20261212"),
         rd.to_str().unwrap(),
         paths.as_deref(),
@@ -182,24 +182,24 @@ fn scenario(sc: Value) {
 
 #[test]
 fn pull_matches_python_scripted_scenarios() {
-    let p = ".chatpull-yuhem-20261212.tgz.p";
+    let p = ".chatpull-node_b-20261212.tgz.p";
     scenario(json!({"idle": false, "listings": [[]]}));
-    scenario(json!({"listings": [[], [], [format!("{p}000"), ".chatpull-yuhem-20261212.done"]]}));
+    scenario(json!({"listings": [[], [], [format!("{p}000"), ".chatpull-node_b-20261212.done"]]}));
     scenario(
-        json!({"listings": [[".chatpull-yuhem-20261212.done"], [".chatpull-yuhem-20261212.done"], [], [format!("{p}001"), format!("{p}000"), ".chatpull-yuhem-20261212.done"]]}),
+        json!({"listings": [[".chatpull-node_b-20261212.done"], [".chatpull-node_b-20261212.done"], [], [format!("{p}001"), format!("{p}000"), ".chatpull-node_b-20261212.done"]]}),
     );
-    scenario(json!({"listings": [[], [".chatpull-yuhem-20261212.fail"]]}));
+    scenario(json!({"listings": [[], [".chatpull-node_b-20261212.fail"]]}));
     scenario(json!({"listings": [[]], "wait": 40}));
-    scenario(json!({"listings": [[".chatpull-yuhem-20261212.done"]], "wait": 300}));
-    scenario(json!({"listings": [[], [".chatpull-yuhem-20261212.done"]]}));
+    scenario(json!({"listings": [[".chatpull-node_b-20261212.done"]], "wait": 300}));
+    scenario(json!({"listings": [[], [".chatpull-node_b-20261212.done"]]}));
     scenario(
-        json!({"listings": [[], [format!("{p}000"), ".chatpull-yuhem-20261212.done"]], "sizes": {format!("{p}000"): 0}}),
+        json!({"listings": [[], [format!("{p}000"), ".chatpull-node_b-20261212.done"]], "sizes": {format!("{p}000"): 0}}),
     );
     scenario(
-        json!({"listings": [[], [format!("{p}000"), format!("{p}001"), ".chatpull-yuhem-20261212.done"]], "sizes": {format!("{p}001"): 0}}),
+        json!({"listings": [[], [format!("{p}000"), format!("{p}001"), ".chatpull-node_b-20261212.done"]], "sizes": {format!("{p}001"): 0}}),
     );
     scenario(
-        json!({"listings": [[], [format!("{p}000"), ".chatpull-yuhem-20261212.done"]], "sizes": {format!("{p}000"): -1}}),
+        json!({"listings": [[], [format!("{p}000"), ".chatpull-node_b-20261212.done"]], "sizes": {format!("{p}000"): -1}}),
     );
     scenario(json!({"listings": [[]], "list_err_at": 0}));
     scenario(json!({"listings": [[]], "idle_err": true}));
@@ -216,7 +216,7 @@ fn commands_match_python() {
 import sys, json
 sys.path.insert(0, sys.argv[1])
 from claudeops import chat_remote as c
-print(json.dumps([c.pack_command("yuhem","20261212"), c.pack_command("a_b","20261212",["x y","z'q"],"/h/my dir/"), c.cleanup_command("yuhem","20261212"), c.cleanup_command("a_b","20261212","/h/my dir/")]))
+print(json.dumps([c.pack_command("node_b","20261212"), c.pack_command("a_b","20261212",["x y","z'q"],"/h/my dir/"), c.cleanup_command("node_b","20261212"), c.cleanup_command("a_b","20261212","/h/my dir/")]))
 "#;
     let o = Command::new("python3")
         .arg("-I")
@@ -229,7 +229,7 @@ print(json.dumps([c.pack_command("yuhem","20261212"), c.pack_command("a_b","2026
         .unwrap();
     let want: Vec<String> = serde_json::from_slice(&o.stdout).unwrap();
     let got = vec![
-        pack_command("yuhem", "20261212", None, "").unwrap(),
+        pack_command("node_b", "20261212", None, "").unwrap(),
         pack_command(
             "a_b",
             "20261212",
@@ -237,7 +237,7 @@ print(json.dumps([c.pack_command("yuhem","20261212"), c.pack_command("a_b","2026
             "/h/my dir/",
         )
         .unwrap(),
-        cleanup_command("yuhem", "20261212", "").unwrap(),
+        cleanup_command("node_b", "20261212", "").unwrap(),
         cleanup_command("a_b", "20261212", "/h/my dir/").unwrap(),
     ];
     assert_eq!(got, want);
@@ -268,11 +268,11 @@ fn local_dump_remote_pull_needs_an_injected_transport() {
     use cops_periodic::chat_dump::LocalDump;
     let h = LocalDump::for_home("/nonexistent");
     assert!(h
-        .remote_pull("yuhem", "shell_yuhem", "20261212", "/x/y.tgz")
+        .remote_pull("node_b", "shell_node_b", "20261212", "/x/y.tgz")
         .is_err());
     let h = h.with_transport(Box::new(|_h, _s| Box::new(Busy)));
     let r = h
-        .remote_pull("yuhem", "shell_yuhem", "20261212", "/x/y.tgz")
+        .remote_pull("node_b", "shell_node_b", "20261212", "/x/y.tgz")
         .unwrap();
     assert!(!r.ok && r.skipped);
 }

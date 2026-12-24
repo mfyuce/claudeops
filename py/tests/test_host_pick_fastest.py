@@ -11,12 +11,12 @@ from claudeops import periodic  # noqa: E402
 from claudeops.commands import web_hosts as wh  # noqa: E402
 
 BASE = "https://x-8765.euw.devtunnels.ms"
-LAN = "http://10.20.4.31:8765"
+LAN = "http://10.0.0.31:8765"
 CF = "https://dead.trycloudflare.com"
 
 
 def hrec(extras=(LAN, CF), base=BASE):
-    return {"name": "ulak_31", "base_url": base, "token": "t", "extra_urls": list(extras)}
+    return {"name": "node_a", "base_url": base, "token": "t", "extra_urls": list(extras)}
 
 
 class AllowedTest(unittest.TestCase):
@@ -48,7 +48,7 @@ class RecordTest(unittest.TestCase):
 
 
 def store_with(now, **urls):
-    return {"hosts": {"ulak_31": {"urls": {u: dict(r, at=now) for u, r in urls.items()}}}}
+    return {"hosts": {"node_a": {"urls": {u: dict(r, at=now) for u, r in urls.items()}}}}
 
 
 def win(ms_list, n_fail=0):
@@ -116,7 +116,7 @@ class ChooseTest(unittest.TestCase):
     def test_hysteresis_no_flapping(self):
         st = store_with(self.NOW, **{BASE: ok(380), LAN: ok(4)})
         self.assertEqual(hp.choose_for(hrec(), now=self.NOW, store=st), LAN)
-        hp.note_switch("ulak_31", self.NOW)
+        hp.note_switch("node_a", self.NOW)
         self.assertIsNone(hp.choose_for(hrec(), now=self.NOW + hp.DWELL_SECONDS - 1, store=st))
         self.assertEqual(hp.choose_for(hrec(), now=self.NOW + hp.DWELL_SECONDS + 1, store=store_with(self.NOW + hp.DWELL_SECONDS + 1, **{BASE: ok(380), LAN: ok(4)})), LAN)
 
@@ -145,13 +145,13 @@ class RunProbeTest(unittest.TestCase):
                 self.assertEqual((r["hosts"], r["urls"], r["ok"]), (1, 3, 2))       # tek adresli host yoklanmaz
                 self.assertEqual(sorted(set(probed)), sorted([BASE, LAN, CF]))
                 self.assertEqual(len(probed), 3 * hp.ATTEMPTS)                       # tur başına ATTEMPTS deneme
-                view = hp.public_view("ulak_31")
+                view = hp.public_view("node_a")
                 self.assertEqual(view[-1]["url"], CF)                                 # puansız (hiç başarı yok) sonda
                 self.assertEqual(view[0]["n"], hp.ATTEMPTS)
                 self.assertFalse(view[0]["warm"])                                     # tek tur = ısınmadı
                 hp._cache["mtime"] = None
                 r2 = hp.run_probe([hrec(extras=(LAN,))], probe=probe, now=60.0)       # CF artık aday değil
-                self.assertNotIn(CF, [v["url"] for v in hp.public_view("ulak_31")])
+                self.assertNotIn(CF, [v["url"] for v in hp.public_view("node_a")])
 
     def test_same_host_addresses_probed_sequentially(self):
         import threading
@@ -182,7 +182,7 @@ class RunProbeTest(unittest.TestCase):
             def boom(u, t):
                 raise RuntimeError("x")
             hp.run_probe([hrec(extras=(LAN,))], probe=boom, now=1.0)
-            self.assertTrue(all(v["fail_rate"] == 1.0 for v in hp.public_view("ulak_31")))
+            self.assertTrue(all(v["fail_rate"] == 1.0 for v in hp.public_view("node_a")))
 
 
 class PollerAndJobTest(unittest.TestCase):
@@ -190,7 +190,7 @@ class PollerAndJobTest(unittest.TestCase):
         with mock.patch.object(hp, "choose_for", return_value=LAN), \
              mock.patch.object(wh.hosts_mod, "promote_base_url") as prom, mock.patch.object(wh, "diag_log"):
             wh._apply_probe_choice(hrec())
-            prom.assert_called_once_with("ulak_31", LAN)
+            prom.assert_called_once_with("node_a", LAN)
             prom.reset_mock()
             wh._apply_probe_choice(hrec(extras=()))                                  # extra_urls yok: dokunmaz
             prom.assert_not_called()

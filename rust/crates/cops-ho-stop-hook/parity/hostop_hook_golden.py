@@ -379,7 +379,7 @@ def sc(label, spec, steps):
 
 sc("force çelişkisi 400 (host/ad ne olursa olsun)", spec_of(), [
     post(name="a", ho=True, force=True),
-    post(name="a", ho=True, force=True, host="yuhem"),
+    post(name="a", ho=True, force=True, host="node_b"),
     post(ho=True, force=True),
     get("name=a"),
 ])
@@ -395,7 +395,7 @@ sc("yerel düz kapatma (konuşma yok): human_stop yok -> _stop", spec_of(), [
     RUN,
     get("name=s1"),
     get("name=yok"),
-    get("name=s1&host=yuhem"),
+    get("name=s1&host=node_b"),
 ])
 sc("aynı oturuma ikinci devir gitmez (already)", spec_of(), [
     post(name="s1", ho=True),
@@ -467,26 +467,26 @@ sc("lang: yalnız en, başkası tr", spec_of(), [
     RUN, RUN, RUN, RUN,
 ])
 sc("host != local: HOST YÖNLENDİRMEDEN ÖNCE yerel iş başlar (uzak kol)", spec_of(), [
-    post(name="r1", ho=True, host="yuhem"),
-    get("name=r1&host=yuhem"),
+    post(name="r1", ho=True, host="node_b"),
+    get("name=r1&host=node_b"),
     get("name=r1"),
     RUN,
-    get("name=r1&host=yuhem"),
+    get("name=r1&host=node_b"),
 ])
 sc("uzak tam devir: satır + devir + bekleme + /api/stop", spec_of(remote={
     "running_row": [[True, {"name": "r1", "running": True, "cli": "claude"}]],
     "wait": ["READY FOR HANDOVER ok"],
 }), [
-    post(name="r1", ho=True, host="yuhem"),
+    post(name="r1", ho=True, host="node_b"),
     RUN,
-    get("name=r1&host=yuhem"),
+    get("name=r1&host=node_b"),
 ])
 sc("uzak host taze değil: handover_unreadable", spec_of(remote={
     "running_row": [[False, None]], "rows": [None],
 }), [
-    post(name="r1", ho=True, host="yuhem", lang="en"),
+    post(name="r1", ho=True, host="node_b", lang="en"),
     RUN,
-    get("name=r1&host=yuhem"),
+    get("name=r1&host=node_b"),
 ])
 sc("yerel tam devir: bekleme döngüsü + _stop", spec_of(
     find={"kind": "exact", "procs": [PROC]},
@@ -545,7 +545,7 @@ sc("durum sorgusu biçimleri", spec_of(), [
     get("name=b&name=a"),
     get("name=%20a%20"),
     get("name=a&host="),
-    get("name=a&host=&host=yuhem"),
+    get("name=a&host=&host=node_b"),
     get("host=local&name=a"),
     get("name="),
     get(""),

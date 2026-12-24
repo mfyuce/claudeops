@@ -288,7 +288,7 @@ step("shutdown_94", S0 + 30, week=94, views={"default": [V("p1")], "beta": [V("b
 step("same_level_no_repeat", S0 + 40, week=94.5)
 step("hard_97", S0 + 50, week=97, views={
     "default": [V("p1"), V("p120261215", waiting="permission"), V("zz"), V("degnekci"), V("p2", running=False)],
-    "beta": [V("b1", host="ulak_31", waiting="plan"), V("degnekci_beta")],
+    "beta": [V("b1", host="node_a", waiting="plan"), V("degnekci_beta")],
     "alpha": [V("a1"), V("a1u", cli="ucli"), V("degnekci_alpha"), V("a120261215", cli="claude", waiting="input")]})
 step("back_to_ok_first_poll", S0 + 60, week=40)
 step("ok_second_poll_gap_short", S0 + 70, week=40)
@@ -300,7 +300,7 @@ step("idle_alarm_after_6h", S0 + 40000 + 22000, week=30, running=0)
 step("cmd_path_hard", S0 + 80000, state_usage=False, cmd_text=TXT,
      patch={"steward": {"enabled": "on"}, "stewards": {"beta": {"enabled": "on"}}},
      views={"default": [V("p1"), V("p120261215", waiting="permission"), V("zz"), V("degnekci"), V("p2", running=False)],
-            "beta": [V("b1", host="ulak_31", waiting="plan"), V("degnekci_beta"), V("b120261215")]})
+            "beta": [V("b1", host="node_a", waiting="plan"), V("degnekci_beta"), V("b120261215")]})
 
 shutil.rmtree(ROOT, ignore_errors=True)
 shutil.rmtree(BIN, ignore_errors=True)

@@ -73,7 +73,7 @@ def snap():
 import types as _t, tempfile  # noqa: E402
 from claudeops import hosts as hosts_mod  # noqa: E402
 
-KNOWN = {"ulak_31", "yuhem"}
+KNOWN = {"node_a", "node_b"}
 hosts_mod.get_host = lambda h: {"name": h} if h in KNOWN else None
 ws.hosts_mod.get_host = hosts_mod.get_host
 ST = {"status": None}
@@ -89,7 +89,7 @@ ws._remote = _t.SimpleNamespace(
 CFG = {"remote_actions": True}
 ws.steward_config = lambda sid="default": sw.Config(mode="act", sid=sid, lang="tr", brain_name="degnekci", remote_actions=CFG["remote_actions"])
 sw.upsert_project("p1", phase="planned")
-sw.upsert_project("p3", phase="planned", host="ulak_31")
+sw.upsert_project("p3", phase="planned", host="node_a")
 LDIR = os.path.join(ROOT, "p1")
 os.makedirs(LDIR, exist_ok=True)
 CWDS = {"p1": LDIR}

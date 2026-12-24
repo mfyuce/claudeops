@@ -1019,7 +1019,7 @@ class NegativeAnswerTest(unittest.TestCase):
     def test_hold_answers_real_texts_do_not_reopen(self):
         """22 Kas: sahip adına verilen uzun 'tut' cevapları paused projeyi açmamalı; olumlular açmalı."""
         holds = ("TBD de kalsin, ILL/yazar istegi YAPMA, kaynaklar elde olanla devam", "2) Paused kalsin. Kota sifirlaninca yeniden sorulsun",
-                 "Faz paused kalsin, yuhem gelene dek", "istenmesin", "yuhem gelene dek bekle", "bilmiyorum", "claude")
+                 "Faz paused kalsin, node_b gelene dek", "istenmesin", "node_b gelene dek bekle", "bilmiyorum", "claude")
         for t in holds:
             self.assertFalse(sw.is_open_answer(t), t)
             self.assertEqual(self._plan("paused", t), [("close_negative_answer", "p1")], t)
@@ -1057,7 +1057,7 @@ class HeldInstructionAnswerTest(_Tmp):
 
     def _tick(self, answer, by="owner_cli", routine=False):
         self.n = getattr(self, "n", 0) + 1
-        q = sw.add_question("p1", ["Maya son kontrolü yapar mısın?", "Hangi kuyruk silinsin?", "Ankara anahtarı nerede?",
+        q = sw.add_question("p1", ["Sample son kontrolü yapar mısın?", "Hangi kuyruk silinsin?", "Ankara anahtarı nerede?",
                                    "Kitap kapağı rengi ne olsun?", "Redis imajı indirilsin mi?"][self.n - 1], routine=routine)
         sw.answer_question(q.id, answer, by=by)
         cfg = _cfg()
@@ -1254,7 +1254,7 @@ class DoneConfirmTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, "TODO.md"), "w", encoding="utf-8") as f:
                 f.write("- [ ] a\n* [ ] b\n- [x] c\n  - [ ] d\ntext - [ ] not a task\n- [ ] e: SAHİBE SORULDU, cevap gelene dek uygulanmaz\n")
-            projs = {"p1": sw.Project(name="p1", phase="planned"), "r": sw.Project(name="r", phase="planned", host="ulak_31")}
+            projs = {"p1": sw.Project(name="p1", phase="planned"), "r": sw.Project(name="r", phase="planned", host="node_a")}
             with mock.patch.object(ws, "_cwd_resolver", lambda: (lambda n: d)):
                 f = ws._open_work_of(projs)
                 self.assertEqual(f("p1"), 3)

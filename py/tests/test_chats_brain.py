@@ -36,11 +36,11 @@ class BrainSourceTests(unittest.TestCase):
     def test_sources_cover_live_mirror_and_remote_in_gemini_group(self):
         with tempfile.TemporaryDirectory() as d:
             mir = os.path.join(d, "mir")
-            os.makedirs(os.path.join(mir, "yuhem", "extract"))
+            os.makedirs(os.path.join(mir, "node_b", "extract"))
             src = periodic._brain_sources(d, mir)
             paths = {s[0] for s in src}
             for p in (os.path.join(d, ".gemini", "antigravity", "brain"), os.path.join(mir, "gemini", "antigravity-ide", "brain"),
-                      os.path.join(mir, "yuhem", "extract", ".gemini", "antigravity-cli", "brain")):
+                      os.path.join(mir, "node_b", "extract", ".gemini", "antigravity-cli", "brain")):
                 self.assertIn(p, paths)
             self.assertEqual({(periodic._group_of(s[1]), s[2]) for s in src}, {("gemini", "raw")})
         with mock.patch.object(periodic, "_memory_sources", return_value=[]):

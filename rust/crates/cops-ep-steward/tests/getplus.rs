@@ -14,7 +14,7 @@ const SETTINGS: &str = r#"{"stewards": {"iso": {"label": "Isolasyon", "enabled":
 
 const PROJECTS: &str = r#"{
  "p1": {"phase": "planned", "priority": 2, "goal": "bir hedef", "notes": "nöt", "visits": 3, "zzz": 1},
- "p2": {"phase": "planning", "priority": 1, "host": "yuhem", "cadence_minutes": 60},
+ "p2": {"phase": "planning", "priority": 1, "host": "node_b", "cadence_minutes": 60},
  "p3": {"phase": "paused", "priority": 2.5, "host": "local", "only_task": "on"},
  "alpha": {"phase": "done", "priority": 4, "only_task": true},
  "gizli": {"phase": "bogus"},
@@ -182,10 +182,10 @@ fn list_and_state() {
    {"name": "kart", "cwd": "@ROOT@/proj/kart", "cli": "codex"},
    {"name": "p2", "cwd": "/yerel/p2", "cli": "claude"},
    {"name": "serbest", "cwd": "/x", "cli": "agy", "model": "m"}],
- "remote_running": [{"name": "p2", "cwd": "/uzak/p2", "cli": "claude", "model": "opus", "host": "yuhem"},
+ "remote_running": [{"name": "p2", "cwd": "/uzak/p2", "cli": "claude", "model": "opus", "host": "node_b"},
                     {"name": "p220261215", "cwd": "/uzak/p2", "cli": "claude", "model": null, "host": ""}],
  "open_tbd": {"p1": 3, "p2": 0}, "open_work": {"p1": 12, "p3": 1},
- "health": {"yuhem": {"state": "ok", "api": 3, "age": 4}},
+ "health": {"node_b": {"state": "ok", "api": 3, "age": 4}},
  "runtime": {
    "default": {"recent": [{"ev": 1}, {"ev": 2}, {"ev": 3}, {"ev": 4}, {"ev": 5}, {"ev": 6}],
                "last_tick": {"at": 1699999990.5, "trigger": "timer", "actions": 2, "dry": 0, "error": ""},
@@ -194,7 +194,7 @@ fn list_and_state() {
    "iso": {"recent": [{"ev": "iso"}]}},
  "now": 1700000000.0}"#,
         );
-        // uzak projenin (p2, host yuhem) YEREL adaşı o projenin çalıştığını göstermez
+        // uzak projenin (p2, host node_b) YEREL adaşı o projenin çalıştığını göstermez
         let adas = scn(
             e,
             r#"{"live": [{"name": "p2", "cwd": "/yerel/p2", "cli": "claude"}, {"name": "p120261215", "cwd": "/x", "cli": "codex"}]}"#,
@@ -359,12 +359,12 @@ fn empty_world_and_edges() {
         e.write("steward/stewards/iso/jobs.json", "[]");
         e.write(
             "steward/projects.json",
-            r#"{"p1": {"phase": "planned", "priority": true}, "p2": {"priority": 2.0, "host": " yuhem "}, "p3": {"priority": 2}}"#,
+            r#"{"p1": {"phase": "planned", "priority": true}, "p2": {"priority": 2.0, "host": " node_b "}, "p3": {"priority": 2}}"#,
         );
         let plain = scn(&e, EMPTY);
         let rich = scn(
             &e,
-            r#"{"remote_running": [{"name": "p2", "cwd": "/u", "cli": "claude", "model": "m", "host": "yuhem"}],
+            r#"{"remote_running": [{"name": "p2", "cwd": "/u", "cli": "claude", "model": "m", "host": "node_b"}],
                 "open_tbd": {"p1": 1}, "open_work": {"p2": 2}}"#,
         );
         assert_plus(
@@ -553,7 +553,7 @@ fn hook_routes_only_local_get_and_answers() {
         .route(&view("GET", "/api/steward/jobs", "", &[]))
         .is_none());
     assert!(hook
-        .route(&view("GET", "/api/steward/services", "host=yuhem", &[]))
+        .route(&view("GET", "/api/steward/services", "host=node_b", &[]))
         .is_none());
     assert!(hook
         .route(&view(
@@ -596,7 +596,7 @@ fn hook_routes_only_local_get_and_answers() {
         .route(&view(
             "GET",
             "/api/steward/review/lessons",
-            "host=yuhem",
+            "host=node_b",
             &[]
         ))
         .is_none());

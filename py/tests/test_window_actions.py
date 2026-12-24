@@ -37,7 +37,7 @@ def status(rows, hosts=None, default_model=None):
         "cli_options": {"claude": {"effort_levels": ["low", "medium", "high", "xhigh", "max"]},
                         "codex": {"effort_levels": ["low", "medium", "high", "xhigh"]}},
         "hosts": hosts if hosts is not None else [
-            {"name": "yuhem", "ok": True, "cli_options": {"claude": {"effort_levels": ["low", "high"]}}}],
+            {"name": "node_b", "ok": True, "cli_options": {"claude": {"effort_levels": ["low", "high"]}}}],
         "settings": {"default_model": default_model if default_model is not None else {"claude": "claude-sonnet-5"}},
     }
 
@@ -179,19 +179,19 @@ class ComposeTests(PanelCase):
 
 class RemoteHostTests(PanelCase):
     def test_remote_payloads_carry_the_host_and_leave_model_to_that_host(self):
-        p = self.serve(status([row("ae"), row("ae", host="yuhem", live_model="claude-opus-5-5")]))
-        r = self.run_act(p, "restart", host="yuhem")
+        p = self.serve(status([row("ae"), row("ae", host="node_b", live_model="claude-opus-5-5")]))
+        r = self.run_act(p, "restart", host="node_b")
         self.assertTrue(r.ok, r.message)
         stop, newchat = p.posts()
-        self.assertEqual(stop[1]["host"], "yuhem")
-        self.assertEqual(newchat[1]["host"], "yuhem")
+        self.assertEqual(stop[1]["host"], "node_b")
+        self.assertEqual(newchat[1]["host"], "node_b")
         self.assertEqual(newchat[1]["model"], "")        # uzak host kendi varsayılanını uygular (arayüzle aynı kural)
         self.assertEqual(newchat[1]["effort"], "high")   # o host'un kendi cli_options'ı (listenin sonu), yerelin "max"ı değil
 
     def test_the_same_name_on_two_hosts_picks_the_row_of_the_requested_host(self):
-        # yerelde kayıtlı, yuhem'de KAYITSIZ: yuhem eylemi reddedilmeli, yerel olan geçmeli
-        p = self.serve(status([row("ae"), row("ae", host="yuhem", registered=False)]))
-        self.assertFalse(self.run_act(p, "restart", host="yuhem").ok)
+        # yerelde kayıtlı, node_b'de KAYITSIZ: node_b eylemi reddedilmeli, yerel olan geçmeli
+        p = self.serve(status([row("ae"), row("ae", host="node_b", registered=False)]))
+        self.assertFalse(self.run_act(p, "restart", host="node_b").ok)
         self.assertEqual(p.paths(), [])
         self.assertTrue(self.run_act(p, "restart", host="local").ok)
         self.assertEqual(p.paths(), ["/api/stop", "/api/new-chat"])
@@ -333,7 +333,7 @@ class ActionLockTests(unittest.TestCase):
         b.release()
 
     def test_other_sessions_and_other_hosts_do_not_block_each_other(self):
-        held = [self.lock("local", "ae"), self.lock("local", "be"), self.lock("yuhem", "ae")]
+        held = [self.lock("local", "ae"), self.lock("local", "be"), self.lock("node_b", "ae")]
         for lk in held:
             lk.acquire()
         for lk in held:

@@ -241,16 +241,16 @@ cand([{"f1": {"project": "cli", "state": "exported", "exported_to": TODO, "sever
 cand([{"f1": {"project": "ncs", "state": "exported", "title": "Veritabanı parolası kaynak koduna gömülü"},
        "f2": {"project": "ncs", "state": "exported", "title": "DB password hardcoded", "where": "a.py:6"},
        "f3": {"project": "ncs", "state": "exported", "title": "Arapça anahtar kelime kaçışsız"}}], {"ncs": D})
-HOSTS = {"ulak": "ulak_31"}
-cand([{"f1": {"project": "ulak", "state": "approved", "severity": "P2", "title": "t", "body": "uzun\n gövde"},
-       "f2": {"project": "ulak", "state": "exported", "severity": "P3", "title": "u"},
-       "f3": {"project": "ulak", "state": "verified", "title": "onaysız"},
+HOSTS = {"acme": "node_a"}
+cand([{"f1": {"project": "acme", "state": "approved", "severity": "P2", "title": "t", "body": "uzun\n gövde"},
+       "f2": {"project": "acme", "state": "exported", "severity": "P3", "title": "u"},
+       "f3": {"project": "acme", "state": "verified", "title": "onaysız"},
        "f4": {"project": "cli", "state": "approved", "title": "yerel + approved: export bekler"}}], {}, HOSTS)
-cand([{"f1": {"project": "ulak", "state": "approved", "title": "x", "body": "DSN içinde parola var"},
-       "f2": {"project": "ulak", "state": "approved", "title": "x", "body": "temiz"},
-       "f3": {"project": "ulak", "state": "approved", "title": "parola sızıyor", "body": "temiz"}}], {}, HOSTS)
-RT = {f"f{i}": {"project": "ulak", "state": "approved", "title": t} for i, t in enumerate("abcdef", 1)}
-REMOTE_ST = {"ulak": {"f1": "done", "f2": "open", "f3": "missing", "f4": "", "f5": None, "f6": "başka"}}
+cand([{"f1": {"project": "acme", "state": "approved", "title": "x", "body": "DSN içinde parola var"},
+       "f2": {"project": "acme", "state": "approved", "title": "x", "body": "temiz"},
+       "f3": {"project": "acme", "state": "approved", "title": "parola sızıyor", "body": "temiz"}}], {}, HOSTS)
+RT = {f"f{i}": {"project": "acme", "state": "approved", "title": t} for i, t in enumerate("abcdef", 1)}
+REMOTE_ST = {"acme": {"f1": "done", "f2": "open", "f3": "missing", "f4": "", "f5": None, "f6": "başka"}}
 GOT_RT = cand([RT], {}, HOSTS, REMOTE_ST)
 cand([RT], {}, HOSTS, {})
 cand([RT], {}, HOSTS, None)
@@ -276,22 +276,22 @@ for data in ([], [None, 5, "x", [1], {"f1": None}, {"f1": 5}, {"f1": "x"}, {"f1"
               {"f1": {"project": "cli", "state": "exported", "title": "ikinci"}}],
              [{"f1": {"project": "cli", "state": "exported", "title": "bir"}},
               {"f1": {"project": "cli", "state": "exported", "title": "iki"}}],
-             [{"f1": {"project": "ulak", "state": "approved"}}, {"f1": {"project": "cli", "state": "exported"}}]):
+             [{"f1": {"project": "acme", "state": "approved"}}, {"f1": {"project": "cli", "state": "exported"}}]):
     cand(data, CWD, HOSTS)
     cand(data, CWD)
 for state in ("exported", "approved", "Exported", "EXPORTED", "", None, 5, True, ["exported"], {"a": 1}, "new", "rejected"):
-    cand([{"f1": {"project": "cli", "state": state}, "f2": {"project": "ulak", "state": state}}], CWD, HOSTS)
+    cand([{"f1": {"project": "cli", "state": state}, "f2": {"project": "acme", "state": state}}], CWD, HOSTS)
 LONG = " ".join(["kelime"] * 60)
 for title in (None, "", 0, 5, 1.5, True, [1, 2], {"a": "b"}, "a\tb\n c", " \u3000ç\x1cd\u2028e ", "x" * 250, "ç" * 199 + "ğğ",
               LONG, "\x85baş\x85"):
     for body in (None, "", 7, "y" * 800, "ğ" * 699 + " son", "çok\n satırlı \t gövde", ["parola"], "DSN", LONG * 3):
-        cand([{"f1": {"project": "ulak", "state": "approved", "title": title, "body": body, "severity": title,
+        cand([{"f1": {"project": "acme", "state": "approved", "title": title, "body": body, "severity": title,
                       "where": body, "exported_to": title}}], CWD, HOSTS)
     cand([{"f1": {"project": "cli", "state": "exported", "title": title, "severity": title, "where": title,
                   "exported_to": TODO}}], CWD)
-for host_table in ({"ulak": None}, {"ulak": ""}, {"ulak": "h", "cli": "h2"}, {}):
-    cand([{"f1": {"project": "ulak", "state": "approved"}, "f2": {"project": "cli", "state": "exported", "exported_to": TODO}}],
-         CWD, host_table, {"ulak": {"f1": "open"}, "cli": {"f2": "done"}})
+for host_table in ({"acme": None}, {"acme": ""}, {"acme": "h", "cli": "h2"}, {}):
+    cand([{"f1": {"project": "acme", "state": "approved"}, "f2": {"project": "cli", "state": "exported", "exported_to": TODO}}],
+         CWD, host_table, {"acme": {"f1": "open"}, "cli": {"f2": "done"}})
 
 # ── plan_advance_deliveries: test_steward_advance.PlanTest / RemoteAdvanceTest sahneleri + kenarlar ──
 V = view
@@ -318,14 +318,14 @@ for sent in (None, {}, [], 0, "", 5, "abc", [1], True, {"f2": 5}):
     plan([V()], C1, {"advance_sent": sent})
     plan([V()], [cd("f1", todo="done")], {"advance_sent": sent})        # süzülen satır: bozuk `sent` okunmaz
 # uzak
-PU = {"ulak": P(name="ulak", host="ulak_31")}
-VU = V("ulak", host="ulak_31")
-CU = [cd("f1", project="ulak", remote="ulak_31", body="b")]
+PU = {"acme": P(name="acme", host="node_a")}
+VU = V("acme", host="node_a")
+CU = [cd("f1", project="acme", remote="node_a", body="b")]
 plan([VU], CU, projects=PU)
 for n in (0, 1, 2, 3):
     plan([VU], CU, {"advance_sent": {"f1": {"at": NOW - 99 * 3600, "n": n}}}, projects=PU)
 for rs in ("tracked", "missing", "", None, "other"):
-    c = [cd("f1", project="ulak", remote="ulak_31", remote_state=rs)]
+    c = [cd("f1", project="acme", remote="node_a", remote_state=rs)]
     for n in (0, 1, 3):
         plan([VU], c, {"advance_sent": {"f1": {"at": NOW - 99 * 3600, "n": n}}}, projects=PU)
     plan([VU], c, {"advance_sent": {"f1": 5}}, projects=PU)              # tracked: kayıt okunmaz
@@ -391,7 +391,7 @@ for world in (sw.World(), sw.World(owners={"cli": "default"}), sw.World(sid="iso
 ROWS = [[], [cd("f1", sev="P1", title="parola")], [cd(file=TODO), cd("f2", file=TODO), cd("f3", file=OTHER), cd("f4", file="")],
         [cd(file="b.md"), cd("x", file="a.md"), cd("y", file="ç.md"), cd("z", file="B.md")],
         [cd(sev="", title=None, where=None), cd(5, sev=None, title=5, where=0), cd(None, sev=1.5, title=True, where=[1])],
-        [cd("f1", sev="P1", title="başlık", remote="ulak_31", body="ayrıntı metni")], [cd(remote="h", body="b")],
+        [cd("f1", sev="P1", title="başlık", remote="node_a", body="ayrıntı metni")], [cd(remote="h", body="b")],
         [cd(remote="h"), cd("f2", body="yerel gövde"), cd("f3", remote="", body=None), cd("f4", body=5, remote="h")],
         [cd(remote=1, body="çok\nsatır"), cd("f2", file=TODO)], [cd(remote=0, body="b", file="a.md")],
         [cd(file=5)], [cd(file=0), cd("x", file=None)], [cd(file=["a"])], [cd(file="a"), cd("x", file=5)],
@@ -404,21 +404,21 @@ for rows in ([cd("f1", auto=True), cd("f2")], [cd("f1", auto=True, remote="h", b
     for lang in ("tr", "en"):
         msg(rows, lang)
 for by in ("auto", "owner", "", None, 5):
-    cand([{"f1": {"project": "ulak", "state": "approved", "title": "t", "decided_by": by},
+    cand([{"f1": {"project": "acme", "state": "approved", "title": "t", "decided_by": by},
            "f2": {"project": "cli", "state": "exported", "title": "t", "decided_by": by}}], CWD, HOSTS)
 
 # ── tohumlu rastgele sahneler ──
-FIDS = [f"p:a:R-{i}" for i in range(1, 10)] + ["f1", "f2", "ulak:R-1", "ç:R-1"]
+FIDS = [f"p:a:R-{i}" for i in range(1, 10)] + ["f1", "f2", "acme:R-1", "ç:R-1"]
 STATES = ["exported"] * 4 + ["approved"] * 3 + ["verified", "new", "", None, 5]
 TITLES = ["t", "a  b", "gerçek bulgu", "Veritabanı parolası", "DB password hardcoded", "api key sızıntısı", "ŞİFRE", "x" * 250,
           "ç" * 210, " çok \n satırlı\tbaşlık ", None, 5, "", "dsn_x yolu"]
 BODIES = [None, "", "uzun\n gövde", "DSN içinde parola var", "temiz", "y" * 800, "ğ" * 705 + " son", 7, ["parola"]]
 WHERES = ["a.py:1", "", None, "secret.py:3", "dsn.py", "x/y.rs:9", "credentials.rs"]
 SEVS = ["P1", "P2", "P3", "P4", "", None, "p1"]
-CPROJS = ["cli", "cli", "ulak", "ulak", "baska", "", None, "cli2"]
+CPROJS = ["cli", "cli", "acme", "acme", "baska", "", None, "cli2"]
 RFILES = [TODO, TODO, OUTSIDE, LINK, BIG, DIRP, NOPE, BADUTF, OTHER, "", None]
-VNAMES = ["cli", "cli-2", "ulak", "baska", "degnekci", "cli2"]
-PNAMES = ["cli", "ulak", "baska", "cli2"]
+VNAMES = ["cli", "cli-2", "acme", "baska", "degnekci", "cli2"]
+PNAMES = ["cli", "acme", "baska", "cli2"]
 
 
 def rnd_data(r):
@@ -446,25 +446,25 @@ def rnd_hosts(r):
         return None
     if x < 0.4:
         return {}
-    return {n: r.choice(["ulak_31", "ulak_31", "h2", "", None]) for n in ("ulak", "cli2", "baska") if r.random() < 0.7}
+    return {n: r.choice(["node_a", "node_a", "h2", "", None]) for n in ("acme", "cli2", "baska") if r.random() < 0.7}
 
 
 def rnd_rtodo(r):
     if r.random() < 0.4:
         return None
-    return {n: {f: r.choice(["done", "open", "missing", "", None, "x"]) for f in FIDS if r.random() < 0.4} for n in ("ulak", "cli2")}
+    return {n: {f: r.choice(["done", "open", "missing", "", None, "x"]) for f in FIDS if r.random() < 0.4} for n in ("acme", "cli2")}
 
 
 def rnd_view(r):
     return sw.SessionView(name=r.choice(VNAMES), running=r.random() < 0.9, cwd="/w", cli=r.choice(["claude"] * 5 + ["ucli"]),
                           busy=r.choice([False] * 6 + [True, None]), tmux=True, started_at=1.0, last_activity=NOW - 600,
                           subagent_active=r.random() < 0.08, subagent_unknown=r.random() < 0.06, shell_only_stale=r.random() < 0.3,
-                          blueprint=r.choice([None] * 4 + ["", "cli", "ulak"]), host=r.choice(["", "", "ulak_31"]))
+                          blueprint=r.choice([None] * 4 + ["", "cli", "acme"]), host=r.choice(["", "", "node_a"]))
 
 
 def rnd_projects(r):
     return {n: P(name=n, only_task=r.random() < 0.08, phase=r.choice(["planned"] * 4 + ["paused", "done"]),
-                 host="ulak_31" if n == "ulak" else "") for n in PNAMES if r.random() < 0.85}
+                 host="node_a" if n == "acme" else "") for n in PNAMES if r.random() < 0.85}
 
 
 def rnd_world(r):
@@ -473,7 +473,7 @@ def rnd_world(r):
     sid = r.choice(["default", "iso"])
     other = "iso" if sid == "default" else "default"
     return sw.World(sid=sid, owners={n: r.choice([sid, sid, sid, other, ""]) for n in PNAMES if r.random() < 0.9},
-                    conflicts=frozenset(n for n in ("cli", "ulak") if r.random() < 0.08), brains={"degnekci": sid},
+                    conflicts=frozenset(n for n in ("cli", "acme") if r.random() < 0.08), brains={"degnekci": sid},
                     owned={n: r.choice(["", n, n + "-2"]) for n in ("cli",) if r.random() < 0.2})
 
 
@@ -525,13 +525,13 @@ def chain(seed, steps=9):
     cr = random.Random(seed)
     paths = sw.paths_for("default")
     sw.save_state({}, paths)
-    hosts = {"ulak": "ulak_31"}
-    rtodo = {"ulak": {}}
-    data = [{f: {"project": cr.choice(["cli", "ulak"]), "state": cr.choice(["exported", "approved"]),
+    hosts = {"acme": "node_a"}
+    rtodo = {"acme": {}}
+    data = [{f: {"project": cr.choice(["cli", "acme"]), "state": cr.choice(["exported", "approved"]),
                  "severity": cr.choice(SEVS), "title": cr.choice(TITLES), "exported_to": TODO, "body": cr.choice(BODIES)}
              for f in cr.sample(FIDS, cr.choice([2, 4, 6]))}]
-    projects = {"cli": P(name="cli"), "ulak": P(name="ulak", host="ulak_31")}
-    views = [V("cli"), V("ulak", host="ulak_31")]
+    projects = {"cli": P(name="cli"), "acme": P(name="acme", host="node_a")}
+    views = [V("cli"), V("acme", host="node_a")]
     for i in range(steps):
         now = NOW + i * 3600 * cr.choice([1, 6, 13])
         st = sw.load_state(paths)
@@ -547,7 +547,7 @@ def chain(seed, steps=9):
             sa.mark_sent([row["id"] for row in a.payload["rows"]], now, paths)
             for row in a.payload["rows"]:
                 if row.get("remote") and cr.random() < 0.5:
-                    rtodo["ulak"][row["id"]] = cr.choice(["open", "missing", "done"])
+                    rtodo["acme"][row["id"]] = cr.choice(["open", "missing", "done"])
 
 
 for seed in range(30):

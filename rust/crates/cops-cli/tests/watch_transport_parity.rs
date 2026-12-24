@@ -74,7 +74,7 @@ fn static_helpers_match_python() {
             }
         })
         .collect();
-    let names = [("local", "s1"), ("yuhem", "hc 54"), ("h:x", "ş&=ü/~.-_")];
+    let names = [("local", "s1"), ("node_b", "hc 54"), ("h:x", "ş&=ü/~.-_")];
     let msgs = [
         "",
         "x",
@@ -305,7 +305,7 @@ fn run_rest(spec: &Value) -> Value {
 #[test]
 fn ws_transport_matches_python() {
     let frame = |t: &str| json!({"msg": format!("{{\"type\":\"term\",\"data\":{{\"ok\":true,\"text\":\"{t}\"}}}}")});
-    let base = |script: Vec<Value>, n: u64| json!({"mode": "ws", "host": "yuhem", "session": "hc 54", "tick": 0.25, "stop_after": n, "script": script});
+    let base = |script: Vec<Value>, n: u64| json!({"mode": "ws", "host": "node_b", "session": "hc 54", "tick": 0.25, "stop_after": n, "script": script});
     let cases = [
         base(
             vec![

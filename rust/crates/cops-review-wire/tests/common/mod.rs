@@ -197,9 +197,9 @@ pub fn world_with(extra_settings: Value, projects: Value, prepare: impl FnOnce(&
 
 pub fn fixture_projects() -> Value {
     json!({
-        "far": {"phase": "planned", "host": "yuhem"},
+        "far": {"phase": "planned", "host": "node_b"},
         "loc": {"phase": "planned"},
-        "rem": {"phase": "planned", "host": "ulak", "review_where": "remote"},
-        "cpy": {"phase": "planned", "host": "ulak", "review_where": "local", "local_path": "/nonexistent/clone"}
+        "rem": {"phase": "planned", "host": "acme", "review_where": "remote"},
+        "cpy": {"phase": "planned", "host": "acme", "review_where": "local", "local_path": "/nonexistent/clone"}
     })
 }

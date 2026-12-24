@@ -78,7 +78,7 @@
       "name": "a",
       "ho": true,
       "force": true,
-      "host": "yuhem"
+      "host": "node_b"
      }
     },
     {
@@ -399,7 +399,7 @@
     },
     {
      "op": "get",
-     "query": "name=s1&host=yuhem"
+     "query": "name=s1&host=node_b"
     }
    ],
    "expect": {
@@ -2291,12 +2291,12 @@
      "body": {
       "name": "r1",
       "ho": true,
-      "host": "yuhem"
+      "host": "node_b"
      }
     },
     {
      "op": "get",
-     "query": "name=r1&host=yuhem"
+     "query": "name=r1&host=node_b"
     },
     {
      "op": "get",
@@ -2307,7 +2307,7 @@
     },
     {
      "op": "get",
-     "query": "name=r1&host=yuhem"
+     "query": "name=r1&host=node_b"
     }
    ],
    "expect": {
@@ -2318,7 +2318,7 @@
        "ok": true,
        "pending": true,
        "name": "r1",
-       "host": "yuhem"
+       "host": "node_b"
       }
      },
      {
@@ -2353,18 +2353,18 @@
      }
     ],
     "log": [
-     "thread|ho-stop-r1|yuhem:r1|yuhem|r1|tr|exact=False|principal=<legacy>|daemon=True",
+     "thread|ho-stop-r1|node_b:r1|node_b|r1|tr|exact=False|principal=<legacy>|daemon=True",
      "bind|<legacy>",
-     "remote_running_row|yuhem|r1",
-     "diag|ho_stop_remote_skip|host=yuhem|name=r1|reason=no_running_row",
-     "proxy|/api/stop|yuhem|{\"exact\": true, \"lang\": \"tr\", \"name\": \"r1\"}",
-     "diag|ho_stop_done|code=|handover=False|host=yuhem|name=r1|ok=True",
-     "emit|/api/stop|yuhem|r1|<legacy>",
+     "remote_running_row|node_b|r1",
+     "diag|ho_stop_remote_skip|host=node_b|name=r1|reason=no_running_row",
+     "proxy|/api/stop|node_b|{\"exact\": true, \"lang\": \"tr\", \"name\": \"r1\"}",
+     "diag|ho_stop_done|code=|handover=False|host=node_b|name=r1|ok=True",
+     "emit|/api/stop|node_b|r1|<legacy>",
      "bind|None",
      "notify"
     ],
     "jobs": {
-     "yuhem:r1": {
+     "node_b:r1": {
       "state": "ok",
       "started": 1700000000.0,
       "result": {
@@ -2453,7 +2453,7 @@
      "body": {
       "name": "r1",
       "ho": true,
-      "host": "yuhem"
+      "host": "node_b"
      }
     },
     {
@@ -2461,7 +2461,7 @@
     },
     {
      "op": "get",
-     "query": "name=r1&host=yuhem"
+     "query": "name=r1&host=node_b"
     }
    ],
    "expect": {
@@ -2472,7 +2472,7 @@
        "ok": true,
        "pending": true,
        "name": "r1",
-       "host": "yuhem"
+       "host": "node_b"
       }
      },
      null,
@@ -2493,23 +2493,23 @@
      }
     ],
     "log": [
-     "thread|ho-stop-r1|yuhem:r1|yuhem|r1|tr|exact=False|principal=<legacy>|daemon=True",
+     "thread|ho-stop-r1|node_b:r1|node_b|r1|tr|exact=False|principal=<legacy>|daemon=True",
      "bind|<legacy>",
-     "remote_running_row|yuhem|r1",
+     "remote_running_row|node_b|r1",
      "has_conversation|claude",
-     "fetch_exchange|yuhem|r1|claude",
-     "proxy|/api/handover|yuhem|{\"exact\": true, \"lang\": \"tr\", \"name\": \"r1\"}",
-     "diag|ho_stop_sent|host=yuhem|name=r1",
-     "wait_remote|yuhem|r1|claude|{\"assistant\": \"a\", \"user\": \"u\"}|timeout=600|poll=2|stable=2|marker=READY FOR HANDOVER|cancel=False|push=None",
-     "remote_running_row|yuhem|r1",
-     "proxy|/api/stop|yuhem|{\"exact\": true, \"force\": true, \"lang\": \"tr\", \"name\": \"r1\"}",
-     "diag|ho_stop_done|code=|handover=True|host=yuhem|name=r1|ok=True",
-     "emit|/api/stop|yuhem|r1|<legacy>",
+     "fetch_exchange|node_b|r1|claude",
+     "proxy|/api/handover|node_b|{\"exact\": true, \"lang\": \"tr\", \"name\": \"r1\"}",
+     "diag|ho_stop_sent|host=node_b|name=r1",
+     "wait_remote|node_b|r1|claude|{\"assistant\": \"a\", \"user\": \"u\"}|timeout=600|poll=2|stable=2|marker=READY FOR HANDOVER|cancel=False|push=None",
+     "remote_running_row|node_b|r1",
+     "proxy|/api/stop|node_b|{\"exact\": true, \"force\": true, \"lang\": \"tr\", \"name\": \"r1\"}",
+     "diag|ho_stop_done|code=|handover=True|host=node_b|name=r1|ok=True",
+     "emit|/api/stop|node_b|r1|<legacy>",
      "bind|None",
      "notify"
     ],
     "jobs": {
-     "yuhem:r1": {
+     "node_b:r1": {
       "state": "ok",
       "started": 1700000000.0,
       "result": {
@@ -2595,7 +2595,7 @@
      "body": {
       "name": "r1",
       "ho": true,
-      "host": "yuhem",
+      "host": "node_b",
       "lang": "en"
      }
     },
@@ -2604,7 +2604,7 @@
     },
     {
      "op": "get",
-     "query": "name=r1&host=yuhem"
+     "query": "name=r1&host=node_b"
     }
    ],
    "expect": {
@@ -2615,7 +2615,7 @@
        "ok": true,
        "pending": true,
        "name": "r1",
-       "host": "yuhem"
+       "host": "node_b"
       }
      },
      null,
@@ -2635,41 +2635,41 @@
      }
     ],
     "log": [
-     "thread|ho-stop-r1|yuhem:r1|yuhem|r1|en|exact=False|principal=<legacy>|daemon=True",
+     "thread|ho-stop-r1|node_b:r1|node_b|r1|en|exact=False|principal=<legacy>|daemon=True",
      "bind|<legacy>",
-     "remote_running_row|yuhem|r1",
-     "remote_rows|yuhem",
+     "remote_running_row|node_b|r1",
+     "remote_rows|node_b",
      "sleep|2",
-     "remote_running_row|yuhem|r1",
-     "remote_rows|yuhem",
+     "remote_running_row|node_b|r1",
+     "remote_rows|node_b",
      "sleep|2",
-     "remote_running_row|yuhem|r1",
-     "remote_rows|yuhem",
+     "remote_running_row|node_b|r1",
+     "remote_rows|node_b",
      "sleep|2",
-     "remote_running_row|yuhem|r1",
-     "remote_rows|yuhem",
+     "remote_running_row|node_b|r1",
+     "remote_rows|node_b",
      "sleep|2",
-     "remote_running_row|yuhem|r1",
-     "remote_rows|yuhem",
+     "remote_running_row|node_b|r1",
+     "remote_rows|node_b",
      "sleep|2",
-     "remote_running_row|yuhem|r1",
-     "remote_rows|yuhem",
+     "remote_running_row|node_b|r1",
+     "remote_rows|node_b",
      "sleep|2",
-     "remote_running_row|yuhem|r1",
-     "remote_rows|yuhem",
+     "remote_running_row|node_b|r1",
+     "remote_rows|node_b",
      "sleep|2",
-     "remote_running_row|yuhem|r1",
-     "remote_rows|yuhem",
+     "remote_running_row|node_b|r1",
+     "remote_rows|node_b",
      "sleep|1",
-     "remote_running_row|yuhem|r1",
-     "remote_rows|yuhem",
-     "diag|ho_stop_remote_unreadable|code=handover_unreadable|host=yuhem|name=r1|step=status",
-     "diag|ho_stop_done|code=handover_unreadable|handover=False|host=yuhem|name=r1|ok=False",
+     "remote_running_row|node_b|r1",
+     "remote_rows|node_b",
+     "diag|ho_stop_remote_unreadable|code=handover_unreadable|host=node_b|name=r1|step=status",
+     "diag|ho_stop_done|code=handover_unreadable|handover=False|host=node_b|name=r1|ok=False",
      "bind|None",
      "notify"
     ],
     "jobs": {
-     "yuhem:r1": {
+     "node_b:r1": {
       "state": "error",
       "started": 1700000000.0,
       "result": {
@@ -4255,7 +4255,7 @@
     },
     {
      "op": "get",
-     "query": "name=a&host=&host=yuhem"
+     "query": "name=a&host=&host=node_b"
     },
     {
      "op": "get",

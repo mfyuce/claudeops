@@ -3,7 +3,7 @@
   "state.json": "",
   "questions.json": "",
   "log.jsonl": "",
-  "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+  "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"node_a\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
   "services.json": "{\"varaka\": {\"url\": \"http://x\", \"match\": \"prefix\"}, \"exa\": {\"url\": \"http://y\", \"match\": \"exact\"}}"
  },
  "cases": [
@@ -21,8 +21,8 @@
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
@@ -45,8 +45,8 @@
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
@@ -69,8 +69,8 @@
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
@@ -97,8 +97,8 @@
     }
    },
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
@@ -121,8 +121,8 @@
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
@@ -148,8 +148,8 @@
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
@@ -172,8 +172,8 @@
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
@@ -196,8 +196,8 @@
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
@@ -223,8 +223,8 @@
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
@@ -250,8 +250,8 @@
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
@@ -274,8 +274,8 @@
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
@@ -299,13 +299,13 @@
    "remote_actions": false,
    "role": "steward",
    "fresh": [
-    "ulak_31"
+    "node_a"
    ],
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
@@ -314,10 +314,10 @@
     "ok": false,
     "error": "target denied: remote actions are disabled (steward.remote_actions is off)",
     "code": "remote_disabled",
-    "host": "ulak_31"
+    "host": "node_a"
    },
-   "locate": "ulak_31",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n"
+   "locate": "node_a",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n"
   },
   {
    "name": "remote_disabled_again_dedup",
@@ -330,13 +330,13 @@
    "remote_actions": false,
    "role": "steward",
    "fresh": [
-    "ulak_31"
+    "node_a"
    ],
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
@@ -345,10 +345,10 @@
     "ok": false,
     "error": "target denied: remote actions are disabled (steward.remote_actions is off)",
     "code": "remote_disabled",
-    "host": "ulak_31"
+    "host": "node_a"
    },
-   "locate": "ulak_31",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n"
+   "locate": "node_a",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n"
   },
   {
    "name": "remote_host_down_auto",
@@ -362,24 +362,24 @@
    "role": "steward",
    "fresh": [],
    "human_fresh": [
-    "ulak_31"
+    "node_a"
    ],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
    "running": [],
    "res": {
     "ok": false,
-    "error": "target denied: host 'ulak_31' is unreachable or stale right now",
+    "error": "target denied: host 'node_a' is unreachable or stale right now",
     "code": "host_down",
-    "host": "ulak_31"
+    "host": "node_a"
    },
-   "locate": "ulak_31",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n"
+   "locate": "node_a",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n"
   },
   {
    "name": "remote_ok_auto",
@@ -392,20 +392,20 @@
    "remote_actions": true,
    "role": "steward",
    "fresh": [
-    "ulak_31"
+    "node_a"
    ],
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
    "running": [],
    "res": null,
-   "locate": "ulak_31",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n"
+   "locate": "node_a",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n"
   },
   {
    "name": "remote_human_fresh_ok_despite_auto_down",
@@ -419,19 +419,19 @@
    "role": "steward",
    "fresh": [],
    "human_fresh": [
-    "ulak_31"
+    "node_a"
    ],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
    "running": [],
    "res": null,
-   "locate": "ulak_31",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n"
+   "locate": "node_a",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n"
   },
   {
    "name": "remote_human_stale_denied",
@@ -444,25 +444,25 @@
    "remote_actions": true,
    "role": "steward",
    "fresh": [
-    "ulak_31"
+    "node_a"
    ],
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
    "running": [],
    "res": {
     "ok": false,
-    "error": "target denied: host 'ulak_31' is unreachable or stale right now",
+    "error": "target denied: host 'node_a' is unreachable or stale right now",
     "code": "host_down",
-    "host": "ulak_31"
+    "host": "node_a"
    },
-   "locate": "ulak_31",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n"
+   "locate": "node_a",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n"
   },
   {
    "name": "host_mismatch_local_asked_for_remote_project",
@@ -475,25 +475,25 @@
    "remote_actions": true,
    "role": "steward",
    "fresh": [
-    "ulak_31"
+    "node_a"
    ],
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
    "running": [],
    "res": {
     "ok": false,
-    "error": "target denied: 'p3' belongs to a project on 'ulak_31', not 'local'",
+    "error": "target denied: 'p3' belongs to a project on 'node_a', not 'local'",
     "code": "host_mismatch",
-    "host": "ulak_31"
+    "host": "node_a"
    },
-   "locate": "ulak_31",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_mismatch\"}\n"
+   "locate": "node_a",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_mismatch\"}\n"
   },
   {
    "name": "host_mismatch_remote_asked_for_local_project",
@@ -501,30 +501,30 @@
    "tname": "p1",
    "actor": "engine",
    "kind": "directive",
-   "host": "yuhem",
+   "host": "node_b",
    "sid": "default",
    "remote_actions": true,
    "role": "steward",
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
    "running": [],
    "res": {
     "ok": false,
-    "error": "target denied: 'p1' belongs to a project on 'local', not 'yuhem'",
+    "error": "target denied: 'p1' belongs to a project on 'local', not 'node_b'",
     "code": "host_mismatch",
-    "host": "yuhem"
+    "host": "node_b"
    },
    "locate": "",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"yuhem\", \"code\": \"host_mismatch\"}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"node_b\", \"code\": \"host_mismatch\"}\n"
   },
   {
    "name": "unknown_host",
@@ -537,13 +537,13 @@
    "remote_actions": true,
    "role": "steward",
    "fresh": [
-    "ulak_31"
+    "node_a"
    ],
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
@@ -554,8 +554,8 @@
     "code": "unknown_host",
     "host": "nohost"
    },
-   "locate": "ulak_31",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"yuhem\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n"
+   "locate": "node_a",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"node_b\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n"
   },
   {
    "name": "remote_denied_logged_again_after_1h",
@@ -568,13 +568,13 @@
    "remote_actions": false,
    "role": "steward",
    "fresh": [
-    "ulak_31"
+    "node_a"
    ],
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
@@ -583,10 +583,10 @@
     "ok": false,
     "error": "target denied: remote actions are disabled (steward.remote_actions is off)",
     "code": "remote_disabled",
-    "host": "ulak_31"
+    "host": "node_a"
    },
-   "locate": "ulak_31",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"yuhem\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n"
+   "locate": "node_a",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"node_b\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n"
   },
   {
    "name": "invalid_name_denied",
@@ -602,8 +602,8 @@
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {},
    "owned_now": null,
@@ -613,7 +613,7 @@
     "error": "target denied: not the brain session or a registered steward project"
    },
    "locate": "",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"yuhem\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"node_b\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n"
   },
   {
    "name": "manual_namesake_brain_denied",
@@ -629,8 +629,8 @@
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {
     "p1": "p120261214"
@@ -648,7 +648,7 @@
     "error": "'p1': the owner's own session is running under the project name; steward does not touch it"
    },
    "locate": "",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"yuhem\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"node_b\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n"
   },
   {
    "name": "manual_namesake_dedup_no_log",
@@ -664,8 +664,8 @@
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {
     "p1": "p120261214"
@@ -683,7 +683,7 @@
     "error": "'p1': the owner's own session is running under the project name; steward does not touch it"
    },
    "locate": "",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"yuhem\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"node_b\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n"
   },
   {
    "name": "manual_namesake_engine_denied",
@@ -699,8 +699,8 @@
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {
     "p1": "p120261214"
@@ -718,7 +718,7 @@
     "error": "'p1': the owner's own session is running under the project name; steward does not touch it"
    },
    "locate": "",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"yuhem\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:43:50\", \"event\": \"manual_hold\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"node_b\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:43:50\", \"event\": \"manual_hold\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n"
   },
   {
    "name": "manual_namesake_not_running_ok",
@@ -734,8 +734,8 @@
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {
     "p1": "p120261214"
@@ -744,7 +744,7 @@
    "running": [],
    "res": null,
    "locate": "",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"yuhem\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:43:50\", \"event\": \"manual_hold\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"node_b\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:43:50\", \"event\": \"manual_hold\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n"
   },
   {
    "name": "manual_namesake_human_ok",
@@ -760,8 +760,8 @@
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {
     "p1": "p120261214"
@@ -772,7 +772,7 @@
    ],
    "res": null,
    "locate": "",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"yuhem\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:43:50\", \"event\": \"manual_hold\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"node_b\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:43:50\", \"event\": \"manual_hold\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n"
   },
   {
    "name": "manual_namesake_started_this_tick_ok",
@@ -788,8 +788,8 @@
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {
     "p1": "p120261214"
@@ -802,7 +802,7 @@
    ],
    "res": null,
    "locate": "",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"yuhem\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:43:50\", \"event\": \"manual_hold\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"node_b\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:43:50\", \"event\": \"manual_hold\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n"
   },
   {
    "name": "manual_namesake_record_cleared_this_tick_denied",
@@ -818,8 +818,8 @@
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {
     "p1": "p1"
@@ -839,7 +839,7 @@
     "error": "'p1': the owner's own session is running under the project name; steward does not touch it"
    },
    "locate": "",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"yuhem\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:43:50\", \"event\": \"manual_hold\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"node_b\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:43:50\", \"event\": \"manual_hold\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n"
   },
   {
    "name": "registered_other_name_ok",
@@ -855,8 +855,8 @@
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {
     "p1": "eski-ad20261118",
@@ -866,7 +866,7 @@
    "running": [],
    "res": null,
    "locate": "",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"yuhem\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:43:50\", \"event\": \"manual_hold\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"node_b\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:43:50\", \"event\": \"manual_hold\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n"
   },
   {
    "name": "registered_other_name_foreign_blueprint",
@@ -886,8 +886,8 @@
     }
    },
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {
     "p1": "eski-ad20261118",
@@ -897,7 +897,7 @@
    "running": [],
    "res": null,
    "locate": "",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"yuhem\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:43:50\", \"event\": \"manual_hold\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"node_b\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:43:50\", \"event\": \"manual_hold\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n"
   },
   {
    "name": "registered_other_name_unregistered_denied",
@@ -913,8 +913,8 @@
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {
     "p1": "eski-ad20261118",
@@ -927,7 +927,7 @@
     "error": "target denied: not the brain session or a registered steward project"
    },
    "locate": "",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"yuhem\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:43:50\", \"event\": \"manual_hold\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:45:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"baska-ad20261118\"}\n"
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"node_b\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:43:50\", \"event\": \"manual_hold\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:45:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"baska-ad20261118\"}\n"
   },
   {
    "name": "registered_remote_other_name_ok",
@@ -940,13 +940,13 @@
    "remote_actions": true,
    "role": "steward",
    "fresh": [
-    "ulak_31"
+    "node_a"
    ],
    "human_fresh": [],
    "inst": {},
    "known": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "owned": {
     "p1": "eski-ad20261118",
@@ -955,8 +955,8 @@
    "owned_now": null,
    "running": [],
    "res": null,
-   "locate": "ulak_31",
-   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"yuhem\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:43:50\", \"event\": \"manual_hold\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:45:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"baska-ad20261118\"}\n"
+   "locate": "node_a",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"node_b\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"node_a\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n{\"ts\": \"2023-11-15T00:43:30\", \"event\": \"manual_hold\", \"actor\": \"brain\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:43:50\", \"event\": \"manual_hold\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"\", \"code\": \"manual_session_running\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-15T00:45:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"baska-ad20261118\"}\n"
   }
  ]
 }

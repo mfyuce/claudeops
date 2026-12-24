@@ -303,7 +303,7 @@ plan([view()], c=cfg(drain=True))
 plan([view("line")], projects={"line": P(name="line", phase="planned")})
 plan([view("copsdev")], projects={"copsdev": P(name="copsdev", phase="planned")})
 plan([view()], c=cfg(brain_name="p"))
-for kw in (dict(cli="codex"), dict(tmux=False), dict(host="yuhem"), dict(host=""), dict(running=False)):
+for kw in (dict(cli="codex"), dict(tmux=False), dict(host="node_b"), dict(host=""), dict(running=False)):
     plan([view(**kw)])
 _, st = plan([view()])
 plan([view()], state=st)
@@ -482,7 +482,7 @@ def rnd_view(r):
     idle = r.choice(IDLES)
     return sw.SessionView(
         name=r.choice(ALL), running=r.random() < 0.94, cwd="/w", cli=r.choice(["claude"] * 12 + ["codex", "ucli"]),
-        tmux=r.random() < 0.94, host=r.choice(["local"] * 12 + ["", "yuhem"]), busy=r.choice([False] * 10 + [True, None]),
+        tmux=r.random() < 0.94, host=r.choice(["local"] * 12 + ["", "node_b"]), busy=r.choice([False] * 10 + [True, None]),
         subagent_active=r.random() < 0.05, subagent_unknown=r.random() < 0.05, question_open=r.random() < 0.05,
         waiting_for="izin" if r.random() < 0.05 else "", blueprint=r.choice([None] * 6 + ["", r.choice(ALL)]), started_at=1.0,
         last_assistant=r.choice(LAST), last_activity=0.0 if idle is None else NOW - idle * 60)

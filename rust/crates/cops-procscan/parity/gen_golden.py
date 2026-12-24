@@ -111,7 +111,7 @@ def provider_cases():
         out.append([cmd, prov.name if prov else None, info])
     out.append([[], None, None])
     specs = []
-    for a in ["python3 -m claudeops watch yuhem:a", "python3 -m claudeops watch a", "python3 -m claudeops watch --port 1 a",
+    for a in ["python3 -m claudeops watch node_b:a", "python3 -m claudeops watch a", "python3 -m claudeops watch --port 1 a",
               "python3 -m claudeops watch h:a --transport ws --follow", "python3 -m claudeops watch a --once",
               "python3 -m claudeops watch :a", "python3 -m claudeops watch h:", "python3 -m claudeops watch",
               "python3 -m claudeops watch --port 1", "python3 -m claudeops list x", "watch claudeops x",

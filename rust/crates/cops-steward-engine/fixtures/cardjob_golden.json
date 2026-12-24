@@ -1,6 +1,6 @@
 {
  "seed": {
-  "projects.json": "{\n  \"a1\": {\n    \"name\": \"a1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 5,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"a2\": {\n    \"name\": \"a2\",\n    \"phase\": \"planning\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 1,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"a3\": {\n    \"name\": \"a3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"a4\": {\n    \"name\": \"a4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"a5\": {\n    \"name\": \"a5\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"a6\": {\n    \"name\": \"a6\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"a7\": {\n    \"name\": \"a7\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"a8\": {\n    \"name\": \"a8\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 2,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"a9\": {\n    \"name\": \"a9\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 5,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"r1\": {\n    \"name\": \"r1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"r2\": {\n    \"name\": \"r2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 1,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"r3\": {\n    \"name\": \"r3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 2,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"r4\": {\n    \"name\": \"r4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"yuhem\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"r5\": {\n    \"name\": \"r5\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ghost\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"d1\": {\n    \"name\": \"d1\",\n    \"phase\": \"done\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+  "projects.json": "{\n  \"a1\": {\n    \"name\": \"a1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 5,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"a2\": {\n    \"name\": \"a2\",\n    \"phase\": \"planning\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 1,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"a3\": {\n    \"name\": \"a3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"a4\": {\n    \"name\": \"a4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"a5\": {\n    \"name\": \"a5\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"a6\": {\n    \"name\": \"a6\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"a7\": {\n    \"name\": \"a7\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"a8\": {\n    \"name\": \"a8\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 2,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"a9\": {\n    \"name\": \"a9\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 5,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"r1\": {\n    \"name\": \"r1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"node_a\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"r2\": {\n    \"name\": \"r2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 1,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"node_a\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"r3\": {\n    \"name\": \"r3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 2,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"node_a\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"r4\": {\n    \"name\": \"r4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"node_b\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"r5\": {\n    \"name\": \"r5\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ghost\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"d1\": {\n    \"name\": \"d1\",\n    \"phase\": \"done\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
   "stewards/aux/projects.json": "{\n  \"x1\": {\n    \"name\": \"x1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 1,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"x2\": {\n    \"name\": \"x2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"zed\": {\n    \"name\": \"zed\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"a1\": {\n    \"name\": \"a1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 0.0,\n    \"updated_at\": 0.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
   "state.json": "",
   "stewards/aux/state.json": "",
@@ -2372,7 +2372,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700000200.0,
      "sessions": [
@@ -2495,7 +2495,7 @@
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -2504,7 +2504,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -2513,7 +2513,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -2522,7 +2522,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -2531,7 +2531,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -2540,7 +2540,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -2588,7 +2588,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700000210.0,
      "sessions": [
@@ -2686,7 +2686,7 @@
     "ok": false,
     "name": "r1",
     "error": "remote host unavailable or remote actions off",
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "diag": [],
    "model_log": [],
@@ -2727,7 +2727,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1699999620.0,
      "sessions": [
@@ -2756,7 +2756,7 @@
     "ok": false,
     "name": "r1",
     "error": "remote host unavailable or remote actions off",
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "diag": [],
    "model_log": [],
@@ -2811,7 +2811,7 @@
     "ok": false,
     "name": "r1",
     "error": "remote host unavailable or remote actions off",
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "diag": [],
    "model_log": [],
@@ -2922,7 +2922,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700000250.0,
      "sessions": [
@@ -3019,13 +3019,13 @@
     "ok": false,
     "name": "r1",
     "error": "remote project documents unreadable",
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "diag": [],
    "model_log": [],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -3034,7 +3034,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -3043,7 +3043,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -3052,7 +3052,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -3061,7 +3061,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -3070,7 +3070,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -3115,7 +3115,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700000260.0,
      "sessions": [],
@@ -3136,7 +3136,7 @@
     "ok": false,
     "name": "r2",
     "error": "remote project documents unreadable",
-    "host": "ulak_31"
+    "host": "node_a"
    },
    "diag": [],
    "model_log": [],
@@ -3177,7 +3177,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700000270.0,
      "sessions": [
@@ -3300,7 +3300,7 @@
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -3309,7 +3309,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -3318,7 +3318,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -3327,7 +3327,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -3336,7 +3336,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -3345,7 +3345,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -3476,7 +3476,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700000290.0,
      "sessions": [
@@ -3549,7 +3549,7 @@
    },
    "checked": {},
    "nhost": {
-    "rz": "ulak_31"
+    "rz": "node_a"
    },
    "live": [],
    "inst": {},
@@ -3585,7 +3585,7 @@
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "rz",
@@ -3594,7 +3594,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "rz",
@@ -3603,7 +3603,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "rz",
@@ -3612,7 +3612,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "rz",
@@ -3621,7 +3621,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "rz",
@@ -3630,7 +3630,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "rz",
@@ -6366,7 +6366,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700002000.0,
      "sessions": [
@@ -6394,7 +6394,7 @@
      ],
      "closed": []
     },
-    "yuhem": {
+    "node_b": {
      "ok": true,
      "last_ok_at": 1700001100.0,
      "sessions": [
@@ -6622,7 +6622,7 @@
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -6631,7 +6631,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -6640,7 +6640,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -6649,7 +6649,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -6658,7 +6658,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -6667,7 +6667,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -6785,7 +6785,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700002010.0,
      "sessions": [
@@ -6813,7 +6813,7 @@
      ],
      "closed": []
     },
-    "yuhem": {
+    "node_b": {
      "ok": true,
      "last_ok_at": 1700001110.0,
      "sessions": [
@@ -7057,7 +7057,7 @@
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -7066,7 +7066,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -7075,7 +7075,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -7084,7 +7084,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -7093,7 +7093,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -7102,7 +7102,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -7111,7 +7111,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -7120,7 +7120,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -7129,7 +7129,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -7138,7 +7138,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -7147,7 +7147,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -7156,7 +7156,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -7274,7 +7274,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700002020.0,
      "sessions": [
@@ -7302,7 +7302,7 @@
      ],
      "closed": []
     },
-    "yuhem": {
+    "node_b": {
      "ok": true,
      "last_ok_at": 1700001120.0,
      "sessions": [
@@ -7569,7 +7569,7 @@
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -7578,7 +7578,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -7587,7 +7587,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -7596,7 +7596,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -7605,7 +7605,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -7614,7 +7614,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -7623,7 +7623,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -7632,7 +7632,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -7641,7 +7641,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -7650,7 +7650,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -7659,7 +7659,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -7668,7 +7668,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -7677,7 +7677,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -7686,7 +7686,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -7695,7 +7695,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -7704,7 +7704,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -7713,7 +7713,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -7722,7 +7722,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -7842,7 +7842,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700002030.0,
      "sessions": [
@@ -7870,7 +7870,7 @@
      ],
      "closed": []
     },
-    "yuhem": {
+    "node_b": {
      "ok": true,
      "last_ok_at": 1700001130.0,
      "sessions": [
@@ -8113,7 +8113,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700002040.0,
      "sessions": [
@@ -8141,7 +8141,7 @@
      ],
      "closed": []
     },
-    "yuhem": {
+    "node_b": {
      "ok": true,
      "last_ok_at": 1700001140.0,
      "sessions": [
@@ -8466,7 +8466,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700002050.0,
      "sessions": [
@@ -8494,7 +8494,7 @@
      ],
      "closed": []
     },
-    "yuhem": {
+    "node_b": {
      "ok": true,
      "last_ok_at": 1700001150.0,
      "sessions": [
@@ -8796,7 +8796,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700002060.0,
      "sessions": [
@@ -8824,7 +8824,7 @@
      ],
      "closed": []
     },
-    "yuhem": {
+    "node_b": {
      "ok": true,
      "last_ok_at": 1700001160.0,
      "sessions": [
@@ -9142,7 +9142,7 @@
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -9151,7 +9151,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -9160,7 +9160,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -9169,7 +9169,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -9178,7 +9178,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -9187,7 +9187,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -9196,7 +9196,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -9205,7 +9205,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -9214,7 +9214,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -9223,7 +9223,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -9232,7 +9232,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -9241,7 +9241,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -9250,7 +9250,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -9259,7 +9259,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -9268,7 +9268,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -9277,7 +9277,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -9286,7 +9286,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -9295,7 +9295,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -9414,7 +9414,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700002070.0,
      "sessions": [
@@ -9442,7 +9442,7 @@
      ],
      "closed": []
     },
-    "yuhem": {
+    "node_b": {
      "ok": true,
      "last_ok_at": 1700001170.0,
      "sessions": [
@@ -9666,7 +9666,7 @@
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -9675,7 +9675,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -9684,7 +9684,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -9693,7 +9693,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -9702,7 +9702,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -9711,7 +9711,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -9720,7 +9720,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -9729,7 +9729,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -9738,7 +9738,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -9747,7 +9747,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -9756,7 +9756,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -9765,7 +9765,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -9774,7 +9774,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -9783,7 +9783,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -9792,7 +9792,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -9801,7 +9801,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -9810,7 +9810,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -9819,7 +9819,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -9936,7 +9936,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700002080.0,
      "sessions": [
@@ -9964,7 +9964,7 @@
      ],
      "closed": []
     },
-    "yuhem": {
+    "node_b": {
      "ok": true,
      "last_ok_at": 1700001180.0,
      "sessions": [
@@ -10230,7 +10230,7 @@
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -10239,7 +10239,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -10248,7 +10248,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -10257,7 +10257,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -10266,7 +10266,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -10275,7 +10275,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -10284,7 +10284,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -10293,7 +10293,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -10302,7 +10302,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -10311,7 +10311,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -10320,7 +10320,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -10329,7 +10329,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -10338,7 +10338,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -10347,7 +10347,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -10356,7 +10356,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -10365,7 +10365,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -10374,7 +10374,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -10383,7 +10383,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -10513,7 +10513,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700002090.0,
      "sessions": [
@@ -10541,7 +10541,7 @@
      ],
      "closed": []
     },
-    "yuhem": {
+    "node_b": {
      "ok": true,
      "last_ok_at": 1700001190.0,
      "sessions": [
@@ -10790,7 +10790,7 @@
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -10799,7 +10799,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -10808,7 +10808,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -10817,7 +10817,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -10826,7 +10826,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -10835,7 +10835,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -10844,7 +10844,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -10853,7 +10853,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -10862,7 +10862,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -10871,7 +10871,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -10880,7 +10880,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -10889,7 +10889,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -10898,7 +10898,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -10907,7 +10907,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -10916,7 +10916,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -10925,7 +10925,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -10934,7 +10934,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -10943,7 +10943,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -11061,7 +11061,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700002100.0,
      "sessions": [
@@ -11089,7 +11089,7 @@
      ],
      "closed": []
     },
-    "yuhem": {
+    "node_b": {
      "ok": true,
      "last_ok_at": 1700001200.0,
      "sessions": [
@@ -11395,7 +11395,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700002105.0,
      "sessions": [
@@ -11423,7 +11423,7 @@
      ],
      "closed": []
     },
-    "yuhem": {
+    "node_b": {
      "ok": true,
      "last_ok_at": 1700001205.0,
      "sessions": [
@@ -11644,7 +11644,7 @@
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -11653,7 +11653,7 @@
      1.2999999999999545
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -11662,7 +11662,7 @@
      1.1999999999999318
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -11671,7 +11671,7 @@
      1.099999999999909
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -11680,7 +11680,7 @@
      0.9999999999998863
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -11689,7 +11689,7 @@
      0.8999999999998636
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -11698,7 +11698,7 @@
      0.7999999999998408
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -11707,7 +11707,7 @@
      0.4999999999997726
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -11716,7 +11716,7 @@
      0.3999999999997499
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -11833,7 +11833,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700002110.0,
      "sessions": [
@@ -11861,7 +11861,7 @@
      ],
      "closed": []
     },
-    "yuhem": {
+    "node_b": {
      "ok": true,
      "last_ok_at": 1700001210.0,
      "sessions": [
@@ -12169,7 +12169,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700002120.0,
      "sessions": [
@@ -12197,7 +12197,7 @@
      ],
      "closed": []
     },
-    "yuhem": {
+    "node_b": {
      "ok": true,
      "last_ok_at": 1700001220.0,
      "sessions": [
@@ -12447,7 +12447,7 @@
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -12456,7 +12456,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -12465,7 +12465,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -12474,7 +12474,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -12483,7 +12483,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -12492,7 +12492,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -12501,7 +12501,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -12510,7 +12510,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -12519,7 +12519,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -12528,7 +12528,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -12537,7 +12537,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -12546,7 +12546,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -12663,7 +12663,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700002130.0,
      "sessions": [
@@ -12691,7 +12691,7 @@
      ],
      "closed": []
     },
-    "yuhem": {
+    "node_b": {
      "ok": true,
      "last_ok_at": 1700001230.0,
      "sessions": [
@@ -12913,7 +12913,7 @@
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -12922,7 +12922,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -12931,7 +12931,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -12940,7 +12940,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -12949,7 +12949,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -12958,7 +12958,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -13074,7 +13074,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700002140.0,
      "sessions": [
@@ -13102,7 +13102,7 @@
      ],
      "closed": []
     },
-    "yuhem": {
+    "node_b": {
      "ok": true,
      "last_ok_at": 1700001240.0,
      "sessions": [
@@ -13369,7 +13369,7 @@
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -13378,7 +13378,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -13387,7 +13387,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -13396,7 +13396,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -13405,7 +13405,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -13414,7 +13414,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -13423,7 +13423,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -13432,7 +13432,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -13441,7 +13441,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -13450,7 +13450,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -13459,7 +13459,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -13468,7 +13468,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -13477,7 +13477,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -13486,7 +13486,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -13495,7 +13495,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -13504,7 +13504,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -13513,7 +13513,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -13522,7 +13522,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -14873,7 +14873,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700000000.0,
      "sessions": [
@@ -14914,7 +14914,7 @@
       "cwd": "/srv/r1",
       "cli": "claude",
       "model": "",
-      "host": "ulak_31"
+      "host": "node_a"
      }
     ]
    },
@@ -14957,7 +14957,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1699999100.0,
      "sessions": [
@@ -15024,7 +15024,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700000000.0,
      "sessions": [
@@ -15059,7 +15059,7 @@
       "cwd": "/srv/r3",
       "cli": "claude",
       "model": "",
-      "host": "ulak_31"
+      "host": "node_a"
      }
     ]
    },
@@ -15102,7 +15102,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700000000.0,
      "sessions": [
@@ -16315,7 +16315,7 @@
     "aux": []
    },
    "status": {
-    "ulak_31": {
+    "node_a": {
      "ok": true,
      "last_ok_at": 1700003160.0,
      "sessions": [
@@ -16343,7 +16343,7 @@
      ],
      "closed": []
     },
-    "yuhem": {
+    "node_b": {
      "ok": true,
      "last_ok_at": 1700002260.0,
      "sessions": [
@@ -16671,7 +16671,7 @@
    ],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -16680,7 +16680,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -16689,7 +16689,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -16698,7 +16698,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -16707,7 +16707,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -16716,7 +16716,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r2",
@@ -16725,7 +16725,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -16734,7 +16734,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -16743,7 +16743,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -16752,7 +16752,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -16761,7 +16761,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -16770,7 +16770,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r3",
@@ -16779,7 +16779,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -16788,7 +16788,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -16797,7 +16797,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -16806,7 +16806,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -16815,7 +16815,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",
@@ -16824,7 +16824,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "r1",

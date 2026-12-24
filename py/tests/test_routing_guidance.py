@@ -36,7 +36,7 @@ class DefaultsTest(_Tmp):
         self.assertEqual(settings.default_effort_for(p), "medium")
 
     def test_provider_without_model_choices_gives_empty_default(self):
-        # Uzak host'ta modeli listelenemeyen CLI: eskiden IndexError ile /api/status 500'lenirdi (yuhem, 2026-10-19).
+        # Uzak host'ta modeli listelenemeyen CLI: eskiden IndexError ile /api/status 500'lenirdi (node_b, 2026-10-19).
         p = get_provider("claude")
         with mock.patch.object(type(p), "model_choices", lambda self: []):
             self.assertEqual(settings.default_model_for(p), "")

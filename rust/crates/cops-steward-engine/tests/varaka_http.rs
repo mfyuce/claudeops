@@ -288,7 +288,7 @@ fn send_job_carries_priority_approval_and_host() {
         service,
         priority: Some(3),
         approval_ref: &approval,
-        host: "yuhem",
+        host: "node_b",
     };
     let r = c.send_job(&store, 1000.0, &out("yok"));
     assert_eq!(
@@ -303,6 +303,6 @@ fn send_job_carries_priority_approval_and_host() {
         serde_json::from_str(sent.split("\r\n\r\n").nth(1).unwrap()).unwrap();
     assert_eq!(meta["priority"], 3);
     assert_eq!(meta["approval_ref"], "o".repeat(400));
-    assert_eq!(meta["meta"]["host"], "yuhem");
+    assert_eq!(meta["meta"]["host"], "node_b");
     assert!(meta.get("spec_text").is_none());
 }

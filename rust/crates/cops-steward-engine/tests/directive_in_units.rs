@@ -27,8 +27,8 @@ fn waiting_error_host_is_optional_extra() {
         "waiting_for: p1 is waiting on a dialog (permission); not closed or restarted. "
     ));
     assert_eq!(
-        waiting_error("p1", "permission", "ulak_31")["host"],
-        "ulak_31"
+        waiting_error("p1", "permission", "node_a")["host"],
+        "node_a"
     );
 }
 

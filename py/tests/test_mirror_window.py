@@ -31,25 +31,25 @@ WATCH = ["python3", "-m", "claudeops", "watch"]
 
 class SpecFromCmdlineTests(unittest.TestCase):
     def test_host_and_name(self):
-        self.assertEqual(mirrors.spec_from_cmdline(WATCH + ["ulak_31:rustrino20261009"]), "ulak_31:rustrino20261009")
+        self.assertEqual(mirrors.spec_from_cmdline(WATCH + ["node_a:rustrino20261009"]), "node_a:rustrino20261009")
 
     def test_bare_name_is_local(self):
         self.assertEqual(mirrors.spec_from_cmdline(WATCH + ["cops20261007"]), "local:cops20261007")
 
     def test_flags_before_or_after_the_target(self):
-        self.assertEqual(mirrors.spec_from_cmdline(WATCH + ["--port", "9000", "yuhem:a"]), "yuhem:a")
-        self.assertEqual(mirrors.spec_from_cmdline(WATCH + ["yuhem:a", "--transport", "rest", "--no-resize"]), "yuhem:a")
-        self.assertEqual(mirrors.spec_from_cmdline(WATCH + ["--port=9000", "yuhem:a"]), "yuhem:a")
+        self.assertEqual(mirrors.spec_from_cmdline(WATCH + ["--port", "9000", "node_b:a"]), "node_b:a")
+        self.assertEqual(mirrors.spec_from_cmdline(WATCH + ["node_b:a", "--transport", "rest", "--no-resize"]), "node_b:a")
+        self.assertEqual(mirrors.spec_from_cmdline(WATCH + ["--port=9000", "node_b:a"]), "node_b:a")
 
     def test_value_of_a_flag_is_not_mistaken_for_the_target(self):
-        self.assertEqual(mirrors.spec_from_cmdline(WATCH + ["--transport", "ws", "yuhem:a"]), "yuhem:a")
+        self.assertEqual(mirrors.spec_from_cmdline(WATCH + ["--transport", "ws", "node_b:a"]), "node_b:a")
 
     def test_once_is_not_a_window(self):
-        self.assertIsNone(mirrors.spec_from_cmdline(WATCH + ["yuhem:a", "--once", "--plain"]))
+        self.assertIsNone(mirrors.spec_from_cmdline(WATCH + ["node_b:a", "--once", "--plain"]))
 
     def test_other_commands_do_not_match(self):
         for cmdline in (None, [], ["claude", "--resume"], ["python3", "-m", "claudeops", "web", "--port", "8765"],
-                        ["python3", "-m", "claudeops", "list"], ["bash", "-c", "py/cops watch yuhem:a"],
+                        ["python3", "-m", "claudeops", "list"], ["bash", "-c", "py/cops watch node_b:a"],
                         ["vim", "watch"], ["python3", "-m", "claudeops"]):
             self.assertIsNone(mirrors.spec_from_cmdline(cmdline), cmdline)
 
@@ -79,20 +79,20 @@ class RunningMirrorsTests(unittest.TestCase):
             return mirrors.running_mirrors(uid=uid)
 
     def test_collects_pids_per_spec(self):
-        found = self.scan([FakeProc(10, WATCH + ["yuhem:a"]), FakeProc(11, WATCH + ["yuhem:a", "--port", "9"]),
-                           FakeProc(12, WATCH + ["ulak_31:b"]), FakeProc(13, ["python3", "-m", "claudeops", "web"])])
-        self.assertEqual(found, {"yuhem:a": [10, 11], "ulak_31:b": [12]})
+        found = self.scan([FakeProc(10, WATCH + ["node_b:a"]), FakeProc(11, WATCH + ["node_b:a", "--port", "9"]),
+                           FakeProc(12, WATCH + ["node_a:b"]), FakeProc(13, ["python3", "-m", "claudeops", "web"])])
+        self.assertEqual(found, {"node_b:a": [10, 11], "node_a:b": [12]})
 
     def test_other_users_processes_are_ignored(self):
-        self.assertEqual(self.scan([FakeProc(10, WATCH + ["yuhem:a"], uid=1001)]), {})
+        self.assertEqual(self.scan([FakeProc(10, WATCH + ["node_b:a"], uid=1001)]), {})
 
     def test_unreadable_processes_are_skipped(self):
-        self.assertEqual(self.scan([FakeProc(10, WATCH + ["yuhem:a"], denied=True)]), {})
+        self.assertEqual(self.scan([FakeProc(10, WATCH + ["node_b:a"], denied=True)]), {})
 
     def test_default_uid_is_the_current_user(self):
         with mock.patch.object(mirrors.psutil, "process_iter",
-                               lambda attrs=None: iter([FakeProc(10, WATCH + ["yuhem:a"], uid=os.getuid())])):
-            self.assertEqual(mirrors.running_mirrors(), {"yuhem:a": [10]})
+                               lambda attrs=None: iter([FakeProc(10, WATCH + ["node_b:a"], uid=os.getuid())])):
+            self.assertEqual(mirrors.running_mirrors(), {"node_b:a": [10]})
 
     def test_a_process_vanishing_mid_scan_is_skipped(self):
         class Vanishing:
@@ -100,7 +100,7 @@ class RunningMirrorsTests(unittest.TestCase):
             def info(self):
                 raise psutil.NoSuchProcess(99)
 
-        self.assertEqual(self.scan([Vanishing(), FakeProc(10, WATCH + ["yuhem:a"])]), {"yuhem:a": [10]})
+        self.assertEqual(self.scan([Vanishing(), FakeProc(10, WATCH + ["node_b:a"])]), {"node_b:a": [10]})
 
 
 class FocusWindowTests(unittest.TestCase):
@@ -111,9 +111,9 @@ class FocusWindowTests(unittest.TestCase):
             calls.append((argv, kw))
             return subprocess.CompletedProcess(argv, 0)
 
-        self.assertTrue(mirrors.focus_window("ulak_31:rustrino", ":7", run=run))
+        self.assertTrue(mirrors.focus_window("node_a:rustrino", ":7", run=run))
         argv, kw = calls[0]
-        self.assertEqual(argv, ["wmctrl", "-F", "-a", "ulak_31:rustrino"])   # -F: alt-dize DEĞİL, tam başlık
+        self.assertEqual(argv, ["wmctrl", "-F", "-a", "node_a:rustrino"])   # -F: alt-dize DEĞİL, tam başlık
         self.assertEqual(kw["env"]["DISPLAY"], ":7")
         self.assertLessEqual(kw["timeout"], 5)
 
@@ -131,7 +131,7 @@ class FocusWindowTests(unittest.TestCase):
 
 
 class OpenMirrorWindowSpawnTests(unittest.TestCase):
-    def launch(self, host="ulak_31", name="rustrino", port=8765, display=":7", extra_env=None):
+    def launch(self, host="node_a", name="rustrino", port=8765, display=":7", extra_env=None):
         with mock.patch.object(spawn.subprocess, "Popen") as popen, \
                 mock.patch.dict(os.environ, extra_env or {}, clear=False):
             ok = spawn.open_mirror_window(host, name, port, display=display)
@@ -141,14 +141,14 @@ class OpenMirrorWindowSpawnTests(unittest.TestCase):
     def test_gnome_terminal_argv(self):
         ok, argv, kwargs = self.launch()
         self.assertTrue(ok)
-        self.assertEqual(argv[:3], ["gnome-terminal", "--window", "--title=ulak_31:rustrino"])
+        self.assertEqual(argv[:3], ["gnome-terminal", "--window", "--title=node_a:rustrino"])
         self.assertEqual(argv[argv.index("--") + 1:argv.index("--") + 3], ["bash", "-c"])
         self.assertIn("--geometry=100x30", argv)
 
     def test_the_command_runs_cops_watch_against_this_panels_port(self):
         _, argv, _ = self.launch(port=8790)
         window_cmd = argv[-1]
-        self.assertTrue(window_cmd.startswith(f"{os.path.join(paths.REPO_DIR, 'py', 'cops')} watch ulak_31:rustrino --port 8790;"),
+        self.assertTrue(window_cmd.startswith(f"{os.path.join(paths.REPO_DIR, 'py', 'cops')} watch node_a:rustrino --port 8790;"),
                         window_cmd)
 
     def test_a_failing_viewer_keeps_the_window_open_and_a_clean_exit_closes_it(self):
@@ -176,9 +176,9 @@ class OpenMirrorWindowSpawnTests(unittest.TestCase):
 
 
 HOST_ROWS = [
-    {"name": "s1", "running": True, "tmux": True, "host": "yuhem"},
-    {"name": "plain", "running": True, "tmux": False, "host": "yuhem"},
-    {"name": "stopped", "running": False, "tmux": True, "host": "yuhem"},
+    {"name": "s1", "running": True, "tmux": True, "host": "node_b"},
+    {"name": "plain", "running": True, "tmux": False, "host": "node_b"},
+    {"name": "stopped", "running": False, "tmux": True, "host": "node_b"},
 ]
 
 
@@ -197,7 +197,7 @@ class OpenMirrorWindowBackendTests(unittest.TestCase):
             return True
 
         for p in (
-            mock.patch.object(web, "get_host", lambda h: {"name": h} if h in ("yuhem", "ulak_31") else None),
+            mock.patch.object(web, "get_host", lambda h: {"name": h} if h in ("node_b", "node_a") else None),
             mock.patch.object(web.web_hosts, "get_cached", lambda h: self.state["cache"]),
             mock.patch.object(web, "detect_display", lambda: ":1"),
             mock.patch.object(web, "_x11_display_ok", lambda d: self.state["x11"]),
@@ -208,12 +208,12 @@ class OpenMirrorWindowBackendTests(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
 
-    def call(self, name="s1", host="yuhem", port=8765, lang="en", force=False):
+    def call(self, name="s1", host="node_b", port=8765, lang="en", force=False):
         return web._open_mirror_window(name, host, port, lang=lang, force=force)
 
     def test_success_spawns_once_with_the_panels_port(self):
         self.assertEqual(self.call(port=8790), {"ok": True, "already_open": False})
-        self.assertEqual(self.spawned, [("yuhem", "s1", 8790, ":1")])
+        self.assertEqual(self.spawned, [("node_b", "s1", 8790, ":1")])
 
     def test_local_sessions_are_rejected(self):
         for host in ("local", ""):
@@ -223,8 +223,8 @@ class OpenMirrorWindowBackendTests(unittest.TestCase):
         self.assertEqual(self.spawned, [])
 
     def test_bad_characters_never_reach_the_command_line(self):
-        for name, host in (("a b", "yuhem"), ("a;b", "yuhem"), ("../x", "yuhem"), ("s1", "yu hem"), ("-rf", "yuhem"),
-                           ("s1\n", "yuhem"), ("", "yuhem"), ("s1", "yuhem/x")):
+        for name, host in (("a b", "node_b"), ("a;b", "node_b"), ("../x", "node_b"), ("s1", "yu hem"), ("-rf", "node_b"),
+                           ("s1\n", "node_b"), ("", "node_b"), ("s1", "node_b/x")):
             res = self.call(name=name, host=host)
             self.assertFalse(res["ok"], (name, host))
         self.assertEqual(self.spawned, [])
@@ -258,19 +258,19 @@ class OpenMirrorWindowBackendTests(unittest.TestCase):
         self.assertEqual(self.spawned, [])
 
     def test_an_open_mirror_is_focused_not_duplicated(self):
-        self.state["mirrors"] = {"yuhem:s1": [4242]}
+        self.state["mirrors"] = {"node_b:s1": [4242]}
         self.assertEqual(self.call(), {"ok": True, "already_open": True, "focused": True})
         self.assertEqual(self.spawned, [])
-        self.assertEqual(self.focused, [("yuhem:s1", ":1")])
+        self.assertEqual(self.focused, [("node_b:s1", ":1")])
 
     def test_force_opens_a_second_one(self):
-        self.state["mirrors"] = {"yuhem:s1": [4242]}
+        self.state["mirrors"] = {"node_b:s1": [4242]}
         self.assertEqual(self.call(force=True), {"ok": True, "already_open": False})
         self.assertEqual(len(self.spawned), 1)
         self.assertEqual(self.focused, [])
 
     def test_another_sessions_mirror_does_not_count(self):
-        self.state["mirrors"] = {"yuhem:s2": [1], "ulak_31:s1": [2]}
+        self.state["mirrors"] = {"node_b:s2": [1], "node_a:s1": [2]}
         self.assertEqual(self.call()["already_open"], False)
         self.assertEqual(len(self.spawned), 1)
 
@@ -327,21 +327,21 @@ class MirrorRouteHttpTests(unittest.TestCase):
         self.assertNotIn("/api/term/mirror-window", web_hosts.HOST_ROUTED_PATHS)
 
     def test_post_with_a_remote_host_field_is_handled_locally(self):
-        status, body = self.post({"name": "s1", "host": "ulak_31", "lang": "en"})
+        status, body = self.post({"name": "s1", "host": "node_a", "lang": "en"})
         self.assertEqual((status, body), (200, {"ok": True, "already_open": False}))
-        self.assertEqual(self.calls, [{"name": "s1", "host": "ulak_31", "port": self.port, "lang": "en", "force": False}])
+        self.assertEqual(self.calls, [{"name": "s1", "host": "node_a", "port": self.port, "lang": "en", "force": False}])
 
     def test_force_flag_is_passed_through(self):
-        self.post({"name": "s1", "host": "ulak_31", "force": True})
+        self.post({"name": "s1", "host": "node_a", "force": True})
         self.assertTrue(self.calls[0]["force"])
 
     def test_name_is_required(self):
-        status, _ = self.post({"host": "ulak_31"})
+        status, _ = self.post({"host": "node_a"})
         self.assertEqual(status, 400)
         self.assertEqual(self.calls, [])
 
     def test_token_is_required(self):
-        status, _ = self.post({"name": "s1", "host": "ulak_31"}, token="wrong")
+        status, _ = self.post({"name": "s1", "host": "node_a"}, token="wrong")
         self.assertEqual(status, 401)
         self.assertEqual(self.calls, [])
 
@@ -351,24 +351,24 @@ class LayoutRecognisesMirrorWindowsTests(unittest.TestCase):
 
     def plan(self, known):
         screen = ScreenGeometry(0, 0, 1920, 1080, cols=2, rows=2)
-        windows = {"0x1": "ulak_31:rustrino20261009", "0x2": "cops20261007", "0x3": "vim notes.txt"}
+        windows = {"0x1": "node_a:rustrino20261009", "0x2": "cops20261007", "0x3": "vim notes.txt"}
         plan, name_to_wid = build_layout_plan(windows, screen, claude_only=True, known_names=known)
         return plan, name_to_wid
 
     def test_a_mirror_window_is_tiled_once_its_spec_is_known(self):
-        plan, names = self.plan({"cops20261007", "ulak_31:rustrino20261009"})
-        self.assertEqual(names, {"cops20261007": "0x2", "ulak_31:rustrino20261009": "0x1"})
+        plan, names = self.plan({"cops20261007", "node_a:rustrino20261009"})
+        self.assertEqual(names, {"cops20261007": "0x2", "node_a:rustrino20261009": "0x1"})
         self.assertEqual((plan.total, plan.skipped), (2, 1))
 
     def test_without_the_spec_it_is_skipped_as_before(self):
         plan, names = self.plan({"cops20261007"})
-        self.assertNotIn("ulak_31:rustrino20261009", names)
+        self.assertNotIn("node_a:rustrino20261009", names)
         self.assertEqual((plan.total, plan.skipped), (1, 2))
 
     def test_title_from_the_viewer_survives_list_windows_cleaning(self):
         # `_list_windows`: baştaki alfanümerik olmayan karakterler sıyrılır; `host:ad` harfle başlar, dokunulmaz
         import re
-        self.assertEqual(re.sub(r"^[^A-Za-z0-9~/]+ ?", "", "ulak_31:rustrino20261009"), "ulak_31:rustrino20261009")
+        self.assertEqual(re.sub(r"^[^A-Za-z0-9~/]+ ?", "", "node_a:rustrino20261009"), "node_a:rustrino20261009")
 
 
 if __name__ == "__main__":

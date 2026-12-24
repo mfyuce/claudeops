@@ -26,9 +26,9 @@ _REAL_RUN_JOB = wr.run_job
 
 class FakeDriver:
     """review_remote_run sürücü sözleşmesi: gerçek uzak G/Ç YOK. `script`: sıradaki poll yanıtları (sonuncusu tekrarlanır)."""
-    host = "ulak_31"
+    host = "node_a"
 
-    def __init__(self, project="far", host="ulak_31", script=None, ready=(True, ""), start_ok=True):
+    def __init__(self, project="far", host="node_a", script=None, ready=(True, ""), start_ok=True):
         self.project, self.host, self.script, self._ready, self.start_ok = project, host, list(script or []), ready, start_ok
         self.calls = []
         self.swept = False
@@ -159,14 +159,14 @@ class RemoteFlowTest(NoRealReviewMixin, _Engine):
                   mock.patch.object(wr, "_NOTIFY_FN", lambda sid, q: self.notified.append((sid, q.id)))):
             p.start()
             self.addCleanup(p.stop)
-        with mock.patch.object(sw.hosts_mod, "get_host", lambda h: {"name": h} if h == "ulak_31" else None):
-            sw.upsert_project("far", phase="planned", host="ulak_31")
+        with mock.patch.object(sw.hosts_mod, "get_host", lambda h: {"name": h} if h == "node_a" else None):
+            sw.upsert_project("far", phase="planned", host="node_a")
 
     def cfg(self):
         return ws.steward_config("rev")
 
     def test_set_where_from_panel(self):
-        self.assertEqual(wr.remote_where_rows(), [{"project": "far", "host": "ulak_31", "where": "ask", "local_path": ""}])
+        self.assertEqual(wr.remote_where_rows(), [{"project": "far", "host": "node_a", "where": "ask", "local_path": ""}])
         self.assertFalse(wr.set_where("far", "bogus")["ok"])
         self.assertFalse(wr.set_where("nope", "remote")["ok"])
         self.assertFalse(wr.set_where("far", "local", "/yok/yol")["ok"])                       # git deposu değil

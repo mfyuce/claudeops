@@ -167,7 +167,7 @@ fn base(e: &Env, inst: &[(&str, &str)], remote: &[&str], findings: &str) {
     let mut projects = Map::new();
     for r in remote {
         let mut rec = Map::new();
-        rec.insert("host".into(), Json::from("yuhem"));
+        rec.insert("host".into(), Json::from("node_b"));
         projects.insert((*r).into(), Json::Object(rec));
     }
     e.write("steward/projects.json", Json::Object(projects).to_compact());

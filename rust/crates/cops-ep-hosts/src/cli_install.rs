@@ -678,7 +678,7 @@ mod tests {
         assert_eq!(parse(b""), Some((String::new(), "tr")));
         for b in [
             &br#"{"cli":5}"#[..],
-            br#"{"cli":"agy","host":"yuhem"}"#,
+            br#"{"cli":"agy","host":"node_b"}"#,
             br#"{"cli":"agy","host":1}"#,
             b"[1]",
             b"{bad",

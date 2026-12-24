@@ -80,54 +80,54 @@ class FetchFnTests(unittest.TestCase):
 
     def test_remote_rest_lite_forwards_lite_to_the_host(self):
         self.proxy_result = lite_frame()
-        web._term_fetch_fn("yuhem", "s1", "en", True)()
+        web._term_fetch_fn("node_b", "s1", "en", True)()
         self.assertEqual(self.proxy_calls,
-                         [("/api/term/output", "yuhem", {"name": "s1", "lang": "en", "lite": "1"})])
+                         [("/api/term/output", "node_b", {"name": "s1", "lang": "en", "lite": "1"})])
 
     def test_remote_rest_plain_does_not_send_lite(self):
-        out = web._term_fetch_fn("yuhem", "s1", "en", False)()
-        self.assertEqual(self.proxy_calls, [("/api/term/output", "yuhem", {"name": "s1", "lang": "en"})])
+        out = web._term_fetch_fn("node_b", "s1", "en", False)()
+        self.assertEqual(self.proxy_calls, [("/api/term/output", "node_b", {"name": "s1", "lang": "en"})])
         self.assertEqual(out, full_frame())  # sarmalayıcı yok
 
     def test_remote_lite_frame_is_not_trimmed_twice(self):
         self.proxy_result = lite_frame()
-        out = web._term_fetch_fn("yuhem", "s1", "en", True)()
+        out = web._term_fetch_fn("node_b", "s1", "en", True)()
         self.assertEqual(out, lite_frame())  # uzağın çıkardığı `urls` aynen kaldı
 
     def test_old_remote_that_ignores_lite_is_trimmed_locally(self):
         self.proxy_result = full_frame()  # `lite=1`'i yok sayan eski host tam kare döndü
-        out = web._term_fetch_fn("yuhem", "s1", "en", True)()
+        out = web._term_fetch_fn("node_b", "s1", "en", True)()
         self.assertTrue(out["lite"])
         self.assertEqual(out["text"], "v1\nv2\nv3")
 
     def test_remote_error_frames_pass_through_untouched(self):
-        err = {"ok": False, "error": "yuhem unreachable: timed out"}
+        err = {"ok": False, "error": "node_b unreachable: timed out"}
         self.proxy_result = err
-        self.assertEqual(web._term_fetch_fn("yuhem", "s1", "en", True)(), err)
-        self.assertEqual(web._term_fetch_fn("yuhem", "s1", "en", False)(), err)
+        self.assertEqual(web._term_fetch_fn("node_b", "s1", "en", True)(), err)
+        self.assertEqual(web._term_fetch_fn("node_b", "s1", "en", False)(), err)
 
     # ── uzak, ws/grpc tier (relay) ────────────────────────────────────────
 
     def test_remote_ws_tier_asks_the_relay_for_lite(self):
         self.tier = "ws"
         self.relay_result = lite_frame()
-        out = web._term_fetch_fn("ulak_31", "s1", "en", True)()
-        self.assertEqual(self.relay_calls, [("ulak_31", "s1", "en", True)])
+        out = web._term_fetch_fn("node_a", "s1", "en", True)()
+        self.assertEqual(self.relay_calls, [("node_a", "s1", "en", True)])
         self.assertEqual(self.proxy_calls, [])
         self.assertEqual(out, lite_frame())
 
     def test_remote_ws_tier_plain_uses_the_plain_relay_and_no_wrapper(self):
         self.tier = "ws"
-        out = web._term_fetch_fn("ulak_31", "s1", "en", False)()
-        self.assertEqual(self.relay_calls, [("ulak_31", "s1", "en", False)])
+        out = web._term_fetch_fn("node_a", "s1", "en", False)()
+        self.assertEqual(self.relay_calls, [("node_a", "s1", "en", False)])
         self.assertEqual(out, full_frame())
 
     def test_grpc_tier_full_frames_are_still_trimmed_locally(self):
         # gRPC proto'su `lite` taşımıyor: relay tam kare verir, yerel sarmalayıcı kırpar.
         self.tier = "grpc"
         self.relay_result = full_frame()
-        out = web._term_fetch_fn("ulak_31", "s1", "en", True)()
-        self.assertEqual(self.relay_calls, [("ulak_31", "s1", "en", True)])
+        out = web._term_fetch_fn("node_a", "s1", "en", True)()
+        self.assertEqual(self.relay_calls, [("node_a", "s1", "en", True)])
         self.assertTrue(out["lite"])
         self.assertEqual(out["text"], "v1\nv2\nv3")
 

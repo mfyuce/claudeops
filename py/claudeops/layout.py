@@ -143,7 +143,7 @@ def _get_screen(display: str, screen_y: Optional[int] = None, grid: int = GRID) 
 
 def _base_from_name(name: str) -> str:
     """Session adından base'i çıkar: hc54 → hc, anomaly54 → anomaly."""
-    name = name.partition(":")[2] or name   # `yuhem:hc54` mirror başlığı: host öneki grup üyeliğinde yok sayılır
+    name = name.partition(":")[2] or name   # `node_b:hc54` mirror başlığı: host öneki grup üyeliğinde yok sayılır
     m = re.match(r"^([a-z]+)\d+$", name)
     return m.group(1) if m else name
 
@@ -153,9 +153,9 @@ def _layout_sort_key(name: str) -> Tuple[str, str]:
 
     `cops watch` mirror penceresinin başlığı `host:ad` (yerel session'ın mirror'ı `local:ad`,
     gerçek yerel pencere çıplak `ad`). Başlığın TAMAMINA göre sıralayınca önce host'a göre
-    kümeleniyordu (tüm `ulak_31:*`, sonra tüm `yuhem:*`) ve aynı adlı oturumlar (yerelde
-    `hittite…`, `yuhem:hittite…`) ayrı desktop'lara düşüyordu (kullanıcı, 2026-10-13: iki noktadan
-    sonrası için sıralama olsun, `yuhem` sıralama için kullanılmasın, böylece aynı isimler aynı
+    kümeleniyordu (tüm `node_a:*`, sonra tüm `node_b:*`) ve aynı adlı oturumlar (yerelde
+    `hittite…`, `node_b:hittite…`) ayrı desktop'lara düşüyordu (kullanıcı, 2026-10-13: iki noktadan
+    sonrası için sıralama olsun, `node_b` sıralama için kullanılmasın, böylece aynı isimler aynı
     yere toplanır). Host yalnız İKİNCİ anahtar: eşit adlarda sonuç deterministik kalsın
     (çıplak/yerel ad önce, sonra host'lar alfabetik).
     """

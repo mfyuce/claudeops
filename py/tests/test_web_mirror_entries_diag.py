@@ -18,10 +18,10 @@ class MirrorEntriesDiagTest(unittest.TestCase):
         self.assertIn("boom", calls[0][1]["error"])
 
     def test_remote_only_sorted(self):
-        specs = {"yuhem:b": 1, "local:x": 2, "yuhem:a": 3}
+        specs = {"node_b:b": 1, "local:x": 2, "node_b:a": 3}
         with mock.patch.object(web.mirrors, "running_mirrors", return_value=specs):
             self.assertEqual(web._live_mirror_entries(),
-                             [{"host": "yuhem", "name": "a"}, {"host": "yuhem", "name": "b"}])
+                             [{"host": "node_b", "name": "a"}, {"host": "node_b", "name": "b"}])
 
 
 if __name__ == "__main__":

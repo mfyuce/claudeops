@@ -1197,7 +1197,7 @@ const POOL_PY_ONLY: [&str; 9] = [
 ];
 
 fn pool_scenarios() -> Vec<Sc> {
-    let projects = r#"{"oiso": {}, "cli": {}, "rem": {"host": "yuhem"}}"#;
+    let projects = r#"{"oiso": {}, "cli": {}, "rem": {"host": "node_b"}}"#;
     let pool = r#"{"projects": {"oiso": {"enabled": true, "source": "auto", "added_at": 5.0, "focus": true}, "cli": {"enabled": false, "removed_at": 7.0, "source": "manual"}, "kapali": {"enabled": false}, "num": 3}, "extra": 1}"#;
     let mk = |name: &'static str, query: &'static str, body: &'static str, pool: &'static str| {
         let mut files = vec![
@@ -1437,12 +1437,12 @@ fn leak(s: String) -> &'static str {
 
 fn where_scenarios(git: &str, plain: &str, gitfile: &str) -> Vec<Sc> {
     let rem2 = format!(
-        r#""rem2": {{"host": "yuhem", "local_path": "{git}", "phase": "bogus", "extra": [1, {{"a": 2}}], "only_task": "on", "priority": "2", "goal": "g", "updated_at": 5, "review_where": "remote"}}"#
+        r#""rem2": {{"host": "node_b", "local_path": "{git}", "phase": "bogus", "extra": [1, {{"a": 2}}], "only_task": "on", "priority": "2", "goal": "g", "updated_at": 5, "review_where": "remote"}}"#
     );
     let projects = leak(format!(
-        r#"{{"oiso": {{}}, "rem": {{"host": "yuhem", "phase": "paused", "notes": "n"}}, {rem2}, "rem3": {{"host": "local", "local_path": null}}, "rem4": {{"host": " yuhem ", "only_task": 1, "phase": "done"}}, "dup": {{"host": "yuhem"}}, "junk": 5, "Bad Name": {{}}}}"#
+        r#"{{"oiso": {{}}, "rem": {{"host": "node_b", "phase": "paused", "notes": "n"}}, {rem2}, "rem3": {{"host": "local", "local_path": null}}, "rem4": {{"host": " node_b ", "only_task": 1, "phase": "done"}}, "dup": {{"host": "node_b"}}, "junk": 5, "Bad Name": {{}}}}"#
     ));
-    let iso_projects = r#"{"isorem": {"host": "yuhem", "visits": 4}, "dup": {"host": "yuhem"}}"#;
+    let iso_projects = r#"{"isorem": {"host": "node_b", "visits": 4}, "dup": {"host": "node_b"}}"#;
     let mk = |name: &'static str, query: &'static str, body: String| Sc {
         name,
         path: "/api/steward/review/where",
@@ -1453,7 +1453,7 @@ fn where_scenarios(git: &str, plain: &str, gitfile: &str) -> Vec<Sc> {
             ("steward/stewards/iso/projects.json", iso_projects),
             (
                 "steward/stewards/rev/projects.json",
-                r#"{"revx": {"host": "yuhem"}}"#,
+                r#"{"revx": {"host": "node_b"}}"#,
             ),
         ],
     };
@@ -1555,7 +1555,10 @@ fn where_scenarios(git: &str, plain: &str, gitfile: &str) -> Vec<Sc> {
         });
     };
     bad("rw bozuk json", "{bad");
-    bad("rw faz dizi", r#"{"rem": {"host": "yuhem", "phase": [1]}}"#);
+    bad(
+        "rw faz dizi",
+        r#"{"rem": {"host": "node_b", "phase": [1]}}"#,
+    );
     bad("rw host sayi", r#"{"rem": {"host": 5}}"#);
     v
 }
@@ -1632,7 +1635,7 @@ const NR_PY_ONLY: [&str; 6] = [
 ];
 
 fn nr_scenarios() -> Vec<Sc> {
-    let projects = r#"{"alpha": {"phase": "paused", "notes": "eski", "host": "local", "only_task": "on", "extra": [1], "priority": "2", "updated_at": 5}, "beta-x": {"host": " yuhem ", "visits": 3}, "dup": {}, "junk": 5, "Bad Name": {}, "gamma": {"phase": "bogus"}}"#;
+    let projects = r#"{"alpha": {"phase": "paused", "notes": "eski", "host": "local", "only_task": "on", "extra": [1], "priority": "2", "updated_at": 5}, "beta-x": {"host": " node_b ", "visits": 3}, "dup": {}, "junk": 5, "Bad Name": {}, "gamma": {"phase": "bogus"}}"#;
     let iso = r#"{"isop": {"goal": "g"}, "dup": {"phase": "done"}}"#;
     let long = "x".repeat(4100);
     let uni = "ğüşiöçİ ".repeat(700);
@@ -1646,7 +1649,7 @@ fn nr_scenarios() -> Vec<Sc> {
             ("steward/stewards/iso/projects.json", iso),
             (
                 "steward/stewards/rev/projects.json",
-                r#"{"revp": {"host": "yuhem"}}"#,
+                r#"{"revp": {"host": "node_b"}}"#,
             ),
         ],
     };

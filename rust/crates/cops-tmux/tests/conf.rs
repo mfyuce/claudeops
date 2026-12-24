@@ -1,5 +1,5 @@
 //! Paketli tmux yapılandırması kuralları (CLAUDE.md "`data/tmux.conf` uyumluluğu"; Python `test_tmux_strip.py` ile
-//! aynı kurallar, Rust izi için): tmux tanımadığı TEK satırda dosyanın hiçbir satırını uygulamaz (yuhem 3.0a).
+//! aynı kurallar, Rust izi için): tmux tanımadığı TEK satırda dosyanın hiçbir satırını uygulamaz (node_b 3.0a).
 
 use std::fs;
 

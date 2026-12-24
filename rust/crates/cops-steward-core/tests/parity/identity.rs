@@ -112,7 +112,7 @@ fn normalize_host_edges() {
         (json!(null), ""),
         (json!(""), ""),
         (json!(" local "), ""),
-        (json!(" yuhem\u{a0}"), "yuhem"),
+        (json!(" node_b\u{a0}"), "node_b"),
         (json!(0), ""),
         (json!(0.0), ""),
         (json!(5), "5"),

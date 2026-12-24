@@ -47,11 +47,11 @@ fn host_parity() {
     fs::write(sb.state().join("web.token"), format!("{TOKEN}\n")).unwrap();
     let fake = Fake::new();
     fake.set(|_, _| {
-        http(200, r#"{"ok": true, "project": {"name": "uz", "phase": "planned", "host": "yuhem", "priority": 3, "updated_at": 1.5, "ş": "x"}, "warning": "dikkat"}"#.as_bytes())
+        http(200, r#"{"ok": true, "project": {"name": "uz", "phase": "planned", "host": "node_b", "priority": 3, "updated_at": 1.5, "ş": "x"}, "warning": "dikkat"}"#.as_bytes())
     });
     for args in [
-        &["set", "uz", "--host", "yuhem"][..],
-        &["set", "uz", "--host", "yuhem", "--force"],
+        &["set", "uz", "--host", "node_b"][..],
+        &["set", "uz", "--host", "node_b", "--force"],
         &[
             "set",
             "uz",
@@ -82,27 +82,27 @@ fn host_parity() {
             "--phase",
             "idea",
         ],
-        &["-s", "iso", "set", "uz", "--host", "yuhem"],
+        &["-s", "iso", "set", "uz", "--host", "node_b"],
     ] {
         check(&sb, &fake, args, true);
     }
     fake.set(|_, _| http(200, r#"{"ok": false, "error": "yok"}"#.as_bytes()));
-    check(&sb, &fake, &["set", "uz", "--host", "yuhem"], true);
+    check(&sb, &fake, &["set", "uz", "--host", "node_b"], true);
     fake.set(|_, _| http(200, r#"{"ok": false}"#.as_bytes()));
-    check(&sb, &fake, &["set", "uz", "--host", "yuhem"], true);
+    check(&sb, &fake, &["set", "uz", "--host", "node_b"], true);
     fake.set(|_, _| http(200, r#"{"ok": true}"#.as_bytes()));
-    check(&sb, &fake, &["set", "uz", "--host", "yuhem"], true);
+    check(&sb, &fake, &["set", "uz", "--host", "node_b"], true);
     fake.set(|_, _| http(500, b"boom"));
-    check(&sb, &fake, &["set", "uz", "--host", "yuhem"], true);
+    check(&sb, &fake, &["set", "uz", "--host", "node_b"], true);
     // ASCII dışı gövde Python'da (`ensure_ascii`)
     fake.set(|_, _| http(200, br#"{"ok": true, "project": {}}"#));
     check(
         &sb,
         &fake,
-        &["set", "uz", "--host", "yuhem", "--goal", "amaç"],
+        &["set", "uz", "--host", "node_b", "--goal", "amaç"],
         false,
     );
     // token yok: Python'un hata metni
     let _ = fs::remove_file(sb.state().join("web.token"));
-    check(&sb, &fake, &["set", "uz", "--host", "yuhem"], true);
+    check(&sb, &fake, &["set", "uz", "--host", "node_b"], true);
 }

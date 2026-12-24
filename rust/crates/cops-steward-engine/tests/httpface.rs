@@ -185,21 +185,21 @@ fn full_house_answers_busy_and_slow_senders_are_cut_off() {
     assert!(freed >= Duration::from_secs(4), "{freed:?}");
 }
 
-/// Uzak önbellek sahtesi: `yuhem`de `uzak`ın oturumu çalışıyor.
+/// Uzak önbellek sahtesi: `node_b`de `uzak`ın oturumu çalışıyor.
 struct FakeRemote;
 impl RemoteReads for FakeRemote {
     fn running(&self, world: &World) -> Vec<Map<String, Value>> {
-        assert_eq!(world.hosts.get("uzak").map(String::as_str), Some("yuhem"));
-        let row = json!({"name": "uzak20261223", "cwd": "/u", "cli": "claude", "model": "", "host": "yuhem"});
+        assert_eq!(world.hosts.get("uzak").map(String::as_str), Some("node_b"));
+        let row = json!({"name": "uzak20261223", "cwd": "/u", "cli": "claude", "model": "", "host": "node_b"});
         vec![row.as_object().cloned().unwrap()]
     }
     fn health(&self, hosts: &[String]) -> Value {
-        assert_eq!(hosts, ["yuhem".to_string()]);
-        json!({"yuhem": {"state": "ok", "api": null, "age": 3}})
+        assert_eq!(hosts, ["node_b".to_string()]);
+        json!({"node_b": {"state": "ok", "api": null, "age": 3}})
     }
     fn seen(&self, host: &str) -> Option<HostSeen> {
         Some(HostSeen {
-            known: host == "yuhem",
+            known: host == "node_b",
             fresh: true,
             backing_off: false,
             rows: vec![
@@ -332,20 +332,20 @@ fn plus_endpoints_use_real_ports_and_pass_when_unknown() {
     );
     // kart kilidi Python'da; uzak host isteği; gizlisiz istek; yazım
     assert!(get(&c, "/api/steward/cards").is_none());
-    assert!(get(&c, "/api/steward/projects?host=yuhem").is_none());
+    assert!(get(&c, "/api/steward/projects?host=node_b").is_none());
     assert!(read_endpoint(&c, "GET", "/api/steward/state", None).is_none());
     assert!(read_endpoint(&c, "POST", "/api/steward/state", Some("k")).is_none());
 
     // uzak proje: önbellek yoksa Python'a, varsa satır + sağlık
     w(
         "steward/projects.json",
-        r#"{"p1": {"phase": "planned", "priority": 1}, "uzak": {"phase": "planned", "priority": 2, "host": "yuhem"}}"#,
+        r#"{"p1": {"phase": "planned", "priority": 1}, "uzak": {"phase": "planned", "priority": 2, "host": "node_b"}}"#,
     );
     assert!(get(&c, "/api/steward/state").is_none());
     let r = with_ports(&base, tmp.path(), &book, Some(Arc::new(FakeRemote)));
     let s = get(&r, "/api/steward/state").unwrap();
-    assert_eq!(s["remote_hosts"]["yuhem"]["state"], "ok");
-    assert_eq!(s["running"][0]["host"], "yuhem");
+    assert_eq!(s["remote_hosts"]["node_b"]["state"], "ok");
+    assert_eq!(s["running"][0]["host"], "node_b");
     assert_eq!(s["projects"][1]["running"], true);
     assert!(s["projects"][1].get("open_todo").is_none());
 
@@ -444,11 +444,11 @@ fn posts_are_applied_only_by_the_lock_holder_of_a_rust_identity() {
     assert!(post(
         &c,
         "/api/steward/note",
-        r#"{"name": "p1", "text": "x", "host": "yuhem"}"#
+        r#"{"name": "p1", "text": "x", "host": "node_b"}"#
     )
     .is_none());
     // `project`te `host` projenin makinesi: önbellek yoksa Python'a, varsa taze roster satırına bakılır
-    let remote = r#"{"name": "uzak", "phase": "planned", "host": "yuhem"}"#;
+    let remote = r#"{"name": "uzak", "phase": "planned", "host": "node_b"}"#;
     assert!(post(&c, "/api/steward/project", remote).is_none());
     let r = posting(&base, tmp.path(), &book, true);
     let adhoc = remote.replace("uzak", "adhoc");
@@ -458,7 +458,7 @@ fn posts_are_applied_only_by_the_lock_holder_of_a_rust_identity() {
     );
     let (_, got) = post(&r, "/api/steward/project", remote).unwrap();
     assert_eq!(got["ok"], true, "{got}");
-    assert_eq!(read("steward/projects.json")["uzak"]["host"], "yuhem");
+    assert_eq!(read("steward/projects.json")["uzak"]["host"], "node_b");
     // bayrak Python'a dönünce kilit bırakılmadan önce bile yazılmaz
     w("settings.json", r#"{"steward": {"enabled": true}}"#);
     assert!(post(&c, "/api/steward/note", note).is_none());

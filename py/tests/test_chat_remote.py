@@ -16,9 +16,9 @@ class FakeRemote:
         self.ran.append(got)
         if got.startswith("bash -c "):
             assert "/live/.chatpull-" in got                          # komut bozulmadıysa çalışır
-            self.files[".chatpull-yuhem-20261107.tgz.p000"] = b"x" * 10
-            self.files[".chatpull-yuhem-20261107.tgz.p001"] = b"y" * 5
-            self.files[".chatpull-yuhem-20261107.done"] = b""
+            self.files[".chatpull-node_b-20261107.tgz.p000"] = b"x" * 10
+            self.files[".chatpull-node_b-20261107.tgz.p001"] = b"y" * 5
+            self.files[".chatpull-node_b-20261107.done"] = b""
             assert " cd " not in got                          # cwd (files kökü) değişmemeli
         elif got.startswith("rm "):
             pat = got.split()[-1].strip("'\"")                # `<önek>*`: yalnız kendi önekli dosyalar
@@ -52,7 +52,7 @@ class RemotePullTest(unittest.TestCase):
         return d.name
 
     def test_commands_start_with_space_so_first_char_loss_is_harmless(self):
-        for c in (R.pack_command("yuhem", "20261107", outdir="/live"), R.cleanup_command("yuhem", "20261107", "/live")):
+        for c in (R.pack_command("node_b", "20261107", outdir="/live"), R.cleanup_command("node_b", "20261107", "/live")):
             self.assertTrue(c.startswith(" "))
             self.assertNotIn(" cd ", c)                       # shell cwd'sine dokunma
             self.assertIn("/live/.chatpull-", c)              # çıktı başta okunan MUTLAK kök (cwd değişse de aynı yer)
@@ -60,7 +60,7 @@ class RemotePullTest(unittest.TestCase):
     def test_pull_with_first_char_loss(self):
         fr = FakeRemote(lose_first=True)
         d = tempfile.mkdtemp()
-        r = R.pull(fr, "yuhem", "20261107", os.path.join(d, "a.tgz"), sleep=lambda s: None)
+        r = R.pull(fr, "node_b", "20261107", os.path.join(d, "a.tgz"), sleep=lambda s: None)
         self.assertTrue(r["ok"], r)
         self.assertEqual(r["bytes"], 15)
         self.assertEqual(open(os.path.join(d, "a.tgz"), "rb").read(), b"x" * 10 + b"y" * 5)      # parçalar sırayla birleşti
@@ -69,13 +69,13 @@ class RemotePullTest(unittest.TestCase):
 
     def test_without_leading_space_would_break(self):
         fr = FakeRemote(lose_first=True)
-        fr.send(R.pack_command("yuhem", "20261107", outdir="/live").lstrip())  # kanıt: boşluksuz komut bozulur
+        fr.send(R.pack_command("node_b", "20261107", outdir="/live").lstrip())  # kanıt: boşluksuz komut bozulur
         self.assertEqual(fr.files, {})
 
     def test_busy_shell_backs_off_cleanly(self):
         fr = FakeRemote()
         fr.busy = True
-        r = R.pull(fr, "yuhem", "20261107", "/tmp/x", sleep=lambda s: None)
+        r = R.pull(fr, "node_b", "20261107", "/tmp/x", sleep=lambda s: None)
         self.assertFalse(r["ok"])
         self.assertTrue(r.get("skipped"))
         self.assertEqual(fr.sent, [])                          # hiçbir şey gönderilmedi
@@ -88,20 +88,20 @@ class RemotePullTest(unittest.TestCase):
             raise OSError("indirme koptu")
 
         fr.download = moved
-        r = R.pull(fr, "yuhem", "20261107", os.path.join(self._tmp(), "a.tgz"), sleep=lambda s: None)
+        r = R.pull(fr, "node_b", "20261107", os.path.join(self._tmp(), "a.tgz"), sleep=lambda s: None)
         self.assertFalse(r["ok"])
         self.assertEqual(fr.files, {})
 
     def test_cleanup_touches_only_own_files(self):
         fr = FakeRemote()
         fr.files["kullanici.txt"] = b"onemli"
-        fr.files[".chatpull-yuhem-20261106.tgz.p000"] = b"eski"      # önceki günün artığı da silinir
+        fr.files[".chatpull-node_b-20261106.tgz.p000"] = b"eski"      # önceki günün artığı da silinir
         fr.files[".chatpull-baska-20261106.tgz.p000"] = b"baska"     # başka etiket kalır
-        fr.send(R.cleanup_command("yuhem", "20261107", "/live"))
+        fr.send(R.cleanup_command("node_b", "20261107", "/live"))
         self.assertEqual(sorted(fr.files), [".chatpull-baska-20261106.tgz.p000", "kullanici.txt"])
 
     def test_pack_is_private_split_and_excludes_credentials(self):
-        c = R.pack_command("yuhem", "20261107", outdir="/live")
+        c = R.pack_command("node_b", "20261107", outdir="/live")
         self.assertIn("umask 077", c)
         self.assertIn("split -b 150M", c)
         for e in ("auth.json", "oauth_creds.json"):
@@ -112,7 +112,7 @@ class RemotePullTest(unittest.TestCase):
             def send(self, cmd):
                 self.sent.append(cmd)
         t = [0.0]
-        r = R.pull(Never(), "yuhem", "20261107", "/tmp/x", wait_s=30, poll_s=10,
+        r = R.pull(Never(), "node_b", "20261107", "/tmp/x", wait_s=30, poll_s=10,
                    sleep=lambda s: t.__setitem__(0, t[0] + s), clock=lambda: t[0])
         self.assertFalse(r["ok"])
         self.assertFalse(R.pull(FakeRemote(), "Bad Tag", "20261107", "/tmp/x")["ok"])
@@ -120,14 +120,14 @@ class RemotePullTest(unittest.TestCase):
     def test_dashed_host_tag_and_stale_done_preclean(self):
         self.assertIn(".chatpull-my-host-20261111.done", R.names("my-host", "20261111")["done"])
         fr = FakeRemote()
-        fr.files[".chatpull-yuhem-20261107.done"] = b""          # bayat işaret
-        r = R.pull(fr, "yuhem", "20261107", os.path.join(tempfile.mkdtemp(), "b.tgz"), poll_s=0, sleep=lambda s: None)
+        fr.files[".chatpull-node_b-20261107.done"] = b""          # bayat işaret
+        r = R.pull(fr, "node_b", "20261107", os.path.join(tempfile.mkdtemp(), "b.tgz"), poll_s=0, sleep=lambda s: None)
         self.assertTrue(fr.ran[0].strip().startswith("rm "))              # pack'ten önce temizlendi
         self.assertTrue(r["ok"])
 
     def test_kv_parses_json_values(self):
         from claudeops.commands import periodic_cmd as C
-        self.assertEqual(C._kv(['remote_pull={"yuhem":"shell_yuhem"}'])["remote_pull"], {"yuhem": "shell_yuhem"})
+        self.assertEqual(C._kv(['remote_pull={"node_b":"shell_node_b"}'])["remote_pull"], {"node_b": "shell_node_b"})
         with self.assertRaises(ValueError):
             C._kv(["remote_pull={bozuk"])
 

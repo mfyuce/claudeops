@@ -393,7 +393,7 @@
       "started_at": 0.0,
       "stuck": false,
       "subagent_active": false,
-      "host": "ulak_31",
+      "host": "node_a",
       "subagent_unknown": false,
       "live_model": "",
       "live_effort": "",

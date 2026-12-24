@@ -471,39 +471,34 @@ fn fixture(home: &Path, cdir: &Path) {
     // uzak host arşivleri
     put(
         &mir,
-        "ulak 31!/extract/.claude/projects/-r/s.jsonl",
+        "node a!/extract/.claude/projects/-r/s.jsonl",
         b"{}\n",
         t0,
     );
     put(
         &mir,
-        "ulak 31!/extract/.claude/projects/-r/memory/m.md",
+        "node a!/extract/.claude/projects/-r/memory/m.md",
         b"x",
         t0,
     );
-    put(&mir, "ulak 31!/extract/.claude/history.jsonl", b"{}\n", t0);
+    put(&mir, "node a!/extract/.claude/history.jsonl", b"{}\n", t0);
+    put(&mir, "node a!/extract/.codex/sessions/c.jsonl", b"{}\n", t0);
+    put(&mir, "node a!/extract/.codex/memories/m.md", b"x", t0);
+    put(&mir, "node a!/extract/.gemini/GEMINI.md", b"x", t0);
     put(
         &mir,
-        "ulak 31!/extract/.codex/sessions/c.jsonl",
-        b"{}\n",
-        t0,
-    );
-    put(&mir, "ulak 31!/extract/.codex/memories/m.md", b"x", t0);
-    put(&mir, "ulak 31!/extract/.gemini/GEMINI.md", b"x", t0);
-    put(
-        &mir,
-        "ulak 31!/extract/.gemini/antigravity-ide/knowledge/k.md",
+        "node a!/extract/.gemini/antigravity-ide/knowledge/k.md",
         b"x",
         t0,
     );
     put(
         &mir,
-        "ulak 31!/extract/.gemini/antigravity-ide/brain/a/.git/HEAD",
+        "node a!/extract/.gemini/antigravity-ide/brain/a/.git/HEAD",
         b"x",
         t0,
     );
-    put(&mir, "yuhem/extract/projects/-q/s.jsonl", b"{}\n", t0);
-    put(&mir, "yuhem/extract/projects/-q/memory/m.md", b"x", t0);
+    put(&mir, "node_b/extract/projects/-q/s.jsonl", b"{}\n", t0);
+    put(&mir, "node_b/extract/projects/-q/memory/m.md", b"x", t0);
     // reviews kökleri
     put(
         &home.join("repo"),

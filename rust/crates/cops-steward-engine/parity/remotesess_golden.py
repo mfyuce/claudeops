@@ -73,7 +73,7 @@ def snap():
 import types as _t  # noqa: E402
 from claudeops import hosts as hosts_mod  # noqa: E402
 
-KNOWN = {"ulak_31", "yuhem"}
+KNOWN = {"node_a", "node_b"}
 hosts_mod.get_host = lambda h: {"name": h} if h in KNOWN else None
 ws.hosts_mod.get_host = hosts_mod.get_host
 ROWS = {}
@@ -83,7 +83,7 @@ ws._remote_rows = lambda host, rt=None: ROWS.get(host)
 ws._remote = _t.SimpleNamespace(post=lambda path, host, body, timeout=None: (POSTS.append((host, path, body, timeout)), SCRIPT["r"])[1],
                                 status=lambda h: None)
 sw.upsert_project("p1", phase="planned")
-sw.upsert_project("p3", phase="planned", host="ulak_31")
+sw.upsert_project("p3", phase="planned", host="node_a")
 SEED = snap()
 T = 1700000000.0
 cases = []
@@ -94,7 +94,7 @@ def row(name, **kw):
     return dict({"name": name, "running": True, "tmux": True, "cli": "claude"}, **kw)
 
 
-def case(name, now, tname, rows, post=({"ok": True}, 200), payload=None, owned=None, blocked=False, host="ulak_31", reason="r"):
+def case(name, now, tname, rows, post=({"ok": True}, 200), payload=None, owned=None, blocked=False, host="node_a", reason="r"):
     NOW[0] = now
     del POSTS[:]
     ROWS.clear()
@@ -129,7 +129,7 @@ case("not_tmux", T + 9, "p3", [row("p320261214", tmux=False)])
 case("manual_owner_session", T + 10, "p3", [row("p320261299")], owned={"p3": "p3reg"})
 case("unknown_name_exact_row", T + 11, "degnekci", [row("degnekci")])
 case("unknown_name_two_same_rows", T + 12, "degnekci", [row("degnekci"), row("degnekci")])
-case("post_transport_error", T + 20, "p3", [row("p320261214")], post=({"ok": False, "error": "ulak_31 unreachable: boom"}, 0))
+case("post_transport_error", T + 20, "p3", [row("p320261214")], post=({"ok": False, "error": "node_a unreachable: boom"}, 0))
 case("post_gateway_502", T + 21, "p3", [row("p320261214")], post=({"ok": True}, 502))
 case("post_404", T + 22, "p3", [row("p320261214")], post=({"ok": True}, 404))
 case("post_app_error", T + 23, "p3", [row("p320261214")], post=({"ok": False, "error": "boom", "code": "x"}, 200))

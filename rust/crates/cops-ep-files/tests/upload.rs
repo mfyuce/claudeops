@@ -99,7 +99,7 @@ async fn deterministic_errors_are_answered_and_the_rest_goes_to_python_untouched
     assert!(resp.starts_with("HTTP/1.1 401"), "{resp}");
     // Python'a gidenler: gövde okunmadan, dosya oluşmaz
     for (what, q) in [
-        ("uzak host", "name=s1&filename=z&host=yuhem"),
+        ("uzak host", "name=s1&filename=z&host=node_b"),
         ("bilinmeyen oturum", "name=yok&filename=z"),
         ("geçersiz ad", "name=s1&filename=.."),
         (

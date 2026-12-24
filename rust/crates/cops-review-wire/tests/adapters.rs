@@ -20,12 +20,12 @@ fn fixture(d: &Path) {
     );
     write(
         &d.join("steward/projects.json"),
-        &json!({"far": {"phase": "planned", "host": "yuhem", "review_where": "ask", "local_path": "/tmp/far"},
+        &json!({"far": {"phase": "planned", "host": "node_b", "review_where": "ask", "local_path": "/tmp/far"},
                 "loc": {"phase": "planned"}}),
     );
     write(
         &d.join("steward/stewards/iso/projects.json"),
-        &json!({"other": {"phase": "planned", "host": "ulak"}}),
+        &json!({"other": {"phase": "planned", "host": "acme"}}),
     );
 }
 
@@ -37,7 +37,7 @@ fn ownership_reads_index_projects_and_lang() {
     let idx = o.index();
     assert_eq!(idx.owners.get("far").map(String::as_str), Some("default"));
     assert_eq!(idx.owners.get("other").map(String::as_str), Some("iso"));
-    assert_eq!(idx.hosts.get("far").map(String::as_str), Some("yuhem"));
+    assert_eq!(idx.hosts.get("far").map(String::as_str), Some("node_b"));
     assert!(!idx.hosts.contains_key("loc"));
     let p = o.project("default", "far").unwrap();
     assert_eq!(
@@ -46,7 +46,7 @@ fn ownership_reads_index_projects_and_lang() {
             p.local_path.as_str(),
             p.host.as_str()
         ),
-        ("ask", "/tmp/far", "yuhem")
+        ("ask", "/tmp/far", "node_b")
     );
     assert!(o.project("default", "yok").is_none());
     assert!(o.project("nosuch", "far").is_none());

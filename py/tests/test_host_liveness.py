@@ -1,4 +1,4 @@
-"""Uzak host "kapalı" bayrağı takılması (2026-10-29, ulak_31 18+ dk): sessiz push akışı yenilenir, poller watchdog'u, tick başı
+"""Uzak host "kapalı" bayrağı takılması (2026-10-29, node_a 18+ dk): sessiz push akışı yenilenir, poller watchdog'u, tick başı
 hafif yoklama, `steward status` nedeni. Gerçek ağ/thread YOK (stdlib unittest)."""
 import os
 import sys
@@ -9,7 +9,7 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from claudeops.commands import web_hosts as wh, web_steward as ws, steward as cli  # noqa: E402
 
-HOST = {"name": "ulak31", "token": "t", "base_url": "http://x"}
+HOST = {"name": "nodea", "token": "t", "base_url": "http://x"}
 OK = {"ok": True, "error": "", "sessions": [], "closed": []}
 
 
@@ -35,39 +35,39 @@ class SilentConsumerTest(unittest.TestCase):
 
     def test_healthy_consumer_keeps_rest_off(self):
         c = FakeConsumer(silent=5.0)
-        wh._status_consumers["ulak31"] = c
+        wh._status_consumers["nodea"] = c
         with mock.patch.object(wh, "get_tier", lambda n: "ws"):
             self.assertTrue(wh._ensure_status_consumer(HOST))
         self.assertFalse(c.stopped)
 
     def test_silent_but_alive_consumer_replaced_and_rest_used_this_tick(self):
         old, new = FakeConsumer(silent=wh.STATUS_PUSH_SILENCE_SECONDS + 1), FakeConsumer(silent=0.0)
-        wh._status_consumers["ulak31"] = old
+        wh._status_consumers["nodea"] = old
         with mock.patch.object(wh, "get_tier", lambda n: "ws"), \
                 mock.patch.object(wh, "_start_status_consumer", lambda h, t: new):
             self.assertFalse(wh._ensure_status_consumer(HOST))        # False -> _poll_once REST'e düşer
             self.assertTrue(old.stopped)
-            self.assertIs(wh._status_consumers["ulak31"], new)
+            self.assertIs(wh._status_consumers["nodea"], new)
             self.assertTrue(wh._ensure_status_consumer(HOST))         # sonraki tick: yeni akış (sessizlik 0) güvenilir
 
     def test_replacement_failure_still_stops_old_and_falls_to_rest(self):
         old = FakeConsumer(silent=999.0)
-        wh._status_consumers["ulak31"] = old
+        wh._status_consumers["nodea"] = old
 
         def boom(h, t):
             raise OSError("x")
         with mock.patch.object(wh, "get_tier", lambda n: "ws"), mock.patch.object(wh, "_start_status_consumer", boom):
             self.assertFalse(wh._ensure_status_consumer(HOST))
         self.assertTrue(old.stopped)
-        self.assertNotIn("ulak31", wh._status_consumers)
+        self.assertNotIn("nodea", wh._status_consumers)
 
     def test_fed01_dead_consumer_restarted_and_rest_used_this_tick(self):
         old, new = FakeConsumer(alive=False), FakeConsumer(has_data=False)
-        wh._status_consumers["ulak31"] = old
+        wh._status_consumers["nodea"] = old
         with mock.patch.object(wh, "get_tier", lambda n: "ws"), \
                 mock.patch.object(wh, "_start_status_consumer", lambda h, t: new):
             self.assertFalse(wh._ensure_status_consumer(HOST))        # ölüm sonrası: REST (hata kaydı + extra_urls)
-            self.assertIs(wh._status_consumers["ulak31"], new)
+            self.assertIs(wh._status_consumers["nodea"], new)
             self.assertFalse(wh._ensure_status_consumer(HOST))        # yeni akış henüz veri getirmedi: REST sürer
             new.has_data = True
             self.assertTrue(wh._ensure_status_consumer(HOST))         # veri geldi: REST kapanır
@@ -161,22 +161,22 @@ class ProbeTest(unittest.TestCase):
     def test_probe_records_success_and_is_rate_limited(self):
         with mock.patch.object(wh.hosts_mod, "load_hosts", lambda: [HOST]), \
                 mock.patch.object(wh, "fetch_remote_status", lambda h, **_k: dict(OK)):
-            self.assertTrue(wh.probe_host("ulak31", now=1000.0))
-            self.assertGreater(wh.last_ok_at("ulak31"), 0)            # poller ile aynı kayıt yolu: host taze olur
-            self.assertGreater(wh.last_try_at("ulak31"), 0)
-            self.assertIsNone(wh.probe_host("ulak31", now=1005.0))    # 15 sn içinde ikinci yoklama atlanır
-            self.assertTrue(wh.probe_host("ulak31", now=1000.0 + wh._PROBE_MIN_GAP_SECONDS + 1))
+            self.assertTrue(wh.probe_host("nodea", now=1000.0))
+            self.assertGreater(wh.last_ok_at("nodea"), 0)            # poller ile aynı kayıt yolu: host taze olur
+            self.assertGreater(wh.last_try_at("nodea"), 0)
+            self.assertIsNone(wh.probe_host("nodea", now=1005.0))    # 15 sn içinde ikinci yoklama atlanır
+            self.assertTrue(wh.probe_host("nodea", now=1000.0 + wh._PROBE_MIN_GAP_SECONDS + 1))
 
     def test_probe_failure_and_unknown_host(self):
         with mock.patch.object(wh.hosts_mod, "load_hosts", lambda: [HOST]), \
                 mock.patch.object(wh, "fetch_remote_status", lambda h, **_k: {"ok": False, "error": "timeout"}):
-            self.assertFalse(wh.probe_host("ulak31", now=1.0))
-            self.assertEqual(wh.last_ok_at("ulak31"), 0.0)
+            self.assertFalse(wh.probe_host("nodea", now=1.0))
+            self.assertEqual(wh.last_ok_at("nodea"), 0.0)
             self.assertIsNone(wh.probe_host("yok", now=1.0))
 
     def test_probe_never_raises(self):
         with mock.patch.object(wh.hosts_mod, "load_hosts", side_effect=RuntimeError("x")):
-            self.assertFalse(wh.probe_host("ulak31", now=1.0))
+            self.assertFalse(wh.probe_host("nodea", now=1.0))
 
 
 class StewardSideTest(unittest.TestCase):
@@ -211,15 +211,15 @@ class StewardSideTest(unittest.TestCase):
         with mock.patch.object(ws._remote, "status", lambda h: {"ok": False, "error": "timed out", "last_ok_at": 0}), \
                 mock.patch.object(ws, "_caps_cached", lambda h, n: None), \
                 mock.patch.object(wh, "last_try_at", lambda h: time.time() - 7):
-            e = ws.remote_health({"ulak31"})["ulak31"]
+            e = ws.remote_health({"nodea"})["nodea"]
         self.assertEqual(e["state"], "down")
         self.assertEqual(e["reason"], "timed out")
         self.assertTrue(5 <= e["last_try"] <= 9)
 
     def test_status_line_shows_reason(self):
-        res = {"ok": True, "remote_hosts": {"ulak31": {"state": "down", "api": 1, "age": 1100, "reason": "timed out", "last_try": 4}}}
+        res = {"ok": True, "remote_hosts": {"nodea": {"state": "down", "api": 1, "age": 1100, "reason": "timed out", "last_try": 4}}}
         with mock.patch.object(cli, "_api", lambda *a, **k: res):
-            line = cli._remote_health_line(mock.Mock(port=1), "default", ["ulak31"])
+            line = cli._remote_health_line(mock.Mock(port=1), "default", ["nodea"])
         self.assertIn("timed out", line)
         self.assertIn("son deneme", line)
 
@@ -235,15 +235,15 @@ class BackoffRecoveryTest(unittest.TestCase):
         self.addCleanup(ws._RECOVERED_DOWN.clear)
 
     def _down(self):
-        ws._HOST_HEALTH["ulak31"] = {"streak": 3, "until": time.time() + 600, "down": True}
+        ws._HOST_HEALTH["nodea"] = {"streak": 3, "until": time.time() + 600, "down": True}
 
     def test_clear_backoff_resets_breaker(self):
         self._down()
-        self.assertTrue(ws._backing_off("ulak31", time.time()))
-        self.assertTrue(ws._clear_backoff("ulak31"))                  # bildirilmiş 'down' idi
-        self.assertFalse(ws._backing_off("ulak31", time.time()))
-        self.assertEqual(ws._HOST_HEALTH["ulak31"], {"streak": 0, "until": 0.0, "down": False})
-        self.assertFalse(ws._clear_backoff("ulak31"))                 # ikinci çağrı: zaten temiz
+        self.assertTrue(ws._backing_off("nodea", time.time()))
+        self.assertTrue(ws._clear_backoff("nodea"))                  # bildirilmiş 'down' idi
+        self.assertFalse(ws._backing_off("nodea", time.time()))
+        self.assertEqual(ws._HOST_HEALTH["nodea"], {"streak": 0, "until": 0.0, "down": False})
+        self.assertFalse(ws._clear_backoff("nodea"))                 # ikinci çağrı: zaten temiz
         self.assertFalse(ws._clear_backoff("hic-yok"))
 
     def test_probe_success_clears_backoff_and_marks_recovered(self):
@@ -255,12 +255,12 @@ class BackoffRecoveryTest(unittest.TestCase):
 
             def status(self, h):
                 return {"ok": True, "last_ok_at": time.time()}
-        rt = ws._RemoteTick(now=time.time(), statuses={"ulak31": {"ok": True, "last_ok_at": time.time()}}, fresh=frozenset())
+        rt = ws._RemoteTick(now=time.time(), statuses={"nodea": {"ok": True, "last_ok_at": time.time()}}, fresh=frozenset())
         with mock.patch.object(ws, "_remote", IO()):
-            self.assertEqual(ws._probe_stale_hosts(rt), ["ulak31"])
-        self.assertFalse(ws._backing_off("ulak31", time.time()))
-        self.assertIn("ulak31", ws._RECOVERED_DOWN)
-        self.assertIn("ulak31", rt.fresh)                             # aynı tick'te eylem alabilir
+            self.assertEqual(ws._probe_stale_hosts(rt), ["nodea"])
+        self.assertFalse(ws._backing_off("nodea", time.time()))
+        self.assertIn("nodea", ws._RECOVERED_DOWN)
+        self.assertIn("nodea", rt.fresh)                             # aynı tick'te eylem alabilir
 
     def test_probe_failure_keeps_backoff(self):
         self._down()
@@ -271,17 +271,17 @@ class BackoffRecoveryTest(unittest.TestCase):
 
             def status(self, h):
                 return None
-        rt = ws._RemoteTick(now=time.time(), statuses={"ulak31": None}, fresh=frozenset())
+        rt = ws._RemoteTick(now=time.time(), statuses={"nodea": None}, fresh=frozenset())
         with mock.patch.object(ws, "_remote", IO()):
             self.assertEqual(ws._probe_stale_hosts(rt), [])
-        self.assertTrue(ws._backing_off("ulak31", time.time()))
+        self.assertTrue(ws._backing_off("nodea", time.time()))
 
     def _gate(self, actor):
         fresh = {"ok": True, "last_ok_at": time.time()}
         with mock.patch.object(ws, "_remote", mock.Mock(status=lambda h: fresh)), \
                 mock.patch.object(ws.hosts_mod, "get_host", lambda h: {"name": h}), \
                 mock.patch.object(ws, "steward_config", lambda sid: mock.Mock(remote_actions=True)):
-            return ws._remote_denied("anomaly", actor, "directive", "default", "ulak31", "ulak31")
+            return ws._remote_denied("anomaly", actor, "directive", "default", "nodea", "nodea")
 
     def test_human_not_blocked_by_backoff_when_host_fresh_but_engine_is(self):
         self._down()
@@ -295,22 +295,22 @@ class BackoffRecoveryTest(unittest.TestCase):
         with mock.patch.object(ws, "_remote", mock.Mock(status=lambda h: stale)), \
                 mock.patch.object(ws.hosts_mod, "get_host", lambda h: {"name": h}), \
                 mock.patch.object(ws, "steward_config", lambda sid: mock.Mock(remote_actions=True)):
-            self.assertEqual(ws._remote_denied("anomaly", "", "directive", "default", "ulak31", "ulak31")["code"], "host_down")
+            self.assertEqual(ws._remote_denied("anomaly", "", "directive", "default", "nodea", "nodea")["code"], "host_down")
 
     def test_transport_error_is_logged_with_reason(self):
-        with mock.patch.object(ws, "_remote", mock.Mock(post=lambda *a, **k: ({"ok": False, "error": "ulak31 unreachable: timed out"}, 0))), \
+        with mock.patch.object(ws, "_remote", mock.Mock(post=lambda *a, **k: ({"ok": False, "error": "nodea unreachable: timed out"}, 0))), \
                 mock.patch.object(ws, "diag_log") as dl:
             rt = ws._RemoteTick(now=time.time())
-            out = ws._remote_post("ulak31", "/api/term/input", {"name": "x"}, 5.0, rt)
+            out = ws._remote_post("nodea", "/api/term/input", {"name": "x"}, 5.0, rt)
         self.assertEqual(out["code"], "host_down")
-        self.assertIn("ulak31", rt.failed)
+        self.assertIn("nodea", rt.failed)
         args = dl.call_args
         self.assertEqual(args.args[0], "remote_transport_error")
         self.assertIn("timed out", args.kwargs["error"])
 
 
 class FakeHost:
-    """Sahte ulak31: `up` bayrağı ile kapalı/açık; status önbelleği, probe ve post buna bağlı (gerçek ağ yok)."""
+    """Sahte nodea: `up` bayrağı ile kapalı/açık; status önbelleği, probe ve post buna bağlı (gerçek ağ yok)."""
     def __init__(self):
         self.up = False
         self.last_ok = time.time() - ws.REMOTE_STALE_SECONDS - 60
@@ -347,32 +347,32 @@ class OutageScenarioTest(unittest.TestCase):
             self.addCleanup(patch.stop)
 
     def _tick(self):
-        rt = ws._remote_snapshot({"ulak31"})
+        rt = ws._remote_snapshot({"nodea"})
         ws._probe_stale_hosts(rt)
-        if "ulak31" in rt.fresh or self.fh.up:
-            ws._remote_post("ulak31", "/api/term/input", {"name": "x"}, 5.0, rt)
+        if "nodea" in rt.fresh or self.fh.up:
+            ws._remote_post("nodea", "/api/term/input", {"name": "x"}, 5.0, rt)
         else:
-            rt.failed.add("ulak31")
+            rt.failed.add("nodea")
         ws._remote_tick_done(rt, None)
         return rt
 
     def _deny(self, actor):
-        r = ws._remote_denied("anomaly", actor, "directive", "default", "ulak31", "ulak31")
+        r = ws._remote_denied("anomaly", actor, "directive", "default", "nodea", "nodea")
         return r["code"] if r else None
 
     def test_outage_backoff_recovery(self):
         for _ in range(ws.REMOTE_BACKOFF_TICKS):                      # 1) host kapalı: ardışık hatalı tick'ler
             self._tick()
-        self.assertTrue(ws._backing_off("ulak31", time.time()))
-        self.assertTrue(ws._HOST_HEALTH["ulak31"]["down"])
+        self.assertTrue(ws._backing_off("nodea", time.time()))
+        self.assertTrue(ws._HOST_HEALTH["nodea"]["down"])
         self.assertEqual(self._deny("engine"), "host_down")           # motor geri çekilmede reddedilir
         self.assertEqual(self._deny("human"), "host_down")            # host bayat da: insan da geçemez
         self.fh.up = True                                             # 2) host döner
-        rt = ws._remote_snapshot({"ulak31"})
-        self.assertEqual(ws._probe_stale_hosts(rt), ["ulak31"])       # 3) probe geri çekilmeyi ANINDA temizler
-        self.assertFalse(ws._backing_off("ulak31", time.time()))
-        self.assertEqual(ws._HOST_HEALTH["ulak31"], {"streak": 0, "until": 0.0, "down": False})
-        self.assertIn("ulak31", ws._RECOVERED_DOWN)
+        rt = ws._remote_snapshot({"nodea"})
+        self.assertEqual(ws._probe_stale_hosts(rt), ["nodea"])       # 3) probe geri çekilmeyi ANINDA temizler
+        self.assertFalse(ws._backing_off("nodea", time.time()))
+        self.assertEqual(ws._HOST_HEALTH["nodea"], {"streak": 0, "until": 0.0, "down": False})
+        self.assertIn("nodea", ws._RECOVERED_DOWN)
         self.assertIsNone(self._deny("human"))                        # 4) insan direktifi geçer
         self.assertIsNone(self._deny("engine"))                       #    temizlenince motor eylemi de geçer
 
@@ -380,7 +380,7 @@ class OutageScenarioTest(unittest.TestCase):
         for _ in range(ws.REMOTE_BACKOFF_TICKS):
             self._tick()
         self.fh.last_ok = time.time()                                 # taze ama geri çekilme sürüyor
-        self.assertTrue(ws._backing_off("ulak31", time.time()))
+        self.assertTrue(ws._backing_off("nodea", time.time()))
         self.assertIsNone(self._deny("human"))
         self.assertEqual(self._deny("engine"), "host_down")
         self.assertEqual(self._deny("brain"), "host_down")
@@ -388,7 +388,7 @@ class OutageScenarioTest(unittest.TestCase):
     def test_sub_threshold_failures_do_not_back_off(self):
         for _ in range(ws.REMOTE_BACKOFF_TICKS - 1):
             self._tick()
-        self.assertFalse(ws._backing_off("ulak31", time.time()))
+        self.assertFalse(ws._backing_off("nodea", time.time()))
 
 
 if __name__ == "__main__":

@@ -536,7 +536,7 @@
      "started_at": 1699999900.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "ulak_31",
+     "host": "node_a",
      "subagent_unknown": false,
      "live_model": "claude-opus-5-5",
      "live_effort": "medium",
@@ -579,7 +579,7 @@
      "started_at": 1699999900.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "ulak_31",
+     "host": "node_a",
      "subagent_unknown": false,
      "live_model": "claude-opus-5-5",
      "live_effort": "medium",
@@ -595,7 +595,7 @@
    "files": {
     "state.json": "{\n  \"upper_main_seen\": {\n    \"p1\": {\n      \"model\": \"claude-opus-5-5\",\n      \"effort\": \"medium\",\n      \"started_at\": 1699999900.0,\n      \"at\": 1700001000.0\n    },\n    \"p2\": {\n      \"model\": \"claude-opus-5-5\",\n      \"effort\": \"medium\",\n      \"started_at\": 1699999900.0,\n      \"at\": 1700001300.0\n    }\n  }\n}",
     "questions.json": "",
-    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"fable_rule\", \"fable_agents\": 3, \"window_minutes\": 60, \"top\": [\"a\", \"b\", \"c\"]}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"upper_main\", \"name\": \"p1\", \"project\": \"p1\", \"model\": \"claude-opus-5-5\", \"effort\": \"medium\"}\n{\"ts\": \"2023-11-14T22:25:00\", \"event\": \"fable_rule\", \"fable_agents\": 2, \"window_minutes\": 60, \"top\": []}\n{\"ts\": \"2023-11-14T22:25:00\", \"event\": \"upper_main\", \"name\": \"p1\", \"project\": \"p1\", \"model\": \"claude-opus-5-5\", \"effort\": \"max\"}\n{\"ts\": \"2023-11-14T22:30:00\", \"event\": \"upper_main\", \"name\": \"p1\", \"project\": \"p1\", \"model\": \"claude-opus-5-5\", \"effort\": \"medium\", \"repeated_prev\": 1}\n{\"ts\": \"2023-11-14T22:35:00\", \"event\": \"upper_main\", \"name\": \"p2\", \"project\": \"p2\", \"model\": \"claude-opus-5-5\", \"effort\": \"medium\", \"host\": \"ulak_31\"}\n",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"fable_rule\", \"fable_agents\": 3, \"window_minutes\": 60, \"top\": [\"a\", \"b\", \"c\"]}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"upper_main\", \"name\": \"p1\", \"project\": \"p1\", \"model\": \"claude-opus-5-5\", \"effort\": \"medium\"}\n{\"ts\": \"2023-11-14T22:25:00\", \"event\": \"fable_rule\", \"fable_agents\": 2, \"window_minutes\": 60, \"top\": []}\n{\"ts\": \"2023-11-14T22:25:00\", \"event\": \"upper_main\", \"name\": \"p1\", \"project\": \"p1\", \"model\": \"claude-opus-5-5\", \"effort\": \"max\"}\n{\"ts\": \"2023-11-14T22:30:00\", \"event\": \"upper_main\", \"name\": \"p1\", \"project\": \"p1\", \"model\": \"claude-opus-5-5\", \"effort\": \"medium\", \"repeated_prev\": 1}\n{\"ts\": \"2023-11-14T22:35:00\", \"event\": \"upper_main\", \"name\": \"p2\", \"project\": \"p2\", \"model\": \"claude-opus-5-5\", \"effort\": \"medium\", \"host\": \"node_a\"}\n",
     "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
    }
   }

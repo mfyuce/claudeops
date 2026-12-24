@@ -1,4 +1,4 @@
-"""Uzak projeye sahip cevabı yazımı (26 Kas, yuhem): dosya yoksa (200 + `files_not_found`) oluşturulur; geçici hata (okuma zaman
+"""Uzak projeye sahip cevabı yazımı (26 Kas, node_b): dosya yoksa (200 + `files_not_found`) oluşturulur; geçici hata (okuma zaman
 aşımı, host bayat/geri çekilmede) sessizce yeniden denenir, sahibe ancak uzun süre yazılamazsa bildirilir; değnekçinin İZLEDİĞİ
 tireli adlı oturum proje klasörünü verir; geçici cevap iletim hatası hemen "İLETİLEMİYOR" olmaz.
 
@@ -15,7 +15,7 @@ from test_steward_remote_cards import CWD, FilesHost, _Files, setUpModule, tearD
 from claudeops import steward as sw  # noqa: E402
 from claudeops.commands import web_steward as ws  # noqa: E402
 
-ANSWER = "yuhem adımını atla, açılınca yap"
+ANSWER = "node_b adımını atla, açılınca yap"
 
 
 class _Answers(_Files):
@@ -129,7 +129,7 @@ class DeliveryAlert(_Answers):
         sw.answer_question(self.q.id, "evet", by="owner_panel")
         t = time.time()
         for i, res in enumerate(({"ok": False, "code": "host_down", "error": "target denied: host is unreachable"},
-                                 {"ok": False, "error": "ulak31 unreachable: [Errno 104] Connection reset by peer"}) * 3):
+                                 {"ok": False, "error": "nodea unreachable: [Errno 104] Connection reset by peer"}) * 3):
             self.deliver(res, t + i * 60)
         self.assertEqual(self.sent, [])
         self.deliver({"ok": False, "code": "host_down", "error": "x"}, t + 1900)

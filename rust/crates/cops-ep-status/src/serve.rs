@@ -595,7 +595,7 @@ mod tests {
             assert!(query_is_local(ok), "{ok}");
         }
         for no in [
-            "host=yuhem",
+            "host=node_b",
             "x=1",
             "token=a&host=local&host=u",
             "h%6Fst=u",

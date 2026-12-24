@@ -277,7 +277,7 @@ class ChatBackupTest(_Tmp):
 
     def test_remote_pull_failure_visible_in_msg(self):
         repo = self._setup_repo()
-        cfg = dict(self.cfg, remote_pull={"yuhem": "shell_yuhem"})
+        cfg = dict(self.cfg, remote_pull={"node_b": "shell_node_b"})
         def fake_git(r, *a, **k):
             return (0, "abcdef1234567890\n") if a[0] == "rev-parse" else (0, "abcdef1234567890\tHEAD\n" if a[0] == "ls-remote" else "")
         from claudeops import chat_remote
@@ -289,7 +289,7 @@ class ChatBackupTest(_Tmp):
                 mock.patch("claudeops.chat_dump.ingest_remote_archives", return_value={}):
             r = P.run_chat_backup(cfg, True, {})
         self.assertTrue(r["ok"])                                               # yerel yedek başarılı
-        self.assertIn("UYARI uzak çekme yuhem", r["msg"])
+        self.assertIn("UYARI uzak çekme node_b", r["msg"])
         self.assertEqual(len(r["warnings"]), 1)
 
     def test_out_of_range_mtime_does_not_crash_plan(self):

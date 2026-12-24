@@ -105,8 +105,8 @@ class HistRig:
         self.clock = Clock()
         self.out = io.StringIO()
         self.dims = {"size": size}
-        self.screen = watch.Screen(self.out, title="yuhem:s1", size_fn=lambda: self.dims["size"])
-        self.viewer = watch.Viewer("yuhem", "s1", self.screen, clock=self.clock)
+        self.screen = watch.Screen(self.out, title="node_b:s1", size_fn=lambda: self.dims["size"])
+        self.viewer = watch.Viewer("node_b", "s1", self.screen, clock=self.clock)
         self.sender = FakeSender()
         self.history = FakeHistory(rows, hist) if history else None
         self.ctl = watch.InputController(self.viewer, self.sender, history=self.history, clock=self.clock)
@@ -514,9 +514,9 @@ class ErrorTests(unittest.TestCase):
         rig = HistRig()
         rig.history.auto = False
         rig.press(UP)
-        rig.history._results.append((-1, 9, None, "yuhem unreachable: timed out"))
+        rig.history._results.append((-1, 9, None, "node_b unreachable: timed out"))
         rig.settle()
-        self.assertIn("✗ yuhem unreachable: timed out", rig.bar_text())
+        self.assertIn("✗ node_b unreachable: timed out", rig.bar_text())
         self.assertEqual(rig.ctl.mode, "history")
         self.assertIsNone(rig.shown)
 
@@ -636,7 +636,7 @@ class BodyOverrideTests(unittest.TestCase):
         self.clock = Clock()
         self.out = io.StringIO()
         self.screen = watch.Screen(self.out, title="t", size_fn=lambda: (20, 5))
-        self.viewer = watch.Viewer("yuhem", "s1", self.screen, clock=self.clock)
+        self.viewer = watch.Viewer("node_b", "s1", self.screen, clock=self.clock)
         self.viewer.apply_frame(good("canli1\ncanli2\ncanli3\ncanli4", cols=20, rows=4))
 
     def drawn(self):
@@ -737,7 +737,7 @@ def wait_results(client, count, timeout=5.0):
 
 class HistoryClientTests(unittest.TestCase):
     def make(self, panel, token="tok", **kw):
-        client = watch.HistoryClient(panel.port, "yuhem", "s1", read_token=lambda: token, **kw)
+        client = watch.HistoryClient(panel.port, "node_b", "s1", read_token=lambda: token, **kw)
         self.addCleanup(client.close)
         return client
 
@@ -751,7 +751,7 @@ class HistoryClientTests(unittest.TestCase):
         wait_results(client, 1)
         req = self.panel.requests[0]
         self.assertEqual(req["path"], "/api/term/history")
-        self.assertEqual(req["query"], {"name": "s1", "host": "yuhem", "lang": "en", "start": "-30", "end": "-1"})
+        self.assertEqual(req["query"], {"name": "s1", "host": "node_b", "lang": "en", "start": "-30", "end": "-1"})
         self.assertEqual(req["auth"], "Bearer tok")
 
     def test_a_good_answer_is_delivered_with_its_range(self):
@@ -762,12 +762,12 @@ class HistoryClientTests(unittest.TestCase):
         self.assertEqual((payload["text"], payload["history_size"]), ("a\nb", 7))
 
     def test_ok_false_is_an_error_with_the_panels_message(self):
-        panel = GetPanel(responder=lambda q: (200, {"ok": False, "error": "yuhem unreachable: timed out"}))
+        panel = GetPanel(responder=lambda q: (200, {"ok": False, "error": "node_b unreachable: timed out"}))
         self.addCleanup(panel.close)
         client = self.make(panel)
         client.request(0, 1)
         (_, _, payload, err), = wait_results(client, 1)
-        self.assertEqual((payload, err), (None, "yuhem unreachable: timed out"))
+        self.assertEqual((payload, err), (None, "node_b unreachable: timed out"))
 
     def test_an_old_remote_panel_without_the_endpoint_gets_a_helpful_message(self):
         panel = GetPanel(responder=lambda q: (404, {"error": "not found"}))
@@ -802,7 +802,7 @@ class HistoryClientTests(unittest.TestCase):
         panel = GetPanel()
         port = panel.port
         panel.close()
-        client = watch.HistoryClient(port, "yuhem", "s1", read_token=lambda: "tok")
+        client = watch.HistoryClient(port, "node_b", "s1", read_token=lambda: "tok")
         self.addCleanup(client.close)
         client.request(0, 1)
         (_, _, payload, err), = wait_results(client, 1)
@@ -817,7 +817,7 @@ class HistoryClientTests(unittest.TestCase):
                 raise watch.TransportError("web.token okunamadı", auth=True)
             return "tok"
 
-        client = watch.HistoryClient(self.panel.port, "yuhem", "s1", read_token=token)
+        client = watch.HistoryClient(self.panel.port, "node_b", "s1", read_token=token)
         self.addCleanup(client.close)
         client.request(0, 1)
         self.assertEqual(wait_results(client, 1)[0][2:], (None, "web.token okunamadı"))
@@ -833,7 +833,7 @@ class HistoryClientTests(unittest.TestCase):
                 raise RuntimeError("beklenmedik")
             raise OSError("kapali")
 
-        client = watch.HistoryClient(1, "yuhem", "s1", read_token=lambda: "tok", urlopen=urlopen)
+        client = watch.HistoryClient(1, "node_b", "s1", read_token=lambda: "tok", urlopen=urlopen)
         self.addCleanup(client.close)
         client.request(0, 1)
         self.assertIn("iç hata", wait_results(client, 1)[0][3])
@@ -876,7 +876,7 @@ class HistoryClientTests(unittest.TestCase):
 
     def test_the_token_is_re_read_for_every_request(self):
         tokens = iter(["tok", "baska"])
-        client = watch.HistoryClient(self.panel.port, "yuhem", "s1", read_token=lambda: next(tokens))
+        client = watch.HistoryClient(self.panel.port, "node_b", "s1", read_token=lambda: next(tokens))
         self.addCleanup(client.close)
         client.request(0, 1)
         self.assertIsNotNone(wait_results(client, 1)[0][2])

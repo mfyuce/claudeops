@@ -11,7 +11,7 @@ const PROJECTS: &str = r#"{
           "notes": "eski", "model": "", "effort": "", "last_visit": 0.0, "last_directive": "", "visits": 2,
           "created_at": 1.0, "updated_at": 2.0, "host": "", "review_where": "", "local_path": "", "only_task": false, "ekstra": 1},
   "paus": {"name": "paus", "phase": "paused", "created_at": 1.0, "updated_at": 2.0},
-  "uzak": {"name": "uzak", "phase": "planned", "host": "yuhem", "created_at": 1.0, "updated_at": 2.0}
+  "uzak": {"name": "uzak", "phase": "planned", "host": "node_b", "created_at": 1.0, "updated_at": 2.0}
 }"#;
 
 fn seed(sb: &Sandbox, state: Option<&str>) {
@@ -138,7 +138,7 @@ fn set_parity() {
         &["set", "reg", "--append-note", ""],
         &["set", "yeniap", "--append-note", "ilk"],
         &["set", "reg", "--append-note", "x", "--note", "y"],
-        &["set", "reg", "--append-note", "x", "--host", "yuhem"],
+        &["set", "reg", "--append-note", "x", "--host", "node_b"],
         &["set", "reg", "--force", "--port", "9"],
         // yeni proje
         &["set", "yeni", "--goal", "x"],

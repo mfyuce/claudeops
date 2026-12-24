@@ -251,7 +251,7 @@ fn bench() -> Bench {
     );
     w(
         "steward/projects.json",
-        r#"{"p1": {"phase": "planned", "priority": 1}, "uzak": {"phase": "planned", "priority": 2, "host": "yuhem"}}"#,
+        r#"{"p1": {"phase": "planned", "priority": 1}, "uzak": {"phase": "planned", "priority": 2, "host": "node_b"}}"#,
     );
     w("steward/questions.json", QUESTION);
     let row = |n: &str, c: &Path| format!("{n}\t{}\tm\n", c.display());

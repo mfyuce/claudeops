@@ -227,7 +227,7 @@ mod tests {
         assert_eq!(st, 200);
         assert!(b.contains("not_running"));
         // Python'a bırakılanlar: uzak host, metin olmayan ad, nesne olmayan/bozuk gövde
-        assert!(call(r#"{"name": "a", "host": "yuhem"}"#).await.is_none());
+        assert!(call(r#"{"name": "a", "host": "node_b"}"#).await.is_none());
         assert!(call(r#"{"name": 5}"#).await.is_none());
         assert!(call("[1]").await.is_none());
         assert!(call("{bozuk").await.is_none());

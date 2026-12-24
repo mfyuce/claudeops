@@ -66,7 +66,7 @@ class KeepwarmTest(unittest.TestCase):
     def test_never_definitely_idle(self):
         for v in (view(busy=True), view(busy=None), view(subagent_active=True), view(subagent_unknown=True),
                   view(context_tokens=50_000), view(context_tokens=None), view(last_activity=0.0),
-                  view(running=False), view(cli="codex"), view(tmux=False), view(host="yuhem")):
+                  view(running=False), view(cli="codex"), view(tmux=False), view(host="node_b")):
             self.assertEqual(plan([v])[0], [], v)
         for ph in ("done", "paused"):
             self.assertEqual(plan([view()], projects={"cli": sw.Project(name="cli", phase=ph)})[0], [], ph)

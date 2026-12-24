@@ -3,7 +3,7 @@
 Çalıştırma:  python3 py/tests/test_term_poll_interval.py -v
 
 Kapsadığı tasarım (TODO.md 2026-10-13 (2)): her `/ws/term` bağlantısı, ekran değişmese bile, 0,2 sn'de bir gerçek iş
-(3 tmux alt süreci + 2000 satırlık capture) yapıyor; 17 mirror ulak_31 panelini %148, 7 mirror yuhem panelini %211
+(3 tmux alt süreci + 2000 satırlık capture) yapıyor; 17 mirror node_a panelini %148, 7 mirror node_b panelini %211
 CPU'ya çıkardı. Mirror (`cops watch`) `interval=1` ister; yerel panel bunu uzak host'un `/ws/term`'ine iletir, uzak
 döngü o kadar seyrek yoklar; oturuma girdi yazılınca döngü hemen uyanır (yazılanın yankısı seyrek aralığı beklemez).
 Eski kod yolları AYNEN çalışmalı: `interval` yoksa anahtar/URL/imza değişmez. Ağa / tmux'a DOKUNMAZ.
@@ -248,21 +248,21 @@ class FetchFnIntervalTests(unittest.TestCase):
             self.addCleanup(p.stop)
 
     def test_without_interval_the_relay_is_called_exactly_as_before(self):
-        web._term_fetch_fn("ulak_31", "s1", "en", True)
-        self.assertEqual(self.relay_calls, [("ulak_31", "s1", "en", True, {})])
+        web._term_fetch_fn("node_a", "s1", "en", True)
+        self.assertEqual(self.relay_calls, [("node_a", "s1", "en", True, {})])
 
     def test_interval_is_forwarded_to_the_relay_only_when_given(self):
-        web._term_fetch_fn("ulak_31", "s1", "en", True, interval=1.0)
-        self.assertEqual(self.relay_calls, [("ulak_31", "s1", "en", True, {"interval": 1.0})])
+        web._term_fetch_fn("node_a", "s1", "en", True, interval=1.0)
+        self.assertEqual(self.relay_calls, [("node_a", "s1", "en", True, {"interval": 1.0})])
 
     def test_loop_interval_lands_on_the_local_loop_only_when_the_tick_is_real_work(self):
         self.tier = "ws"      # relay: yerel döngü bellekten okur, aralık uzak hop'a gider
-        self.assertIsNone(web._term_loop_seconds("ulak_31", 1.0))
+        self.assertIsNone(web._term_loop_seconds("node_a", 1.0))
         self.tier = "rest"    # her tick bir HTTP isteği: aralık döngünün kendisine
-        self.assertEqual(web._term_loop_seconds("ulak_31", 1.0), 1.0)
+        self.assertEqual(web._term_loop_seconds("node_a", 1.0), 1.0)
         self.assertEqual(web._term_loop_seconds(web.LOCAL_HOST_NAME, 1.0), 1.0)   # yerel: her tick tmux
         self.assertIsNone(web._term_loop_seconds(web.LOCAL_HOST_NAME, None))
-        self.assertIsNone(web._term_loop_seconds("ulak_31", None))
+        self.assertIsNone(web._term_loop_seconds("node_a", None))
 
 
 class InputNotifiesTests(unittest.TestCase):
@@ -415,9 +415,9 @@ class RelayIntervalTests(unittest.TestCase):
 
 class WatchQueryTests(unittest.TestCase):
     def test_ws_asks_for_the_slow_interval_but_the_rest_fallback_does_not(self):
-        ws_qs = dict(urllib.parse.parse_qsl(watch._ws_query("yuhem", "s1")))
-        self.assertEqual(ws_qs, {"name": "s1", "host": "yuhem", "lang": "en", "lite": "1", "viewport": "1", "interval": "1"})
-        rest = watch.RestTransport(8765, "yuhem", "s1")
+        ws_qs = dict(urllib.parse.parse_qsl(watch._ws_query("node_b", "s1")))
+        self.assertEqual(ws_qs, {"name": "s1", "host": "node_b", "lang": "en", "lite": "1", "viewport": "1", "interval": "1"})
+        rest = watch.RestTransport(8765, "node_b", "s1")
         self.assertNotIn("interval", dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(rest.url).query)))
 
     def test_the_viewers_interval_is_one_the_panel_accepts_as_slow(self):

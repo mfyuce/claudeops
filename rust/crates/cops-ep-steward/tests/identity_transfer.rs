@@ -62,10 +62,10 @@ struct Sc {
 }
 
 const DEF_PROJECTS: &str = r#"{"zqxa": {"phase": "paused", "goal": "g", "notes": "n", "host": "local", "only_task": "on", "extra": [1], "priority": "2", "updated_at": 5},
- "zqxb": {"host": " yuhem ", "visits": 3}, "zqxdup": {}, "junk": 5, "Bad Name": {}, "zqxc": {"phase": "bogus"}, "zqxd": {"phase": "done", "goal": "ğüşiöç"}}"#;
+ "zqxb": {"host": " node_b ", "visits": 3}, "zqxdup": {}, "junk": 5, "Bad Name": {}, "zqxc": {"phase": "bogus"}, "zqxd": {"phase": "done", "goal": "ğüşiöç"}}"#;
 const ISO_PROJECTS: &str = r#"{"isop": {"goal": "g"}, "zqxdup": {"phase": "done"}}"#;
 const OTH_PROJECTS: &str = r#"{"othp": {"notes": "o"}}"#;
-const REV_PROJECTS: &str = r#"{"revp": {"host": "yuhem"}}"#;
+const REV_PROJECTS: &str = r#"{"revp": {"host": "node_b"}}"#;
 const DEF_Q: &str = r#"[
  {"id": "q1", "project": "zqxa", "text": "açık soru ğü", "created_at": 1.5, "status": "open", "delivered_at": 0, "extra_field": 1},
  {"id": "q2", "project": "zqxa", "text": "cevaplı iletilmiş", "created_at": 2, "status": "answered", "answer": "ok", "answered_at": 3, "delivered_at": 4},

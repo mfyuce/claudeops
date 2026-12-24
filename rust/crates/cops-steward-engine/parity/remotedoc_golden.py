@@ -73,7 +73,7 @@ def snap():
 import types as _t, tempfile  # noqa: E402
 from claudeops import hosts as hosts_mod  # noqa: E402
 
-KNOWN = {"ulak_31", "yuhem"}
+KNOWN = {"node_a", "node_b"}
 hosts_mod.get_host = lambda h: {"name": h} if h in KNOWN else None
 ws.hosts_mod.get_host = hosts_mod.get_host
 ST = {"status": None}
@@ -89,7 +89,7 @@ ws._remote = _t.SimpleNamespace(
 CFG = {"remote_actions": True}
 ws.steward_config = lambda sid="default": sw.Config(mode="act", sid=sid, lang="tr", brain_name="degnekci", remote_actions=CFG["remote_actions"])
 sw.upsert_project("p1", phase="planned")
-sw.upsert_project("p3", phase="planned", host="ulak_31")
+sw.upsert_project("p3", phase="planned", host="node_a")
 LDIR = os.path.join(ROOT, "p1")
 os.makedirs(LDIR, exist_ok=True)
 CWDS = {"p1": LDIR}
@@ -145,12 +145,12 @@ def rec(kind, name, now, args, gets=None, post=None, status="fresh", sessions=No
     setup(now, status, sessions, closed or [], remote_actions, gets or {}, post, step)
     if kind == "append":
         idea = sw.Idea(id=args["id"], text=args["text"], created_at=0.0)
-        res = ws._remote_append_idea("ulak_31", name, args["fname"], idea, args["stamp"], args["dry"], "default")
+        res = ws._remote_append_idea("node_a", name, args["fname"], idea, args["stamp"], args["dry"], "default")
     elif kind == "card":
-        c = ws._remote_raw_card("ulak_31", name, args["budget"])
+        c = ws._remote_raw_card("node_a", name, args["budget"])
         res = c
     else:
-        res = list(ws._remote_file_head("ulak_31", name, args["path"], args["max"], args["budget"]))
+        res = list(ws._remote_file_head("node_a", name, args["path"], args["max"], args["budget"]))
     cases.append({"name": name + ":" + kind + ":" + args.get("label", ""), "kind": kind, "tname": name, "now": now, "args": args,
                   "gets": {k: [list(x) for x in v] for k, v in (gets or {}).items()}, "post": post or {"ok": True}, "status": status,
                   "sessions": sessions, "closed": closed or [], "remote_actions": remote_actions, "step": step,

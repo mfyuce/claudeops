@@ -218,7 +218,7 @@ def _ids_held_by_others(name: str) -> frozenset:
     bilerek DIŞARIDA: bir handover/respawn sırasında eski process daha ölürken
     (SIGTERM + ~8-10s) yenisi başlarsa, kendi konuşmamızı "başkası tutuyor" sanıp
     fresh açmak konuşmayı koparırdı — asıl önlenmek istenen, FARKLI isimli iki
-    session'ın aynı konuşmaya yazması (2026-09-07 canlı yuhem vakası).
+    session'ın aynı konuşmaya yazması (2026-09-07 canlı node_b vakası).
 
     İsim eşleşmesi TAM (base değil): `hc` ile `hc20260908` panelin "yeni chat"
     akışıyla açılmış AYRI session'lar, aynı klasörü paylaşırlar ve birbirlerinin

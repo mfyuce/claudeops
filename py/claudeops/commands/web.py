@@ -2645,8 +2645,8 @@ def _term_resolve(name: str, lang: str = "tr", exact: bool = False):
 # olmasa da daha değerli.
 #
 # 2026-10-13: 2 sn ÇOK kısaydı. Önbellek her dolduğunda tam sistem taraması BU oturum için yeniden
-# koşuyor ve maliyeti yoklama sıklığından BAĞIMSIZ: oturum başına 0,5 tarama/sn (yuhem'de 1746 süreç: 69 ms,
-# ulak_31'de 1080 süreç: 106 ms, ölçüldü; tarama GIL'i uzun tutuyor). 17 mirror ulak_31 panelini %148, 7 mirror yuhem
+# koşuyor ve maliyeti yoklama sıklığından BAĞIMSIZ: oturum başına 0,5 tarama/sn (node_b'de 1746 süreç: 69 ms,
+# node_a'de 1080 süreç: 106 ms, ölçüldü; tarama GIL'i uzun tutuyor). 17 mirror node_a panelini %148, 7 mirror node_b
 # panelini %211 CPU'ya çıkardı; tick'ler TTL'den uzun sürmeye başlayınca HER tick tarama yapıp kendini besledi
 # (sürekli değişen pane'de kare aralığı 3,2 sn, `interval=1` bile etkisizdi). İzole yeniden üretimde (17 oturum) yalnız
 # bu sabit 2 → 30: panel CPU %181 → %14, kare aralığı 2,6 → 1,0 sn. 30 sn güvenli: `_term_output` yalnız `s.name`
@@ -3836,7 +3836,7 @@ def _usage_fresh_tui_run(provider) -> Optional[dict]:
     """Oturumsuz okuma, TUI yolu: ayrı tmux soketinde geçici CLI (fleet'e/oturumlara dokunmaz), `/usage` yaz, ekranı oku, kapat.
     Başarısızlıkta None. Soket HER yolda kapatılır. CLI panelin KENDİ boş klasöründe (0700) açılır: güven diyaloğu çıkarsa
     yalnız "bu oturum için Yes" seçilir (`trust_dialog.handle`); diyalog açıkken ya da istem görünmeden komut YAZILMAZ
-    (25 Kas ulak_31: `/tmp` güvenilir değildi, `/usage` diyaloğa gitip okuma hep düşüyordu)."""
+    (25 Kas node_a: `/tmp` güvenilir değildi, `/usage` diyaloğa gitip okuma hep düşüyordu)."""
     argv = provider.usage_fresh_tui_argv()
     cmd = provider.usage_command()
     if not argv or not cmd:
@@ -3994,7 +3994,7 @@ def _usage_all(only: Optional[set] = None) -> dict:
         if fresh is not None:
             out[cli_name] = {"supported": True, **fresh}
             continue
-        # P0 (23 Kas): CANLI oturuma /usage enjekte eden yedek yol KALDIRILDI (yuhem'de fresh düşünce boştaki oturuma ayarlar
+        # P0 (23 Kas): CANLI oturuma /usage enjekte eden yedek yol KALDIRILDI (node_b'de fresh düşünce boştaki oturuma ayarlar
         # penceresi düşüyordu; eskiden de Escape görev kesiyor, masked'a metin karışıyordu). Oturumsuz okuma düşerse
         # yalnız "okunamadı" döner, hiçbir oturuma tmux_send_keys gitmez.
         argv = provider.usage_fresh_argv() or provider.usage_fresh_tui_argv()
@@ -4212,10 +4212,10 @@ def _adopt(old_name: str, new_name: str = "", model: str = "",
     # değişmiyorsa bu zaten çalışan bir proc'un VAROLAN kimliği (adopt formu
     # "yeni ad" alanını old_name ile ön-dolduruyor, kullanıcı dokunmadan
     # "Devral"a basınca new_name==old_name gelir). O ismi kullanıcı seçmedi —
-    # süreç zaten öyle başlamış (ör. claudeops DIŞINDA elle `-n wireguard-mayaos-61`
+    # süreç zaten öyle başlamış (ör. claudeops DIŞINDA elle `-n wireguard-sampleos-61`
     # ile) — reddetmek "devral" özelliğini tam da var olma amacı olan durumda
     # (isim claudeops'un kendi kuralına uymuyor) kullanılmaz kılardı. Canlı bulundu
-    # 2026-09-01: "wireguard-mayaos-61" adopt'ta invalid_name ile reddediliyordu.
+    # 2026-09-01: "wireguard-sampleos-61" adopt'ta invalid_name ile reddediliyordu.
     if new_name != old_name and not _NAME_VALID_RE.match(new_name):
         return _err(lang, "invalid_name")
     if _tsv_unsafe(model or ""):        # spawn'dan ÖNCE: roster.tsv/models.tsv'ye sahte satır yazdırmasın (TBD#374 S3, register/edit ile aynı denetim)

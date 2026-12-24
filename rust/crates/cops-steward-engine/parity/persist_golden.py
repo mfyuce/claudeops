@@ -73,7 +73,7 @@ def fake_run(argv, **kw):
 ws.subprocess = types.SimpleNamespace(run=fake_run, SubprocessError=subprocess.SubprocessError)
 
 # ---- uzak host ------------------------------------------------------------------------------------------------------
-KNOWN = {"ulak_31", "yuhem", "ghost"}
+KNOWN = {"node_a", "node_b", "ghost"}
 hosts_mod.get_host = lambda h: {"name": h} if h in KNOWN else None
 ws.hosts_mod.get_host = hosts_mod.get_host
 ST = {"status": None}
@@ -103,9 +103,9 @@ CFG = {"remote_actions": True, "lang": "tr"}
 ws.steward_config = lambda sid="default": sw.Config(mode="act", sid=sid, lang=CFG["lang"], brain_name="degnekci",
                                                     remote_actions=CFG["remote_actions"])
 KNOWN.add("ghost")
-for name, host in (("p1", ""), ("p2", ""), ("p4", ""), ("p5", ""), ("p3", "ulak_31"), ("p6", "ghost")):
+for name, host in (("p1", ""), ("p2", ""), ("p4", ""), ("p5", ""), ("p3", "node_a"), ("p6", "ghost")):
     sw.upsert_project(name, phase="planned", **({"host": host} if host else {}))
-sw.upsert_project("p3b", phase="planned", host="ulak_31", paths="aux")
+sw.upsert_project("p3b", phase="planned", host="node_a", paths="aux")
 KNOWN.discard("ghost")
 AUX = sw.paths_for("aux").projects
 SEED_EXTRA = {os.path.relpath(AUX, STEW): open(AUX, encoding="utf-8").read()}
@@ -235,7 +235,7 @@ LONG = "tamam bu işi şimdi yap ve sonra rapor ver"
 # ---- A) kapı (`_persist_if_due`) -----------------------------------------------------------------------------------------
 gate("gate_open", mkq("qa1", "p1", status="open"))
 gate("gate_no_project", mkq("qa2", ""))
-gate("gate_reviewer_where", mkq("qa3", "p1", source="reviewer-where", text=review_remote.ask_text("p1", "yuhem")))
+gate("gate_reviewer_where", mkq("qa3", "p1", source="reviewer-where", text=review_remote.ask_text("p1", "node_b")))
 gate("gate_answerer_empty", mkq("qa4", "p1", answered_by=""))
 gate("gate_answerer_unknown", mkq("qa5", "p1", answered_by="danis"))
 gate("gate_brain_short", mkq("qa6", "p1", answered_by="brain", answer="evet"))

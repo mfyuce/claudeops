@@ -548,7 +548,7 @@ mod tests {
             h.route(&view("name=a&interval=1", &hs())),
             "mirror artık Rust'ta (C2b)"
         );
-        assert!(!h.route(&view("name=a&host=yuhem", &hs())));
+        assert!(!h.route(&view("name=a&host=node_b", &hs())));
         assert!(h.route(&view("name=a&interval=0.1", &hs())));
         let mut signed = hs();
         signed.push(("x-cops-fwd-sig", "1"));

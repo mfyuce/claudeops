@@ -68,9 +68,9 @@ class DirectiveAutoTodo(unittest.TestCase):
             seen.update(host=host, name=name, fname=fname, out=edit("# TODO\n"))
             return "written"
         with mock.patch.object(ws, "_remote_edit_doc", fake):
-            r = ws._todo_record_directive(sw.Project(name="oiso", host="ulak_31"), "oiso", "şunu yap lütfen şimdi", "c1c1c1c1c1c1", {})
+            r = ws._todo_record_directive(sw.Project(name="oiso", host="node_a"), "oiso", "şunu yap lütfen şimdi", "c1c1c1c1c1c1", {})
         self.assertEqual(r, "added")
-        self.assertEqual((seen["host"], seen["fname"]), ("ulak_31", "TODO.md"))
+        self.assertEqual((seen["host"], seen["fname"]), ("node_a", "TODO.md"))
         self.assertIn("direktif c1c1c1c1c1c1) şunu yap lütfen şimdi", seen["out"])
         with mock.patch.object(ws, "_remote_edit_doc", lambda *a: "already"):
             self.assertEqual(ws._todo_record_directive(sw.Project(name="oiso", host="h"), "oiso", "x y z w", "d", {}), "duplicate")

@@ -455,7 +455,7 @@ fn misc_cases() -> Vec<Case> {
         Case::new(
             "ayna",
             "mirror",
-            json!({"host": "ulak31", "name": "proje 1", "port": 8765}),
+            json!({"host": "nodea", "name": "proje 1", "port": 8765}),
         )
         .env("DISPLAY", ":0")
         .env("CLAUDE_X", "1"),

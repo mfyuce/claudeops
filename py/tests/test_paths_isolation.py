@@ -76,7 +76,7 @@ class LateTestImportTest(unittest.TestCase):
         self.assertIn("SONRA", r.stdout)
 
     def test_importlib_not_preloaded_does_not_recurse(self):
-        # yuhem 28 Kas (python 3.12 venv, `-c`): `importlib` yüklü değilken `find_spec` onu içeriden yükleyip kendini çağırıyordu
+        # node_b 28 Kas (python 3.12 venv, `-c`): `importlib` yüklü değilken `find_spec` onu içeriden yükleyip kendini çağırıyordu
         r = self._run("sys.modules.pop('importlib.machinery', None); sys.modules.pop('importlib', None); "
                       "sys.modules.pop('colorsys', None)\nimport colorsys")
         self.assertEqual(r.returncode, 0, r.stderr[-1500:])

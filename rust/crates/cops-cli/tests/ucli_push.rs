@@ -102,7 +102,7 @@ fn dry_run_plans_without_network() {
     for args in [
         vec![
             "ucli-push",
-            "ulak_31",
+            "node_a",
             "--session",
             "s1",
             "--binary",
@@ -113,7 +113,7 @@ fn dry_run_plans_without_network() {
             "ucli-push",
             "--session",
             "s ş",
-            "ulak_31",
+            "node_a",
             "--dir",
             "/a b/ç",
             "--filename",
@@ -291,7 +291,7 @@ fn success_sends_same_requests() {
     ] {
         let mut a = vec![
             "ucli-push",
-            "ulak 31/x",
+            "node a/x",
             "--session",
             "ş1",
             "--binary",

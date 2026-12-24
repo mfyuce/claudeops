@@ -49,7 +49,7 @@ class Clock:
 def make_screen(size=(80, 24)):
     out = io.StringIO()
     dims = {"size": size}
-    screen = watch.Screen(out, title="yuhem:s1", size_fn=lambda: dims["size"])
+    screen = watch.Screen(out, title="node_b:s1", size_fn=lambda: dims["size"])
     return screen, out, dims
 
 
@@ -57,7 +57,7 @@ def make_screen(size=(80, 24)):
 
 class ParseTargetTests(unittest.TestCase):
     def test_host_and_name(self):
-        self.assertEqual(watch.parse_target("ulak_31:rustrino20261009"), ("ulak_31", "rustrino20261009"))
+        self.assertEqual(watch.parse_target("node_a:rustrino20261009"), ("node_a", "rustrino20261009"))
 
     def test_bare_name_is_local(self):
         self.assertEqual(watch.parse_target("cops20261007"), ("local", "cops20261007"))
@@ -90,8 +90,8 @@ class ClassifyFrameTests(unittest.TestCase):
             self.assertEqual(watch.classify_frame(bad)[0], "reconnecting")
 
     def test_host_unreachable_is_reconnecting(self):
-        state, detail = watch.classify_frame({"ok": False, "error": "yuhem unreachable: timed out"})
-        self.assertEqual((state, detail), ("reconnecting", "yuhem unreachable: timed out"))
+        state, detail = watch.classify_frame({"ok": False, "error": "node_b unreachable: timed out"})
+        self.assertEqual((state, detail), ("reconnecting", "node_b unreachable: timed out"))
 
     def test_relay_messages_are_reconnecting(self):
         for msg in ("relay: henüz veri gelmedi", "relay: bağlantı koptu, yeniden deneniyor"):
@@ -239,7 +239,7 @@ class ScreenTests(unittest.TestCase):
         screen, out, _ = make_screen()
         screen.enter()
         entered = out.getvalue()
-        for seq in ("?1049h", "?25l", "?7l", f"{ESC}]0;yuhem:s1\x07"):
+        for seq in ("?1049h", "?25l", "?7l", f"{ESC}]0;node_b:s1\x07"):
             self.assertIn(seq, entered)
         out.truncate(0), out.seek(0)
         screen.leave()
@@ -269,7 +269,7 @@ class ViewerTests(unittest.TestCase):
     def setUp(self):
         self.clock = Clock()
         self.screen, self.out, self.dims = make_screen((80, 5))   # 4 gövde satırı + çubuk
-        self.viewer = watch.Viewer("yuhem", "s1", self.screen, clock=self.clock)
+        self.viewer = watch.Viewer("node_b", "s1", self.screen, clock=self.clock)
         self.viewer.transport_name = "ws"
 
     def drawn(self):
@@ -284,7 +284,7 @@ class ViewerTests(unittest.TestCase):
         self.assertIn(f"{ESC}[1;1Hv1", data)
         self.assertIn(f"{ESC}[4;1Hv4", data)
         self.assertIn("canlı", data)
-        self.assertIn(f"{ESC}]0;yuhem:s1\x07", data)
+        self.assertIn(f"{ESC}]0;node_b:s1\x07", data)
 
     def test_unchanged_state_draws_nothing(self):
         self.viewer.apply_frame(good())
@@ -391,7 +391,7 @@ class ViewerTests(unittest.TestCase):
         self.assertIn(f"{ESC}[8;41;120t", self.drawn())
 
     def test_resize_can_be_disabled(self):
-        viewer = watch.Viewer("yuhem", "s1", self.screen, resize=False, clock=self.clock)
+        viewer = watch.Viewer("node_b", "s1", self.screen, resize=False, clock=self.clock)
         viewer.apply_frame(good(cols=100, rows=30))
         viewer.render()
         self.assertNotIn("[8;", self.drawn())
@@ -410,7 +410,7 @@ class ViewerTests(unittest.TestCase):
         data = self.drawn()
         self.assertIn(f"{ESC}[1;1Ha", data)          # gövde yeniden
         self.assertIn(f"{ESC}[8;1H", data)           # çubuk yeni son satırda
-        self.assertIn(f"{ESC}]0;yuhem:s1\x07", data)  # başlık tazelendi
+        self.assertIn(f"{ESC}]0;node_b:s1\x07", data)  # başlık tazelendi
 
     def test_terminal_shorter_than_the_pane_shows_the_bottom_rows(self):
         self.viewer.apply_frame(good("l1\nl2\nl3\nl4\nl5\nl6", cols=80, rows=6))
@@ -465,7 +465,7 @@ class ViewerTests(unittest.TestCase):
         data = self.drawn()
         self.assertNotIn(f"{ESC}]0;pwn", data)
         self.assertNotIn(f"{ESC}[2J", data)
-        self.assertNotIn("\x07", data.replace(f"{ESC}]0;yuhem:s1\x07", ""))   # tek meşru BEL: başlık dizisi
+        self.assertNotIn("\x07", data.replace(f"{ESC}]0;node_b:s1\x07", ""))   # tek meşru BEL: başlık dizisi
         self.assertNotIn(ESC, self.viewer.detail)
         self.viewer.apply_frame({"ok": False, "error": "x\x1b[31m: not running"})
         self.assertNotIn(ESC, self.viewer.detail)
@@ -527,7 +527,7 @@ class DescribeProblemTests(unittest.TestCase):
         self.assertEqual(self.title("reconnecting", "sunucudan 75 sn ses yok"), "Panelden haber gelmiyor")
 
     def test_host_level_problems_win_over_generic_timeouts(self):
-        self.assertEqual(self.title("reconnecting", "yuhem unreachable: timed out"), "Host'a ulaşılamıyor")
+        self.assertEqual(self.title("reconnecting", "node_b unreachable: timed out"), "Host'a ulaşılamıyor")
         self.assertEqual(self.title("reconnecting", "relay: bağlantı koptu, yeniden deneniyor"),
                          "Uzak host bağlantısı koptu")
 
@@ -617,7 +617,7 @@ class ViewerPopupTests(unittest.TestCase):
     def setUp(self):
         self.clock = Clock()
         self.screen, self.out, self.dims = make_screen((80, 14))   # 13 gövde satırı + çubuk
-        self.viewer = watch.Viewer("yuhem", "s1", self.screen, clock=self.clock)
+        self.viewer = watch.Viewer("node_b", "s1", self.screen, clock=self.clock)
         self.viewer.transport_name = "ws"
 
     def drawn(self):
@@ -824,23 +824,23 @@ class RestTransportTests(unittest.TestCase):
         self.addCleanup(self.panel.close)
 
     def transport(self, **kw):
-        return watch.RestTransport(self.panel.port, "yuhem", "s 1", read_token=lambda: "tok", **kw)
+        return watch.RestTransport(self.panel.port, "node_b", "s 1", read_token=lambda: "tok", **kw)
 
     def test_request_shape_and_bearer_auth(self):
         frame = self.transport().fetch()
         self.assertEqual(frame, good())
         req = self.panel.requests[0]
         self.assertEqual(req["path"], "/api/term/output")
-        self.assertEqual(req["query"], {"name": "s 1", "host": "yuhem", "lang": "en", "lite": "1", "viewport": "1"})
+        self.assertEqual(req["query"], {"name": "s 1", "host": "node_b", "lang": "en", "lite": "1", "viewport": "1"})
         self.assertEqual(req["auth"], "Bearer tok")
         self.assertNotIn("token", req["query"])   # token URL'ye girmez
 
     def test_ok_false_body_is_returned_not_raised(self):
-        self.panel.responder = lambda q: (200, {"ok": False, "error": "yuhem unreachable: timed out"})
-        self.assertEqual(self.transport().fetch()["error"], "yuhem unreachable: timed out")
+        self.panel.responder = lambda q: (200, {"ok": False, "error": "node_b unreachable: timed out"})
+        self.assertEqual(self.transport().fetch()["error"], "node_b unreachable: timed out")
 
     def test_wrong_token_is_an_auth_error(self):
-        t = watch.RestTransport(self.panel.port, "yuhem", "s1", read_token=lambda: "wrong")
+        t = watch.RestTransport(self.panel.port, "node_b", "s1", read_token=lambda: "wrong")
         with self.assertRaises(watch.TransportError) as cm:
             t.fetch()
         self.assertTrue(cm.exception.auth)
@@ -862,13 +862,13 @@ class RestTransportTests(unittest.TestCase):
     def test_connection_refused(self):
         port = self.panel.port
         self.panel.close()
-        t = watch.RestTransport(port, "yuhem", "s1", read_token=lambda: "tok")
+        t = watch.RestTransport(port, "node_b", "s1", read_token=lambda: "tok")
         with self.assertRaises(watch.TransportError):
             t.fetch()
 
     def test_token_is_re_read_on_every_fetch(self):
         tokens = iter(["wrong", "tok"])
-        t = watch.RestTransport(self.panel.port, "yuhem", "s1", read_token=lambda: next(tokens))
+        t = watch.RestTransport(self.panel.port, "node_b", "s1", read_token=lambda: next(tokens))
         with self.assertRaises(watch.TransportError):
             t.fetch()
         self.assertEqual(t.fetch(), good())   # token dosyası tazelendi → bu sefer geçer
@@ -948,7 +948,7 @@ class WsTransportTests(unittest.TestCase):
                 raise ws
             return ws
 
-        return watch.WsTransport(port, "yuhem", "s1", connect=connect, read_token=lambda: "tok",
+        return watch.WsTransport(port, "node_b", "s1", connect=connect, read_token=lambda: "tok",
                                  clock=clock or Clock())
 
     def test_connect_request_shape(self):
@@ -961,7 +961,7 @@ class WsTransportTests(unittest.TestCase):
         parts = urllib.parse.urlsplit(url)
         self.assertEqual((parts.scheme, parts.netloc, parts.path), ("ws", "127.0.0.1:8765", "/ws/term"))
         self.assertEqual(dict(urllib.parse.parse_qsl(parts.query)),
-                         {"name": "s1", "host": "yuhem", "lang": "en", "lite": "1", "viewport": "1", "interval": "1"})
+                         {"name": "s1", "host": "node_b", "lang": "en", "lite": "1", "viewport": "1", "interval": "1"})
         self.assertNotIn("tok", url)   # token URL'de değil
         self.assertEqual(kwargs["additional_headers"], {"Authorization": "Bearer tok"})
         self.assertGreaterEqual(kwargs["max_size"], 1024 * 1024)   # `lite`siz tam kare sığmalı
@@ -1071,7 +1071,7 @@ class RealWebsocketTests(unittest.TestCase):
         self.addCleanup(self.server.shutdown)
 
     def test_end_to_end(self):
-        t = watch.WsTransport(self.port, "yuhem", "s1", connect=watch.import_ws_connect(), read_token=lambda: "tok")
+        t = watch.WsTransport(self.port, "node_b", "s1", connect=watch.import_ws_connect(), read_token=lambda: "tok")
         gen = t.frames(threading.Event(), 0.25)
 
         def next_frame(deadline=15.0):
@@ -1141,7 +1141,7 @@ class WatchLoopTests(unittest.TestCase):
         self.sleeps = []
         self.stop = threading.Event()
         self.screen, self.out, _ = make_screen((80, 6))
-        self.viewer = watch.Viewer("yuhem", "s1", self.screen, clock=self.clock)
+        self.viewer = watch.Viewer("node_b", "s1", self.screen, clock=self.clock)
         self.backoff = RecordingBackoff()
 
     def sleep(self, seconds):
@@ -1335,7 +1335,7 @@ class QuitRequestedTests(unittest.TestCase):
     def setUp(self):
         self.stop = threading.Event()
         self.screen, _, _ = make_screen()
-        self.viewer = watch.Viewer("yuhem", "s1", self.screen)
+        self.viewer = watch.Viewer("node_b", "s1", self.screen)
 
     def test_x_hides_the_popup_without_quitting(self):
         self.viewer.apply_failure("ConnectionRefusedError")
@@ -1374,7 +1374,7 @@ class RunOnceTests(unittest.TestCase):
     def run_once(self, plain=False):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = watch.run_once("yuhem", "s1", self.panel.port, plain)
+            code = watch.run_once("node_b", "s1", self.panel.port, plain)
         return code, out.getvalue(), err.getvalue()
 
     def test_prints_the_frame(self):
@@ -1398,7 +1398,7 @@ class RunOnceTests(unittest.TestCase):
         self.panel.responder = lambda q: (200, {"ok": False, "error": "s1: not running"})
         code, out, err = self.run_once()
         self.assertEqual((code, out), (1, ""))
-        self.assertIn("yuhem:s1: s1: not running", err)
+        self.assertIn("node_b:s1: s1: not running", err)
 
     def test_panel_down_is_exit_1(self):
         self.panel.close()
@@ -1417,7 +1417,7 @@ class QuietTerminalTests(unittest.TestCase):
     def test_library_logging_goes_to_diag_log_not_to_stderr(self):
         err = io.StringIO()
         with mock.patch.object(watch, "diag_log") as log, contextlib.redirect_stderr(err):
-            with watch.quiet_terminal("yuhem:s1"):
+            with watch.quiet_terminal("node_b:s1"):
                 try:
                     raise ValueError("boom")
                 except ValueError:
@@ -1426,7 +1426,7 @@ class QuietTerminalTests(unittest.TestCase):
         self.assertEqual(log.call_args[0][0], "watch_lib_log")
         fields = log.call_args[1]
         self.assertEqual((fields["target"], fields["msg"], fields["logger"]),
-                         ("yuhem:s1", "keepalive ping failed", "websockets.client"))
+                         ("node_b:s1", "keepalive ping failed", "websockets.client"))
         self.assertIn("ValueError: boom", fields["error"])
 
     @unittest.skipIf(_root_has_handlers(), "başka bir test kök logger'a handler koymuş")
@@ -1545,7 +1545,7 @@ class KeepaliveFailureTests(unittest.TestCase):
     def test_with_quiet_terminal_nothing_reaches_stderr(self):
         err = io.StringIO()
         with mock.patch.object(watch, "diag_log") as log, contextlib.redirect_stderr(err):
-            with watch.quiet_terminal("yuhem:s1"):
+            with watch.quiet_terminal("node_b:s1"):
                 self.run_client()
         self.assertEqual(err.getvalue(), "")
         self.assertIn("watch_lib_log", [c[0][0] for c in log.call_args_list])
@@ -1554,10 +1554,10 @@ class KeepaliveFailureTests(unittest.TestCase):
 class RegisterTests(unittest.TestCase):
     def test_subcommand_is_wired_into_the_cli(self):
         from claudeops import cli
-        args = cli.build_parser().parse_args(["watch", "ulak_31:rustrino", "--port", "9000", "--once", "--plain"])
+        args = cli.build_parser().parse_args(["watch", "node_a:rustrino", "--port", "9000", "--once", "--plain"])
         self.assertIs(args.func, watch.run)
         self.assertEqual((args.target, args.port, args.once, args.plain, args.transport),
-                         ("ulak_31:rustrino", 9000, True, True, "auto"))
+                         ("node_a:rustrino", 9000, True, True, "auto"))
 
     def test_run_rejects_a_bad_target(self):
         from claudeops import cli

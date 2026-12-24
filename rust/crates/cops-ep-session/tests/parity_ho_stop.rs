@@ -569,7 +569,7 @@ fn local(exact: bool, lang: &str, timeout: f64) -> Value {
 }
 
 fn remote(lang: &str, timeout: f64) -> Value {
-    json!([{"op": "remote", "host": "yuhem", "name": "alpha", "lang": lang, "timeout": timeout}])
+    json!([{"op": "remote", "host": "node_b", "name": "alpha", "lang": lang, "timeout": timeout}])
 }
 
 fn begin(host: &str, name: &str, exact: bool, principal: Value) -> Value {
@@ -977,22 +977,22 @@ fn vectors() -> Vec<(String, Value)> {
     ));
     v.push(mk(
         "m-satir-op-taze",
-        json!({"steps": [{"op": "row", "host": "yuhem", "name": "alpha"}]}),
+        json!({"steps": [{"op": "row", "host": "node_b", "name": "alpha"}]}),
     ));
     v.push(mk(
         "m-satir-op-bayat-sonra-taze-sleep-dizisi",
         json!({"remote": {"running_row": [[false, null], [false, null], [false, null], [true, null]]},
-               "steps": [{"op": "row", "host": "yuhem", "name": "alpha"}]}),
+               "steps": [{"op": "row", "host": "node_b", "name": "alpha"}]}),
     ));
     v.push(mk(
         "m-satir-op-adas",
         json!({"remote": {"running_row": [[false, null]], "rows": [ambig]},
-               "steps": [{"op": "row", "host": "yuhem", "name": "alpha"}]}),
+               "steps": [{"op": "row", "host": "node_b", "name": "alpha"}]}),
     ));
     v.push(mk(
         "m-satir-op-sureklibayat-bir-saniyelik-son-uyku",
         json!({"remote": {"running_row": [[false, null]]},
-               "steps": [{"op": "advance", "secs": 0.5}, {"op": "row", "host": "yuhem", "name": "alpha"}]}),
+               "steps": [{"op": "advance", "secs": 0.5}, {"op": "row", "host": "node_b", "name": "alpha"}]}),
     ));
     // ---- iş tablosu ----
     v.push(mk(
@@ -1031,12 +1031,12 @@ fn vectors() -> Vec<(String, Value)> {
     ));
     v.push(mk(
         "j-durum-yok",
-        json!({"steps": [st("local", "alpha"), st("yuhem", "alpha")]}),
+        json!({"steps": [st("local", "alpha"), st("node_b", "alpha")]}),
     ));
     v.push(mk(
         "j-farkli-host-ayni-ad-ayri-is",
-        json!({"steps": [begin("local", "alpha", false, Value::Null), begin("yuhem", "alpha", false, Value::Null),
-                         st("local", "alpha"), st("yuhem", "alpha")]}),
+        json!({"steps": [begin("local", "alpha", false, Value::Null), begin("node_b", "alpha", false, Value::Null),
+                         st("local", "alpha"), st("node_b", "alpha")]}),
     ));
     v.push(mk(
         "j-exact-human-stop-atlanir",
@@ -1119,37 +1119,37 @@ fn vectors() -> Vec<(String, Value)> {
     ));
     v.push(mk(
         "j-uzak-basari",
-        json!({"steps": [begin("yuhem", "alpha", false, json!("p1")), st("yuhem", "alpha"), run(), st("yuhem", "alpha")]}),
+        json!({"steps": [begin("node_b", "alpha", false, json!("p1")), st("node_b", "alpha"), run(), st("node_b", "alpha")]}),
     ));
     v.push(mk(
         "j-uzak-exact-bayragi-devri-engellemez",
-        json!({"steps": [begin("yuhem", "alpha", true, Value::Null), run(), st("yuhem", "alpha")]}),
+        json!({"steps": [begin("node_b", "alpha", true, Value::Null), run(), st("node_b", "alpha")]}),
     ));
     v.push(mk(
         "j-uzak-devir-uygulanamaz-tam-adla-duz-stop",
         json!({"remote": {"running_row": [[true, null]],
                "proxy": {"/api/handover": [{"ok": true}], "/api/stop": [{"ok": true, "result": ["killed"]}]}},
-               "steps": [begin("yuhem", "alpha", false, json!("p1")), run(), st("yuhem", "alpha")]}),
+               "steps": [begin("node_b", "alpha", false, json!("p1")), run(), st("node_b", "alpha")]}),
     ));
     v.push(mk(
         "j-uzak-belirsiz",
         json!({"remote": {"running_row": [[false, null]], "rows": [ambig]},
-               "steps": [begin("yuhem", "alpha", false, json!("p1")), run(), st("yuhem", "alpha")]}),
+               "steps": [begin("node_b", "alpha", false, json!("p1")), run(), st("node_b", "alpha")]}),
     ));
     v.push(mk(
         "j-uzak-istisna",
         json!({"remote": {"proxy": {"/api/handover": [{"raise": "OSError: ag"}], "/api/stop": [{"ok": true}]}},
-               "steps": [begin("yuhem", "alpha", false, json!("p1")), run(), st("yuhem", "alpha")]}),
+               "steps": [begin("node_b", "alpha", false, json!("p1")), run(), st("node_b", "alpha")]}),
     ));
     v.push(mk(
         "j-uzak-stop-sonucu-sozluk-degil",
         json!({"remote": {"proxy": {"/api/handover": [{"ok": true}], "/api/stop": [[1]]}},
-               "steps": [begin("yuhem", "alpha", false, Value::Null), run(), st("yuhem", "alpha")]}),
+               "steps": [begin("node_b", "alpha", false, Value::Null), run(), st("node_b", "alpha")]}),
     ));
     v.push(mk(
         "j-iki-is-sirayla",
-        json!({"steps": [begin("local", "alpha", false, json!("p1")), begin("yuhem", "beta", false, json!("p2")),
-                         run(), run(), st("local", "alpha"), st("yuhem", "beta")]}),
+        json!({"steps": [begin("local", "alpha", false, json!("p1")), begin("node_b", "beta", false, json!("p2")),
+                         run(), run(), st("local", "alpha"), st("node_b", "beta")]}),
     ));
     v
 }

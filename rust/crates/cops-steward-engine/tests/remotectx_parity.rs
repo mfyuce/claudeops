@@ -77,7 +77,7 @@ fn remote_context_match_python() {
             &reader.state("default").unwrap_or_default(),
             None,
         );
-        let known: HashSet<String> = ["ulak_31", "yuhem"].iter().map(|s| s.to_string()).collect();
+        let known: HashSet<String> = ["node_a", "node_b"].iter().map(|s| s.to_string()).collect();
         let owned = Map::new();
         let env = DocEnv {
             world: &world,
@@ -132,13 +132,11 @@ fn remote_context_match_python() {
             .map(|v| v.as_f64().unwrap())
             .collect();
         let got: Value = match c["kind"].as_str().unwrap() {
-            "last" => {
-                remote_last_exchange(&mut io, "ulak_31", tname, a["budget"].as_f64().unwrap())
-            }
+            "last" => remote_last_exchange(&mut io, "node_a", tname, a["budget"].as_f64().unwrap()),
             _ => remote_read_context(
                 &env,
                 &mut io,
-                "ulak_31",
+                "node_a",
                 tname,
                 a["want_docs"].as_bool().unwrap(),
                 CONTEXT_DOCS,

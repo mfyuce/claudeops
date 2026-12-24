@@ -81,7 +81,7 @@ class MirrorScriptTests(unittest.TestCase):
 
     def test_remote_archive_excludes_credentials(self):
         from claudeops import chat_remote as cr
-        cmd = cr.pack_command("yuhem", "20261125", outdir="/tmp")
+        cmd = cr.pack_command("node_b", "20261125", outdir="/tmp")
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, ".gemini", "antigravity-cli"))
             for n in ("antigravity-oauth-token", "auth.lock", "keep.db"):

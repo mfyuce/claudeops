@@ -148,11 +148,11 @@ async fn remote_host_signed_forward_multi_user_and_unauthorized_stay_with_python
     let a = serve(&w).await;
     // Python `web_hosts.proxy_get` yapan yollar: `host=` uzaksa Python
     for p in [
-        "/api/ucli/checks?host=yuhem",
-        "/api/ucli/checks-mode?name=a&host=yuhem",
-        "/api/ucli/metrics?host=yuhem",
-        "/api/ucli/metrics/sessions?host=yuhem",
-        "/api/ucli/compare?host=yuhem",
+        "/api/ucli/checks?host=node_b",
+        "/api/ucli/checks-mode?name=a&host=node_b",
+        "/api/ucli/metrics?host=node_b",
+        "/api/ucli/metrics/sessions?host=node_b",
+        "/api/ucli/compare?host=node_b",
     ] {
         assert_eq!(get(a, p, true, "").await.1, "PYTHON", "{p}");
     }
@@ -162,7 +162,7 @@ async fn remote_host_signed_forward_multi_user_and_unauthorized_stay_with_python
         "PYTHON"
     );
     assert_ne!(
-        get(a, "/api/io/providers?host=yuhem", true, "").await.1,
+        get(a, "/api/io/providers?host=node_b", true, "").await.1,
         "PYTHON"
     );
     // imzalı iletim Python'a
@@ -252,7 +252,7 @@ async fn post_on_answers_in_rust_and_defers_what_python_must_decide() {
     // uzak host (gövdede): Python proxy'ler; yerel `host` Rust'ta
     for p in ["/api/ucli/checks", "/api/ucli/checks-mode"] {
         assert_eq!(
-            post(a, p, r#"{"name":"zz","host":"yuhem"}"#, true, "")
+            post(a, p, r#"{"name":"zz","host":"node_b"}"#, true, "")
                 .await
                 .1,
             "PYTHON",

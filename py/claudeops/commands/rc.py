@@ -150,7 +150,7 @@ def _run_inner(args, display, models, roster) -> int:
         # kavramı olmayan provider'lar (ör. shell) için kill+respawn = mevcut
         # interaktif durumun (cwd, elle su/sudo girişi, çalışmakta olan uzun bir
         # komut) sessizce kaybı. rc bu kontrolü hiç yapmıyordu (TODO.md 2026-09-29,
-        # kullanıcı: "do not handover shells", canlı `shell_ulak` kaybı riskiyle
+        # kullanıcı: "do not handover shells", canlı `shell_node_a` kaybı riskiyle
         # gündeme geldi) — Faz1'den FARKLI olarak rc tek-tek elle çağrılan bir komut,
         # bilerek override edilebilmesi anlamlı: --force.
         if not provider.wants_handover_wrapup() and not args.force:

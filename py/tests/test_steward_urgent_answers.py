@@ -153,7 +153,7 @@ class Preserve(_Tmp):
         ws._cwd_resolver = lambda: (lambda n: "")
         try:
             self.assertEqual(ws._preserve_undelivered_answer(self._q(), sw.Config(), None, {}), "no_folder")
-            rem = {"hittite": sw.Project(name="hittite", host="ulak_31")}
+            rem = {"hittite": sw.Project(name="hittite", host="node_a")}
             self.assertEqual(ws._preserve_undelivered_answer(self._q(), sw.Config(), None, rem), "remote")
         finally:
             ws._notify, ws._cwd_resolver = saved

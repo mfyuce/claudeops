@@ -153,7 +153,7 @@ fn not_git_no_dir_remote() {
             ("plain", "", Some(&plain)),
             ("gone", "", Some(&gone)),
             ("noinst", "", None),
-            ("uzak", "yuhem", Some(&a)),
+            ("uzak", "node_b", Some(&a)),
             ("pa", "", Some(&a)),
         ],
     );

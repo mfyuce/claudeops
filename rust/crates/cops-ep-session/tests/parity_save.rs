@@ -229,7 +229,7 @@ fn vectors() -> Vec<V> {
         }),
         with(v("mirror-uzak-yerel-siralama"), |x| {
             x.sessions = vec![s("a", "claude")];
-            x.mirrors = vec!["zeta:b", "local:yerel", "alfa:z", "alfa:a", "ulak:ad:ek"];
+            x.mirrors = vec!["zeta:b", "local:yerel", "alfa:z", "alfa:a", "acme:ad:ek"];
         }),
         with(v("mirror-yalniz-yerel"), |x| {
             x.mirrors = vec!["local:a", "local:b"];

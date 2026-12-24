@@ -350,10 +350,10 @@ mod tests {
         assert!(ours(&view("GET", "/api/ucli/checks", "host=local", &[])));
         assert!(ours(&view("GET", "/api/ucli/checks", "host=", &[])));
         // uzak host: Python proxy_get yapar
-        assert!(!ours(&view("GET", "/api/ucli/checks", "host=yuhem", &[])));
-        assert!(!ours(&view("GET", "/api/ucli/compare", "host=yuhem", &[])));
+        assert!(!ours(&view("GET", "/api/ucli/checks", "host=node_b", &[])));
+        assert!(!ours(&view("GET", "/api/ucli/compare", "host=node_b", &[])));
         // host'u okumayan yol: Python da yerel cevaplar
-        assert!(ours(&view("GET", "/api/io/sessions", "host=yuhem", &[])));
+        assert!(ours(&view("GET", "/api/io/sessions", "host=node_b", &[])));
         // imzalı iletim Python'a
         assert!(!ours(&view(
             "GET",

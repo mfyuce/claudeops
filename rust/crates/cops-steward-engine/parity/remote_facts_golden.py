@@ -36,7 +36,7 @@ class Clock:
 
 ws.time = Clock()
 sw.time = ws.time
-KNOWN = {"ulak_31", "yuhem"}
+KNOWN = {"node_a", "node_b"}
 hosts_mod.get_host = lambda h: {"name": h} if h in KNOWN else None
 ws.hosts_mod.get_host = hosts_mod.get_host
 
@@ -110,7 +110,7 @@ def seq_case(name, script, ops):
 
 
 T = 1700000000.0
-H = "yuhem"
+H = "node_b"
 FP = f"{H}|/api/session/facts"
 F1 = {"a": {"started_age_s": 100, "running": True}, "b": {"context_tokens": 5}}
 P = lambda names=("a", "b"), now=T, **kw: dict({"op": "probe", "host": H, "names": list(names), "now": now}, **kw)
@@ -135,9 +135,9 @@ seq_case("404_then_cached_no_request", {FP: {"r": {}, "s": 404}}, [P(failed=True
                                                                    P(now=T + 600, failed=True), P(now=T + 601)])
 seq_case("502", {FP: {"r": {}, "s": 502}}, [P(failed=True)])
 seq_case("503_body_ok", {FP: {"r": {"ok": True, "api": 2, "capabilities": ["session_facts"]}, "s": 503}}, [P(failed=True)])
-seq_case("status0_unreachable", {FP: {"r": {"ok": False, "error": "yuhem unreachable: boom"}, "s": 0}}, [P(failed=True)])
-seq_case("200_unreachable_text", {FP: {"r": {"ok": False, "error": "yuhem unreachable: boom"}, "s": 200}}, [P(failed=True)])
-seq_case("other_host_unreachable_text", {FP: {"r": {"ok": False, "error": "ulak_31 unreachable: boom"}, "s": 200}}, [P(failed=True)])
+seq_case("status0_unreachable", {FP: {"r": {"ok": False, "error": "node_b unreachable: boom"}, "s": 0}}, [P(failed=True)])
+seq_case("200_unreachable_text", {FP: {"r": {"ok": False, "error": "node_b unreachable: boom"}, "s": 200}}, [P(failed=True)])
+seq_case("other_host_unreachable_text", {FP: {"r": {"ok": False, "error": "node_a unreachable: boom"}, "s": 200}}, [P(failed=True)])
 seq_case("500", {FP: {"r": {"ok": False, "error": "x"}, "s": 500}}, [P(failed=True)])
 seq_case("raises", {FP: {"raise": True, "r": {}, "s": 0}}, [P(failed=True)])
 seq_case("raises_after_cached_api2", {FP: facts_ok({}, api=4)}, [P(failed=True)])
@@ -182,9 +182,9 @@ mixed_case("404_then_ok_after_expiry", [
 mixed_case("caps_cached_and_probe", [
     {"script": {FP: facts_ok({}, api=5, caps=("session_facts",))}, "op": {"op": "caps", "host": H, "now": T}},
     {"script": {FP: {"r": {}, "s": 500}}, "op": {"op": "caps", "host": H, "now": T + 1}},
-    {"script": {FP: {"r": {}, "s": 404}}, "op": {"op": "caps", "host": "ulak_31", "now": T + 2}},
-    {"script": {FP: {"r": {}, "s": 500}}, "op": {"op": "caps", "host": "ulak_31", "now": T + 3}},
-    {"script": {FP: {"r": {}, "s": 500}}, "op": {"op": "caps", "host": "ulak_31", "now": T + 700}},
+    {"script": {FP: {"r": {}, "s": 404}}, "op": {"op": "caps", "host": "node_a", "now": T + 2}},
+    {"script": {FP: {"r": {}, "s": 500}}, "op": {"op": "caps", "host": "node_a", "now": T + 3}},
+    {"script": {FP: {"r": {}, "s": 500}}, "op": {"op": "caps", "host": "node_a", "now": T + 700}},
     {"script": {FP: {"r": {}, "s": 502}}, "op": {"op": "caps", "host": "x", "now": T}},
 ])
 B = lambda name="a", now=T, **kw: dict({"op": "born", "host": H, "name": name, "now": now}, **kw)
@@ -216,7 +216,7 @@ APPLY = []
 
 
 def view(**kw):
-    return sw.SessionView(**dict({"name": "a", "running": True, "host": "yuhem", "subagent_unknown": True}, **kw))
+    return sw.SessionView(**dict({"name": "a", "running": True, "host": "node_b", "subagent_unknown": True}, **kw))
 
 
 def apply_case(name, f, now=T, hist=None, **vkw):
@@ -325,29 +325,29 @@ last_case("assistant_number", {CHAT(H, "a"): {"r": {"ok": True, "supported": Tru
 last_case("assistant_list", {CHAT(H, "a"): {"r": {"ok": True, "supported": True, "assistant": ["x"]}, "s": 200}}, [(H, "a")])
 last_case("body_not_dict", {CHAT(H, "a"): {"r": "junk", "s": 200}}, [(H, "a")])
 last_case("transport_502_clean_body", {CHAT(H, "a"): {"r": {"ok": True, "supported": True, "assistant": "t"}, "s": 502}}, [(H, "a")])
-last_case("transport_unreachable", {CHAT(H, "a"): {"r": {"ok": False, "error": "yuhem unreachable: x"}, "s": 0}}, [(H, "a")])
+last_case("transport_unreachable", {CHAT(H, "a"): {"r": {"ok": False, "error": "node_b unreachable: x"}, "s": 0}}, [(H, "a")])
 last_case("raises", {CHAT(H, "a"): {"raise": True, "r": {}, "s": 0}}, [(H, "a")])
 last_case("404", {CHAT(H, "a"): {"r": {}, "s": 404}}, [(H, "a")])
 last_case("one_bad_one_good_same_host_not_blamed", {CHAT(H, "a"): {"r": {}, "s": 502}, CHAT(H, "b"): chat_ok("b")}, [(H, "a"), (H, "b")])
 last_case("all_bad_blamed", {CHAT(H, "a"): {"r": {}, "s": 502}, CHAT(H, "b"): {"raise": True, "r": {}, "s": 0}}, [(H, "a"), (H, "b")])
-last_case("two_hosts_one_bad", {CHAT(H, "a"): {"r": {}, "s": 503}, CHAT("ulak_31", "c"): chat_ok("c")}, [(H, "a"), ("ulak_31", "c")])
-last_case("failed_in_kept", {CHAT(H, "a"): chat_ok("a")}, [(H, "a")], failed_in=["ulak_31"])
+last_case("two_hosts_one_bad", {CHAT(H, "a"): {"r": {}, "s": 503}, CHAT("node_a", "c"): chat_ok("c")}, [(H, "a"), ("node_a", "c")])
+last_case("failed_in_kept", {CHAT(H, "a"): chat_ok("a")}, [(H, "a")], failed_in=["node_a"])
 last_case("duplicate_targets", {CHAT(H, "a"): chat_ok("a")}, [(H, "a"), (H, "a")])
 last_case("custom_budget", {CHAT(H, "a"): chat_ok("a")}, [(H, "a")], budget=3.5)
 last_case("unicode", {CHAT(H, "ş"): chat_ok("Şğü ☃")}, [(H, "ş")])
 last_case("slow_one_alone_blamed", {CHAT(H, "a"): dict(chat_ok("a"), sleep=0.8)}, [(H, "a")], budget=0.3, slow=True)
 last_case("slow_one_with_fast_same_host_not_blamed", {CHAT(H, "a"): dict(chat_ok("a"), sleep=0.8), CHAT(H, "b"): chat_ok("b")},
           [(H, "a"), (H, "b")], budget=0.3, slow=True)
-last_case("slow_other_host_blamed", {CHAT(H, "a"): dict(chat_ok("a"), sleep=0.8), CHAT("ulak_31", "c"): chat_ok("c")},
-          [(H, "a"), ("ulak_31", "c")], budget=0.3, slow=True)
+last_case("slow_other_host_blamed", {CHAT(H, "a"): dict(chat_ok("a"), sleep=0.8), CHAT("node_a", "c"): chat_ok("c")},
+          [(H, "a"), ("node_a", "c")], budget=0.3, slow=True)
 
 # ── (5) views ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 VIEWS = []
 ROOT = tempfile.mkdtemp(prefix="remfacts-")
 sw.upsert_project("lp", phase="planned")
-sw.upsert_project("rp", phase="planned", host="yuhem")
-sw.upsert_project("rq", phase="planned", host="ulak_31")
-sw.upsert_project("rz", phase="planned", host="yuhem")
+sw.upsert_project("rp", phase="planned", host="node_b")
+sw.upsert_project("rq", phase="planned", host="node_a")
+sw.upsert_project("rz", phase="planned", host="node_b")
 CFG = sw.Config(mode="act", sid="default", lang="tr", brain_name="degnekci")
 SEED = {}
 STATE = os.environ["CLAUDEOPS_DIR"]
@@ -384,59 +384,59 @@ def view_case(name, rows_by_host, fresh, script, budget=10.0, slow=False, with_h
                   "gets": jsorted([[g[0], g[1], g[2]] for g in GETS])})
 
 
-FS = lambda sess, **kw: {f"yuhem|/api/session/facts": facts_ok(sess, **kw)}
+FS = lambda sess, **kw: {f"node_b|/api/session/facts": facts_ok(sess, **kw)}
 RR = [srow("rp"), srow("rp20261214_1", instance=True, blueprint="rp"), srow("rz", context={"tokens": 900}, cache={"age": 5.0}),
       srow("rp20261215", running=False), srow("rp_shell", cli="shell"), srow("zzz")]
-view_case("facts_full", {"yuhem": RR, "ulak_31": [srow("rq")]}, {"yuhem", "ulak_31"}, {
+view_case("facts_full", {"node_b": RR, "node_a": [srow("rq")]}, {"node_b", "node_a"}, {
     **FS({"rp": {"started_age_s": 100, "subagent_active": True, "context_tokens": 4000, "last_assistant": "a-son", "waiting_for": "izin", "waiting_age_s": 3},
           "rp20261214_1": {"started_age_s": 5.5, "last_assistant": "", "question_open": True, "owner_input_age_s": 8},
           "rz": {"running": False, "last_assistant": "ignored"}}),
-    "yuhem|/api/term/chat|rp20261214_1": chat_ok("sohbetten"), "yuhem|/api/term/chat|rz": chat_ok("rz-sohbet"),
-    "ulak_31|/api/session/facts": {"r": {}, "s": 404}, "ulak_31|/api/term/chat|rq": chat_ok("rq-sohbet")})
-view_case("facts_names_order_and_params", {"yuhem": [srow("rz"), srow("rp"), srow("rp20261214", running=False)]}, {"yuhem"},
+    "node_b|/api/term/chat|rp20261214_1": chat_ok("sohbetten"), "node_b|/api/term/chat|rz": chat_ok("rz-sohbet"),
+    "node_a|/api/session/facts": {"r": {}, "s": 404}, "node_a|/api/term/chat|rq": chat_ok("rq-sohbet")})
+view_case("facts_names_order_and_params", {"node_b": [srow("rz"), srow("rp"), srow("rp20261214", running=False)]}, {"node_b"},
           FS({"rp": {"last_assistant": "x"}, "rz": {"last_assistant": "y"}}))
-view_case("old_host_only_chat", {"yuhem": [srow("rp"), srow("rz")]}, {"yuhem"},
-          {"yuhem|/api/session/facts": {"r": {}, "s": 404}, "yuhem|/api/term/chat|rp": chat_ok("p"), "yuhem|/api/term/chat|rz": chat_ok("z")})
-view_case("facts_without_capability", {"yuhem": [srow("rp")]}, {"yuhem"}, FS({"rp": {"last_assistant": "gizli"}}, caps=("other",)) | {
-    "yuhem|/api/term/chat|rp": chat_ok("sohbet")})
-view_case("facts_502_blames_host", {"yuhem": [srow("rp"), srow("rz")]}, {"yuhem"},
-          {"yuhem|/api/session/facts": {"r": {}, "s": 502}, "yuhem|/api/term/chat|rp": chat_ok("p"), "yuhem|/api/term/chat|rz": chat_ok("z")})
-view_case("facts_unreachable_raise", {"yuhem": [srow("rp")]}, {"yuhem"}, {"yuhem|/api/session/facts": {"raise": True, "r": {}, "s": 0}})
-view_case("chat_all_bad_blames_host", {"yuhem": [srow("rp"), srow("rz")]}, {"yuhem"},
-          {"yuhem|/api/session/facts": {"r": {}, "s": 404}, "yuhem|/api/term/chat|rp": {"r": {}, "s": 502}, "yuhem|/api/term/chat|rz": {"raise": True, "r": {}, "s": 0}})
-view_case("chat_one_bad_not_blamed", {"yuhem": [srow("rp"), srow("rz")]}, {"yuhem"},
-          {"yuhem|/api/session/facts": {"r": {}, "s": 404}, "yuhem|/api/term/chat|rp": {"r": {}, "s": 502}, "yuhem|/api/term/chat|rz": chat_ok("z")})
-view_case("stale_host_ignored", {"yuhem": [srow("rp")], "ulak_31": [srow("rq")]}, {"yuhem"},
-          {**FS({"rp": {"last_assistant": "a"}}), "ulak_31|/api/session/facts": facts_ok({"rq": {"last_assistant": "never"}})})
-view_case("status_none_host", {"yuhem": [srow("rp")], "ulak_31": None}, {"yuhem", "ulak_31"}, FS({"rp": {"last_assistant": "a"}}))
-view_case("status_empty_dict_host", {"yuhem": [srow("rp")], "ulak_31": []}, {"yuhem", "ulak_31"}, FS({"rp": {"last_assistant": "a"}}))
-view_case("no_running_no_requests", {"yuhem": [srow("rp", running=False)]}, {"yuhem"}, FS({}))
-view_case("no_hosts_in_world", {"yuhem": [srow("rp")]}, {"yuhem"}, FS({}), with_hosts=False)
-view_case("tokens_in_row_history_kept", {"yuhem": [srow("rp", context={"tokens": 300}, history_size=77)]}, {"yuhem"},
+view_case("old_host_only_chat", {"node_b": [srow("rp"), srow("rz")]}, {"node_b"},
+          {"node_b|/api/session/facts": {"r": {}, "s": 404}, "node_b|/api/term/chat|rp": chat_ok("p"), "node_b|/api/term/chat|rz": chat_ok("z")})
+view_case("facts_without_capability", {"node_b": [srow("rp")]}, {"node_b"}, FS({"rp": {"last_assistant": "gizli"}}, caps=("other",)) | {
+    "node_b|/api/term/chat|rp": chat_ok("sohbet")})
+view_case("facts_502_blames_host", {"node_b": [srow("rp"), srow("rz")]}, {"node_b"},
+          {"node_b|/api/session/facts": {"r": {}, "s": 502}, "node_b|/api/term/chat|rp": chat_ok("p"), "node_b|/api/term/chat|rz": chat_ok("z")})
+view_case("facts_unreachable_raise", {"node_b": [srow("rp")]}, {"node_b"}, {"node_b|/api/session/facts": {"raise": True, "r": {}, "s": 0}})
+view_case("chat_all_bad_blames_host", {"node_b": [srow("rp"), srow("rz")]}, {"node_b"},
+          {"node_b|/api/session/facts": {"r": {}, "s": 404}, "node_b|/api/term/chat|rp": {"r": {}, "s": 502}, "node_b|/api/term/chat|rz": {"raise": True, "r": {}, "s": 0}})
+view_case("chat_one_bad_not_blamed", {"node_b": [srow("rp"), srow("rz")]}, {"node_b"},
+          {"node_b|/api/session/facts": {"r": {}, "s": 404}, "node_b|/api/term/chat|rp": {"r": {}, "s": 502}, "node_b|/api/term/chat|rz": chat_ok("z")})
+view_case("stale_host_ignored", {"node_b": [srow("rp")], "node_a": [srow("rq")]}, {"node_b"},
+          {**FS({"rp": {"last_assistant": "a"}}), "node_a|/api/session/facts": facts_ok({"rq": {"last_assistant": "never"}})})
+view_case("status_none_host", {"node_b": [srow("rp")], "node_a": None}, {"node_b", "node_a"}, FS({"rp": {"last_assistant": "a"}}))
+view_case("status_empty_dict_host", {"node_b": [srow("rp")], "node_a": []}, {"node_b", "node_a"}, FS({"rp": {"last_assistant": "a"}}))
+view_case("no_running_no_requests", {"node_b": [srow("rp", running=False)]}, {"node_b"}, FS({}))
+view_case("no_hosts_in_world", {"node_b": [srow("rp")]}, {"node_b"}, FS({}), with_hosts=False)
+view_case("tokens_in_row_history_kept", {"node_b": [srow("rp", context={"tokens": 300}, history_size=77)]}, {"node_b"},
           FS({"rp": {"context_tokens": 5000, "last_assistant": "a"}}))
-view_case("no_tokens_row_history_from_facts", {"yuhem": [srow("rp", history_size=88)]}, {"yuhem"},
+view_case("no_tokens_row_history_from_facts", {"node_b": [srow("rp", history_size=88)]}, {"node_b"},
           FS({"rp": {"context_tokens": 5000, "last_assistant": "a"}}))
-view_case("row_waiting_kept_without_facts_field", {"yuhem": [srow("rp", waiting_for="kutu")]}, {"yuhem"},
+view_case("row_waiting_kept_without_facts_field", {"node_b": [srow("rp", waiting_for="kutu")]}, {"node_b"},
           FS({"rp": {"last_assistant": "a"}}))
-view_case("facts_waiting_overrides_row", {"yuhem": [srow("rp", waiting_for="kutu")]}, {"yuhem"},
+view_case("facts_waiting_overrides_row", {"node_b": [srow("rp", waiting_for="kutu")]}, {"node_b"},
           FS({"rp": {"last_assistant": "a", "waiting_for": "", "waiting_age_s": 4}}))
-view_case("last_assistant_empty_chat_empty", {"yuhem": [srow("rp")]}, {"yuhem"},
-          {**FS({"rp": {"last_assistant": ""}}), "yuhem|/api/term/chat|rp": chat_ok("")})
-view_case("last_assistant_empty_chat_not_supported", {"yuhem": [srow("rp")]}, {"yuhem"},
-          {**FS({"rp": {"last_assistant": ""}}), "yuhem|/api/term/chat|rp": {"r": {"ok": True, "supported": False}, "s": 200}})
-view_case("duplicate_row_names", {"yuhem": [srow("rp"), srow("rp", history_size=5)]}, {"yuhem"},
-          {**FS({"rp": {"last_assistant": ""}}), "yuhem|/api/term/chat|rp": chat_ok("c")})
-view_case("local_rows_ignored", {"yuhem": [srow("lp"), srow("rp"), srow("nobody")]}, {"yuhem"}, FS({"rp": {"last_assistant": "a"}, "lp": {"last_assistant": "no"}}))
-view_case("slow_facts_host_blamed_no_fallback", {"yuhem": [srow("rp")]}, {"yuhem"},
-          {"yuhem|/api/session/facts": dict(facts_ok({"rp": {"last_assistant": "a"}}), sleep=0.8), "yuhem|/api/term/chat|rp": chat_ok("c")}, budget=0.3, slow=True)
-view_case("slow_chat_alone_blamed", {"yuhem": [srow("rp")]}, {"yuhem"},
-          {"yuhem|/api/session/facts": {"r": {}, "s": 404}, "yuhem|/api/term/chat|rp": dict(chat_ok("c"), sleep=0.8)}, budget=0.3, slow=True)
+view_case("last_assistant_empty_chat_empty", {"node_b": [srow("rp")]}, {"node_b"},
+          {**FS({"rp": {"last_assistant": ""}}), "node_b|/api/term/chat|rp": chat_ok("")})
+view_case("last_assistant_empty_chat_not_supported", {"node_b": [srow("rp")]}, {"node_b"},
+          {**FS({"rp": {"last_assistant": ""}}), "node_b|/api/term/chat|rp": {"r": {"ok": True, "supported": False}, "s": 200}})
+view_case("duplicate_row_names", {"node_b": [srow("rp"), srow("rp", history_size=5)]}, {"node_b"},
+          {**FS({"rp": {"last_assistant": ""}}), "node_b|/api/term/chat|rp": chat_ok("c")})
+view_case("local_rows_ignored", {"node_b": [srow("lp"), srow("rp"), srow("nobody")]}, {"node_b"}, FS({"rp": {"last_assistant": "a"}, "lp": {"last_assistant": "no"}}))
+view_case("slow_facts_host_blamed_no_fallback", {"node_b": [srow("rp")]}, {"node_b"},
+          {"node_b|/api/session/facts": dict(facts_ok({"rp": {"last_assistant": "a"}}), sleep=0.8), "node_b|/api/term/chat|rp": chat_ok("c")}, budget=0.3, slow=True)
+view_case("slow_chat_alone_blamed", {"node_b": [srow("rp")]}, {"node_b"},
+          {"node_b|/api/session/facts": {"r": {}, "s": 404}, "node_b|/api/term/chat|rp": dict(chat_ok("c"), sleep=0.8)}, budget=0.3, slow=True)
 
-view_case("clean_facts_slow_chat_not_blamed", {"yuhem": [srow("rp"), srow("rz")]}, {"yuhem"},
-          {**FS({"rp": {"last_assistant": ""}, "rz": {"last_assistant": "z"}}), "yuhem|/api/term/chat|rp": dict(chat_ok("c"), sleep=0.8)},
+view_case("clean_facts_slow_chat_not_blamed", {"node_b": [srow("rp"), srow("rz")]}, {"node_b"},
+          {**FS({"rp": {"last_assistant": ""}, "rz": {"last_assistant": "z"}}), "node_b|/api/term/chat|rp": dict(chat_ok("c"), sleep=0.8)},
           budget=0.3, slow=True)
-view_case("clean_facts_bad_chat_not_blamed", {"yuhem": [srow("rp")]}, {"yuhem"},
-          {**FS({"rp": {"last_assistant": ""}}), "yuhem|/api/term/chat|rp": {"r": {}, "s": 502}})
+view_case("clean_facts_bad_chat_not_blamed", {"node_b": [srow("rp")]}, {"node_b"},
+          {**FS({"rp": {"last_assistant": ""}}), "node_b|/api/term/chat|rp": {"r": {}, "s": 502}})
 
 shutil.rmtree(ROOT, ignore_errors=True)
 json.dump({"seq": SEQ, "apply": APPLY, "wait": WAIT, "last": LAST, "views": VIEWS, "seed": SEED}, open(OUT, "w"), ensure_ascii=False, indent=1)

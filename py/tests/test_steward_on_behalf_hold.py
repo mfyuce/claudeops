@@ -17,7 +17,7 @@ class OnBehalf(unittest.TestCase):
 
     def test_open_and_instruction_unchanged(self):
         self.assertTrue(sw.is_open_answer(sw.ON_BEHALF_PREFIX + "Aç"))
-        self.assertTrue(sw.answer_has_action(sw.ON_BEHALF_PREFIX + "yuhem adımını atla, açılınca yap"))
+        self.assertTrue(sw.answer_has_action(sw.ON_BEHALF_PREFIX + "node_b adımını atla, açılınca yap"))
 
 
 if __name__ == "__main__":

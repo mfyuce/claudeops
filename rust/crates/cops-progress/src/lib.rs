@@ -267,7 +267,7 @@ mod tests {
         let conn = Connection::open(&db).unwrap();
         conn.execute("CREATE TABLE docs(name TEXT PRIMARY KEY, body TEXT)", [])
             .unwrap();
-        conn.execute("INSERT INTO docs VALUES('steward/projects', ?1)", [r#"{"copsdev":{"phase":"active","host":""},"uzak":{"phase":"active","host":"ulak_31"}}"#]).unwrap();
+        conn.execute("INSERT INTO docs VALUES('steward/projects', ?1)", [r#"{"copsdev":{"phase":"active","host":""},"uzak":{"phase":"active","host":"node_a"}}"#]).unwrap();
         let ps = discover(&db, &inst);
         assert_eq!(ps.len(), 1);
         assert_eq!(ps[0].name, "copsdev");

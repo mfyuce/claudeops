@@ -215,7 +215,7 @@ fn real_gate_defers_agent_related_and_fails_closed() {
     assert!(!g.defer_to_python("", "proj", false));
     assert!(g.defer_to_python("", "proj_aj1", false)); // çocuk ajan adı
     assert!(g.defer_to_python("local", "proj_aj1", true));
-    assert!(!g.defer_to_python("yuhem", "proj_aj1", false)); // uzak: yerel kayıt karar vermez
+    assert!(!g.defer_to_python("node_b", "proj_aj1", false)); // uzak: yerel kayıt karar vermez
     std::fs::write(
         d.path().join("ucli_agents.json"),
         r#"{"parents":{"ust":{}},"children":{}}"#,

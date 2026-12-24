@@ -222,7 +222,7 @@ fn rig(extra: Value, seed: &[(&str, &str)]) -> Rig {
         .build()
         .unwrap();
     let rec = HostRecord {
-        name: "ulak".into(),
+        name: "acme".into(),
         base_url: panel.url(),
         token: Secret::new(TOKEN),
         ..Default::default()
@@ -271,30 +271,30 @@ fn jv(j: &Json) -> Value {
 #[test]
 fn status_cache_known_host_and_proxy_get_post() {
     let r = rig(json!({}), &[("/r/rem/TODO.md", "# TODO\n")]);
-    assert!(r.io.host_known("ulak"));
+    assert!(r.io.host_known("acme"));
     assert!(!r.io.host_known("yok"));
     // poller çalışmadan önce önbellek yok
-    assert!(r.io.status("ulak").is_none());
+    assert!(r.io.status("acme").is_none());
     assert_eq!(
-        r.io.remote_ref("ulak", "rem"),
+        r.io.remote_ref("acme", "rem"),
         (String::new(), String::new())
     );
     poll(&r);
-    let st = jv(&r.io.status("ulak").expect("poller önbelleği"));
+    let st = jv(&r.io.status("acme").expect("poller önbelleği"));
     assert_eq!(st["ok"], true, "{st}");
     assert_eq!(st["sessions"][0]["name"], "rem");
     assert!(st["last_ok_at"].as_f64().unwrap() > 0.0);
     assert_eq!(
-        r.io.remote_ref("ulak", "rem"),
+        r.io.remote_ref("acme", "rem"),
         ("rem".to_string(), "/r/rem".to_string())
     );
     assert_eq!(
-        r.io.remote_ref("ulak", "baska"),
+        r.io.remote_ref("acme", "baska"),
         (String::new(), String::new())
     );
     // GET: sorgu uzağa gider, kayıtlı token başlıkta; çağıranın `token` parametresi gitmez
     let (g, code) = r.io.get(
-        "ulak",
+        "acme",
         "/api/files/read",
         &[("path", "/r/rem/TODO.md"), ("token", "calinti")],
         5.0,
@@ -308,7 +308,7 @@ fn status_cache_known_host_and_proxy_get_post() {
     assert!(!reqs[0].query.contains("calinti"));
     // POST: gövdede host=local (tek hop), yazım sunucuda görünür
     let (p, code) = r.io.post(
-        "ulak",
+        "acme",
         "/api/files/write",
         Json::parse(r#"{"name":"rem","path":"/r/rem/X.md","content":"abc"}"#).unwrap(),
         5.0,
@@ -389,7 +389,7 @@ fn export_to_remote_goes_through_real_proxy() {
     };
     let v = jv(&j);
     assert_eq!(v["ok"], true, "{v}");
-    assert_eq!(v["file"], "ulak:/r/rem/TODO.md");
+    assert_eq!(v["file"], "acme:/r/rem/TODO.md");
     assert_eq!(v["written"], json!(["F1"]));
     let txt = r.panel.files.lock().unwrap()["/r/rem/TODO.md"].clone();
     assert!(
@@ -414,22 +414,22 @@ fn remote_ref_world_arm_resolves_project_to_dated_session() {
     let r = rig(json!({}), &[]);
     poll(&r);
     assert_eq!(
-        r.io.remote_ref("ulak", "cpy"),
+        r.io.remote_ref("acme", "cpy"),
         ("cpy20261215".to_string(), "/r/cpy".to_string())
     );
-    // `far` yuhem'de: ulak host'unda çözülmez
+    // `far` node_b'de: acme host'unda çözülmez
     assert_eq!(
-        r.io.remote_ref("ulak", "far"),
+        r.io.remote_ref("acme", "far"),
         (String::new(), String::new())
     );
     // kayıtsız ad
     assert_eq!(
-        r.io.remote_ref("ulak", "nobody"),
+        r.io.remote_ref("acme", "nobody"),
         (String::new(), String::new())
     );
     // başka proje önekine karışmaz: `rem` tam adlı satır kazanır, `cpy` satırı `rem`e sızmaz
     assert_eq!(
-        r.io.remote_ref("ulak", "rem"),
+        r.io.remote_ref("acme", "rem"),
         ("rem".to_string(), "/r/rem".to_string())
     );
 }

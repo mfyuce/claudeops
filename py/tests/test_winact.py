@@ -116,8 +116,8 @@ class FromTmuxTests(unittest.TestCase):
 class ManualTests(unittest.TestCase):
     def test_explicit_name_and_host_without_a_client_print_the_result(self):
         rig = Rig(self)
-        self.assertEqual(rig.go("restart", "ae20261016", "--host", "yuhem", "--port", "9000"), 0)
-        self.assertEqual(rig.runs, [("restart", "yuhem", "ae20261016", 9000)])
+        self.assertEqual(rig.go("restart", "ae20261016", "--host", "node_b", "--port", "9000"), 0)
+        self.assertEqual(rig.runs, [("restart", "node_b", "ae20261016", 9000)])
         self.assertEqual(rig.messages, [])
         self.assertIn("✓ tamam", rig.out)
 

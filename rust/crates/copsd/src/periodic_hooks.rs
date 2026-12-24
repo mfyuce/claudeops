@@ -228,8 +228,8 @@ mod tests {
         assert_eq!(chat.repo_dir, td.path().join("repo").to_str().unwrap());
         // fabrikalı bağ: aktarım var (token dosyası yok: istek anında Token hatası, bağlantı bile kurulmaz), rclone kapısı var
         let r = chat.hooks.remote_pull(
-            "yuhem",
-            "shell_yuhem",
+            "node_b",
+            "shell_node_b",
             "20261212",
             td.path().join("o.tgz").to_str().unwrap(),
         );

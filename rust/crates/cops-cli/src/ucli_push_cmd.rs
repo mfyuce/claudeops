@@ -389,7 +389,7 @@ mod tests {
 
     #[test]
     fn parse_forms() {
-        let a = p(&["ulak_31", "--session", "s1", "--dry-run", "--port", "0080"]).unwrap();
+        let a = p(&["node_a", "--session", "s1", "--dry-run", "--port", "0080"]).unwrap();
         assert_eq!(
             (
                 a.host.as_str(),
@@ -398,7 +398,7 @@ mod tests {
                 a.dry,
                 a.filename.as_str()
             ),
-            ("ulak_31", "s1", 80, true, "ucli.new")
+            ("node_a", "s1", 80, true, "ucli.new")
         );
         assert!(p(&["--session", "s1", "h"]).is_some());
         for bad in [

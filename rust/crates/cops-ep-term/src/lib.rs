@@ -309,7 +309,7 @@ mod tests {
     fn remote_host_and_signed_requests_go_to_python() {
         assert!(local_and_unsigned(&view("name=a", &[])));
         assert!(local_and_unsigned(&view("name=a&host=local", &[])));
-        assert!(!local_and_unsigned(&view("name=a&host=yuhem", &[])));
+        assert!(!local_and_unsigned(&view("name=a&host=node_b", &[])));
         assert!(!local_and_unsigned(&view("name=a", &[("x-cops-fwd", "1")])));
         assert!(!local_and_unsigned(&view(
             "name=a",

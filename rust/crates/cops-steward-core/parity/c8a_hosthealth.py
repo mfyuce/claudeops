@@ -182,7 +182,7 @@ for _ in range(500):
        r.choice([1000.0, r.uniform(0, 2000), 1000 + r.choice([59.0, 60.0, 61.0])]))
 
 # ═════════════════ _HOST_HEALTH: _backing_off / _clear_backoff / _remote_tick_done ═════════════════
-HOSTS = ["a", "b", "ulak31", "Z", "ü-host", "host-1", "10.0.0.1", ""]
+HOSTS = ["a", "b", "nodea", "Z", "ü-host", "host-1", "10.0.0.1", ""]
 
 
 def health_chain(seed, ops):
@@ -217,8 +217,8 @@ def he(streak=0, until=0.0, down=False):
 
 
 # test_host_liveness/test_steward_remote_actions sahneleri
-health_chain({"ulak31": he(3, 1600.0, True)}, [["backing_off", "ulak31", 1000.0], ["clear", "ulak31"], ["backing_off", "ulak31", 1000.0],
-                                                ["clear", "ulak31"], ["clear", "hic-yok"]])
+health_chain({"nodea": he(3, 1600.0, True)}, [["backing_off", "nodea", 1000.0], ["clear", "nodea"], ["backing_off", "nodea", 1000.0],
+                                                ["clear", "nodea"], ["clear", "hic-yok"]])
 health_chain({}, [["done", ["h"], [], 100.0]] * 3 + [["backing_off", "h", 100.0], ["backing_off", "h", 700.0], ["backing_off", "h", 699.999999]])
 health_chain({}, [["done", ["h"], [], 100.0], ["done", ["h"], [], 110.0], ["done", [], ["h"], 120.0], ["done", ["h"], [], 130.0]])
 health_chain({}, [["done", ["h"], [], 100.0]] * 4 + [["done", [], ["h"], 200.0], ["done", [], ["h"], 210.0], ["done", ["h"], [], 220.0]])
@@ -271,8 +271,8 @@ def snap(hosts, now, cache, health):
     add("_remote_snapshot", args, ret)
 
 
-snap(["ulak31"], NOW, {"ulak31": fresh_st()}, {})
-snap(["ulak31", "ulak31", "", "a"], NOW, {"ulak31": fresh_st(), "a": None}, {})
+snap(["nodea"], NOW, {"nodea": fresh_st()}, {})
+snap(["nodea", "nodea", "", "a"], NOW, {"nodea": fresh_st(), "a": None}, {})
 snap(["b", "a"], NOW, {"a": fresh_st(59.0), "b": fresh_st(61.0)}, {})
 snap(["a"], NOW, {"a": fresh_st()}, {"a": he(3, NOW + 1, True)})
 snap(["a"], NOW, {"a": fresh_st()}, {"a": he(3, NOW, True)})
@@ -353,10 +353,10 @@ T = [NOW] * 8
 probe_case({"a": None, "b": None, "c": None, "d": None}, ["d"], {"a": fresh_st(), "b": fresh_st(), "c": None, "d": fresh_st()}, {}, [],
            {"a": True, "b": False, "c": None}, T)
 probe_case({"a": None}, [], {"a": None}, {}, [], {"a": "raise"}, T)
-probe_case({"ulak31": fresh_st()}, [], {"ulak31": fresh_st()}, {"ulak31": he(3, NOW + 600, True)}, [], {"ulak31": True}, T)
-probe_case({"ulak31": None}, [], {"ulak31": None}, {"ulak31": he(3, NOW + 600, True)}, [], {"ulak31": False}, T)
-probe_case({"ulak31": None}, [], {"ulak31": fresh_st()}, {"ulak31": he(1, 0.0, False)}, [], {"ulak31": True}, T)
-probe_case({"ulak31": None}, [], {"ulak31": fresh_st()}, {"ulak31": he(3, NOW + 600, True)}, ["ulak31"], {"ulak31": True}, T)
+probe_case({"nodea": fresh_st()}, [], {"nodea": fresh_st()}, {"nodea": he(3, NOW + 600, True)}, [], {"nodea": True}, T)
+probe_case({"nodea": None}, [], {"nodea": None}, {"nodea": he(3, NOW + 600, True)}, [], {"nodea": False}, T)
+probe_case({"nodea": None}, [], {"nodea": fresh_st()}, {"nodea": he(1, 0.0, False)}, [], {"nodea": True}, T)
+probe_case({"nodea": None}, [], {"nodea": fresh_st()}, {"nodea": he(3, NOW + 600, True)}, ["nodea"], {"nodea": True}, T)
 probe_case({"a": None, "b": None, "c": None}, [], {h: fresh_st() for h in "abc"}, {}, [], {"a": "skip", "b": "skip", "c": True}, T)
 probe_case({"a": None, "b": None, "c": None}, [], {h: fresh_st() for h in "abc"}, {}, [], {"a": True, "b": True, "c": True}, T)
 probe_case({"a": None, "b": None, "c": None}, [], {h: fresh_st() for h in "abc"}, {}, [], {"a": "raise", "b": False, "c": True}, T)

@@ -53,7 +53,7 @@ fn mk(home: &Path) {
         ".codex",
         ".copilot",
         ".claude/claudeops/backups/chat-mirror/gemini/b/conversations",
-        ".claude/claudeops/backups/chat-mirror/yuhem/extract/.gemini",
+        ".claude/claudeops/backups/chat-mirror/node_b/extract/.gemini",
         ".claude/claudeops/backups/chat-mirror/yu hem2/extract/.codex",
         ".claude/claudeops/backups/chat-mirror/reviewer/agy/agy_home2/.gemini",
         ".claude/claudeops/steward/stewards/reviewer/agy_home1/.gemini",
@@ -262,8 +262,8 @@ fn mk_archives(mir: &Path, host: &str, n: usize, verify: bool) {
 fn prune_remote_archives_matches_python() {
     let td = tempfile::tempdir().unwrap();
     let mir = td.path().join("m");
-    mk_archives(&mir, "yuhem", 6, true);
-    mk_archives(&mir, "ulak", 6, false); // doğrulanmamış: hiçbir şey silinmez
+    mk_archives(&mir, "node_b", 6, true);
+    mk_archives(&mir, "acme", 6, false); // doğrulanmamış: hiçbir şey silinmez
     mk_archives(&mir, "few", 2, true); // keep altında
     let py_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../py");
     let h = LocalDump::for_home("/nonexistent");

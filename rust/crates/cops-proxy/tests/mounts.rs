@@ -566,7 +566,7 @@ async fn rootrel_requests_follow_the_referer_into_the_mount() {
         p,
         &get(
             "/api/export?a=1",
-            &format!("{auth}Referer: http://panel.example:8765/gw/maya-ui/x\r\n"),
+            &format!("{auth}Referer: http://panel.example:8765/gw/sample-ui/x\r\n"),
         ),
     )
     .await;
@@ -648,13 +648,13 @@ async fn cookie_routes_refererless_root_requests_to_the_app() {
     let r = raw(
         p,
         &get(
-            "/maya-ui/a?b=1",
+            "/sample-ui/a?b=1",
             &format!("Cookie: {auth}; cops_app=gw\r\n"),
         ),
     )
     .await;
     assert!(
-        r.starts_with("HTTP/1.1 200") && r.contains("GET /gw/maya-ui/a?b=1 "),
+        r.starts_with("HTTP/1.1 200") && r.contains("GET /gw/sample-ui/a?b=1 "),
         "{r}"
     );
     // Yonlenen yanit da cerezi yeniler (istek zaten tasiyor: eklenmez).
@@ -663,7 +663,7 @@ async fn cookie_routes_refererless_root_requests_to_the_app() {
         "{r}"
     );
     // Yetki degismez: kimliksiz cerez 401.
-    let r = raw(p, &get("/maya-ui/a", "Cookie: cops_app=gw\r\n")).await;
+    let r = raw(p, &get("/sample-ui/a", "Cookie: cops_app=gw\r\n")).await;
     assert!(r.starts_with("HTTP/1.1 401"), "{r}");
 }
 
@@ -691,11 +691,15 @@ async fn panel_paths_and_unknown_cookies_stay_on_the_panel() {
         "cops_app=",
         "cops_app=../gw",
     ] {
-        let r = raw(p, &get("/maya-ui/a", &format!("Cookie: {auth}; {ck}\r\n"))).await;
+        let r = raw(
+            p,
+            &get("/sample-ui/a", &format!("Cookie: {auth}; {ck}\r\n")),
+        )
+        .await;
         assert!(r.contains("PYTHON"), "{ck}: {r}");
     }
     // Cerezsiz ve Referer'siz.
-    let r = raw(p, &get("/maya-ui/a", &format!("Cookie: {auth}\r\n"))).await;
+    let r = raw(p, &get("/sample-ui/a", &format!("Cookie: {auth}\r\n"))).await;
     assert!(r.contains("PYTHON"), "{r}");
 }
 
@@ -898,19 +902,19 @@ async fn subresources_with_a_mount_path_referer_teach_their_root_automatically()
     let (p, d) = start(fake_app().await, Some((TWO, 0o600))).await;
     let auth = format!("Cookie: cops_ext={COOKIE}\r\n");
     let f = d.path().join("rootrel_learned.json");
-    // Referer /gw/ + HTML olmayan alt kaynak 200 -> `maya-ui` ogrenilir.
+    // Referer /gw/ + HTML olmayan alt kaynak 200 -> `sample-ui` ogrenilir.
     let r = raw(
         p,
         &get(
-            "/maya-ui/chunk.js",
+            "/sample-ui/chunk.js",
             &format!("{auth}Referer: http://panel.example:8765/gw/\r\n"),
         ),
     )
     .await;
-    assert!(r.contains("GET /gw/maya-ui/chunk.js "), "{r}");
+    assert!(r.contains("GET /gw/sample-ui/chunk.js "), "{r}");
     // Sonra cerez rancher iken Referer'siz F5 -> gw.
-    let r = raw(p, &get("/maya-ui/", &ckh("rancher"))).await;
-    assert!(r.contains("GET /gw/maya-ui/ "), "{r}");
+    let r = raw(p, &get("/sample-ui/", &ckh("rancher"))).await;
+    assert!(r.contains("GET /gw/sample-ui/ "), "{r}");
     // Mount yolunun derinindeki Referer de olur.
     raw(
         p,
@@ -1004,12 +1008,12 @@ async fn rootrel_mount_root_with_foreign_base_href_redirects_there_and_routes_it
         p,
         &get(
             "/gw/",
-            &format!("{auth}x-fake-ct: text/html\r\nx-fake-base: /maya-ui/\r\n"),
+            &format!("{auth}x-fake-ct: text/html\r\nx-fake-base: /sample-ui/\r\n"),
         ),
     )
     .await;
     assert!(r.starts_with("HTTP/1.1 302"), "{r}");
-    assert_eq!(header(&r, "location"), Some("/maya-ui/"), "{r}");
+    assert_eq!(header(&r, "location"), Some("/sample-ui/"), "{r}");
     assert!(
         set_cookies(&r).iter().any(|c| c.contains(": cops_app=gw")),
         "{r}"
@@ -1018,8 +1022,8 @@ async fn rootrel_mount_root_with_foreign_base_href_redirects_there_and_routes_it
     let r = raw(
         p,
         &get(
-            "/maya-ui/",
-            &format!("{auth}x-fake-ct: text/html\r\nx-fake-base: /maya-ui/\r\n"),
+            "/sample-ui/",
+            &format!("{auth}x-fake-ct: text/html\r\nx-fake-base: /sample-ui/\r\n"),
         ),
     )
     .await;
@@ -1060,7 +1064,7 @@ async fn mount_root_is_served_unchanged_when_base_href_is_not_a_safe_foreign_roo
             p,
             &get(
                 path,
-                &format!("{auth}x-fake-ct: {ct}\r\nx-fake-base: /maya-ui/\r\n"),
+                &format!("{auth}x-fake-ct: {ct}\r\nx-fake-base: /sample-ui/\r\n"),
             ),
         )
         .await;
@@ -1099,7 +1103,7 @@ async fn deep_page_under_the_mount_whose_base_href_is_its_own_segment_moves_to_t
 
 #[tokio::test]
 async fn rootrel_app_keeps_its_own_authorization_but_never_a_panel_credential() {
-    // Maya: giriş sonrası API çağrıları `Authorization: Bearer <uygulama jetonu>` taşır; silinirse liste boş kalır.
+    // Sample: giriş sonrası API çağrıları `Authorization: Bearer <uygulama jetonu>` taşır; silinirse liste boş kalır.
     let (p, _d) = start(fake_app().await, Some((ONE_ROOTREL, 0o600))).await;
     let ck = format!("Cookie: cops_ext={COOKIE}\r\n");
     let sent = |r: &str| r.split("APP\n").nth(1).unwrap().to_string();
@@ -1149,15 +1153,15 @@ async fn query_token_on_a_learned_root_keeps_the_public_path() {
         &get(
             "/gw/",
             &format!(
-                "Cookie: cops_ext={COOKIE}\r\nx-fake-ct: text/html\r\nx-fake-base: /maya-ui/\r\n"
+                "Cookie: cops_ext={COOKIE}\r\nx-fake-ct: text/html\r\nx-fake-base: /sample-ui/\r\n"
             ),
         ),
     )
     .await;
     assert!(r.starts_with("HTTP/1.1 302"), "{r}");
-    let r = raw(p, &get(&format!("/maya-ui/?a=1&token={TOKEN}"), "")).await;
+    let r = raw(p, &get(&format!("/sample-ui/?a=1&token={TOKEN}"), "")).await;
     assert!(r.starts_with("HTTP/1.1 302"), "{r}");
-    assert_eq!(header(&r, "location"), Some("/maya-ui/?a=1"), "{r}");
+    assert_eq!(header(&r, "location"), Some("/sample-ui/?a=1"), "{r}");
     assert!(
         set_cookies(&r).iter().any(|c| c.contains(": cops_ext=")),
         "{r}"

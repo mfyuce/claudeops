@@ -208,7 +208,7 @@ açılışı `diag_log("ucli_grant", checks="full", accept_risk=True)`.
 ### 4.5 authz
 - `/api/ucli/checks` (kayıt CRUD): `admin.config` (kayıt bir güvenlik izni; `/api/settings` ile aynı).
 - `/api/ucli/checks-mode`: `session.control`, kaynak = oturum (mevcut `ucli/approvals` kaynak eşlemesi gibi).
-- Çok kullanıcı: oturumu açanın kaydı kullanılır; mod değişimi yalnız oturum sahibi ya da admin. Uzak makinede (yuhem, ulak_31)
+- Çok kullanıcı: oturumu açanın kaydı kullanılır; mod değişimi yalnız oturum sahibi ya da admin. Uzak makinede (node_b, node_a)
   kayıt ucli'nin koştuğu makinede: iki uç `HOST_ROUTED_PATHS`'a eklenir, dosyayı o makinenin claudeops'u yazar.
 
 ## 5. Dilimler
@@ -224,7 +224,7 @@ açılışı `diag_log("ucli_grant", checks="full", accept_risk=True)`.
 | C2 (YAPILDI 19 Kas: çekirdek+uçlar+authz+denetim, 9 test; uzak host yönlendirmesi ve `/api/files` yazma denemesi KALDI) | cops | `/api/ucli/checks`, `/api/ucli/checks-mode`, authz, denetim kaydı | birim: authz eşlemesi, genişletme `confirm` ister, tavan 409, ajan token'ı 403 |
 | C3 (YAPILDI 20 Kas: Ayarlar>Ucli>Oturum başlatma>Kontroller kartı + başlatma seçicisi; Chrome izole 8790'da kart/şablon/kayıt doğrulandı; KALAN: çalışan satır mod seçici, UcliAskBox `kind: check`, dar ekran, başlatma seçicisinin görsel denemesi) | cops | panel: Ayarlar > Ucli > Kontroller, başlatma seçici, satır seçici, onay kutusu (mutating `UcliAskBox`/`UcliApprovalsPanel` `kind: check` gösterimi) | `tsc --noEmit`, izole 8790 Chrome masaüstü + dar ekran ekran görüntüsü |
 | C4 | cops | gerçek ikiliyle uçtan uca: claudeops worktree'de `unittest` + `tsc` kontrolü, daraltma/genişletme | canlı oturum, durum dosyasında mod ve sayaç |
-| C5 | cops | (karar f) ulak_31'e ucli kurulumu + kafes testi, sonra anomaly k8s salt-okunur kontrolleri | `ucli doctor` + kafes testi uzak makinede; k8s-get gerçek çıktı |
+| C5 | cops | (karar f) node_a'e ucli kurulumu + kafes testi, sonra anomaly k8s salt-okunur kontrolleri | `ucli doctor` + kafes testi uzak makinede; k8s-get gerçek çıktı |
 | C6 | cops | (karar e) bash'siz kabuk işleri: yerleşik araç + Lua `run_script` örtüşme listesi, araç günlüğündeki başarısız kabuk denemelerinden eksik listesi, ucli'ye istek | liste dosyası + ucli TODO maddesi |
 
 Sıra: U1 > U2 > C1 > C4 (restricted yeterli ilk değer) > U3 > C2 > C3 > U4 > U5 > C5 > C6.

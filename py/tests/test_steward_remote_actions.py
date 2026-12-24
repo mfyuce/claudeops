@@ -265,9 +265,9 @@ class TestRemoteGates(_Actions):
     def test_mismatch_unknown_and_unregistered_are_denied(self):
         self.act()
         self.fake.set(HOST, [_row("oiso"), _row("zzz")])
-        self.fake.set("yuhem", [_row("oiso")])
+        self.fake.set("node_b", [_row("oiso")])
         codes = lambda body: ws.http_post("/api/steward/handover", body).get("code")   # noqa: E731
-        self.assertEqual(codes({"name": "oiso", "host": "yuhem"}), "host_mismatch")
+        self.assertEqual(codes({"name": "oiso", "host": "node_b"}), "host_mismatch")
         self.assertEqual(codes({"name": "oiso", "host": "local"}), "host_mismatch")
         self.assertEqual(codes({"name": "oiso", "host": "yok"}), "unknown_host")
         self.assertEqual(codes({"name": "zzz", "host": HOST}), "host_mismatch")          # kayıtsız uzak oturum

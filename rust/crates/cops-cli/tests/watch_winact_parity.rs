@@ -49,7 +49,7 @@ fn oracle(spec: &Value) -> Value {
 fn lock_paths_and_flock_match_python() {
     let long = "u".repeat(100);
     let cases = vec![
-        ("/run/user/1000", "yuhem", "hc 54"),
+        ("/run/user/1000", "node_b", "hc 54"),
         ("/tmp/x", "local", "cops"),
         ("/tmp/x", "h:x", "ş&=ü/~.-_ b"),
         ("/tmp/x", "a", long.as_str()),
@@ -197,23 +197,23 @@ fn helpers_match_python() {
         "sessions": [
             {"name": "a", "host": "local", "running": true, "cwd": "/x", "cli": "claude", "live_model": "claude-sonnet-5-5", "model": "m"},
             {"name": "b", "host": null, "running": false, "cwd": "/y", "cli": "codex", "model": "?"},
-            {"name": "c", "host": "yuhem", "running": true, "cwd": "/z", "cli": "claude"},
-            {"name": "c", "host": "yuhem", "running": true, "cwd": "/z2", "cli": "claude"},
-            {"name": "d", "host": "yuhem", "running": false, "cwd": "/same"},
-            {"name": "d", "host": "yuhem", "running": false, "cwd": "/same"},
-            {"name": "e", "host": "yuhem", "running": false, "cwd": "/1"},
-            {"name": "e", "host": "yuhem", "running": false, "cwd": "/2"},
+            {"name": "c", "host": "node_b", "running": true, "cwd": "/z", "cli": "claude"},
+            {"name": "c", "host": "node_b", "running": true, "cwd": "/z2", "cli": "claude"},
+            {"name": "d", "host": "node_b", "running": false, "cwd": "/same"},
+            {"name": "d", "host": "node_b", "running": false, "cwd": "/same"},
+            {"name": "e", "host": "node_b", "running": false, "cwd": "/1"},
+            {"name": "e", "host": "node_b", "running": false, "cwd": "/2"},
             {"name": "f", "running": false, "registered": false, "cli": "claude", "model": "bozuk model"},
             {"name": "g", "host": "local", "running": 1, "cli": "claude", "live_model": "", "model": "opus[1m]"},
         ],
         "settings": {"default_model": {"claude": "claude-opus-5-5", "codex": "gpt x"}},
         "cli_options": {"claude": {"effort_levels": ["low", "medium", "max"]}, "codex": {"effort_levels": []}},
-        "hosts": [{"name": "yuhem", "cli_options": {"claude": {"effort_levels": ["a", 5]}}}, {"name": "other"}],
+        "hosts": [{"name": "node_b", "cli_options": {"claude": {"effort_levels": ["a", 5]}}}, {"name": "other"}],
     });
     let mut spawn = vec![];
     let mut find = vec![];
     for n in ["a", "b", "c", "d", "e", "f", "g", "zzz"] {
-        for h in ["local", "yuhem", "other"] {
+        for h in ["local", "node_b", "other"] {
             find.push(json!([st, h, n]));
             let rows = st["sessions"].as_array().unwrap();
             if let Some(r) = rows.iter().find(|r| r["name"] == n) {
@@ -254,7 +254,7 @@ fn helpers_match_python() {
             json!({"running": true, "registered": false}),
             json!({"registered": false}),
         ] {
-            for (h, n) in [("local", "a"), ("yuhem", "b")] {
+            for (h, n) in [("local", "a"), ("node_b", "b")] {
                 pre.push(json!([a, r, h, n]));
             }
         }
@@ -377,7 +377,7 @@ fn run_action_matches_python() {
     };
     let status = |rows: Vec<Value>| {
         json!({"sessions": rows, "settings": {"default_model": {"claude": "claude-sonnet-5-5"}},
-        "cli_options": {"claude": {"effort_levels": ["low", "high"]}}, "hosts": [{"name": "yuhem", "cli_options": {"claude": {"effort_levels": ["x", "y", "z"]}}}]})
+        "cli_options": {"claude": {"effort_levels": ["low", "high"]}}, "hosts": [{"name": "node_b", "cli_options": {"claude": {"effort_levels": ["x", "y", "z"]}}}]})
     };
     let ok = json!({"ok": true});
     let okn = json!({"ok": true, "name": "hc2"});
@@ -396,7 +396,7 @@ fn run_action_matches_python() {
         status(vec![sess(json!({}))]),
         status(vec![sess(json!({"running": false}))]),
         status(vec![sess(json!({"registered": false}))]),
-        status(vec![sess(json!({"host": "yuhem"}))]),
+        status(vec![sess(json!({"host": "node_b"}))]),
         status(vec![sess(json!({})), sess(json!({"cwd": "/w2"}))]),
         status(vec![sess(json!({"name": "other"}))]),
         status(vec![
@@ -418,7 +418,7 @@ fn run_action_matches_python() {
     for a in actions {
         for st in status_variants.iter() {
             for (pi, posts) in post_variants.iter().enumerate() {
-                for (h, nm) in [("local", "hc"), ("yuhem", "hc")] {
+                for (h, nm) in [("local", "hc"), ("node_b", "hc")] {
                     let mut spec =
                         json!({"action": a, "h": h, "n": nm, "status": st, "posts": posts});
                     if a == "reset" && pi % 3 == 0 {

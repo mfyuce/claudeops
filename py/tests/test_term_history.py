@@ -260,10 +260,10 @@ class TermHistoryRouteTests(TmuxCase):
             return {"ok": True, "text": "uzak", "start": -4, "end": -1}, 200
 
         with mock.patch.object(web_hosts, "proxy_get", fake_proxy):
-            status, body = self.get("name=t&lang=en&host=yuhem&start=-4&end=-1")
+            status, body = self.get("name=t&lang=en&host=node_b&start=-4&end=-1")
         self.assertEqual((status, body["text"]), (200, "uzak"))
         # dedup=False: her sayfa ayrı URL, `_dedup_last_good` sayfa başına bir kayıtla sınırsız şişerdi
-        self.assertEqual(calls, [("/api/term/history", "yuhem", {"name": "t", "lang": "en", "start": "-4", "end": "-1"}, False)])
+        self.assertEqual(calls, [("/api/term/history", "node_b", {"name": "t", "lang": "en", "start": "-4", "end": "-1"}, False)])
 
     def test_a_remote_error_status_reaches_the_client(self):
         with mock.patch.object(web_hosts, "proxy_get", lambda path, host, query, dedup=True: ({"error": "not found"}, 404)):

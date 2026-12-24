@@ -25,8 +25,8 @@ from claudeops.commands import web  # noqa: E402
 
 S1 = {"name": "s1", "cwd": "/w/p", "model": "m", "permission_mode": "auto", "effort": "max", "cli": "claude"}
 S2 = dict(S1, name="s2")
-M1 = {"host": "ulak_31", "name": "rustrino20261009"}
-M2 = {"host": "yuhem", "name": "hc20261001"}
+M1 = {"host": "node_a", "name": "rustrino20261009"}
+M2 = {"host": "node_b", "name": "hc20261001"}
 
 
 class SnapshotFileCase(unittest.TestCase):
@@ -51,9 +51,9 @@ class SnapshotFileCase(unittest.TestCase):
 class NormalizeMirrorsTests(unittest.TestCase):
     def test_sorted_deduplicated_and_junk_dropped(self):
         out = snapshot.normalize_mirrors([M1, {"host": "a", "name": "y"}, dict(M1), {"host": "", "name": "z"},
-                                          {"host": "h"}, "bad", None, 3, {"host": " yuhem ", "name": " hc "}])
-        self.assertEqual(out, [{"host": "a", "name": "y"}, {"host": "ulak_31", "name": "rustrino20261009"},
-                               {"host": "yuhem", "name": "hc"}])
+                                          {"host": "h"}, "bad", None, 3, {"host": " node_b ", "name": " hc "}])
+        self.assertEqual(out, [{"host": "a", "name": "y"}, {"host": "node_a", "name": "rustrino20261009"},
+                               {"host": "node_b", "name": "hc"}])
 
     def test_none_and_non_list(self):
         self.assertEqual(snapshot.normalize_mirrors(None), [])
@@ -138,11 +138,11 @@ class LiveMirrorEntriesTests(unittest.TestCase):
             return web._live_mirror_entries()
 
     def test_remote_hosts_only_sorted(self):
-        out = self.entries({"yuhem:hc20261001": [1], "local:cops20261007": [2], "ulak_31:rustrino20261009": [3],
-                            "ulak_31:alerting20261008": [4]})
-        self.assertEqual(out, [{"host": "ulak_31", "name": "alerting20261008"},
-                               {"host": "ulak_31", "name": "rustrino20261009"},
-                               {"host": "yuhem", "name": "hc20261001"}])
+        out = self.entries({"node_b:hc20261001": [1], "local:cops20261007": [2], "node_a:rustrino20261009": [3],
+                            "node_a:alerting20261008": [4]})
+        self.assertEqual(out, [{"host": "node_a", "name": "alerting20261008"},
+                               {"host": "node_a", "name": "rustrino20261009"},
+                               {"host": "node_b", "name": "hc20261001"}])
 
     def test_nothing_open(self):
         self.assertEqual(self.entries({}), [])
@@ -203,7 +203,7 @@ class MirrorWindowRestoreModeTests(unittest.TestCase):
         self.spawned, self.focused = [], []
         self.state = {"mirrors": {}, "x11": True, "cache": {"ok": True, "sessions": []}}   # session YOK
         for p in (
-            mock.patch.object(web, "get_host", lambda h: {"name": h} if h in ("yuhem", "ulak_31") else None),
+            mock.patch.object(web, "get_host", lambda h: {"name": h} if h in ("node_b", "node_a") else None),
             mock.patch.object(web.web_hosts, "get_cached", lambda h: self.state["cache"]),
             mock.patch.object(web, "detect_display", lambda: ":1"),
             mock.patch.object(web, "_x11_display_ok", lambda d: self.state["x11"]),
@@ -215,15 +215,15 @@ class MirrorWindowRestoreModeTests(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
 
-    def restore(self, host="ulak_31", name="rustrino20261009"):
+    def restore(self, host="node_a", name="rustrino20261009"):
         return web._open_mirror_window(name, host, 8765, lang="en", require_running=False, focus=False)
 
     def test_opens_even_though_the_remote_session_is_not_running_yet(self):
         self.assertEqual(self.restore(), {"ok": True, "already_open": False})
-        self.assertEqual(self.spawned, [("ulak_31", "rustrino20261009", 8765)])
+        self.assertEqual(self.spawned, [("node_a", "rustrino20261009", 8765)])
 
     def test_the_normal_route_still_requires_a_running_session(self):
-        res = web._open_mirror_window("rustrino20261009", "ulak_31", 8765, lang="en")
+        res = web._open_mirror_window("rustrino20261009", "node_a", 8765, lang="en")
         self.assertFalse(res["ok"])
         self.assertIn("not running", res["error"])
 
@@ -236,7 +236,7 @@ class MirrorWindowRestoreModeTests(unittest.TestCase):
         self.assertEqual(self.spawned, [])
 
     def test_an_open_window_is_not_duplicated_and_not_raised(self):
-        self.state["mirrors"] = {"ulak_31:rustrino20261009": [7]}
+        self.state["mirrors"] = {"node_a:rustrino20261009": [7]}
         self.assertEqual(self.restore(), {"ok": True, "already_open": True, "focused": False})
         self.assertEqual((self.spawned, self.focused), ([], []))
 
@@ -278,8 +278,8 @@ class SnapshotResumeTests(unittest.TestCase):
         web._snapshot_resume(saved_at=9.0, port=8790)
         mirror_calls = [e for e in self.log if e[0] == "mirror"]
         # (host, ad, port, require_running, focus): uzak session çalışmıyor olabilir, açık pencere öne getirilmez
-        self.assertEqual(mirror_calls, [("mirror", "ulak_31", "rustrino20261009", 8790, False, False),
-                                        ("mirror", "yuhem", "hc20261001", 8790, False, False)])
+        self.assertEqual(mirror_calls, [("mirror", "node_a", "rustrino20261009", 8790, False, False),
+                                        ("mirror", "node_b", "hc20261001", 8790, False, False)])
 
     def test_default_port_when_the_caller_gives_none(self):
         web._snapshot_resume(saved_at=9.0)
@@ -315,32 +315,32 @@ class SnapshotResumeTests(unittest.TestCase):
         self.assertEqual({m["status"] for m in res["mirrors"]}, {"skipped_hidden"})
 
     def test_one_failing_mirror_does_not_stop_the_others(self):
-        self.mirror_outcomes[("ulak_31", "rustrino20261009")] = {"ok": False, "error": "ulak_31: not a registered remote host"}
+        self.mirror_outcomes[("node_a", "rustrino20261009")] = {"ok": False, "error": "node_a: not a registered remote host"}
         res = web._snapshot_resume(saved_at=9.0)
         by = {(m["host"], m["name"]): m for m in res["mirrors"]}
-        self.assertEqual(by[("ulak_31", "rustrino20261009")]["status"], "failed")
-        self.assertIn("not a registered", by[("ulak_31", "rustrino20261009")]["error"])
-        self.assertEqual(by[("yuhem", "hc20261001")]["status"], "opened")
+        self.assertEqual(by[("node_a", "rustrino20261009")]["status"], "failed")
+        self.assertIn("not a registered", by[("node_a", "rustrino20261009")]["error"])
+        self.assertEqual(by[("node_b", "hc20261001")]["status"], "opened")
         self.assertEqual((res["mirrors_opened"], res["mirrors_failed"]), (1, 1))
         self.assertEqual(res["started"], 2)                         # session'lar bundan etkilenmez
 
     def test_an_already_open_window_is_counted_separately(self):
-        self.mirror_outcomes[("yuhem", "hc20261001")] = {"ok": True, "already_open": True, "focused": False}
+        self.mirror_outcomes[("node_b", "hc20261001")] = {"ok": True, "already_open": True, "focused": False}
         res = web._snapshot_resume(saved_at=9.0)
         self.assertEqual((res["mirrors_opened"], res["mirrors_already_open"], res["mirrors_failed"]), (1, 1, 0))
 
     def test_junk_mirror_entries_are_ignored(self):
-        self.snap = {"saved_at": 9.0, "kind": "manual", "sessions": [S1], "mirrors": ["junk", None, {"host": "yuhem"}, M2]}
+        self.snap = {"saved_at": 9.0, "kind": "manual", "sessions": [S1], "mirrors": ["junk", None, {"host": "node_b"}, M2]}
         res = web._snapshot_resume(saved_at=9.0)
-        self.assertEqual([(m["host"], m["name"]) for m in res["mirrors"]], [("yuhem", "hc20261001")])
+        self.assertEqual([(m["host"], m["name"]) for m in res["mirrors"]], [("node_b", "hc20261001")])
 
     def test_a_gap_is_kept_only_after_a_window_was_actually_opened(self):
         # opened, already_open, opened, failed, opened: boşluk 2. ve 4. çağrıdan ÖNCE (önceki adım pencere açtıysa)
-        names = [("yuhem", f"s{i}") for i in range(5)]
+        names = [("node_b", f"s{i}") for i in range(5)]
         self.snap = {"saved_at": 9.0, "kind": "manual", "sessions": [],
                      "mirrors": [{"host": h, "name": n} for h, n in names]}
-        self.mirror_outcomes = {("yuhem", "s1"): {"ok": True, "already_open": True},
-                                ("yuhem", "s3"): {"ok": False, "error": "nope"}}
+        self.mirror_outcomes = {("node_b", "s1"): {"ok": True, "already_open": True},
+                                ("node_b", "s3"): {"ok": False, "error": "nope"}}
         sleeps = []
         with mock.patch.object(web, "MIRROR_RESTORE_SPACING_SECONDS", 0.25), \
                 mock.patch.object(web.time, "sleep", lambda s: sleeps.append(s)):

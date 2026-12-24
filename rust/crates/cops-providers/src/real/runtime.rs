@@ -43,7 +43,7 @@ pub struct RuntimeParts {
     /// Panel sürecinin ortamı (Python `os.environ`).
     pub env: Env,
     /// SearXNG ayrık kurulumunu (`-m claudeops searxng provision`) çalıştıracak, PANEL SERVİSİNİN KENDİ Python'u
-    /// (Python'da `sys.executable`; ör. yuhem `py/.venv/bin/python3`, ulak_31 `/usr/bin/python3`).
+    /// (Python'da `sys.executable`; ör. node_b `py/.venv/bin/python3`, node_a `/usr/bin/python3`).
     pub python: String,
     /// Süreç başına tek belge deposu (rs/state `StateDocs` -> [`crate::real::docs::StateDocStore`]).
     pub docs: Arc<dyn DocStore>,

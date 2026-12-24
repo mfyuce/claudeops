@@ -315,7 +315,7 @@ fn shutdown_does_not_start_when_it_cannot_be_exact() {
     let w = world(sd.clone());
     write(
         &w.tmp.path().join("steward/projects.json"),
-        &json!({"alfa": {"phase": "planned"}, "uzak": {"phase": "planned", "host": "yuhem"}}),
+        &json!({"alfa": {"phase": "planned"}, "uzak": {"phase": "planned", "host": "node_b"}}),
     );
     assert!(w.shutdown(&mut src, NOW, true).is_empty());
     assert!(tick_gate(&w.reader, "default", true).is_err());

@@ -12,6 +12,7 @@ const USAGE: &str = "cops-parity İSTEKLER.json [seçenekler]
   --show-values       farklarda gövde değerlerini de yaz (sır içerebilir)
   --include-unsafe    yan etkisiz olduğu bilinmeyen istekleri de koş (her biri İKİ kez uygulanır)
   --allow-remote      loopback olmayan adrese de bağlan (token oraya gider)
+Ortam: COPS_PARITY_HOST=AD  listedeki örnek `host=node_b` yerine koşulacak gerçek host adı
 Çıkış: 0 hepsi geçti, 1 fark/hata (ya da hiç istek koşmadı), 2 kullanım hatası.";
 
 struct Opts {
@@ -99,6 +100,12 @@ async fn main() {
     let mut cases = config::parse(&text).unwrap_or_else(|e| usage(e));
     if let Some(f) = &o.only {
         cases.retain(|c| c.name.contains(f.as_str()));
+    }
+    // Listelerdeki `host=node_b` örnek addır; gerçek host adı ortamdan.
+    if let Ok(host) = std::env::var("COPS_PARITY_HOST") {
+        for c in &mut cases {
+            c.path = c.path.replace("?host=node_b", &format!("?host={host}"));
+        }
     }
     let outcomes = run(&cases, &o.target, o.include_unsafe).await;
     print!("{}", report(&outcomes, o.values));

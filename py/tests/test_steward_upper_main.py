@@ -234,7 +234,7 @@ class TestCollectViews(NoRealReviewMixin, _Engine):
 
     def test_remote_row_live_values_reach_the_view(self):
         v = ws._remote_view({"name": "a", "running": True, "live_model": "claude-fable-5-1", "live_effort": None},
-                            "yuhem", 0.0)
+                            "node_b", 0.0)
         self.assertEqual((v.live_model, v.live_effort), ("claude-fable-5-1", ""))
 
 

@@ -208,8 +208,8 @@ async fn hooks_through_the_proxy() {
         );
     }
     for remote in [
-        "/api/instances?host=yuhem",
-        "/api/instances?host=&host=ulak31",
+        "/api/instances?host=node_b",
+        "/api/instances?host=&host=nodea",
         "/api/instances/forget",
     ] {
         let r = get(addr, remote, true).await;

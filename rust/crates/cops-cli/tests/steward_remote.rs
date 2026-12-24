@@ -130,16 +130,16 @@ fn setup(sb: &Sandbox) {
     put(
         sb,
         "steward/projects.json",
-        &json!({"yerel": {"phase": "planned"}, "uzakbir": {"host": "yuhem"}, "uzakiki": {"host": " ulak "},
-                "uzakuc": {"host": "yuhem"}, "lokal": {"host": "local"}}),
+        &json!({"yerel": {"phase": "planned"}, "uzakbir": {"host": "node_b"}, "uzakiki": {"host": " acme "},
+                "uzakuc": {"host": "node_b"}, "lokal": {"host": "local"}}),
     );
     fs::write(sb.state().join("web.token"), format!("{TOKEN}\n")).unwrap();
 }
 
 fn healthy() -> String {
     json!({"ok": true, "remote_hosts": {
-        "yuhem": {"state": "ok", "api": 200, "age": 150.5},
-        "ulak": {"state": "backoff", "api": null, "age": 7500.5, "reason": "ssh zaman aşımı", "last_try": 200000.5}
+        "node_b": {"state": "ok", "api": 200, "age": 150.5},
+        "acme": {"state": "backoff", "api": null, "age": 7500.5, "reason": "ssh zaman aşımı", "last_try": 200000.5}
     }})
     .to_string()
 }
@@ -151,10 +151,10 @@ fn healthy_down_backoff_and_requests() {
     let f = Fake::new();
     f.json(200, &healthy());
     let out = check(&sb, &f, &[], "sağlıklı", true);
-    assert!(out.contains("uzak host sağlığı: ulak=geri çekilmede (api:?, 2s önce) [ssh zaman aşımı, son deneme 2g önce]  yuhem=taze (api:200, 2dk önce)"), "{out}");
+    assert!(out.contains("uzak host sağlığı: acme=geri çekilmede (api:?, 2s önce) [ssh zaman aşımı, son deneme 2g önce]  node_b=taze (api:200, 2dk önce)"), "{out}");
     assert!(
         out.contains(
-            "uzak projeler: uzakbir@yuhem, uzakiki@ulak, uzakuc@yuhem   uzak eylem: kapalı"
+            "uzak projeler: uzakbir@node_b, uzakiki@acme, uzakuc@node_b   uzak eylem: kapalı"
         ),
         "{out}"
     );
@@ -168,17 +168,17 @@ fn healthy_down_backoff_and_requests() {
     f.json(
         200,
         &json!({"ok": true, "remote_hosts": {
-            "yuhem": {"state": "down", "api": "ERR", "age": 150.5, "reason": 12},
-            "ulak": {"state": "ok", "api": 0, "age": null, "reason": "", "last_try": 5}}})
+            "node_b": {"state": "down", "api": "ERR", "age": 150.5, "reason": 12},
+            "acme": {"state": "ok", "api": 0, "age": null, "reason": "", "last_try": 5}}})
         .to_string(),
     );
     let out = check(&sb, &f, &[], "down", true);
     assert!(
-        out.contains("yuhem=kapalı (api:ERR, 2dk önce) [12]") && out.contains("ulak=taze (api:0)"),
+        out.contains("node_b=kapalı (api:ERR, 2dk önce) [12]") && out.contains("acme=taze (api:0)"),
         "{out}"
     );
     // reason var, last_try yok/null
-    f.json(200, &json!({"ok": true, "remote_hosts": {"yuhem": {"state": "backoff", "reason": "r", "last_try": null}}}).to_string());
+    f.json(200, &json!({"ok": true, "remote_hosts": {"node_b": {"state": "backoff", "reason": "r", "last_try": null}}}).to_string());
     check(&sb, &f, &[], "reason last_try null", true);
 }
 
@@ -194,28 +194,28 @@ fn unknown_entries_and_states() {
         ),
         (
             "kayıt nesne değil",
-            json!({"ok": true, "remote_hosts": {"yuhem": "x", "ulak": [1]}}),
+            json!({"ok": true, "remote_hosts": {"node_b": "x", "acme": [1]}}),
         ),
         (
             "boş kayıt",
-            json!({"ok": true, "remote_hosts": {"yuhem": {}, "ulak": {}}}),
+            json!({"ok": true, "remote_hosts": {"node_b": {}, "acme": {}}}),
         ),
         (
             "bilinmeyen durum",
-            json!({"ok": true, "remote_hosts": {"yuhem": {"state": "weird"}, "ulak": {"state": 5, "api": true}}}),
+            json!({"ok": true, "remote_hosts": {"node_b": {"state": "weird"}, "acme": {"state": 5, "api": true}}}),
         ),
         ("remote_hosts boş", json!({"ok": true, "remote_hosts": {}})),
         (
             "ok truthy sayı",
-            json!({"ok": 1, "remote_hosts": {"yuhem": {"state": "ok", "api": 1.5}}}),
+            json!({"ok": 1, "remote_hosts": {"node_b": {"state": "ok", "api": 1.5}}}),
         ),
         (
             "ok yanlış",
-            json!({"ok": false, "remote_hosts": {"yuhem": {"state": "ok"}}}),
+            json!({"ok": false, "remote_hosts": {"node_b": {"state": "ok"}}}),
         ),
         (
             "ok yok",
-            json!({"remote_hosts": {"yuhem": {"state": "ok"}}}),
+            json!({"remote_hosts": {"node_b": {"state": "ok"}}}),
         ),
         ("ok 0", json!({"ok": 0, "remote_hosts": {}})),
         (
@@ -232,11 +232,11 @@ fn unknown_entries_and_states() {
         ("kök null", json!(null)),
         (
             "age tamsayı",
-            json!({"ok": true, "remote_hosts": {"yuhem": {"state": "ok", "age": 7500, "api": 3}}}),
+            json!({"ok": true, "remote_hosts": {"node_b": {"state": "ok", "age": 7500, "api": 3}}}),
         ),
         (
             "age negatif",
-            json!({"ok": true, "remote_hosts": {"yuhem": {"state": "ok", "age": -500.5}}}),
+            json!({"ok": true, "remote_hosts": {"node_b": {"state": "ok", "age": -500.5}}}),
         ),
     ] {
         f.json(200, &body.to_string());
@@ -261,7 +261,7 @@ fn failures_are_unknown() {
         f.json(status, body);
         let out = check(&sb, &f, &[], what, true);
         assert!(
-            out.contains("uzak host sağlığı: bilinmiyor (panel yanıt vermedi)  ulak, yuhem\n"),
+            out.contains("uzak host sağlığı: bilinmiyor (panel yanıt vermedi)  acme, node_b\n"),
             "{what}: {out}"
         );
     }
@@ -342,23 +342,23 @@ fn delegated_shapes_match_python() {
     for (what, body) in [
         (
             "age dize",
-            json!({"ok": true, "remote_hosts": {"yuhem": {"state": "ok", "age": "300"}}}),
+            json!({"ok": true, "remote_hosts": {"node_b": {"state": "ok", "age": "300"}}}),
         ),
         (
             "age bool",
-            json!({"ok": true, "remote_hosts": {"yuhem": {"state": "ok", "age": true}}}),
+            json!({"ok": true, "remote_hosts": {"node_b": {"state": "ok", "age": true}}}),
         ),
         (
             "api liste",
-            json!({"ok": true, "remote_hosts": {"yuhem": {"state": "ok", "api": [1]}}}),
+            json!({"ok": true, "remote_hosts": {"node_b": {"state": "ok", "api": [1]}}}),
         ),
         (
             "reason liste",
-            json!({"ok": true, "remote_hosts": {"yuhem": {"state": "ok", "reason": ["x"]}}}),
+            json!({"ok": true, "remote_hosts": {"node_b": {"state": "ok", "reason": ["x"]}}}),
         ),
         (
             "last_try dize",
-            json!({"ok": true, "remote_hosts": {"yuhem": {"state": "ok", "reason": "r", "last_try": "9"}}}),
+            json!({"ok": true, "remote_hosts": {"node_b": {"state": "ok", "reason": "r", "last_try": "9"}}}),
         ),
     ] {
         f.json(200, &body.to_string());
@@ -375,7 +375,7 @@ fn delegated_shapes_match_python() {
     // NaN içeren JSON (Python kabul eder)
     f.json(
         200,
-        "{\"ok\": true, \"remote_hosts\": {\"yuhem\": {\"state\": \"ok\", \"age\": NaN}}}",
+        "{\"ok\": true, \"remote_hosts\": {\"node_b\": {\"state\": \"ok\", \"age\": NaN}}}",
     );
     check(&sb, &f, &[], "NaN", false);
     // BOM
@@ -404,18 +404,18 @@ fn identity_query_and_settings() {
     put(
         &sb,
         "steward/stewards/iso/projects.json",
-        &json!({"izouzak": {"host": "yuhem"}, "izoyerel": {}}),
+        &json!({"izouzak": {"host": "node_b"}, "izoyerel": {}}),
     );
     let f = Fake::new();
     f.json(200, &healthy());
     let out = check(&sb, &f, &["-s", "iso"], "iso", true);
     assert!(
         out.starts_with("kimlik: iso (İzo)\n")
-            && out.contains("uzak projeler: izouzak@yuhem   uzak eylem: açık"),
+            && out.contains("uzak projeler: izouzak@node_b   uzak eylem: açık"),
         "{out}"
     );
     assert!(
-        out.contains("uzak host sağlığı: yuhem=taze (api:200, 2dk önce)"),
+        out.contains("uzak host sağlığı: node_b=taze (api:200, 2dk önce)"),
         "{out}"
     );
     let a = args(&["--steward=iso"], f.port);
@@ -459,7 +459,7 @@ fn guard_and_default_port_never_hit_live_panel() {
     put(
         &sb,
         "steward/projects.json",
-        &json!({"uzak": {"host": "yuhem"}}),
+        &json!({"uzak": {"host": "node_b"}}),
     );
     let a: Vec<String> = ["steward", "status"]
         .iter()
@@ -469,7 +469,7 @@ fn guard_and_default_port_never_hit_live_panel() {
     let alone = run(&sb, &bin(), &a, true);
     same(&py, &alone, "varsayılan port, token yok");
     assert!(String::from_utf8_lossy(&alone.stdout)
-        .contains("uzak host sağlığı: bilinmiyor (panel yanıt vermedi)  yuhem"));
+        .contains("uzak host sağlığı: bilinmiyor (panel yanıt vermedi)  node_b"));
     // adres tipi: kütüphane loopback dışına çıkmaz
     let _ = SocketAddr::from(([127, 0, 0, 1], 1));
 }

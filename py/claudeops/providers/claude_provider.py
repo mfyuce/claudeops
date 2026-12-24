@@ -723,7 +723,7 @@ def _history_entry(d: Dict[str, Any]) -> Optional[Dict[str, str]]:
     return {"role": role, "text": text} if text else None
 
 
-# ── transkript okuma (29 Kas yuhem askısı) ──────────────────────────────────────────────────────────────────
+# ── transkript okuma (29 Kas node_b askısı) ──────────────────────────────────────────────────────────────────
 # Panel yoklamaları (`/api/session/facts`, sohbet görünümü) her çağrıda dosyanın TAMAMINI sözlüklere ayrıştırıyordu:
 # 254 MB'lik canlı transkriptte çağrı başına 1,1 GB bellek ve saniyeler; eşzamanlı yoklamalar üst üste binip paneli
 # askıya aldı. Son mesajlar dosya SONUNDAN okunur; tam geçiş artımlıdır (yalnız eklenen satırlar ayrıştırılır).
@@ -914,7 +914,7 @@ class ClaudeProvider(CliProvider):
                 # Bu konuşma ŞU AN çalışan BAŞKA bir session'ın: `--new` ile açılmış
                 # bir session'ın sid'i komut satırında görünmez, ama jsonl'ının ilk
                 # satırındaki `customTitle` onun `-n NAME` adıdır — sahipliği tespit
-                # etmenin tek güvenilir yolu bu (2026-09-07 yuhem vakasında iki
+                # etmenin tek güvenilir yolu bu (2026-09-07 node_b vakasında iki
                 # session da AYNI konuşmaya yazıyordu).
                 continue
             if session_name and title == session_name:
@@ -932,7 +932,7 @@ class ClaudeProvider(CliProvider):
         # 2026-08-30). shutil.which BURADA (spawn'ı TETİKLEYEN sürecin PATH'inde) çözülüp
         # sonucu string'e gömülünce pane'in kendi PATH'i ne olursa olsun çalışır.
         # resolved_binary(): önce Ayarlar'daki elle-girilmiş override (claude PATH'te
-        # değilse — ör. proje-yerel bir node_modules/.bin kurulumu, canlı yuhem vakası
+        # değilse — ör. proje-yerel bir node_modules/.bin kurulumu, canlı node_b vakası
         # 2026-09-07 — ve paylaşımlı bir hesapta ~/.local/bin'e symlink'lemek İSTENMEZ,
         # o hesabı paylaşan herkesin aynı kimlik/credit'i kullanmasına yol açardı),
         # yoksa shutil.which, o da yoksa bare isim.

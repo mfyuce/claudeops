@@ -145,7 +145,7 @@ class RemoteTest(unittest.TestCase):
                 mock.patch.object(web.web_orch, "_fetch_exchange", lambda *a, **k: {"user": "u", "assistant": "a"} if baseline else None), \
                 mock.patch.object(web.web_hosts, "proxy_action", proxy), \
                 mock.patch.object(web.web_orch, "_wait_for_reply_remote", lambda *a, **k: (calls.append(("wait", k["require_marker"])) or reply)):
-            return web._remote_stop_with_handover("ulak31", "oiso1"), calls
+            return web._remote_stop_with_handover("nodea", "oiso1"), calls
 
     def test_success_handover_then_forced_exact_stop(self):
         res, calls = self.run_remote()
@@ -207,7 +207,7 @@ class RemoteRepollTest(unittest.TestCase):
                 mock.patch.object(web, "HO_STOP_REPOLL_SECONDS", wait), \
                 mock.patch.object(web, "time", NS(monotonic=lambda: clock[0], sleep=sleep, time=lambda: clock[0])), \
                 mock.patch.object(web, "diag_log", lambda *a, **k: None):
-            return web._remote_stop_row("ulak31", "oiso1"), sleeps
+            return web._remote_stop_row("nodea", "oiso1"), sleeps
 
     def test_stale_cache_recovers_within_the_wait(self):
         (code, row), sleeps = self.run_row([False, False, True])
@@ -240,7 +240,7 @@ class RemoteFallbackTest(unittest.TestCase):
                 mock.patch.object(web.web_hosts, "proxy_action", lambda path, host, body, timeout=None: (calls.append((path, dict(body))) or ({"ok": False, "code": "no_exact_match"}, 200))), \
                 mock.patch.object(web, "diag_log", lambda ev, **k: logs.append((ev, k))), \
                 mock.patch.object(web.web_ws, "notify_status_changed", lambda: None):
-            web._ho_stop_run("ulak31:oiso", "ulak31", "oiso", "tr")
+            web._ho_stop_run("nodea:oiso", "nodea", "oiso", "tr")
         self.assertEqual(calls, [("/api/stop", {"name": "oiso", "lang": "tr", "exact": True})])
         done = [k for e, k in logs if e == "ho_stop_done"]
         self.assertEqual((done[0]["ok"], done[0]["code"]), (False, "no_exact_match"))
@@ -347,7 +347,7 @@ class RouteTest(unittest.TestCase):
         self.assertEqual(self.tags(), ["stop"])
 
     def test_remote_without_ho_goes_straight_to_proxy(self):
-        self.post({"name": "a", "host": "ulak31"})
+        self.post({"name": "a", "host": "nodea"})
         self.assertEqual(self.tags(), ["proxy"])
         self.assertNotIn("force", self.calls[0][1][2])               # uzak çağrı değişmedi
 
@@ -389,8 +389,8 @@ class RouteTest(unittest.TestCase):
         self.assertEqual(self.tags().count("ho_local"), 1)
 
     def test_remote_ho_runs_remote_helper_in_job(self):
-        self.post({"name": "a", "host": "ulak31", "ho": True})
-        st = self.wait_state(host="ulak31")
+        self.post({"name": "a", "host": "nodea", "ho": True})
+        st = self.wait_state(host="nodea")
         self.assertEqual(st["state"], "ok")
         self.assertEqual(self.tags(), ["ho_remote"])
 

@@ -52,7 +52,7 @@ NTFY_RETRY_SECS="${CLAUDEOPS_NTFY_RETRY_SECS:-3600}"
 TUNNEL_LABEL="${CLAUDEOPS_TUNNEL_LABEL:-}"
 # Bazı ağlar (ör. kısıtlı/kurumsal firewall'lar) cloudflared'ın varsayılan QUIC
 # (UDP) taşımasını engelliyor — "failed to dial to edge with quic: timeout"
-# döngüsüyle tünel HİÇ kurulamıyor (canlı bulundu, 2026-09-07, yuhem). Boşsa
+# döngüsüyle tünel HİÇ kurulamıyor (canlı bulundu, 2026-09-07, node_b). Boşsa
 # cloudflared'ın kendi varsayılanı (quic dener, gerekirse düşer) DEĞİŞMEZ;
 # "http2" verilirse TCP/443 üzerinden zorlanır, kısıtlı ağlarda çalışan çözüm.
 TUNNEL_PROTOCOL="${CLAUDEOPS_TUNNEL_PROTOCOL:-}"

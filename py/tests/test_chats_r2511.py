@@ -25,7 +25,7 @@ class IndexTests(unittest.TestCase):
         self.assertNotIn("host", c)
         c = chat_index.classify("local/copilot-sessions/abc/events.jsonl")
         self.assertEqual((c["cli"], c["session"]), ("copilot", "abc"))
-        self.assertEqual(chat_index.classify("local/claude-yuhem-projects/-p/s.jsonl")["host"], "yuhem")
+        self.assertEqual(chat_index.classify("local/claude-node_b-projects/-p/s.jsonl")["host"], "node_b")
 
 
 class CoverageTests(unittest.TestCase):

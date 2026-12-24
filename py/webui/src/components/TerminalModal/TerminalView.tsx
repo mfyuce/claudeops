@@ -206,7 +206,7 @@ export function TerminalView({ name, host, activeSubTab, onView }: TerminalViewP
   // True while the pane is in the alternate screen buffer (Claude/agy/codex's
   // normal interactive TUI, also vim/htop/less) — tmux never accrues scrollback
   // there, so `historySize` is structurally frozen near 0 regardless of real
-  // conversation volume (TODO.md 2026-09-29, live-verified on ulak_31's "oiso").
+  // conversation volume (TODO.md 2026-09-29, live-verified on node_a's "oiso").
   // The counter below is misleading in this state, so it's hidden rather than
   // shown as a permanent "0/2000".
   const [alternateScreen, setAlternateScreen] = useState(false);
@@ -681,7 +681,7 @@ export function TerminalView({ name, host, activeSubTab, onView }: TerminalViewP
       // to flip `atBottom` false with NOTHING actually different on
       // screen, silently freezing live updates behind a "scrolled up" hint
       // that had nothing to show for it (live-verified 2026-09-29: CDP
-      // touch-drag on `oiso`/ulak_31 produced a pixel-identical before/
+      // touch-drag on `oiso`/node_a produced a pixel-identical before/
       // after screenshot, yet the hint fired anyway). `result.ok` is
       // checked because ApiErr has no `alternate_screen` field; falling
       // back to the last-known state value covers the rare

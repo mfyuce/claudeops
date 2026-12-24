@@ -46,7 +46,7 @@ def follower(clock, reply=None, **kw):
         posts.append(json.loads(req.data))
         return FakeResp(json.dumps(reply or {"ok": True}).encode())
 
-    f = watch.SizeFollower(8765, "yuhem", "s1", read_token=lambda: "tok", urlopen=urlopen, clock=clock,
+    f = watch.SizeFollower(8765, "node_b", "s1", read_token=lambda: "tok", urlopen=urlopen, clock=clock,
                            start=lambda fn: fn(), **kw)
     return f, posts
 
@@ -73,7 +73,7 @@ class SizeFollowerTests(unittest.TestCase):
         f.observe((140, 41), (100, 31))
         self.assertEqual(len(posts), 1)
         self.assertEqual((posts[0]["cols"], posts[0]["rows"]), (140, 40))
-        self.assertEqual((posts[0]["name"], posts[0]["host"]), ("s1", "yuhem"))
+        self.assertEqual((posts[0]["name"], posts[0]["host"]), ("s1", "node_b"))
 
     def test_a_changing_size_restarts_the_wait_and_arriving_at_the_expected_size_cancels(self):
         f, posts = follower(self.clock)
@@ -105,7 +105,7 @@ class SizeFollowerTests(unittest.TestCase):
             calls.append(1)
             raise urllib.error.URLError("panel kapalı")
 
-        f = watch.SizeFollower(8765, "yuhem", "s1", read_token=lambda: "tok", urlopen=urlopen, clock=self.clock,
+        f = watch.SizeFollower(8765, "node_b", "s1", read_token=lambda: "tok", urlopen=urlopen, clock=self.clock,
                                start=lambda fn: fn())
         for _ in range(3):                      # ilk arıza: kapanmaz
             f.observe((140, 41), (100, 31)); self.clock.now += 1
@@ -127,7 +127,7 @@ class SizeFollowerTests(unittest.TestCase):
                 raise o
             return FakeResp(b'{"ok": true}')
 
-        f = watch.SizeFollower(8765, "yuhem", "s1", read_token=lambda: "tok", urlopen=urlopen, clock=self.clock,
+        f = watch.SizeFollower(8765, "node_b", "s1", read_token=lambda: "tok", urlopen=urlopen, clock=self.clock,
                                start=lambda fn: fn())
         for _ in range(20):
             f.observe((140, 41), (100, 31)); self.clock.now += 1
@@ -156,8 +156,8 @@ class ViewerHookTests(unittest.TestCase):
     def make(self, **kw):
         out = io.StringIO()
         dims = {"size": (80, 24)}
-        screen = watch.Screen(out, title="yuhem:s1", size_fn=lambda: dims["size"])
-        viewer = watch.Viewer("yuhem", "s1", screen, **kw)
+        screen = watch.Screen(out, title="node_b:s1", size_fn=lambda: dims["size"])
+        viewer = watch.Viewer("node_b", "s1", screen, **kw)
         viewer.follow = mock.Mock()
         return viewer, dims
 

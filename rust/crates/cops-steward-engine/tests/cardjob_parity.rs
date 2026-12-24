@@ -201,7 +201,7 @@ fn cardjob_matches_python() {
             (p.to_string(), root.join(dir).to_string_lossy().into_owned())
         })
         .collect();
-    let known: HashSet<String> = ["ulak_31", "yuhem"].iter().map(|s| s.to_string()).collect();
+    let known: HashSet<String> = ["node_a", "node_b"].iter().map(|s| s.to_string()).collect();
     let lock = CardLock::new();
 
     for c in g["cases"].as_array().unwrap() {

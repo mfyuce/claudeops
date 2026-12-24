@@ -75,7 +75,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
                               # değeri OLDUĞU KADAR, aşağıdaki default_model_for()'un okuduğu
                               # backend fallback'i de bu (guard/stuck/handover/rc/web — "model
                               # verilmedi" durumunun HEPSİ artık buraya bakıyor, bkz. fonksiyon).
-    "provider_bin": {},      # {cli: mutlak binary yolu} — 2026-09-07, canlı yuhem vakası: claude
+    "provider_bin": {},      # {cli: mutlak binary yolu} — 2026-09-07, canlı node_b vakası: claude
                               # PATH'te DEĞİL, bir projenin kendi node_modules/.bin'inde kurulu
                               # (npm global değil, proje-yerel). Paylaşımlı bir hesapta (ör. tek
                               # bir Linux kullanıcısını birden fazla kişi paylaşıyor) `claude`'u
@@ -551,7 +551,7 @@ def resolved_binary(cli_name: str) -> str:
     found = shutil.which(cli_name)
     if found:
         return found
-    # PATH'te yoksa (yuhem panel servisi: PATH'e symlink istenmedi) bilinen kurulum konumları: npm kurulumu `~/cc/node_modules/...`
+    # PATH'te yoksa (node_b panel servisi: PATH'e symlink istenmedi) bilinen kurulum konumları: npm kurulumu `~/cc/node_modules/...`
     # ve kullanıcı bin dizinleri. Oturumlar kabuk PATH'iyle açılır, panel servisi o PATH'e sahip değildir.
     for cand in _KNOWN_BINARY_PATHS.get(cli_name, ()):
         path = os.path.expanduser(cand)

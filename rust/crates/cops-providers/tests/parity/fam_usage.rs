@@ -190,7 +190,7 @@ fn texts() -> Vec<String> {
         "Plan5% used\nPlan  ■■50%used\nPlan 6% used\n".into(),
         "Planned 5% used\nxPlan ■ 6% used\n".into(),
         "Plan ■ 5% used resets in x\u{85}y\n".into(),
-        // agy giriş yok iletileri (25 Kas yuhem)
+        // agy giriş yok iletileri (25 Kas node_b)
         "Waiting for authentication (timeout 60s)...\n".into(),
         "error: authentication failed or timed out".into(),
         "WAITING FOR AUTHENTICATION".into(),

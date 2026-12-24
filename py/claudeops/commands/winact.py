@@ -4,7 +4,7 @@ Yerel session pencerelerinin tmux şeridindeki menü (`C-b a` ya da sağ şerit 
 `run-shell -b` ile çağırır: `winact stop --client /dev/pts/105`. Oturum adı komut satırına tmux'tan GİRMEZ (display-menu
 komutlardaki biçimleri genişletip yeniden ayrıştırır, serbest bir ad tırnakları bozar); `--client` verilip ad verilmezse
 ad tmux'tan veri olarak çözülür (`tmux_backend.tmux_client_session`). Elle de kullanılır: `winact stop cops20261016`,
-uzak oturum için `--host yuhem`.
+uzak oturum için `--host node_b`.
 
 Mantık `window_actions.run_action`da (aynı fonksiyonu `cops watch`ın `a` tuşu da çağırır). Sonuç `--client` varsa o
 istemcinin alt satırında kısa bir mesaj olarak görünür (başarıda yalnız oturumu bırakmayan eylemler: handover, yeni

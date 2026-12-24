@@ -198,7 +198,7 @@ fn good(t: f64) -> Value {
 fn client_matches_python() {
     let null_tok = |t: f64| json!({"t": t, "body": json!({"sessions": {"a": {"running": true, "context_tokens": null}}}).to_string()});
     let closed = |t: f64| json!({"t": t, "body": json!({"sessions": {"a": {"running": false}}}).to_string()});
-    let b = |replies: Vec<Value>| json!({"host": "yuhem", "session": "a", "replies": replies});
+    let b = |replies: Vec<Value>| json!({"host": "node_b", "session": "a", "replies": replies});
     let mut cases = vec![
         // başarısızlık/boş okuma: son iyi değer kalır
         b(vec![

@@ -76,7 +76,7 @@ def loads(s: Any, **kw: Any) -> Any:
     except RecursionError:
         raise json.JSONDecodeError("çok derin", text if isinstance(text, str) else "", 0) from None
     # Vekil ancak `\\uD8xx`-`\\uDFxx` kaçışından ya da metindeki ham vekilden doğar: ikisi de yoksa değer ağacı gezilmez
-    # (gezinti büyük transkriptte ayrıştırmadan pahalıydı: 254 MB'de çağrı 4,5 sn yerine 18,5 sn, 29 Kas yuhem askısı).
+    # (gezinti büyük transkriptte ayrıştırmadan pahalıydı: 254 MB'de çağrı 4,5 sn yerine 18,5 sn, 29 Kas node_b askısı).
     if isinstance(text, str) and not _SURROGATE_ESCAPE_RE.search(text) and (text.isascii() or not _LONE_RE.search(text)):
         return val
     return _replace_lone_surrogates(val)

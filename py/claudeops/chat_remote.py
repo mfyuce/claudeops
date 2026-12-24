@@ -1,8 +1,8 @@
-"""Uzak host (yuhem, ulak_31) sohbet arşivini çekme adımları: saf mantık + enjekte edilebilir aktarım.
+"""Uzak host (node_b, node_a) sohbet arşivini çekme adımları: saf mantık + enjekte edilebilir aktarım.
 
 Bilinen uzak tuhaflıklar (canlı oturumda gözlendi, chats/CLAUDE.md):
   1. Shell oturumuna gönderilen komutun İLK KARAKTERİ kaybolabiliyor: komut BOŞLUK ile başlar (kaybolan boşluktur).
-  2. files API kökü = shell oturumunun CANLI cwd'si ve başka biri aynı shell'i kullanırken cwd DEĞİŞEBİLİR (yuhem'de gözlendi:
+  2. files API kökü = shell oturumunun CANLI cwd'si ve başka biri aynı shell'i kullanırken cwd DEĞİŞEBİLİR (node_b'de gözlendi:
      iki okuma arasında e3 -> e3p): başta kök (`root()`) bir kez okunur, arşiv o MUTLAK dizine yazılır, listeleme/indirme `path=root` ile yapılır.
 Yıkıcı komut yok: yalnız kendi geçici dosyalarını (`.chatpull-<etiket>-*`) siler; kullanıcı dosyalarına dokunmaz.
 """

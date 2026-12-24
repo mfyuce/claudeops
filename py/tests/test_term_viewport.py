@@ -311,19 +311,19 @@ class PlumbingTests(unittest.TestCase):
         self.assertEqual(self.output_calls, [("s1", "en", {})])      # `viewport` anahtar sözcüğü HİÇ geçmez
 
     def test_rest_tier_forwards_viewport_to_the_remote_host(self):
-        web._term_fetch_fn("yuhem", "s1", "en", True, viewport=True)()
+        web._term_fetch_fn("node_b", "s1", "en", True, viewport=True)()
         self.assertEqual(self.proxy_calls,
-                         [("/api/term/output", "yuhem", {"name": "s1", "lang": "en", "lite": "1", "viewport": "1"})])
+                         [("/api/term/output", "node_b", {"name": "s1", "lang": "en", "lite": "1", "viewport": "1"})])
 
     def test_ws_tier_forwards_viewport_and_interval_to_the_relay(self):
         self.tier = "ws"
-        web._term_fetch_fn("yuhem", "s1", "en", True, interval=1.0, viewport=True)()
-        self.assertEqual(self.relay_calls, [("yuhem", "s1", "en", True, {"interval": 1.0, "viewport": True})])
+        web._term_fetch_fn("node_b", "s1", "en", True, interval=1.0, viewport=True)()
+        self.assertEqual(self.relay_calls, [("node_b", "s1", "en", True, {"interval": 1.0, "viewport": True})])
 
     def test_ws_tier_without_viewport_keeps_the_old_call_shape(self):
         self.tier = "ws"
-        web._term_fetch_fn("yuhem", "s1", "en", True, interval=1.0)()
-        self.assertEqual(self.relay_calls, [("yuhem", "s1", "en", True, {"interval": 1.0})])
+        web._term_fetch_fn("node_b", "s1", "en", True, interval=1.0)()
+        self.assertEqual(self.relay_calls, [("node_b", "s1", "en", True, {"interval": 1.0})])
 
 
 class RelayKeyTests(unittest.TestCase):
@@ -368,22 +368,22 @@ class RelayKeyTests(unittest.TestCase):
             return set(web_hosts._term_relays)
 
     def test_viewport_adds_the_query_parameter_the_label_and_the_key(self):
-        web_hosts.term_output_relay("yuhem", "s1", "en", lite=True, interval=1.0, viewport=True)()
+        web_hosts.term_output_relay("node_b", "s1", "en", lite=True, interval=1.0, viewport=True)()
         self.assertEqual(self.urls, [{"name": "s1", "lang": "en", "lite": "1", "interval": "1", "viewport": "1"}])
-        self.assertEqual(self.labels, ["term:yuhem/s1?lite@1s+viewport"])
-        self.assertEqual(self.relay_keys(), {("yuhem", "s1", "en", True, 1.0, "viewport")})
+        self.assertEqual(self.labels, ["term:node_b/s1?lite@1s+viewport"])
+        self.assertEqual(self.relay_keys(), {("node_b", "s1", "en", True, 1.0, "viewport")})
 
     def test_without_viewport_url_label_and_key_are_exactly_as_before(self):
-        web_hosts.term_output_relay("yuhem", "s1", "en", lite=True, interval=1.0)()
-        web_hosts.term_output_relay("yuhem", "s1", "en", lite=True)()
+        web_hosts.term_output_relay("node_b", "s1", "en", lite=True, interval=1.0)()
+        web_hosts.term_output_relay("node_b", "s1", "en", lite=True)()
         self.assertEqual(self.urls, [{"name": "s1", "lang": "en", "lite": "1", "interval": "1"},
                                      {"name": "s1", "lang": "en", "lite": "1"}])
-        self.assertEqual(self.labels, ["term:yuhem/s1?lite@1s", "term:yuhem/s1?lite"])
-        self.assertEqual(self.relay_keys(), {("yuhem", "s1", "en", True, 1.0), ("yuhem", "s1", "en", True)})
+        self.assertEqual(self.labels, ["term:node_b/s1?lite@1s", "term:node_b/s1?lite"])
+        self.assertEqual(self.relay_keys(), {("node_b", "s1", "en", True, 1.0), ("node_b", "s1", "en", True)})
 
     def test_viewer_with_and_without_viewport_never_share_a_relay(self):
-        web_hosts.term_output_relay("yuhem", "s1", "en", lite=True, interval=1.0, viewport=True)()
-        web_hosts.term_output_relay("yuhem", "s1", "en", lite=True, interval=1.0)()
+        web_hosts.term_output_relay("node_b", "s1", "en", lite=True, interval=1.0, viewport=True)()
+        web_hosts.term_output_relay("node_b", "s1", "en", lite=True, interval=1.0)()
         self.assertEqual(len(self.relay_keys()), 2)
 
 
@@ -443,10 +443,10 @@ class RouteTests(TmuxCase):
 
         with mock.patch.object(web, "_term_fetch_fn", fake_fetch_fn), \
                 mock.patch.object(web.web_ws, "handle_ws_term", fake_handle):
-            self.get("/ws/term?name=s1&host=yuhem&lang=en&lite=1&viewport=1&interval=1")
+            self.get("/ws/term?name=s1&host=node_b&lang=en&lite=1&viewport=1&interval=1")
             with_viewport = dict(seen)
             seen.clear()
-            self.get("/ws/term?name=s1&host=yuhem&lang=en&lite=1&interval=1")
+            self.get("/ws/term?name=s1&host=node_b&lang=en&lite=1&interval=1")
         self.assertEqual(with_viewport["viewport"], True)
         self.assertEqual((with_viewport["lite"], with_viewport["interval"], with_viewport["name"]), (True, 1.0, "s1"))
         self.assertEqual(seen["viewport"], False)                    # parametre yoksa False

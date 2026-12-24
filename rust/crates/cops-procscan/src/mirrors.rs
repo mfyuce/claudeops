@@ -73,7 +73,7 @@ mod tests {
 
     #[test]
     fn specs() {
-        assert_eq!(spec("python3 -m claudeops watch yuhem:a").as_deref(), Some("yuhem:a"));
+        assert_eq!(spec("python3 -m claudeops watch node_b:a").as_deref(), Some("node_b:a"));
         assert_eq!(spec("python3 -m claudeops watch a").as_deref(), Some("local:a"));
         assert_eq!(spec("python3 -m claudeops watch --port 1 a").as_deref(), Some("local:a"));
         assert_eq!(

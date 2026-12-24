@@ -130,7 +130,7 @@ class DriverTest(unittest.TestCase):
         p = mock.patch.object(ws, "_remote_running_row", running_row)
         p.start()
         self.addCleanup(p.stop)
-        self.drv = ws.RemoteReviewDriver("far", "ulak_31")
+        self.drv = ws.RemoteReviewDriver("far", "node_a")
 
     def test_gate_denial_blocks_start_and_reports_why(self):
         self.denied = {"ok": False, "error": "target denied: remote actions are disabled", "code": "remote_disabled"}

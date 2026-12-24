@@ -67,7 +67,7 @@ const INST: &str = r#"{"version": 1, "instances": {
 }}"#;
 
 fn worlds() -> Vec<World> {
-    let projects = r#"{"rem": {"host": "yuhem"}, "loc": {"host": "local"}, "ortak": {"host": "yuhem"}, "fleetp": {}, "instonly": {}, "liveonly": {}, "uzakinst": {"host": "ulak"}}"#;
+    let projects = r#"{"rem": {"host": "node_b"}, "loc": {"host": "local"}, "ortak": {"host": "node_b"}, "fleetp": {}, "instonly": {}, "liveonly": {}, "uzakinst": {"host": "acme"}}"#;
     let iso = r#"{"ortak": {}, "isoproj": {}}"#;
     let full = || {
         vec![

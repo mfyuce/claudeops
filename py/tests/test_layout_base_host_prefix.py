@@ -14,11 +14,11 @@ class BaseFromNameTest(unittest.TestCase):
         self.assertEqual(_base_from_name("anomaly"), "anomaly")
 
     def test_host_prefix_ignored(self):
-        self.assertEqual(_base_from_name("yuhem:hc54"), "hc")
+        self.assertEqual(_base_from_name("node_b:hc54"), "hc")
         self.assertEqual(_base_from_name("local:hc54"), "hc")
 
     def test_host_prefix_without_digits_returns_name_part(self):
-        self.assertEqual(_base_from_name("ulak_31:oiso"), "oiso")
+        self.assertEqual(_base_from_name("node_a:oiso"), "oiso")
 
     def test_trailing_colon_keeps_whole_name(self):
         self.assertEqual(_base_from_name("host:"), "host:")

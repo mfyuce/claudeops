@@ -15,7 +15,7 @@
 # DEĞİŞİRSE haber verir, quick-tunnel'lar kalıcı değil) -> tünel URL'ini + bu
 # makinenin bearer token'ını ekrana basar. Kurumsal ağlarda cloudflared'ın port
 # 7844'ü (QUIC+HTTP2) engellenmiş olabilir (claudeops'un TOBEDECIDED#19'unda
-# yuhem'de canlı doğrulandı) -- bu durumda script bunu tespit edip VS Code
+# node_b'de canlı doğrulandı) -- bu durumda script bunu tespit edip VS Code
 # Remote Tunnel'a geçiş talimatı basar, çünkü o kanal aynı sınıf ağlarda
 # kanıtlanmış şekilde çalışıyor (port 443/HTTPS).
 #
@@ -127,8 +127,8 @@ echo
 echo "--- telefon bildirimi (ntfy.sh, hesap gerekmez) ---"
 # Quick-tunnel URL'leri kalıcı değil -- cloudflared herhangi bir sebeple
 # yeniden bağlanırsa (ağ blip'i, restart) YENİ bir URL üretir ve eski URL
-# Cloudflare'in "Error 1033"üyle kalıcı olarak ölür (canlı yaşandı, ulak/
-# 10.20.40.31, 2026-09-25). Bunu elle fark etmek yerine ntfy.sh'e (ücretsiz,
+# Cloudflare'in "Error 1033"üyle kalıcı olarak ölür (canlı yaşandı, acme/
+# 192.0.2.40, 2026-09-25). Bunu elle fark etmek yerine ntfy.sh'e (ücretsiz,
 # hesap yok) URL DEĞİŞTİĞİNDE otomatik bildirim kurulur. Zaten kuruluysa
 # (script tekrar çalıştırıldıysa) topic DEĞİŞTİRİLMEZ -- yeniden abone olmaya
 # gerek kalmasın diye.

@@ -71,7 +71,7 @@ fn state_lists_remote_projects_and_rejects_non_reviewer() {
     assert_eq!(names, vec!["cpy", "far", "rem"], "{st}");
     let far = rows.iter().find(|r| r["project"] == "far").unwrap();
     assert_eq!(far["where"], "ask");
-    assert_eq!(far["host"], "yuhem");
+    assert_eq!(far["host"], "node_b");
     let cpy = rows.iter().find(|r| r["project"] == "cpy").unwrap();
     assert_eq!(cpy["where"], "local");
     assert_eq!(cpy["local_path"], "/nonexistent/clone");
@@ -129,7 +129,7 @@ fn pool_and_owner_delegates() {
     let (_w, host, _f) = front();
     assert!(host.owned("loc"));
     assert!(!host.owned("yok"));
-    assert_eq!(host.project_host("rem"), "ulak");
+    assert_eq!(host.project_host("rem"), "acme");
     assert_eq!(host.project_host("loc"), "");
 }
 
@@ -151,6 +151,6 @@ fn verdict_reader_defaults_to_none_without_a_unique_local_session() {
     let (w, _h, _f) = front();
     let r = cops_review_wire::WireVerdictReader::new(w.core.clone());
     assert_eq!(r.read("nobody-owns-this"), None);
-    assert_eq!(r.read("rem"), None); // uzak (host ulak)
+    assert_eq!(r.read("rem"), None); // uzak (host acme)
     assert_eq!(r.read("loc"), None); // yerel ama çalışan oturumu yok
 }

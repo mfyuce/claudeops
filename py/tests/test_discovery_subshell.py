@@ -1,4 +1,4 @@
-"""Düz shell alt kabuğu ikinci oturum satırı üretmez (yuhem'de aynı adlı iki `shell_yuhem*` satırı)."""
+"""Düz shell alt kabuğu ikinci oturum satırı üretmez (node_b'de aynı adlı iki `shell_node_b*` satırı)."""
 import os
 import shutil
 import signal

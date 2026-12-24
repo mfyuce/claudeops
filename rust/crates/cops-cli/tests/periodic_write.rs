@@ -287,7 +287,7 @@ fn json_values_match_python() {
             &[
                 "set",
                 "chat_backup",
-                "remote_pull={\"yuhem\":\"shell_yuhem\",\"u\":\"é\"}",
+                "remote_pull={\"node_b\":\"shell_node_b\",\"u\":\"é\"}",
             ],
             &["set", "chat_backup", "remote_pull={}"],
             &["set", "chat_backup", "enabled=on", "schedule=[]"],

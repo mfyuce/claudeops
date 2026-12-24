@@ -30,15 +30,15 @@ class _NoSend:
 
 class TrailingNewlineChatTest(unittest.TestCase):
     def test_names_reject_newline_tag_and_day(self):
-        self.assertTrue(R.names("yuhem", "20261107"))
-        for tag, day in (("yuhem\n", "20261107"), ("yuhem", "20261107\n")):
+        self.assertTrue(R.names("node_b", "20261107"))
+        for tag, day in (("node_b\n", "20261107"), ("node_b", "20261107\n")):
             with self.assertRaises(ValueError, msg=repr((tag, day))):
                 R.names(tag, day)
 
     def test_pull_sends_nothing_for_newline_tag(self):
         tx = _NoSend()
         with tempfile.TemporaryDirectory() as d:
-            res = R.pull(tx, "yuhem\n", "20261107", os.path.join(d, "a.tgz"), wait_s=0, sleep=lambda _s: None)
+            res = R.pull(tx, "node_b\n", "20261107", os.path.join(d, "a.tgz"), wait_s=0, sleep=lambda _s: None)
         self.assertFalse(res["ok"])
         self.assertEqual(tx.sent, [])
 

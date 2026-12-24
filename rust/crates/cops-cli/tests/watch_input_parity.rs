@@ -251,7 +251,7 @@ fn run(spec: &Value) -> Value {
 }
 
 fn check(name: &str, mut spec: Value) {
-    spec["host"] = spec.get("host").cloned().unwrap_or(json!("yuhem"));
+    spec["host"] = spec.get("host").cloned().unwrap_or(json!("node_b"));
     spec["session"] = spec.get("session").cloned().unwrap_or(json!("hc 54"));
     spec["cols"] = spec.get("cols").cloned().unwrap_or(json!(100));
     spec["rows"] = spec.get("rows").cloned().unwrap_or(json!(25));

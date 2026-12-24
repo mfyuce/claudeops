@@ -855,7 +855,7 @@ MODES = ["dry", "act", "act", "act", "off"]
 
 
 def iview(cli):
-    return V(rnd.choice(INAMES), rnd.random() < 0.95, cli=rnd.choice([cli] * 9 + ["codex"]), tmux=rnd.random() < 0.95, host=rnd.choice(["local"] * 9 + ["", "yuhem"]),
+    return V(rnd.choice(INAMES), rnd.random() < 0.95, cli=rnd.choice([cli] * 9 + ["codex"]), tmux=rnd.random() < 0.95, host=rnd.choice(["local"] * 9 + ["", "node_b"]),
              blueprint=rnd.choice([None] * 6 + ["", "a", "mkt"]), busy=rnd.choice([False] * 8 + [True, None]), subagent_active=rnd.random() < 0.04, subagent_unknown=rnd.random() < 0.03,
              idle_since=rnd.choice([0.0, NOW - 100, NOW - 700, NOW - 700, NOW - 4000, NOW - 90000]), last_activity=rnd.choice([0.0, NOW - 100, NOW - 700, NOW - 700, NOW - 4000, NOW - 90000]),
              cache_ttl=rnd.choice(["", "1h", "5m"]), last_assistant=rnd.choice(ILAST))
@@ -863,7 +863,7 @@ def iview(cli):
 
 def iproj():
     return {p: P(p, phase=rnd.choice(["planned"] * 6 + ["planning", "done", "paused"]), notes=rnd.choice(INOTES), cadence_minutes=rnd.choice([0, 60, 240]),
-                 last_visit=rnd.choice([0.0, NOW - 100, NOW - 14400, NOW - 90000]), host=rnd.choice(["", "yuhem"])) for p in rnd.sample(["a", "ab", "mkt", "ncs", "kitap", "degnekci"], rnd.randint(2, 6))}
+                 last_visit=rnd.choice([0.0, NOW - 100, NOW - 14400, NOW - 90000]), host=rnd.choice(["", "node_b"])) for p in rnd.sample(["a", "ab", "mkt", "ncs", "kitap", "degnekci"], rnd.randint(2, 6))}
 
 
 def iworld():
@@ -1761,7 +1761,7 @@ def ad_q(i):
 def ad_view(name, noise):
     base = dict(cli="claude", blueprint=rma.choice([None, "hc", "hc", ""]), busy=False, tmux=True, started_at=NOW - 10 * MH,
                 last_activity=NOW - MH - rma.choice([0, 0.5, 5, 99]), owner_input_at=NOW - MH - rma.choice([0, 7, 600]))
-    odd = {"cli": ["codex", "ucli", ""], "busy": [True, None], "tmux": [False], "host": ["yuhem", "", " local ", "local"],
+    odd = {"cli": ["codex", "ucli", ""], "busy": [True, None], "tmux": [False], "host": ["node_b", "", " local ", "local"],
            "subagent_active": [True], "subagent_unknown": [True], "shell_only_stale": [True], "question_open": [True],
            "waiting_for": ["permission prompt", "input needed"], "started_at": [0.0, NOW - 60, NOW - MH, NOW - MH + 1],
            "last_activity": [0.0, NOW - 60, NOW - MH, NOW - MH + 1, NOW + 9], "owner_input_at": [0.0, NOW - 60, NOW - MH, NOW - MH + 1]}
@@ -1781,7 +1781,7 @@ def ad_scene():
         owned = rma.choice([{"hc": ""}, {}, {"hc": AS}, {"hc": "elde"}, {"hc": "hc20261001", "x": "x"}])
     w = sw.world_for("default", sw.build_ownership_index({"default": ["hc", "x"]}), "degnekci", owned=owned)
     if twist():
-        setattr(w, *rma.choice([("hosts", {"hc": "yuhem"}), ("unavailable", frozenset({"hc"})), ("conflicts", frozenset({"hc"})),
+        setattr(w, *rma.choice([("hosts", {"hc": "node_b"}), ("unavailable", frozenset({"hc"})), ("conflicts", frozenset({"hc"})),
                                 ("owners", {"hc": "kitap", "x": "default"}), ("unavailable", frozenset({"x"}))]))
     views = [ad_view(AS, noise)]
     if twist(0.12):
@@ -1789,7 +1789,7 @@ def ad_scene():
     if rma.random() < 0.15:
         views.append(ad_view("x20261101", 0))
     projects = {"hc": P("hc", phase=rma.choice(["planned"] * 6 + ["planning"] + (["paused", "done"] if noise else [])),
-                        only_task=bool(twist()), host="yuhem" if twist() else "")}
+                        only_task=bool(twist()), host="node_b" if twist() else "")}
     if rma.random() < 0.9:
         projects["x"] = P("x", phase="planned")
     hold = {"hc": {"since": NOW - rma.choice([MH, MH + 0.5, 3 * MH]), "session": AS, "asked": rma.choice([True, False])}}
@@ -2044,7 +2044,7 @@ for busy, sub, act, asking, waiting, age in itertools.product((None, True, False
                                                               (599, 600, 2699, 2700)):
     add("plan_shutdown", {"views": [V("a", True, busy=busy, subagent_active=sub, last_activity=act, question_open=asking, waiting_for=waiting)], "projects": {"a": P("a")},
                           "sd": {"started": NOW - 3000, "init": True, "items": {"a": {"stage": "ho", "at": NOW - age}}}, "cfg": C(), "now": NOW, "world": None, "blockers": None})
-# adı projeden türemeyen ama `owned`da kayıtlı oturum projesinindir (26 Kas asp_fd@yuhem)
+# adı projeden türemeyen ama `owned`da kayıtlı oturum projesinindir (26 Kas asp_fd@node_b)
 for own, owner, conf, name, bp in itertools.product(({}, {"p1": "eski-ad20261118"}, {"p2": "eski-ad20261118", "p1": "eski-ad20261118"}, {"p1": "p220261118"}, {"yok": "eski-ad20261118"}, {"p1": ""}),
                                                     ("default", "ab"), ((), ("p1",)), ("eski-ad20261118", "p220261118", "p1", "", "degnekci"), (None, "", "p1", "p2", "baska", "eski-ad")):
     w = sw.World(sid="default", owners={"p2": "default", "p1": owner}, conflicts=frozenset(conf), brains={"degnekci": "default"}, owned=own)

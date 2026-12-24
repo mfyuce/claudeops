@@ -72,7 +72,7 @@ fn rows(root: &Path) -> Vec<Doc> {
             json!({"name": "alfa", "running": true, "cwd": cwd.to_str().unwrap(), "cli": "claude", "tmux": true,
                    "busy": false, "history_size": 10}),
         ),
-        obj(json!({"name": "uzakta", "running": true, "host": "yuhem", "cli": "claude"})),
+        obj(json!({"name": "uzakta", "running": true, "host": "node_b", "cli": "claude"})),
     ]
 }
 

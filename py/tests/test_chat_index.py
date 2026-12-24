@@ -49,10 +49,10 @@ class IndexTest(unittest.TestCase):
             self.assertEqual((e["title"], e["cwd"]), ("Baslik", "/w/proj"))
 
     def test_classify_remote_host(self):
-        c = I.classify("local/claude-ulak_31-projects/-home-x/s1.jsonl")
-        self.assertEqual((c["cli"], c["host"], c["project"], c["session"]), ("claude", "ulak_31", "-home-x", "s1"))
-        c = I.classify("local/codex-ulak_31-sessions/2026/11/06/rollout-a.jsonl")
-        self.assertEqual((c["cli"], c["host"]), ("codex", "ulak_31"))
+        c = I.classify("local/claude-node_a-projects/-home-x/s1.jsonl")
+        self.assertEqual((c["cli"], c["host"], c["project"], c["session"]), ("claude", "node_a", "-home-x", "s1"))
+        c = I.classify("local/codex-node_a-sessions/2026/11/06/rollout-a.jsonl")
+        self.assertEqual((c["cli"], c["host"]), ("codex", "node_a"))
 
     def test_classify_ucli_and_iso_overflow(self):
         c = I.classify("local/claude-ucli/work__projects__x/s9.jsonl")

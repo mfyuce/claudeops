@@ -235,7 +235,7 @@ fn vectors() -> Vec<V> {
             },
             ..v("tmux-yok-soru-argv", r#"{"extra_question":"s"}"#)
         },
-        v("host-yok-sayilir", r#"{"host":"yuhem","cli":"codex"}"#),
+        v("host-yok-sayilir", r#"{"host":"node_b","cli":"codex"}"#),
         v(
             "cli-opts-yok-sayilir",
             r#"{"cli_opts":{"a":1},"cli":"agy"}"#,

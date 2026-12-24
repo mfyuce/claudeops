@@ -252,7 +252,7 @@ fn shutdown_starts_only_when_the_engine_can_finish_it() {
     let w = world();
     std::fs::write(
         w.dir.join("steward/projects.json"),
-        r#"{"p1": {"phase": "planned", "host": "local"}, "uzak": {"phase": "planned", "host": "yuhem"}}"#,
+        r#"{"p1": {"phase": "planned", "host": "local"}, "uzak": {"phase": "planned", "host": "node_b"}}"#,
     )
     .unwrap();
     let state = || {

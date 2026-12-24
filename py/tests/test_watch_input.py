@@ -60,7 +60,7 @@ class Clock:
 
 def make_screen(size=(80, 6)):
     out = io.StringIO()
-    screen = watch.Screen(out, title="yuhem:s1", size_fn=lambda: size)
+    screen = watch.Screen(out, title="node_b:s1", size_fn=lambda: size)
     return screen, out
 
 
@@ -103,7 +103,7 @@ class Rig:
     def __init__(self, size=(80, 6), live=True, **frame_extra):
         self.clock = Clock()
         self.screen, self.out = make_screen(size)
-        self.viewer = watch.Viewer("yuhem", "s1", self.screen, clock=self.clock)
+        self.viewer = watch.Viewer("node_b", "s1", self.screen, clock=self.clock)
         self.sender = FakeSender()
         self.keys = FakeKeys()
         self.ctl = watch.InputController(self.viewer, self.sender, keys=self.keys, clock=self.clock)
@@ -276,7 +276,7 @@ def wait_results(sender, count, timeout=5.0):
 
 class InputSenderTests(unittest.TestCase):
     def make(self, panel, token="tok", **kw):
-        sender = watch.InputSender(panel.port, "yuhem", "s1", read_token=lambda: token, **kw)
+        sender = watch.InputSender(panel.port, "node_b", "s1", read_token=lambda: token, **kw)
         self.addCleanup(sender.close, 0.5)
         return sender
 
@@ -291,9 +291,9 @@ class InputSenderTests(unittest.TestCase):
         wait_results(sender, 3)
         self.assertTrue(all(p["body"].get("input_id") for p in self.panel.posts))   # her gönderim input_id taşır
         self.assertEqual([(p["path"], {k: v for k, v in p["body"].items() if k != "input_id"}) for p in self.panel.posts], [
-            ("/api/term/input", {"name": "s1", "host": "yuhem", "text": "merhaba", "lang": "en"}),
-            ("/api/term/key", {"name": "s1", "host": "yuhem", "key": "Enter", "lang": "en"}),
-            ("/api/term/raw", {"name": "s1", "host": "yuhem", "data": "ls\r", "lang": "en"}),
+            ("/api/term/input", {"name": "s1", "host": "node_b", "text": "merhaba", "lang": "en"}),
+            ("/api/term/key", {"name": "s1", "host": "node_b", "key": "Enter", "lang": "en"}),
+            ("/api/term/raw", {"name": "s1", "host": "node_b", "data": "ls\r", "lang": "en"}),
         ])
 
     def test_request_carries_the_bearer_token_and_json_content_type(self):
@@ -356,7 +356,7 @@ class InputSenderTests(unittest.TestCase):
         panel = PostPanel()
         port = panel.port
         panel.close()
-        sender = watch.InputSender(port, "yuhem", "s1", read_token=lambda: "tok")
+        sender = watch.InputSender(port, "node_b", "s1", read_token=lambda: "tok")
         self.addCleanup(sender.close, 0.5)
         sender.submit("text", "a")
         ok, err = wait_results(sender, 1)[0][2:]
@@ -367,7 +367,7 @@ class InputSenderTests(unittest.TestCase):
         def broken():
             raise watch.TransportError("web.token okunamadı", auth=True)
 
-        sender = watch.InputSender(self.panel.port, "yuhem", "s1", read_token=broken)
+        sender = watch.InputSender(self.panel.port, "node_b", "s1", read_token=broken)
         self.addCleanup(sender.close, 0.5)
         sender.submit("text", "a")
         self.assertEqual(wait_results(sender, 1)[0][2:], (False, "web.token okunamadı"))
@@ -385,7 +385,7 @@ class InputSenderTests(unittest.TestCase):
                 raise RuntimeError("beklenmedik")
             raise urllib.error.URLError("kapali")
 
-        sender = watch.InputSender(1, "yuhem", "s1", read_token=lambda: "tok", urlopen=urlopen)
+        sender = watch.InputSender(1, "node_b", "s1", read_token=lambda: "tok", urlopen=urlopen)
         self.addCleanup(sender.close, 0.5)
         sender.submit("text", "a")
         sender.submit("text", "b")
@@ -405,7 +405,7 @@ class InputSenderTests(unittest.TestCase):
 
     def test_the_token_is_re_read_for_every_request(self):
         tokens = iter(["tok", "tok", "baska"])
-        sender = watch.InputSender(self.panel.port, "yuhem", "s1", read_token=lambda: next(tokens))
+        sender = watch.InputSender(self.panel.port, "node_b", "s1", read_token=lambda: next(tokens))
         self.addCleanup(sender.close, 0.5)
         sender.submit("text", "a")
         sender.submit("text", "b")
@@ -433,13 +433,13 @@ class InputSenderTests(unittest.TestCase):
     def test_close_lets_the_pending_message_go_out(self):
         panel = PostPanel(delay=0.2)
         self.addCleanup(panel.close)
-        sender = watch.InputSender(panel.port, "yuhem", "s1", read_token=lambda: "tok")
+        sender = watch.InputSender(panel.port, "node_b", "s1", read_token=lambda: "tok")
         sender.submit("text", "son mesaj")
         sender.close(wait=3.0)
         self.assertEqual([p["body"]["text"] for p in panel.posts], ["son mesaj"])
 
     def test_close_without_any_submit_is_a_no_op(self):
-        watch.InputSender(1, "yuhem", "s1").close(0.1)
+        watch.InputSender(1, "node_b", "s1").close(0.1)
 
 
 # ── Keys (gerçek pty) ───────────────────────────────────────────────────────────────────────
@@ -1128,7 +1128,7 @@ class TickTests(unittest.TestCase):
                 pass
 
         ticks = iter([0.25, 0.05, 0.05, 0.25])
-        ws = watch.WsTransport(1, "yuhem", "s1", connect=lambda url, **kw: RecordingWS(),
+        ws = watch.WsTransport(1, "node_b", "s1", connect=lambda url, **kw: RecordingWS(),
                                read_token=lambda: "tok", clock=Clock())
         gen = ws.frames(threading.Event(), lambda: next(ticks))
         for _ in range(4):
@@ -1155,7 +1155,7 @@ class TickTests(unittest.TestCase):
                 return False
 
         ticks = iter([0.05, 0.25, 0.05])
-        rest = watch.RestTransport(1, "yuhem", "s1", read_token=lambda: "tok", urlopen=lambda req, timeout=None: Resp(),
+        rest = watch.RestTransport(1, "node_b", "s1", read_token=lambda: "tok", urlopen=lambda req, timeout=None: Resp(),
                                    clock=clock, sleep=sleep)
         gen = rest.frames(threading.Event(), lambda: next(ticks))
         self.assertIsNotNone(next(gen))      # kare
@@ -1311,7 +1311,7 @@ class WatchLoopInputTests(unittest.TestCase):
         rest = Script([])
         rest.name = "rest"
         screen, out = make_screen()
-        viewer = watch.Viewer("yuhem", "s1", screen, clock=self.rig.clock)
+        viewer = watch.Viewer("node_b", "s1", screen, clock=self.rig.clock)
         watch.watch_loop(viewer, ws, rest, mode="ws", stop=self.stop, keys=ScriptedKeys("", "i", "q"),
                          backoff=watch.Backoff(rand=lambda: 1.0), clock=self.rig.clock, sleep=self.sleep)
         self.assertEqual(ws.ticks, [watch.TICK_SECONDS])

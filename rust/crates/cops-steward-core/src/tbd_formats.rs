@@ -445,7 +445,7 @@ mod tests {
 
     #[test]
     fn decision_in_head_closes_but_negated_decision_does_not() {
-        let t = "5. **[KARAR VERİLDİ 2026-11-25 (a); uygulama bekliyor]** yuhem-pull ne olsun? Öneri: a\n\
+        let t = "5. **[KARAR VERİLDİ 2026-11-25 (a); uygulama bekliyor]** node_b-pull ne olsun? Öneri: a\n\
                  6. **[KARAR VERİLMEDİ, bekliyor]** kota ne olsun? Öneri: a\n\
                  7. **KARAR BEKLİYOR: log süresi?** Öneri: 30 gün\n";
         let p = parse(t);

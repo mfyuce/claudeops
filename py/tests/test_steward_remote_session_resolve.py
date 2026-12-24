@@ -1,4 +1,4 @@
-"""Uzak proje → çalışan oturum çözümü (canlı hata 2026-10-21: `steward directive oiso "..."` ulak_31'de çalışan
+"""Uzak proje → çalışan oturum çözümü (canlı hata 2026-10-21: `steward directive oiso "..."` node_a'de çalışan
 `oiso20261017`yi görmeyip ikinci bir `oiso` oturumu başlatmıştı). Oturum adı = proje adı + tarih soneki (+ `_N`), her
 yeni açılışta DEĞİŞİR; proje başına tek canlı oturum. `_remote_session`: 0 oturum → (izin varsa) PROJE adıyla başlatma;
 1 oturum → her eylem (yönerge/term input, devir, durdurma, yeniden açmanın durdurma adımı, kapanma beklemesi, klasör
@@ -122,7 +122,7 @@ class TestDirective(_Resolve):
         self.assertEqual([(v.name, v.project) for v in views], [("oiso20261017", "oiso")])
 
     def test_registered_session_with_another_name_counts_as_running(self):
-        """26 Kas asp_fd@yuhem: `owned set asp_fd ancient-script-pipeline-fd20261118` çalışırken motor `asp_fd` açmaya çalışıp loop_break'e
+        """26 Kas asp_fd@node_b: `owned set asp_fd ancient-script-pipeline-fd20261118` çalışırken motor `asp_fd` açmaya çalışıp loop_break'e
         düşüyordu (ad projeden türemiyor, satır eleniyordu)."""
         other = "ancient-script-fd20261118"
         sw.save_state(dict(sw.load_state(), owned={"oiso": other}))

@@ -237,7 +237,7 @@ async fn bad_bodies_unauthorized_fwd_and_multi_user_go_elsewhere() {
         "PYTHON"
     );
     assert_eq!(
-        req(a, "GET", &format!("{STATE}?host=yuhem"), "", true, "")
+        req(a, "GET", &format!("{STATE}?host=node_b"), "", true, "")
             .await
             .1,
         "PYTHON"

@@ -334,9 +334,9 @@ class TestRemoteRegister(_Files):
 
     def test_conflicting_host_refused(self):
         self.on()
-        r = ws.http_post("/api/steward/register", {"name": "oiso", "host": "yuhem"})
+        r = ws.http_post("/api/steward/register", {"name": "oiso", "host": "node_b"})
         self.assertFalse(r["ok"])
-        self.assertIn("not 'yuhem'", r["error"])
+        self.assertIn("not 'node_b'", r["error"])
 
 
 if __name__ == "__main__":

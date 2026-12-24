@@ -551,7 +551,7 @@ class AgyProvider(CliProvider):
         return [resolved_binary("agy"), "--print=/usage"]
 
     def usage_auth_missing(self, output: str) -> bool:
-        # 25 Kas yuhem, girişsiz: "Waiting for authentication (timeout 60s)..." / "error: authentication failed or timed out"
+        # 25 Kas node_b, girişsiz: "Waiting for authentication (timeout 60s)..." / "error: authentication failed or timed out"
         low = output.lower()
         return "waiting for authentication" in low or "authentication failed" in low
 

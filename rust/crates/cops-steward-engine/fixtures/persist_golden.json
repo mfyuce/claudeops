@@ -3,10 +3,10 @@
   "state.json": "",
   "questions.json": "",
   "log.jsonl": "",
-  "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p5\": {\n    \"name\": \"p5\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p6\": {\n    \"name\": \"p6\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ghost\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+  "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p5\": {\n    \"name\": \"p5\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"node_a\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p6\": {\n    \"name\": \"p6\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ghost\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
  },
  "seed_extra": {
-  "stewards/aux/projects.json": "{\n  \"p3b\": {\n    \"name\": \"p3b\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+  "stewards/aux/projects.json": "{\n  \"p3b\": {\n    \"name\": \"p3b\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"node_a\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
  },
  "seed_docs": {
   "p1/TODO.md": "# TODO\n- [ ] eski\n",
@@ -174,7 +174,7 @@
     {
      "id": "qa3",
      "project": "p1",
-     "text": "p1 projesi yuhem uzak host'unda. Reviewer üzerinde nerede çalışsın: YEREL KOPYA (her review öncesi git pull --ff-only, uzağa yazılmaz), UZAK (uzak host'ta çalışır; sürücü ve uzak eylem kapıları gerekir) ya da vazgeç (review yok)? Yerel kopyanın mutlak yolunu da yazabilirsin.",
+     "text": "p1 projesi node_b uzak host'unda. Reviewer üzerinde nerede çalışsın: YEREL KOPYA (her review öncesi git pull --ff-only, uzağa yazılmaz), UZAK (uzak host'ta çalışır; sürücü ve uzak eylem kapıları gerekir) ya da vazgeç (review yok)? Yerel kopyanın mutlak yolunu da yazabilirsin.",
      "created_at": 1699999900.0,
      "status": "answered",
      "answer": "tamam bu işi şimdi yap ve sonra rapor ver",
@@ -196,7 +196,7 @@
     }
    ],
    "pre": {
-    "questions.json": "[\n  {\n    \"id\": \"qa3\",\n    \"project\": \"p1\",\n    \"text\": \"p1 projesi yuhem uzak host'unda. Reviewer üzerinde nerede çalışsın: YEREL KOPYA (her review öncesi git pull --ff-only, uzağa yazılmaz), UZAK (uzak host'ta çalışır; sürücü ve uzak eylem kapıları gerekir) ya da vazgeç (review yok)? Yerel kopyanın mutlak yolunu da yazabilirsin.\",\n    \"created_at\": 1699999900.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam bu işi şimdi yap ve sonra rapor ver\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"reviewer-where\",\n    \"options\": [],\n    \"key\": \"\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"owner_panel\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]"
+    "questions.json": "[\n  {\n    \"id\": \"qa3\",\n    \"project\": \"p1\",\n    \"text\": \"p1 projesi node_b uzak host'unda. Reviewer üzerinde nerede çalışsın: YEREL KOPYA (her review öncesi git pull --ff-only, uzağa yazılmaz), UZAK (uzak host'ta çalışır; sürücü ve uzak eylem kapıları gerekir) ya da vazgeç (review yok)? Yerel kopyanın mutlak yolunu da yazabilirsin.\",\n    \"created_at\": 1699999900.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam bu işi şimdi yap ve sonra rapor ver\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"reviewer-where\",\n    \"options\": [],\n    \"key\": \"\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"owner_panel\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]"
    },
    "docs": {},
    "git": {},
@@ -3079,7 +3079,7 @@
    "git_log": [],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -3088,7 +3088,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -3099,7 +3099,7 @@
    ],
    "posts_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/write",
      {
       "name": "p320261214",
@@ -3215,7 +3215,7 @@
    "git_log": [],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -3224,7 +3224,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -3233,7 +3233,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -3242,7 +3242,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -3253,7 +3253,7 @@
    ],
    "posts_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/write",
      {
       "name": "p320261214",
@@ -3262,7 +3262,7 @@
      }
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/write",
      {
       "name": "p320261214",
@@ -3355,7 +3355,7 @@
    "git_log": [],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -3449,7 +3449,7 @@
    "git_log": [],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -3458,7 +3458,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -3469,7 +3469,7 @@
    ],
    "posts_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/write",
      {
       "name": "p320261214",
@@ -3712,7 +3712,7 @@
    "git_log": [],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -3721,7 +3721,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -3824,7 +3824,7 @@
    "git_log": [],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -3833,7 +3833,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -3936,7 +3936,7 @@
    "git_log": [],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -3945,7 +3945,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -3956,7 +3956,7 @@
    ],
    "posts_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/write",
      {
       "name": "p320261214",
@@ -4201,7 +4201,7 @@
    "git_log": [],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p3b",
@@ -4210,7 +4210,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p3b",
@@ -4221,7 +4221,7 @@
    ],
    "posts_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/write",
      {
       "name": "p3b",
@@ -4404,7 +4404,7 @@
    "git_log": [],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -4413,7 +4413,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -4422,7 +4422,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -4433,7 +4433,7 @@
    ],
    "posts_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/write",
      {
       "name": "p320261214",
@@ -4630,7 +4630,7 @@
    "git_log": [],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -4639,7 +4639,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -4648,7 +4648,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -4657,7 +4657,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -4668,7 +4668,7 @@
    ],
    "posts_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/write",
      {
       "name": "p320261214",
@@ -4677,7 +4677,7 @@
      }
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/write",
      {
       "name": "p320261214",
@@ -6277,7 +6277,7 @@
    "git_log": [],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -6286,7 +6286,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -6297,7 +6297,7 @@
    ],
    "posts_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/write",
      {
       "name": "p320261214",
@@ -9337,7 +9337,7 @@
    "git_log": [],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -9346,7 +9346,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -9357,7 +9357,7 @@
    ],
    "posts_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/write",
      {
       "name": "p320261214",
@@ -9615,7 +9615,7 @@
    "git_log": [],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -9624,7 +9624,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -9635,7 +9635,7 @@
    ],
    "posts_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/write",
      {
       "name": "p320261214",
@@ -9909,7 +9909,7 @@
    "git_log": [],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -9918,7 +9918,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -9927,7 +9927,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -9936,7 +9936,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -9947,7 +9947,7 @@
    ],
    "posts_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/write",
      {
       "name": "p320261214",
@@ -9956,7 +9956,7 @@
      }
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/write",
      {
       "name": "p320261214",
@@ -10508,7 +10508,7 @@
    "git_log": [],
    "gets_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -10517,7 +10517,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -10526,7 +10526,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -10535,7 +10535,7 @@
      10.0
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/read",
      {
       "name": "p320261214",
@@ -10546,7 +10546,7 @@
    ],
    "posts_log": [
     [
-     "ulak_31",
+     "node_a",
      "/api/files/write",
      {
       "name": "p320261214",
@@ -10555,7 +10555,7 @@
      }
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/files/write",
      {
       "name": "p320261214",

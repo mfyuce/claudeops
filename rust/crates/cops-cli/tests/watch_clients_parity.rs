@@ -393,7 +393,7 @@ fn run_action(spec: &Value) -> Value {
 
 fn check(name: &str, mode: &str, mut spec: Value) {
     spec["mode"] = json!(mode);
-    spec["host"] = spec.get("host").cloned().unwrap_or(json!("yuhem"));
+    spec["host"] = spec.get("host").cloned().unwrap_or(json!("node_b"));
     spec["session"] = spec.get("session").cloned().unwrap_or(json!("hc 54"));
     let py = oracle(&spec);
     let rs = match mode {

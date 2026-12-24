@@ -3,7 +3,7 @@
   {
    "name": "ok_api2",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -29,7 +29,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -59,7 +59,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -73,7 +73,7 @@
   {
    "name": "ok_sessions_not_dict",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 1,
@@ -90,7 +90,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -111,7 +111,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -125,7 +125,7 @@
   {
    "name": "ok_sessions_missing",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 1,
@@ -139,7 +139,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -160,7 +160,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -174,7 +174,7 @@
   {
    "name": "ok_false_200",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": false,
       "api": 2,
@@ -188,7 +188,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -207,7 +207,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -221,7 +221,7 @@
   {
    "name": "ok_missing_but_api",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "api": 2,
       "capabilities": [
@@ -237,7 +237,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -260,7 +260,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -274,7 +274,7 @@
   {
    "name": "ok_null_but_api",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": null,
       "api": 2,
@@ -291,7 +291,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -314,7 +314,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -328,7 +328,7 @@
   {
    "name": "api_bool",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": true,
@@ -342,7 +342,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -361,7 +361,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -375,7 +375,7 @@
   {
    "name": "api_float",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2.0,
@@ -389,7 +389,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -408,7 +408,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -422,7 +422,7 @@
   {
    "name": "api_str",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": "2",
@@ -436,7 +436,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -455,7 +455,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -469,7 +469,7 @@
   {
    "name": "api_missing",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "capabilities": [
@@ -482,7 +482,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -501,7 +501,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -515,7 +515,7 @@
   {
    "name": "api_zero_ok",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 0,
@@ -527,7 +527,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -537,7 +537,7 @@
     },
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -556,7 +556,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -574,7 +574,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -588,7 +588,7 @@
   {
    "name": "api_negative",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": -1,
@@ -602,7 +602,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -612,7 +612,7 @@
     },
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -632,7 +632,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -652,7 +652,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -666,7 +666,7 @@
   {
    "name": "caps_string",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 3,
@@ -678,7 +678,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -697,7 +697,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -711,7 +711,7 @@
   {
    "name": "caps_missing",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 3
@@ -722,7 +722,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -741,7 +741,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -755,7 +755,7 @@
   {
    "name": "caps_mixed",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 3,
@@ -775,7 +775,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -796,7 +796,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -810,7 +810,7 @@
   {
    "name": "body_not_dict",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": [
       1,
       2
@@ -821,7 +821,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -840,7 +840,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -854,7 +854,7 @@
   {
    "name": "body_null_200",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": null,
      "s": 200
     }
@@ -862,7 +862,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -881,7 +881,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -895,7 +895,7 @@
   {
    "name": "404_then_cached_no_request",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {},
      "s": 404
     }
@@ -903,7 +903,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -913,7 +913,7 @@
     },
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -923,7 +923,7 @@
     },
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -933,7 +933,7 @@
     },
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -943,7 +943,7 @@
     },
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -961,7 +961,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -997,7 +997,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -1020,7 +1020,7 @@
   {
    "name": "502",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {},
      "s": 502
     }
@@ -1028,7 +1028,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -1045,11 +1045,11 @@
      },
      "facts": {},
      "failed": [
-      "yuhem"
+      "node_b"
      ],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -1063,7 +1063,7 @@
   {
    "name": "503_body_ok",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -1077,7 +1077,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -1094,11 +1094,11 @@
      },
      "facts": {},
      "failed": [
-      "yuhem"
+      "node_b"
      ],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -1112,10 +1112,10 @@
   {
    "name": "status0_unreachable",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": false,
-      "error": "yuhem unreachable: boom"
+      "error": "node_b unreachable: boom"
      },
      "s": 0
     }
@@ -1123,7 +1123,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -1140,11 +1140,11 @@
      },
      "facts": {},
      "failed": [
-      "yuhem"
+      "node_b"
      ],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -1158,10 +1158,10 @@
   {
    "name": "200_unreachable_text",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": false,
-      "error": "yuhem unreachable: boom"
+      "error": "node_b unreachable: boom"
      },
      "s": 200
     }
@@ -1169,7 +1169,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -1186,11 +1186,11 @@
      },
      "facts": {},
      "failed": [
-      "yuhem"
+      "node_b"
      ],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -1204,10 +1204,10 @@
   {
    "name": "other_host_unreachable_text",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": false,
-      "error": "ulak_31 unreachable: boom"
+      "error": "node_a unreachable: boom"
      },
      "s": 200
     }
@@ -1215,7 +1215,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -1234,7 +1234,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -1248,7 +1248,7 @@
   {
    "name": "500",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": false,
       "error": "x"
@@ -1259,7 +1259,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -1278,7 +1278,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -1292,7 +1292,7 @@
   {
    "name": "raises",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "raise": true,
      "r": {},
      "s": 0
@@ -1301,7 +1301,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -1318,11 +1318,11 @@
      },
      "facts": {},
      "failed": [
-      "yuhem"
+      "node_b"
      ],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -1336,7 +1336,7 @@
   {
    "name": "raises_after_cached_api2",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 4,
@@ -1351,7 +1351,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -1372,7 +1372,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -1386,7 +1386,7 @@
   {
    "name": "error_keeps_cached",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 4,
@@ -1409,7 +1409,7 @@
    "ops": [
     {
      "op": "probe",
-     "host": "yuhem",
+     "host": "node_b",
      "names": [
       "a",
       "b"
@@ -1438,7 +1438,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -1454,7 +1454,7 @@
    "steps": [
     {
      "script": {
-      "yuhem|/api/session/facts": {
+      "node_b|/api/session/facts": {
        "r": {
         "ok": true,
         "api": 4,
@@ -1476,7 +1476,7 @@
      },
      "op": {
       "op": "probe",
-      "host": "yuhem",
+      "host": "node_b",
       "names": [
        "a",
        "b"
@@ -1487,14 +1487,14 @@
     },
     {
      "script": {
-      "yuhem|/api/session/facts": {
+      "node_b|/api/session/facts": {
        "r": {},
        "s": 502
       }
      },
      "op": {
       "op": "probe",
-      "host": "yuhem",
+      "host": "node_b",
       "names": [
        "a",
        "b"
@@ -1505,14 +1505,14 @@
     },
     {
      "script": {
-      "yuhem|/api/session/facts": {
+      "node_b|/api/session/facts": {
        "r": {},
        "s": 404
       }
      },
      "op": {
       "op": "probe",
-      "host": "yuhem",
+      "host": "node_b",
       "names": [
        "a",
        "b"
@@ -1523,14 +1523,14 @@
     },
     {
      "script": {
-      "yuhem|/api/session/facts": {
+      "node_b|/api/session/facts": {
        "r": {},
        "s": 502
       }
      },
      "op": {
       "op": "probe",
-      "host": "yuhem",
+      "host": "node_b",
       "names": [
        "a",
        "b"
@@ -1560,7 +1560,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -1578,11 +1578,11 @@
      },
      "facts": {},
      "failed": [
-      "yuhem"
+      "node_b"
      ],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -1600,7 +1600,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -1625,14 +1625,14 @@
    "steps": [
     {
      "script": {
-      "yuhem|/api/session/facts": {
+      "node_b|/api/session/facts": {
        "r": {},
        "s": 404
       }
      },
      "op": {
       "op": "probe",
-      "host": "yuhem",
+      "host": "node_b",
       "names": [
        "a",
        "b"
@@ -1643,7 +1643,7 @@
     },
     {
      "script": {
-      "yuhem|/api/session/facts": {
+      "node_b|/api/session/facts": {
        "r": {
         "ok": true,
         "api": 2,
@@ -1665,7 +1665,7 @@
      },
      "op": {
       "op": "probe",
-      "host": "yuhem",
+      "host": "node_b",
       "names": [
        "a",
        "b"
@@ -1676,7 +1676,7 @@
     },
     {
      "script": {
-      "yuhem|/api/session/facts": {
+      "node_b|/api/session/facts": {
        "r": {
         "ok": true,
         "api": 2,
@@ -1698,7 +1698,7 @@
      },
      "op": {
       "op": "probe",
-      "host": "yuhem",
+      "host": "node_b",
       "names": [
        "a",
        "b"
@@ -1709,7 +1709,7 @@
     },
     {
      "script": {
-      "yuhem|/api/session/facts": {
+      "node_b|/api/session/facts": {
        "r": {
         "ok": true,
         "api": 0,
@@ -1729,7 +1729,7 @@
      },
      "op": {
       "op": "probe",
-      "host": "yuhem",
+      "host": "node_b",
       "names": [
        "a",
        "b"
@@ -1740,7 +1740,7 @@
     },
     {
      "script": {
-      "yuhem|/api/session/facts": {
+      "node_b|/api/session/facts": {
        "r": {
         "ok": true,
         "api": 2,
@@ -1762,7 +1762,7 @@
      },
      "op": {
       "op": "probe",
-      "host": "yuhem",
+      "host": "node_b",
       "names": [
        "a",
        "b"
@@ -1782,7 +1782,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -1819,7 +1819,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -1845,7 +1845,7 @@
      "failed": [],
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a,b"
@@ -1870,7 +1870,7 @@
    "steps": [
     {
      "script": {
-      "yuhem|/api/session/facts": {
+      "node_b|/api/session/facts": {
        "r": {
         "ok": true,
         "api": 5,
@@ -1884,65 +1884,65 @@
      },
      "op": {
       "op": "caps",
-      "host": "yuhem",
+      "host": "node_b",
       "now": 1700000000.0
      }
     },
     {
      "script": {
-      "yuhem|/api/session/facts": {
+      "node_b|/api/session/facts": {
        "r": {},
        "s": 500
       }
      },
      "op": {
       "op": "caps",
-      "host": "yuhem",
+      "host": "node_b",
       "now": 1700000001.0
      }
     },
     {
      "script": {
-      "yuhem|/api/session/facts": {
+      "node_b|/api/session/facts": {
        "r": {},
        "s": 404
       }
      },
      "op": {
       "op": "caps",
-      "host": "ulak_31",
+      "host": "node_a",
       "now": 1700000002.0
      }
     },
     {
      "script": {
-      "yuhem|/api/session/facts": {
+      "node_b|/api/session/facts": {
        "r": {},
        "s": 500
       }
      },
      "op": {
       "op": "caps",
-      "host": "ulak_31",
+      "host": "node_a",
       "now": 1700000003.0
      }
     },
     {
      "script": {
-      "yuhem|/api/session/facts": {
+      "node_b|/api/session/facts": {
        "r": {},
        "s": 500
       }
      },
      "op": {
       "op": "caps",
-      "host": "ulak_31",
+      "host": "node_a",
       "now": 1700000700.0
      }
     },
     {
      "script": {
-      "yuhem|/api/session/facts": {
+      "node_b|/api/session/facts": {
        "r": {},
        "s": 502
       }
@@ -1965,7 +1965,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": ""
@@ -1992,7 +1992,7 @@
      "failed": null,
      "gets": [
       [
-       "ulak_31",
+       "node_a",
        "/api/session/facts",
        {
         "names": ""
@@ -2009,7 +2009,7 @@
      "failed": null,
      "gets": [
       [
-       "ulak_31",
+       "node_a",
        "/api/session/facts",
        {
         "names": ""
@@ -2026,7 +2026,7 @@
      "failed": null,
      "gets": [
       [
-       "ulak_31",
+       "node_a",
        "/api/session/facts",
        {
         "names": ""
@@ -2057,7 +2057,7 @@
   {
    "name": "born_ok",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -2076,7 +2076,7 @@
    "ops": [
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.0
     }
@@ -2087,7 +2087,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2101,7 +2101,7 @@
   {
    "name": "born_rounding_half_even",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -2120,37 +2120,37 @@
    "ops": [
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.125
     },
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.375
     },
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.625
     },
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.875
     },
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.135
     },
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.145
     }
@@ -2161,7 +2161,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2175,7 +2175,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2189,7 +2189,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2203,7 +2203,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2217,7 +2217,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2231,7 +2231,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2245,7 +2245,7 @@
   {
    "name": "born_float_age",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -2264,13 +2264,13 @@
    "ops": [
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.0
     },
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.005
     }
@@ -2281,7 +2281,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2295,7 +2295,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2309,7 +2309,7 @@
   {
    "name": "born_zero_age",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -2328,7 +2328,7 @@
    "ops": [
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.0
     }
@@ -2339,7 +2339,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2353,7 +2353,7 @@
   {
    "name": "born_negative",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -2372,7 +2372,7 @@
    "ops": [
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.0
     }
@@ -2383,7 +2383,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2397,7 +2397,7 @@
   {
    "name": "born_bool",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -2416,7 +2416,7 @@
    "ops": [
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.0
     }
@@ -2427,7 +2427,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2441,7 +2441,7 @@
   {
    "name": "born_str",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -2460,7 +2460,7 @@
    "ops": [
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.0
     }
@@ -2471,7 +2471,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2485,7 +2485,7 @@
   {
    "name": "born_null",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -2504,7 +2504,7 @@
    "ops": [
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.0
     }
@@ -2515,7 +2515,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2529,7 +2529,7 @@
   {
    "name": "born_missing_field",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -2546,7 +2546,7 @@
    "ops": [
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.0
     }
@@ -2557,7 +2557,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2571,7 +2571,7 @@
   {
    "name": "born_name_missing",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -2590,7 +2590,7 @@
    "ops": [
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.0
     }
@@ -2601,7 +2601,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2615,7 +2615,7 @@
   {
    "name": "born_name_not_dict",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -2632,7 +2632,7 @@
    "ops": [
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.0
     }
@@ -2643,7 +2643,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2657,7 +2657,7 @@
   {
    "name": "born_404",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {},
      "s": 404
     }
@@ -2665,13 +2665,13 @@
    "ops": [
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.0
     },
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000001.0
     }
@@ -2682,7 +2682,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2701,7 +2701,7 @@
   {
    "name": "born_502",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {},
      "s": 502
     }
@@ -2709,7 +2709,7 @@
    "ops": [
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.0
     }
@@ -2720,7 +2720,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2734,7 +2734,7 @@
   {
    "name": "born_raises",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "raise": true,
      "r": {},
      "s": 0
@@ -2743,7 +2743,7 @@
    "ops": [
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.0
     }
@@ -2754,7 +2754,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2768,7 +2768,7 @@
   {
    "name": "born_blocked",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -2787,14 +2787,14 @@
    "ops": [
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.0,
      "blocked": true
     },
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.0
     }
@@ -2810,7 +2810,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2824,7 +2824,7 @@
   {
    "name": "born_no_rt",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -2843,7 +2843,7 @@
    "ops": [
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.0,
      "rt": false
@@ -2855,7 +2855,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2869,7 +2869,7 @@
   {
    "name": "born_unsupported_cap_still_reads",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -2886,7 +2886,7 @@
    "ops": [
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.0
     }
@@ -2897,7 +2897,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2911,7 +2911,7 @@
   {
    "name": "born_big_age",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -2930,7 +2930,7 @@
    "ops": [
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.0
     }
@@ -2941,7 +2941,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2955,7 +2955,7 @@
   {
    "name": "born_big_int_age",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -2974,7 +2974,7 @@
    "ops": [
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a",
      "now": 1700000000.0
     }
@@ -2985,7 +2985,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a"
@@ -2999,7 +2999,7 @@
   {
    "name": "born_names_arg",
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -3018,7 +3018,7 @@
    "ops": [
     {
      "op": "born",
-     "host": "yuhem",
+     "host": "node_b",
      "name": "a b",
      "now": 1700000000.0
     }
@@ -3029,7 +3029,7 @@
      "failed": null,
      "gets": [
       [
-       "yuhem",
+       "node_b",
        "/api/session/facts",
        {
         "names": "a b"
@@ -3061,7 +3061,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -3093,7 +3093,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -3125,7 +3125,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -3159,7 +3159,7 @@
     "started_at": 1699999900.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -3191,7 +3191,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -3225,7 +3225,7 @@
     "started_at": 1699999899.5,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -3257,7 +3257,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -3291,7 +3291,7 @@
     "started_at": 1700000000.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -3323,7 +3323,7 @@
     "started_at": 5.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -3357,7 +3357,7 @@
     "started_at": 5.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -3389,7 +3389,7 @@
     "started_at": 5.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -3423,7 +3423,7 @@
     "started_at": 5.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -3455,7 +3455,7 @@
     "started_at": 5.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -3489,7 +3489,7 @@
     "started_at": 5.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -3521,7 +3521,7 @@
     "started_at": 5.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -3555,7 +3555,7 @@
     "started_at": 5.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -3587,7 +3587,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -3621,7 +3621,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": true,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -3653,7 +3653,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": true,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -3687,7 +3687,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -3719,7 +3719,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": true,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -3753,7 +3753,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -3785,7 +3785,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": true,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -3819,7 +3819,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -3851,7 +3851,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -3885,7 +3885,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -3917,7 +3917,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -3951,7 +3951,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -3983,7 +3983,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -4017,7 +4017,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -4049,7 +4049,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -4083,7 +4083,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -4115,7 +4115,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -4149,7 +4149,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -4181,7 +4181,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -4215,7 +4215,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -4247,7 +4247,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -4282,7 +4282,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -4314,7 +4314,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -4348,7 +4348,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -4380,7 +4380,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -4415,7 +4415,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -4447,7 +4447,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -4482,7 +4482,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -4514,7 +4514,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -4549,7 +4549,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -4581,7 +4581,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -4615,7 +4615,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -4647,7 +4647,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -4682,7 +4682,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -4714,7 +4714,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -4748,7 +4748,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -4780,7 +4780,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -4814,7 +4814,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -4846,7 +4846,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -4880,7 +4880,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -4912,7 +4912,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -4946,7 +4946,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -4978,7 +4978,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -5012,7 +5012,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -5044,7 +5044,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -5078,7 +5078,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -5110,7 +5110,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -5144,7 +5144,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -5176,7 +5176,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -5210,7 +5210,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -5242,7 +5242,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -5276,7 +5276,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -5308,7 +5308,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -5342,7 +5342,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -5374,7 +5374,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -5408,7 +5408,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -5440,7 +5440,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -5474,7 +5474,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -5506,7 +5506,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -5540,7 +5540,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -5572,7 +5572,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -5606,7 +5606,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -5638,7 +5638,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -5672,7 +5672,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -5704,7 +5704,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -5736,7 +5736,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -5768,7 +5768,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -5802,7 +5802,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -5834,7 +5834,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -5868,7 +5868,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -5900,7 +5900,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -5934,7 +5934,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -5966,7 +5966,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -6003,7 +6003,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -6035,7 +6035,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -6071,7 +6071,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -6103,7 +6103,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -6137,7 +6137,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -6169,7 +6169,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -6203,7 +6203,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -6235,7 +6235,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": true,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -6267,7 +6267,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -6299,7 +6299,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -6341,7 +6341,7 @@
     "started_at": 1699999990.0,
     "stuck": false,
     "subagent_active": true,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -6373,7 +6373,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -6408,7 +6408,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -6440,7 +6440,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -6474,7 +6474,7 @@
     "started_at": -5.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -6506,7 +6506,7 @@
     "started_at": 0.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": true,
     "live_model": "",
     "live_effort": "",
@@ -6541,7 +6541,7 @@
     "started_at": 1699999995.0,
     "stuck": false,
     "subagent_active": false,
-    "host": "yuhem",
+    "host": "node_b",
     "subagent_unknown": false,
     "live_model": "",
     "live_effort": "",
@@ -7432,7 +7432,7 @@
   {
    "name": "one_ok",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "r": {
       "ok": true,
       "supported": true,
@@ -7443,7 +7443,7 @@
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ]
    ],
@@ -7452,18 +7452,18 @@
    "failed_in": [],
    "out": [
     [
-     "yuhem",
+     "node_b",
      "a",
      "merhaba"
     ]
    ],
    "failed": [],
    "ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -7476,7 +7476,7 @@
   {
    "name": "not_supported",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "r": {
       "ok": true,
       "supported": false,
@@ -7487,7 +7487,7 @@
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ]
    ],
@@ -7497,11 +7497,11 @@
    "out": [],
    "failed": [],
    "ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -7514,7 +7514,7 @@
   {
    "name": "not_ok",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "r": {
       "ok": false,
       "supported": true,
@@ -7525,7 +7525,7 @@
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ]
    ],
@@ -7535,11 +7535,11 @@
    "out": [],
    "failed": [],
    "ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -7552,7 +7552,7 @@
   {
    "name": "ok_truthy_ints",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "r": {
       "ok": 1,
       "supported": "yes",
@@ -7563,7 +7563,7 @@
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ]
    ],
@@ -7572,18 +7572,18 @@
    "failed_in": [],
    "out": [
     [
-     "yuhem",
+     "node_b",
      "a",
      "x"
     ]
    ],
    "failed": [],
    "ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -7596,7 +7596,7 @@
   {
    "name": "assistant_missing",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "r": {
       "ok": true,
       "supported": true
@@ -7606,7 +7606,7 @@
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ]
    ],
@@ -7615,18 +7615,18 @@
    "failed_in": [],
    "out": [
     [
-     "yuhem",
+     "node_b",
      "a",
      ""
     ]
    ],
    "failed": [],
    "ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -7639,7 +7639,7 @@
   {
    "name": "assistant_null",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "r": {
       "ok": true,
       "supported": true,
@@ -7650,7 +7650,7 @@
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ]
    ],
@@ -7659,18 +7659,18 @@
    "failed_in": [],
    "out": [
     [
-     "yuhem",
+     "node_b",
      "a",
      ""
     ]
    ],
    "failed": [],
    "ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -7683,7 +7683,7 @@
   {
    "name": "assistant_number",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "r": {
       "ok": true,
       "supported": true,
@@ -7694,7 +7694,7 @@
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ]
    ],
@@ -7703,18 +7703,18 @@
    "failed_in": [],
    "out": [
     [
-     "yuhem",
+     "node_b",
      "a",
      "12"
     ]
    ],
    "failed": [],
    "ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -7727,7 +7727,7 @@
   {
    "name": "assistant_list",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "r": {
       "ok": true,
       "supported": true,
@@ -7740,7 +7740,7 @@
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ]
    ],
@@ -7749,18 +7749,18 @@
    "failed_in": [],
    "out": [
     [
-     "yuhem",
+     "node_b",
      "a",
      "['x']"
     ]
    ],
    "failed": [],
    "ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -7773,14 +7773,14 @@
   {
    "name": "body_not_dict",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "r": "junk",
      "s": 200
     }
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ]
    ],
@@ -7790,11 +7790,11 @@
    "out": [],
    "failed": [],
    "ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -7807,7 +7807,7 @@
   {
    "name": "transport_502_clean_body",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "r": {
       "ok": true,
       "supported": true,
@@ -7818,7 +7818,7 @@
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ]
    ],
@@ -7827,18 +7827,18 @@
    "failed_in": [],
    "out": [
     [
-     "yuhem",
+     "node_b",
      "a",
      "t"
     ]
    ],
    "failed": [
-    "yuhem"
+    "node_b"
    ],
    "ok": [],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -7851,17 +7851,17 @@
   {
    "name": "transport_unreachable",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "r": {
       "ok": false,
-      "error": "yuhem unreachable: x"
+      "error": "node_b unreachable: x"
      },
      "s": 0
     }
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ]
    ],
@@ -7870,12 +7870,12 @@
    "failed_in": [],
    "out": [],
    "failed": [
-    "yuhem"
+    "node_b"
    ],
    "ok": [],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -7888,7 +7888,7 @@
   {
    "name": "raises",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "raise": true,
      "r": {},
      "s": 0
@@ -7896,7 +7896,7 @@
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ]
    ],
@@ -7905,12 +7905,12 @@
    "failed_in": [],
    "out": [],
    "failed": [
-    "yuhem"
+    "node_b"
    ],
    "ok": [],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -7923,14 +7923,14 @@
   {
    "name": "404",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "r": {},
      "s": 404
     }
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ]
    ],
@@ -7940,11 +7940,11 @@
    "out": [],
    "failed": [],
    "ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -7957,11 +7957,11 @@
   {
    "name": "one_bad_one_good_same_host_not_blamed",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "r": {},
      "s": 502
     },
-    "yuhem|/api/term/chat|b": {
+    "node_b|/api/term/chat|b": {
      "r": {
       "ok": true,
       "supported": true,
@@ -7972,11 +7972,11 @@
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ],
     [
-     "yuhem",
+     "node_b",
      "b"
     ]
    ],
@@ -7985,18 +7985,18 @@
    "failed_in": [],
    "out": [
     [
-     "yuhem",
+     "node_b",
      "b",
      "b"
     ]
    ],
    "failed": [],
    "ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -8005,7 +8005,7 @@
      10.0
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "b",
@@ -8018,11 +8018,11 @@
   {
    "name": "all_bad_blamed",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "r": {},
      "s": 502
     },
-    "yuhem|/api/term/chat|b": {
+    "node_b|/api/term/chat|b": {
      "raise": true,
      "r": {},
      "s": 0
@@ -8030,11 +8030,11 @@
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ],
     [
-     "yuhem",
+     "node_b",
      "b"
     ]
    ],
@@ -8043,12 +8043,12 @@
    "failed_in": [],
    "out": [],
    "failed": [
-    "yuhem"
+    "node_b"
    ],
    "ok": [],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -8057,7 +8057,7 @@
      10.0
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "b",
@@ -8070,11 +8070,11 @@
   {
    "name": "two_hosts_one_bad",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "r": {},
      "s": 503
     },
-    "ulak_31|/api/term/chat|c": {
+    "node_a|/api/term/chat|c": {
      "r": {
       "ok": true,
       "supported": true,
@@ -8085,11 +8085,11 @@
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ],
     [
-     "ulak_31",
+     "node_a",
      "c"
     ]
    ],
@@ -8098,20 +8098,20 @@
    "failed_in": [],
    "out": [
     [
-     "ulak_31",
+     "node_a",
      "c",
      "c"
     ]
    ],
    "failed": [
-    "yuhem"
+    "node_b"
    ],
    "ok": [
-    "ulak_31"
+    "node_a"
    ],
    "gets": [
     [
-     "ulak_31",
+     "node_a",
      "/api/term/chat",
      {
       "name": "c",
@@ -8120,7 +8120,7 @@
      10.0
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -8133,7 +8133,7 @@
   {
    "name": "failed_in_kept",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "r": {
       "ok": true,
       "supported": true,
@@ -8144,31 +8144,31 @@
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ]
    ],
    "budget": 10.0,
    "slow": false,
    "failed_in": [
-    "ulak_31"
+    "node_a"
    ],
    "out": [
     [
-     "yuhem",
+     "node_b",
      "a",
      "a"
     ]
    ],
    "failed": [
-    "ulak_31"
+    "node_a"
    ],
    "ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -8181,7 +8181,7 @@
   {
    "name": "duplicate_targets",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "r": {
       "ok": true,
       "supported": true,
@@ -8192,11 +8192,11 @@
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ],
     [
-     "yuhem",
+     "node_b",
      "a"
     ]
    ],
@@ -8205,18 +8205,18 @@
    "failed_in": [],
    "out": [
     [
-     "yuhem",
+     "node_b",
      "a",
      "a"
     ]
    ],
    "failed": [],
    "ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -8225,7 +8225,7 @@
      10.0
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -8238,7 +8238,7 @@
   {
    "name": "custom_budget",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "r": {
       "ok": true,
       "supported": true,
@@ -8249,7 +8249,7 @@
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ]
    ],
@@ -8258,18 +8258,18 @@
    "failed_in": [],
    "out": [
     [
-     "yuhem",
+     "node_b",
      "a",
      "a"
     ]
    ],
    "failed": [],
    "ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -8282,7 +8282,7 @@
   {
    "name": "unicode",
    "script": {
-    "yuhem|/api/term/chat|ş": {
+    "node_b|/api/term/chat|ş": {
      "r": {
       "ok": true,
       "supported": true,
@@ -8293,7 +8293,7 @@
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "ş"
     ]
    ],
@@ -8302,18 +8302,18 @@
    "failed_in": [],
    "out": [
     [
-     "yuhem",
+     "node_b",
      "ş",
      "Şğü ☃"
     ]
    ],
    "failed": [],
    "ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "ş",
@@ -8326,7 +8326,7 @@
   {
    "name": "slow_one_alone_blamed",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "r": {
       "ok": true,
       "supported": true,
@@ -8338,7 +8338,7 @@
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ]
    ],
@@ -8347,12 +8347,12 @@
    "failed_in": [],
    "out": [],
    "failed": [
-    "yuhem"
+    "node_b"
    ],
    "ok": [],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -8365,7 +8365,7 @@
   {
    "name": "slow_one_with_fast_same_host_not_blamed",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "r": {
       "ok": true,
       "supported": true,
@@ -8374,7 +8374,7 @@
      "s": 200,
      "sleep": 0.8
     },
-    "yuhem|/api/term/chat|b": {
+    "node_b|/api/term/chat|b": {
      "r": {
       "ok": true,
       "supported": true,
@@ -8385,11 +8385,11 @@
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ],
     [
-     "yuhem",
+     "node_b",
      "b"
     ]
    ],
@@ -8398,18 +8398,18 @@
    "failed_in": [],
    "out": [
     [
-     "yuhem",
+     "node_b",
      "b",
      "b"
     ]
    ],
    "failed": [],
    "ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -8418,7 +8418,7 @@
      0.3
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "b",
@@ -8431,7 +8431,7 @@
   {
    "name": "slow_other_host_blamed",
    "script": {
-    "yuhem|/api/term/chat|a": {
+    "node_b|/api/term/chat|a": {
      "r": {
       "ok": true,
       "supported": true,
@@ -8440,7 +8440,7 @@
      "s": 200,
      "sleep": 0.8
     },
-    "ulak_31|/api/term/chat|c": {
+    "node_a|/api/term/chat|c": {
      "r": {
       "ok": true,
       "supported": true,
@@ -8451,11 +8451,11 @@
    },
    "targets": [
     [
-     "yuhem",
+     "node_b",
      "a"
     ],
     [
-     "ulak_31",
+     "node_a",
      "c"
     ]
    ],
@@ -8464,20 +8464,20 @@
    "failed_in": [],
    "out": [
     [
-     "ulak_31",
+     "node_a",
      "c",
      "c"
     ]
    ],
    "failed": [
-    "yuhem"
+    "node_b"
    ],
    "ok": [
-    "ulak_31"
+    "node_a"
    ],
    "gets": [
     [
-     "ulak_31",
+     "node_a",
      "/api/term/chat",
      {
       "name": "c",
@@ -8486,7 +8486,7 @@
      0.3
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "a",
@@ -8508,7 +8508,7 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     },
     {
      "name": "rp20261214_1",
@@ -8519,7 +8519,7 @@
      "history_size": 20,
      "instance": true,
      "blueprint": "rp",
-     "host": "yuhem"
+     "host": "node_b"
     },
     {
      "name": "rz",
@@ -8534,7 +8534,7 @@
      "cache": {
       "age": 5.0
      },
-     "host": "yuhem"
+     "host": "node_b"
     },
     {
      "name": "rp20261215",
@@ -8543,7 +8543,7 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     },
     {
      "name": "rp_shell",
@@ -8552,7 +8552,7 @@
      "tmux": true,
      "cli": "shell",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     },
     {
      "name": "zzz",
@@ -8561,7 +8561,7 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     },
     {
      "name": "rq",
@@ -8570,15 +8570,15 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "ulak_31"
+     "host": "node_a"
     }
    ],
    "fresh": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -8608,7 +8608,7 @@
      },
      "s": 200
     },
-    "yuhem|/api/term/chat|rp20261214_1": {
+    "node_b|/api/term/chat|rp20261214_1": {
      "r": {
       "ok": true,
       "supported": true,
@@ -8616,7 +8616,7 @@
      },
      "s": 200
     },
-    "yuhem|/api/term/chat|rz": {
+    "node_b|/api/term/chat|rz": {
      "r": {
       "ok": true,
       "supported": true,
@@ -8624,11 +8624,11 @@
      },
      "s": 200
     },
-    "ulak_31|/api/session/facts": {
+    "node_a|/api/session/facts": {
      "r": {},
      "s": 404
     },
-    "ulak_31|/api/term/chat|rq": {
+    "node_a|/api/term/chat|rq": {
      "r": {
       "ok": true,
       "supported": true,
@@ -8659,7 +8659,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "ulak_31",
+     "host": "node_a",
      "subagent_unknown": true,
      "live_model": "",
      "live_effort": "",
@@ -8688,7 +8688,7 @@
      "started_at": 1699999900.0,
      "stuck": false,
      "subagent_active": true,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": false,
      "live_model": "",
      "live_effort": "",
@@ -8717,7 +8717,7 @@
      "started_at": 1699999994.5,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": false,
      "live_model": "",
      "live_effort": "",
@@ -8746,7 +8746,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": true,
      "live_model": "",
      "live_effort": "",
@@ -8775,7 +8775,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": true,
      "live_model": "",
      "live_effort": "",
@@ -8790,19 +8790,19 @@
    ],
    "read_failed": [],
    "read_ok": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "gets": [
     [
-     "ulak_31",
+     "node_a",
      "/api/session/facts",
      {
       "names": "rq"
      }
     ],
     [
-     "ulak_31",
+     "node_a",
      "/api/term/chat",
      {
       "name": "rq",
@@ -8810,14 +8810,14 @@
      }
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp,rp20261214_1,rz"
      }
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "rp20261214_1",
@@ -8825,7 +8825,7 @@
      }
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "rz",
@@ -8844,7 +8844,7 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     },
     {
      "name": "rp",
@@ -8853,7 +8853,7 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     },
     {
      "name": "rp20261214",
@@ -8862,14 +8862,14 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -8910,7 +8910,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": false,
      "live_model": "",
      "live_effort": "",
@@ -8939,7 +8939,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": false,
      "live_model": "",
      "live_effort": "",
@@ -8968,7 +8968,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": true,
      "live_model": "",
      "live_effort": "",
@@ -8983,11 +8983,11 @@
    ],
    "read_failed": [],
    "read_ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rz,rp"
@@ -9005,7 +9005,7 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     },
     {
      "name": "rz",
@@ -9014,18 +9014,18 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {},
      "s": 404
     },
-    "yuhem|/api/term/chat|rp": {
+    "node_b|/api/term/chat|rp": {
      "r": {
       "ok": true,
       "supported": true,
@@ -9033,7 +9033,7 @@
      },
      "s": 200
     },
-    "yuhem|/api/term/chat|rz": {
+    "node_b|/api/term/chat|rz": {
      "r": {
       "ok": true,
       "supported": true,
@@ -9064,7 +9064,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": true,
      "live_model": "",
      "live_effort": "",
@@ -9093,7 +9093,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": true,
      "live_model": "",
      "live_effort": "",
@@ -9108,18 +9108,18 @@
    ],
    "read_failed": [],
    "read_ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp,rz"
      }
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "rp",
@@ -9127,7 +9127,7 @@
      }
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "rz",
@@ -9146,14 +9146,14 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -9168,7 +9168,7 @@
      },
      "s": 200
     },
-    "yuhem|/api/term/chat|rp": {
+    "node_b|/api/term/chat|rp": {
      "r": {
       "ok": true,
       "supported": true,
@@ -9199,7 +9199,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": true,
      "live_model": "",
      "live_effort": "",
@@ -9214,18 +9214,18 @@
    ],
    "read_failed": [],
    "read_ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp"
      }
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "rp",
@@ -9244,7 +9244,7 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     },
     {
      "name": "rz",
@@ -9253,18 +9253,18 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {},
      "s": 502
     },
-    "yuhem|/api/term/chat|rp": {
+    "node_b|/api/term/chat|rp": {
      "r": {
       "ok": true,
       "supported": true,
@@ -9272,7 +9272,7 @@
      },
      "s": 200
     },
-    "yuhem|/api/term/chat|rz": {
+    "node_b|/api/term/chat|rz": {
      "r": {
       "ok": true,
       "supported": true,
@@ -9303,7 +9303,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": true,
      "live_model": "",
      "live_effort": "",
@@ -9332,7 +9332,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": true,
      "live_model": "",
      "live_effort": "",
@@ -9346,19 +9346,19 @@
     }
    ],
    "read_failed": [
-    "yuhem"
+    "node_b"
    ],
    "read_ok": [],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp,rz"
      }
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "rp",
@@ -9366,7 +9366,7 @@
      }
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "rz",
@@ -9385,14 +9385,14 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "raise": true,
      "r": {},
      "s": 0
@@ -9420,7 +9420,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": true,
      "live_model": "",
      "live_effort": "",
@@ -9434,19 +9434,19 @@
     }
    ],
    "read_failed": [
-    "yuhem"
+    "node_b"
    ],
    "read_ok": [],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp"
      }
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "rp",
@@ -9465,7 +9465,7 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     },
     {
      "name": "rz",
@@ -9474,22 +9474,22 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {},
      "s": 404
     },
-    "yuhem|/api/term/chat|rp": {
+    "node_b|/api/term/chat|rp": {
      "r": {},
      "s": 502
     },
-    "yuhem|/api/term/chat|rz": {
+    "node_b|/api/term/chat|rz": {
      "raise": true,
      "r": {},
      "s": 0
@@ -9517,7 +9517,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": true,
      "live_model": "",
      "live_effort": "",
@@ -9546,7 +9546,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": true,
      "live_model": "",
      "live_effort": "",
@@ -9560,19 +9560,19 @@
     }
    ],
    "read_failed": [
-    "yuhem"
+    "node_b"
    ],
    "read_ok": [],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp,rz"
      }
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "rp",
@@ -9580,7 +9580,7 @@
      }
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "rz",
@@ -9599,7 +9599,7 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     },
     {
      "name": "rz",
@@ -9608,22 +9608,22 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {},
      "s": 404
     },
-    "yuhem|/api/term/chat|rp": {
+    "node_b|/api/term/chat|rp": {
      "r": {},
      "s": 502
     },
-    "yuhem|/api/term/chat|rz": {
+    "node_b|/api/term/chat|rz": {
      "r": {
       "ok": true,
       "supported": true,
@@ -9654,7 +9654,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": true,
      "live_model": "",
      "live_effort": "",
@@ -9683,7 +9683,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": true,
      "live_model": "",
      "live_effort": "",
@@ -9698,18 +9698,18 @@
    ],
    "read_failed": [],
    "read_ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp,rz"
      }
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "rp",
@@ -9717,7 +9717,7 @@
      }
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "rz",
@@ -9736,7 +9736,7 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     },
     {
      "name": "rq",
@@ -9745,14 +9745,14 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "ulak_31"
+     "host": "node_a"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -9767,7 +9767,7 @@
      },
      "s": 200
     },
-    "ulak_31|/api/session/facts": {
+    "node_a|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -9805,7 +9805,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": false,
      "live_model": "",
      "live_effort": "",
@@ -9820,11 +9820,11 @@
    ],
    "read_failed": [],
    "read_ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp"
@@ -9842,15 +9842,15 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -9888,7 +9888,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": false,
      "live_model": "",
      "live_effort": "",
@@ -9903,11 +9903,11 @@
    ],
    "read_failed": [],
    "read_ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp"
@@ -9925,15 +9925,15 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "ulak_31",
-    "yuhem"
+    "node_a",
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -9971,7 +9971,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": false,
      "live_model": "",
      "live_effort": "",
@@ -9986,11 +9986,11 @@
    ],
    "read_failed": [],
    "read_ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp"
@@ -10008,14 +10008,14 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -10049,7 +10049,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": true,
      "live_model": "",
      "live_effort": "",
@@ -10076,14 +10076,14 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -10117,14 +10117,14 @@
      "context": {
       "tokens": 300
      },
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -10163,7 +10163,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": false,
      "live_model": "",
      "live_effort": "",
@@ -10178,11 +10178,11 @@
    ],
    "read_failed": [],
    "read_ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp"
@@ -10200,14 +10200,14 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 88,
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -10246,7 +10246,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": false,
      "live_model": "",
      "live_effort": "",
@@ -10261,11 +10261,11 @@
    ],
    "read_failed": [],
    "read_ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp"
@@ -10284,14 +10284,14 @@
      "cli": "claude",
      "history_size": 20,
      "waiting_for": "kutu",
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -10329,7 +10329,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": false,
      "live_model": "",
      "live_effort": "",
@@ -10344,11 +10344,11 @@
    ],
    "read_failed": [],
    "read_ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp"
@@ -10367,14 +10367,14 @@
      "cli": "claude",
      "history_size": 20,
      "waiting_for": "kutu",
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -10414,7 +10414,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": false,
      "live_model": "",
      "live_effort": "",
@@ -10429,11 +10429,11 @@
    ],
    "read_failed": [],
    "read_ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp"
@@ -10451,14 +10451,14 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -10473,7 +10473,7 @@
      },
      "s": 200
     },
-    "yuhem|/api/term/chat|rp": {
+    "node_b|/api/term/chat|rp": {
      "r": {
       "ok": true,
       "supported": true,
@@ -10504,7 +10504,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": false,
      "live_model": "",
      "live_effort": "",
@@ -10519,18 +10519,18 @@
    ],
    "read_failed": [],
    "read_ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp"
      }
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "rp",
@@ -10549,14 +10549,14 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -10571,7 +10571,7 @@
      },
      "s": 200
     },
-    "yuhem|/api/term/chat|rp": {
+    "node_b|/api/term/chat|rp": {
      "r": {
       "ok": true,
       "supported": false
@@ -10601,7 +10601,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": false,
      "live_model": "",
      "live_effort": "",
@@ -10616,18 +10616,18 @@
    ],
    "read_failed": [],
    "read_ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp"
      }
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "rp",
@@ -10646,7 +10646,7 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     },
     {
      "name": "rp",
@@ -10655,14 +10655,14 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 5,
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -10677,7 +10677,7 @@
      },
      "s": 200
     },
-    "yuhem|/api/term/chat|rp": {
+    "node_b|/api/term/chat|rp": {
      "r": {
       "ok": true,
       "supported": true,
@@ -10708,7 +10708,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": false,
      "live_model": "",
      "live_effort": "",
@@ -10737,7 +10737,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": false,
      "live_model": "",
      "live_effort": "",
@@ -10752,18 +10752,18 @@
    ],
    "read_failed": [],
    "read_ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp,rp"
      }
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "rp",
@@ -10771,7 +10771,7 @@
      }
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "rp",
@@ -10790,7 +10790,7 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     },
     {
      "name": "rp",
@@ -10799,7 +10799,7 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     },
     {
      "name": "nobody",
@@ -10808,14 +10808,14 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -10856,7 +10856,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": false,
      "live_model": "",
      "live_effort": "",
@@ -10871,11 +10871,11 @@
    ],
    "read_failed": [],
    "read_ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp"
@@ -10893,14 +10893,14 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -10916,7 +10916,7 @@
      "s": 200,
      "sleep": 0.8
     },
-    "yuhem|/api/term/chat|rp": {
+    "node_b|/api/term/chat|rp": {
      "r": {
       "ok": true,
       "supported": true,
@@ -10947,7 +10947,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": true,
      "live_model": "",
      "live_effort": "",
@@ -10961,12 +10961,12 @@
     }
    ],
    "read_failed": [
-    "yuhem"
+    "node_b"
    ],
    "read_ok": [],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp"
@@ -10984,18 +10984,18 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {},
      "s": 404
     },
-    "yuhem|/api/term/chat|rp": {
+    "node_b|/api/term/chat|rp": {
      "r": {
       "ok": true,
       "supported": true,
@@ -11027,7 +11027,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": true,
      "live_model": "",
      "live_effort": "",
@@ -11041,19 +11041,19 @@
     }
    ],
    "read_failed": [
-    "yuhem"
+    "node_b"
    ],
    "read_ok": [],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp"
      }
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "rp",
@@ -11072,7 +11072,7 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     },
     {
      "name": "rz",
@@ -11081,14 +11081,14 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -11106,7 +11106,7 @@
      },
      "s": 200
     },
-    "yuhem|/api/term/chat|rp": {
+    "node_b|/api/term/chat|rp": {
      "r": {
       "ok": true,
       "supported": true,
@@ -11138,7 +11138,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": false,
      "live_model": "",
      "live_effort": "",
@@ -11167,7 +11167,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": false,
      "live_model": "",
      "live_effort": "",
@@ -11182,18 +11182,18 @@
    ],
    "read_failed": [],
    "read_ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp,rz"
      }
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "rp",
@@ -11212,14 +11212,14 @@
      "tmux": true,
      "cli": "claude",
      "history_size": 20,
-     "host": "yuhem"
+     "host": "node_b"
     }
    ],
    "fresh": [
-    "yuhem"
+    "node_b"
    ],
    "script": {
-    "yuhem|/api/session/facts": {
+    "node_b|/api/session/facts": {
      "r": {
       "ok": true,
       "api": 2,
@@ -11234,7 +11234,7 @@
      },
      "s": 200
     },
-    "yuhem|/api/term/chat|rp": {
+    "node_b|/api/term/chat|rp": {
      "r": {},
      "s": 502
     }
@@ -11261,7 +11261,7 @@
      "started_at": 0.0,
      "stuck": false,
      "subagent_active": false,
-     "host": "yuhem",
+     "host": "node_b",
      "subagent_unknown": false,
      "live_model": "",
      "live_effort": "",
@@ -11276,18 +11276,18 @@
    ],
    "read_failed": [],
    "read_ok": [
-    "yuhem"
+    "node_b"
    ],
    "gets": [
     [
-     "yuhem",
+     "node_b",
      "/api/session/facts",
      {
       "names": "rp"
      }
     ],
     [
-     "yuhem",
+     "node_b",
      "/api/term/chat",
      {
       "name": "rp",
@@ -11299,7 +11299,7 @@
  ],
  "seed": {
   "steward/.lock": "",
-  "steward/projects.json": "{\n  \"lp\": {\n    \"name\": \"lp\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"rp\": {\n    \"name\": \"rp\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"yuhem\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"rq\": {\n    \"name\": \"rq\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"rz\": {\n    \"name\": \"rz\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"yuhem\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+  "steward/projects.json": "{\n  \"lp\": {\n    \"name\": \"lp\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"rp\": {\n    \"name\": \"rp\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"node_b\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"rq\": {\n    \"name\": \"rq\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"node_a\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"rz\": {\n    \"name\": \"rz\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"node_b\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
   "steward/.ownership.lock": ""
  }
 }

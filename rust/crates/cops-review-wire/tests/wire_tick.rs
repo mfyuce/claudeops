@@ -39,7 +39,7 @@ fn ask_remote_choice_end_to_end() {
         .or(qs[0]["question"].as_str())
         .unwrap_or("");
     assert!(
-        text.contains("Project far runs on remote host yuhem"),
+        text.contains("Project far runs on remote host node_b"),
         "{qs:?}"
     );
 
@@ -81,7 +81,7 @@ fn ask_remote_choice_turkish_for_default_lang_and_nothing_to_ask() {
     assert!(questions(&w).is_empty());
     let w = world_with(
         json!({"steward": {"enabled": true}}),
-        json!({"far": {"phase": "planned", "host": "yuhem"}}),
+        json!({"far": {"phase": "planned", "host": "node_b"}}),
         |_, _| {},
     );
     assert_eq!(
@@ -100,7 +100,7 @@ fn ask_remote_choice_turkish_for_default_lang_and_nothing_to_ask() {
 fn remote_delegates_follow_ops_and_ownership() {
     let w = world_with(json!({}), fixture_projects(), |_, _| {});
     let h = &w.host;
-    assert_eq!(h.remote_host("rem"), "ulak");
+    assert_eq!(h.remote_host("rem"), "acme");
     assert_eq!(h.remote_host("far"), "");
     assert_eq!(h.remote_host("loc"), "");
     assert_eq!(h.remote_choice("far"), Some(("".into(), "".into())));

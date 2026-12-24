@@ -160,7 +160,7 @@ async fn hook_writes_and_follows_python_body_rules() {
     let r = h
         .handle_or_pass_body(req(
             "/api/labels",
-            r#"{"action":"define","host":"yuhem","label":"x"}"#,
+            r#"{"action":"define","host":"node_b","label":"x"}"#,
         ))
         .await
         .expect("labels host'a bakmaz");
@@ -168,7 +168,7 @@ async fn hook_writes_and_follows_python_body_rules() {
 
     // uzak host: Python'a (gövde aynen), hiçbir şey yazılmaz
     assert!(h
-        .handle_or_pass_body(req("/api/register", r#"{"name":"uzak","host":"yuhem"}"#))
+        .handle_or_pass_body(req("/api/register", r#"{"name":"uzak","host":"node_b"}"#))
         .await
         .is_none());
     assert!(

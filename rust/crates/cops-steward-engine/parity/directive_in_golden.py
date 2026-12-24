@@ -77,7 +77,7 @@ with open(SETTINGS, "w", encoding="utf-8") as f:
 ST = {}
 LOGS = {k: [] for k in ("ask", "give", "stop", "ho", "rstop", "rswait", "rho", "rsess", "notes", "shells", "dlg_open", "recent", "threads")}
 PENDING = []
-KNOWN = {"ulak_31", "yuhem"}
+KNOWN = {"node_a", "node_b"}
 STATUS = {}
 INST = {}
 hosts_mod.get_host = lambda h: {"name": h} if h in KNOWN else None
@@ -224,7 +224,7 @@ ws.threading = Thr()
 # ---- başlangıç projeleri ----------------------------------------------------------------------------------------------------
 for name, ph in (("p1", "planned"), ("p2", "paused"), ("pd", "done"), ("pn", "paused"), ("pb", "planned"), ("pm", "planned"), ("pt", "planned")):
     sw.upsert_project(name, phase=ph)
-sw.upsert_project("ph", phase="planned", host="ulak_31")
+sw.upsert_project("ph", phase="planned", host="node_a")
 sw.upsert_project("po", phase="planned", only_task=True)
 sw.upsert_project("ax", phase="planned", paths="aux")
 with open(os.path.join(STEW, "services.json"), "w", encoding="utf-8") as f:
@@ -308,7 +308,7 @@ def setdocs(docs):
 
 DEFAULTS = {"cfg": {}, "hosts": {}, "quota": False, "live": {}, "running": [], "inst": {}, "fleet": [], "sub": [], "bg": [], "payload": {},
             "give": {"ok": True, "name": "x"}, "stop_res": {"ok": True}, "ho_res": {"ok": True}, "dlg_stuck": {}, "dlg_open": True, "dlg_reason": {},
-            "waiting": {}, "rq": None, "rstop": {"ok": True, "name": "rn"}, "rswait": None, "rho": {"ok": True, "name": "rn"}, "known": ["ulak_31", "yuhem"],
+            "waiting": {}, "rq": None, "rstop": {"ok": True, "name": "rn"}, "rswait": None, "rho": {"ok": True, "name": "rn"}, "known": ["node_a", "node_b"],
             "fresh": [], "fresh_proc": False, "qs": None, "qs_aux": None, "files": None, "docs": None, "unseen_dir": False}
 
 
@@ -406,10 +406,10 @@ d("a_nudge_human_not_skipped_devam", {"name": "p1", "text": "devam: bu işe"}, l
 d("a_aux_sid", {"name": "ax", "text": "aux kimliği direktifi"}, sid="aux", live=LIVE_ALL)
 d("a_numeric_text", {"name": "p1", "text": 12345}, live=LIVE_ALL)
 d("a_no_todo_file_project", {"name": "pt", "text": "todo yok"}, live=LIVE_ALL, running=["pt"])
-d("a_remote_project_remote_disabled", {"name": "ph", "text": "uzak proje"}, hosts={"ph": "ulak_31"})
-d("a_remote_project_ok_fresh", {"name": "ph", "text": "uzak proje taze"}, hosts={"ph": "ulak_31"}, cfg={"remote_actions": True}, fresh=["ulak_31"])
-d("a_remote_project_host_down", {"name": "ph", "text": "uzak proje bayat"}, hosts={"ph": "ulak_31"}, cfg={"remote_actions": True})
-d("a_host_mismatch_local_flag", {"name": "ph", "text": "yerel bayrak", "host": "local"}, hosts={"ph": "ulak_31"})
+d("a_remote_project_remote_disabled", {"name": "ph", "text": "uzak proje"}, hosts={"ph": "node_a"})
+d("a_remote_project_ok_fresh", {"name": "ph", "text": "uzak proje taze"}, hosts={"ph": "node_a"}, cfg={"remote_actions": True}, fresh=["node_a"])
+d("a_remote_project_host_down", {"name": "ph", "text": "uzak proje bayat"}, hosts={"ph": "node_a"}, cfg={"remote_actions": True})
+d("a_host_mismatch_local_flag", {"name": "ph", "text": "yerel bayrak", "host": "local"}, hosts={"ph": "node_a"})
 d("a_host_unknown", {"name": "p1", "text": "bilinmeyen host", "host": "nowhere"}, live=LIVE_ALL)
 d("a_host_falsy_zero", {"name": "p1", "text": "sıfır host", "host": 0}, live=LIVE_ALL)
 
@@ -433,16 +433,16 @@ d("c_brain_panic", {"name": "p1", "text": "x", "actor": "brain"}, live=LIVE_ALL,
 d("c_extension_panic", {"name": "p1", "text": "x", "actor": "extension"}, live=LIVE_ALL)
 d("c_human_panic_allowed", {"name": "p1", "text": "panik insan"}, live=LIVE_ALL, files={"PANIC": None})
 d("c_brain_observe_dry", {"name": "p1", "text": "kuru kip", "actor": "brain", "reason": "r" * 300}, live=LIVE_ALL, cfg={"mode": "observe"})
-d("c_brain_observe_dry_host_flag", {"name": "p1", "text": "kuru host", "actor": "brain", "host": "ulak_31"}, live=LIVE_ALL, cfg={"mode": "observe"})
+d("c_brain_observe_dry_host_flag", {"name": "p1", "text": "kuru host", "actor": "brain", "host": "node_a"}, live=LIVE_ALL, cfg={"mode": "observe"})
 d("c_brain_panic_draining", {"name": "p1", "text": "panik", "actor": "brain"}, live=LIVE_ALL, files={"PANIC": "x"})
 d("c_human_panic_applies", {"name": "p1", "text": "insan panikte"}, live=LIVE_ALL)
 d("c_after_panic", {"name": "p1", "text": "panik bitti", "actor": "brain"}, live=LIVE_ALL, files={"PANIC": None})
 d("c_human_observe_applies", {"name": "p1", "text": "insan observe"}, live=LIVE_ALL, cfg={"mode": "observe"})
 d("c_brain_target_denied_unregistered", {"name": "adhoc", "text": "x", "actor": "brain"}, running=["adhoc"])
 d("c_brain_service_session", {"name": "varaka1", "text": "x", "actor": "brain"})
-d("c_brain_remote_down_observe_dry", {"name": "ph", "text": "x", "actor": "brain"}, hosts={"ph": "ulak_31"}, cfg={"mode": "observe", "remote_actions": True})
-d("c_brain_remote_disabled_observe_dry", {"name": "ph", "text": "x", "actor": "brain"}, hosts={"ph": "ulak_31"}, cfg={"mode": "observe"})
-d("c_brain_remote_disabled_act_denied", {"name": "ph", "text": "x", "actor": "brain"}, hosts={"ph": "ulak_31"})
+d("c_brain_remote_down_observe_dry", {"name": "ph", "text": "x", "actor": "brain"}, hosts={"ph": "node_a"}, cfg={"mode": "observe", "remote_actions": True})
+d("c_brain_remote_disabled_observe_dry", {"name": "ph", "text": "x", "actor": "brain"}, hosts={"ph": "node_a"}, cfg={"mode": "observe"})
+d("c_brain_remote_disabled_act_denied", {"name": "ph", "text": "x", "actor": "brain"}, hosts={"ph": "node_a"})
 d("c_brain_reviewer_role", {"name": "p1", "text": "x", "actor": "brain"}, sid="aux", cfg={"role": "reviewer"})
 
 # ---- D) üst model kapısı -------------------------------------------------------------------------------------------------------
@@ -476,7 +476,7 @@ d("e_brain_defer_busy", B(), live=LIVE_ALL, payload={"sessions": [{"name": "pb",
 d("e_brain_defer_busy_other_session_same_project", B(), live=LIVE_ALL,
   payload={"sessions": [{"name": "pb20261215", "running": True, "busy": True, "host": ""}]})
 d("e_brain_defer_ignores_remote_and_stopped", B(), live=LIVE_ALL,
-  payload={"sessions": [{"name": "pb", "running": True, "busy": True, "host": "ulak_31"}, {"name": "pb", "running": False, "busy": True, "host": ""}]})
+  payload={"sessions": [{"name": "pb", "running": True, "busy": True, "host": "node_a"}, {"name": "pb", "running": False, "busy": True, "host": ""}]})
 d("e_brain_defer_busy_string_not_true", B(), live=LIVE_ALL, payload={"sessions": [{"name": "pb", "running": True, "busy": "yes", "host": ""}]})
 d("e_brain_defer_recent_directive", B(), live=LIVE_ALL, payload={"sessions": [{"name": "pb", "running": True, "busy": False, "host": ""}]},
   files={"state.json": json.dumps({"last_directive_at": {"pb": T + 5000 - 30}})}, now=T + 5000)
@@ -488,7 +488,7 @@ d("e_brain_defer_subagent", B(), live={"pb": [{"name": "pb", "pid": 102}]}, sub=
 d("e_brain_defer_bg_shells", B(), live={"pb": [{"name": "pb", "pid": 102}]}, sub=["pb"],
   bg=[("pb", "sleep 9999", 4000.0), ("pb", "tail -f x", 2000.0), ("pb", "cmd'quote", 1900.5), ("pb", "dördüncü", 1800.0)])
 d("e_brain_defer_live_none_no_bg", B(), live={}, payload={"sessions": [{"name": "pb", "running": True, "busy": True, "host": ""}]})
-d("e_brain_remote_host_skips_defer", {"name": "ph", "text": "uzak beyin", "actor": "brain"}, hosts={"ph": "ulak_31"}, cfg={"remote_actions": True}, fresh=["ulak_31"],
+d("e_brain_remote_host_skips_defer", {"name": "ph", "text": "uzak beyin", "actor": "brain"}, hosts={"ph": "node_a"}, cfg={"remote_actions": True}, fresh=["node_a"],
   payload={"sessions": [{"name": "ph", "running": True, "busy": True, "host": ""}]})
 OQ = lambda: [sw.Question(id="op1", project="pb", text="reddedilen soru?", created_at=T, status="open", key="KOP1", source="")]
 d("e_brain_owner_pending", B(), live=LIVE_ALL, payload={"sessions": []}, qs=OQ(),
@@ -512,7 +512,7 @@ d("f_ext_closed_session_parked_again_duplicate", X(), live={})
 d("f_ext_paused_project_parked_even_if_live", X(name="p2", text="duran proje notu"), live=LIVE_ALL)
 d("f_ext_done_project_parked", X(name="pd", text="biten proje notu"), live={})
 d("f_ext_unregistered_closed", X(name="adhoc", text="kayıtsız"), live={}, running=["adhoc"], cfg={})
-d("f_ext_remote_project_closed", X(name="ph", text="uzak"), hosts={"ph": "ulak_31"}, cfg={"remote_actions": True}, fresh=["ulak_31"], live={})
+d("f_ext_remote_project_closed", X(name="ph", text="uzak"), hosts={"ph": "node_a"}, cfg={"remote_actions": True}, fresh=["node_a"], live={})
 d("f_ext_no_todo_closed", X(name="pt", text="todo yok"), live={})
 d("f_ext_text_whitespace_collapsed", X(text="  çok   boşluklu\n\nmetin\t sonu "), live={})
 d("f_ext_todo_no_trailing_newline", X(name="pm", text="satır sonu yok"), live={}, docs={"pm/TODO.md": "# TODO\n- [ ] eski"})
@@ -557,7 +557,7 @@ d("h_queue_session_live_direct_path", {"name": "p1", "text": "oturum var", "queu
 d("h_queue_actor_set_direct_path", {"name": "p1", "text": "aktörlü", "queue": True, "actor": "extension"}, live=LIVE_ALL)
 d("h_queue_not_bool_true_direct", {"name": "p1", "text": "kuyruk 1", "queue": 1}, live={})
 d("h_queue_start_if_stopped_false_direct", {"name": "p1", "text": "kuyruk sf", "queue": True, "start_if_stopped": False}, live={})
-d("h_queue_remote_name_direct", {"name": "ph", "text": "uzak kuyruk", "queue": True}, hosts={"ph": "ulak_31"}, cfg={"remote_actions": True}, fresh=["ulak_31"], live={})
+d("h_queue_remote_name_direct", {"name": "ph", "text": "uzak kuyruk", "queue": True}, hosts={"ph": "node_a"}, cfg={"remote_actions": True}, fresh=["node_a"], live={})
 d("h_queue_aux_sid", {"name": "ax", "text": "aux kuyruk", "queue": True}, sid="aux", live={}, give={"ok": True, "name": "ax"})
 d("h_queue_name_empty_invalid", {"name": "", "text": "x", "queue": True}, live={})
 
@@ -629,18 +629,18 @@ rs("j_brain_blocks_before_stop_drain", {"name": "pb", "reason": "x", "actor": "b
 rs("j_brain_blocks_only_task", {"name": "po", "reason": "x", "actor": "brain"}, live={"po": [{"name": "po", "pid": 120}]})
 rs("j_gate_denied_unregistered_brain", {"name": "adhoc", "reason": "x", "actor": "brain"}, running=["adhoc"])
 rs("j_gate_observe_brain_dry", {"name": "pb", "reason": "x", "actor": "brain"}, live=LIVE_ALL, cfg={"mode": "observe"})
-rs("j_remote_ok", {"name": "ph", "reason": "uzak", "text": "yeniden"}, hosts={"ph": "ulak_31"}, cfg={"remote_actions": True}, fresh=["ulak_31"])
-rs("j_remote_stop_fails", {"name": "ph", "reason": "uzak"}, hosts={"ph": "ulak_31"}, cfg={"remote_actions": True}, fresh=["ulak_31"],
-   rswait={"ok": False, "error": "stop sent but 'rn' still running on ulak_31 after 60 s", "code": "stop_not_confirmed", "host": "ulak_31"})
-rs("j_remote_question_open", {"name": "ph", "reason": "uzak"}, hosts={"ph": "ulak_31"}, cfg={"remote_actions": True}, fresh=["ulak_31"],
+rs("j_remote_ok", {"name": "ph", "reason": "uzak", "text": "yeniden"}, hosts={"ph": "node_a"}, cfg={"remote_actions": True}, fresh=["node_a"])
+rs("j_remote_stop_fails", {"name": "ph", "reason": "uzak"}, hosts={"ph": "node_a"}, cfg={"remote_actions": True}, fresh=["node_a"],
+   rswait={"ok": False, "error": "stop sent but 'rn' still running on node_a after 60 s", "code": "stop_not_confirmed", "host": "node_a"})
+rs("j_remote_question_open", {"name": "ph", "reason": "uzak"}, hosts={"ph": "node_a"}, cfg={"remote_actions": True}, fresh=["node_a"],
    rq={"name": "ph20261215", "open": True})
-rs("j_remote_waiting_for", {"name": "ph", "reason": "uzak"}, hosts={"ph": "ulak_31"}, cfg={"remote_actions": True}, fresh=["ulak_31"],
+rs("j_remote_waiting_for", {"name": "ph", "reason": "uzak"}, hosts={"ph": "node_a"}, cfg={"remote_actions": True}, fresh=["node_a"],
    rq={"name": "ph20261215", "open": False, "waiting_for": "permission"})
-rs("j_remote_row_not_waiting_continues", {"name": "ph", "reason": "uzak"}, hosts={"ph": "ulak_31"}, cfg={"remote_actions": True}, fresh=["ulak_31"],
+rs("j_remote_row_not_waiting_continues", {"name": "ph", "reason": "uzak"}, hosts={"ph": "node_a"}, cfg={"remote_actions": True}, fresh=["node_a"],
    rq={"name": "ph20261215", "open": False})
-rs("j_remote_force_human_bypass", {"name": "ph", "reason": "uzak", "force": True}, hosts={"ph": "ulak_31"}, cfg={"remote_actions": True}, fresh=["ulak_31"],
+rs("j_remote_force_human_bypass", {"name": "ph", "reason": "uzak", "force": True}, hosts={"ph": "node_a"}, cfg={"remote_actions": True}, fresh=["node_a"],
    rq={"name": "ph20261215", "open": True})
-rs("j_remote_disabled_denied", {"name": "ph", "reason": "uzak"}, hosts={"ph": "ulak_31"})
+rs("j_remote_disabled_denied", {"name": "ph", "reason": "uzak"}, hosts={"ph": "node_a"})
 rs("j_aux_sid", {"name": "ax", "reason": "aux", "text": "aux yeniden"}, sid="aux", live=LIVE_ALL)
 rs("j_reason_none_text_none", {"name": "p1"}, live=LIVE_ALL)
 
@@ -669,19 +669,19 @@ stp("k_brain_target_denied_unregistered", {"name": "zzz", "reason": "x", "actor"
 stp("k_brain_brain_session_stop", {"name": "degnekci", "reason": "beyin", "actor": "brain"}, live=LIVE_ALL)
 stp("k_brain_stop_fails_no_cooldown", {"name": "pd", "reason": "x", "actor": "brain"}, live=LIVE_ALL, ho_res={"ok": False, "error": "busy"}, files={"state.json": None})
 stp("k_observe_brain_dry", {"name": "pd", "reason": "x", "actor": "brain"}, live=LIVE_ALL, cfg={"mode": "observe"})
-stp("k_remote_ok", {"name": "ph", "reason": "uzak"}, hosts={"ph": "ulak_31"}, cfg={"remote_actions": True}, fresh=["ulak_31"])
-stp("k_remote_brain_cooldown", {"name": "ph", "reason": "uzak", "actor": "brain"}, hosts={"ph": "ulak_31"}, cfg={"remote_actions": True}, fresh=["ulak_31"])
-RKW = dict(hosts={"ph": "ulak_31"}, cfg={"remote_actions": True}, fresh=["ulak_31"])
+stp("k_remote_ok", {"name": "ph", "reason": "uzak"}, hosts={"ph": "node_a"}, cfg={"remote_actions": True}, fresh=["node_a"])
+stp("k_remote_brain_cooldown", {"name": "ph", "reason": "uzak", "actor": "brain"}, hosts={"ph": "node_a"}, cfg={"remote_actions": True}, fresh=["node_a"])
+RKW = dict(hosts={"ph": "node_a"}, cfg={"remote_actions": True}, fresh=["node_a"])
 stp("k_remote_brain_waiting", {"name": "ph", "reason": "x", "actor": "brain"}, rq={"name": "ph20261215", "open": False, "waiting_for": "permission"}, **RKW)
 sw.upsert_project("ph", phase="done")
-stp("k_remote_brain_done_handover_then_close", {"name": "ph", "reason": "bitti", "actor": "brain"}, rho={"ok": True, "name": "ph20261215", "host": "ulak_31"}, **RKW)
-stp("k_remote_brain_done_no_name", {"name": "ph", "reason": "bitti", "actor": "brain"}, rho={"ok": True, "host": "ulak_31"}, **RKW)
+stp("k_remote_brain_done_handover_then_close", {"name": "ph", "reason": "bitti", "actor": "brain"}, rho={"ok": True, "name": "ph20261215", "host": "node_a"}, **RKW)
+stp("k_remote_brain_done_no_name", {"name": "ph", "reason": "bitti", "actor": "brain"}, rho={"ok": True, "host": "node_a"}, **RKW)
 stp("k_remote_brain_done_handover_fails", {"name": "ph", "reason": "bitti", "actor": "brain"}, rho={"ok": False, "error": "question_open", "code": "question_open"}, **RKW)
 stp("k_remote_human_done_plain", {"name": "ph", "reason": "uzak"}, **RKW)
 sw.upsert_project("ph", phase="planned")
-stp("k_remote_fails", {"name": "ph", "reason": "uzak"}, hosts={"ph": "ulak_31"}, cfg={"remote_actions": True}, fresh=["ulak_31"],
-    rstop={"ok": False, "error": "host_down", "code": "host_down", "host": "ulak_31"})
-stp("k_remote_disabled", {"name": "ph", "reason": "uzak"}, hosts={"ph": "ulak_31"})
+stp("k_remote_fails", {"name": "ph", "reason": "uzak"}, hosts={"ph": "node_a"}, cfg={"remote_actions": True}, fresh=["node_a"],
+    rstop={"ok": False, "error": "host_down", "code": "host_down", "host": "node_a"})
+stp("k_remote_disabled", {"name": "ph", "reason": "uzak"}, hosts={"ph": "node_a"})
 stp("k_empty_name", {"name": "", "reason": "x"})
 stp("k_aux_sid", {"name": "ax", "reason": "aux"}, sid="aux", live=LIVE_ALL)
 stp("k_name_no_reason", {"name": "p1"}, live=LIVE_ALL)
@@ -694,7 +694,7 @@ def hs(name, nm, sid="default", **kw):
 hs("l_registered_local_act", "p1", live=LIVE_ALL)
 hs("l_observe_none", "p1", live=LIVE_ALL, cfg={"mode": "observe"})
 hs("l_disabled_none", "p1", live=LIVE_ALL, cfg={"enabled": False})
-hs("l_remote_none", "ph", hosts={"ph": "ulak_31"}, cfg={"remote_actions": True}, fresh=["ulak_31"])
+hs("l_remote_none", "ph", hosts={"ph": "node_a"}, cfg={"remote_actions": True}, fresh=["node_a"])
 hs("l_brain_session_none", "degnekci", live=LIVE_ALL)
 hs("l_unregistered_none", "adhoc", running=["adhoc"], live={"adhoc": [{"name": "adhoc", "pid": 130}]})
 hs("l_handover_fails_returns_res", "p1", live=LIVE_ALL, ho_res={"ok": False, "error": "x"})
@@ -723,10 +723,10 @@ rs("m_brain_panic_restart_dry", {"name": "pb", "reason": "x", "actor": "brain"},
 hov("m_brain_after_panic", {"name": "p1", "actor": "brain"}, live=LIVE_ALL, files={"PANIC": None})
 hov("m_brain_observe_dry", {"name": "p1", "actor": "brain"}, live=LIVE_ALL, cfg={"mode": "observe"})
 hov("m_brain_registered_ok", {"name": "pb", "actor": "brain"}, live=LIVE_ALL, payload={"sessions": []})
-hov("m_remote_ok", {"name": "ph"}, hosts={"ph": "ulak_31"}, cfg={"remote_actions": True}, fresh=["ulak_31"], rho={"ok": True, "name": "ph20261215", "host": "ulak_31"})
-hov("m_remote_ok_no_name", {"name": "ph"}, hosts={"ph": "ulak_31"}, cfg={"remote_actions": True}, fresh=["ulak_31"], rho={"ok": True, "host": "ulak_31"})
-hov("m_remote_fails", {"name": "ph"}, hosts={"ph": "ulak_31"}, cfg={"remote_actions": True}, fresh=["ulak_31"], rho={"ok": False, "error": "host_down", "code": "host_down"})
-hov("m_remote_disabled", {"name": "ph"}, hosts={"ph": "ulak_31"})
+hov("m_remote_ok", {"name": "ph"}, hosts={"ph": "node_a"}, cfg={"remote_actions": True}, fresh=["node_a"], rho={"ok": True, "name": "ph20261215", "host": "node_a"})
+hov("m_remote_ok_no_name", {"name": "ph"}, hosts={"ph": "node_a"}, cfg={"remote_actions": True}, fresh=["node_a"], rho={"ok": True, "host": "node_a"})
+hov("m_remote_fails", {"name": "ph"}, hosts={"ph": "node_a"}, cfg={"remote_actions": True}, fresh=["node_a"], rho={"ok": False, "error": "host_down", "code": "host_down"})
+hov("m_remote_disabled", {"name": "ph"}, hosts={"ph": "node_a"})
 hov("m_empty_name", {"name": ""})
 hov("m_aux_sid_pending_in_aux_state", {"name": "ax"}, sid="aux", live=LIVE_ALL)
 

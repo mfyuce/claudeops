@@ -267,7 +267,7 @@ def _db_sources(home: str) -> List[Tuple[str, str, str]]:
             if (alt, parts[-1]) not in seen:
                 seen.add((alt, parts[-1]))
                 out.append(("gemini", alt, p))
-    for ex in sorted(glob.glob(os.path.join(mir, "*", "extract"))):          # uzak host (yuhem, ulak_31): alt = <host>-<alt>
+    for ex in sorted(glob.glob(os.path.join(mir, "*", "extract"))):          # uzak host (node_b, node_a): alt = <host>-<alt>
         rh = re.sub(r"[^A-Za-z0-9._-]+", "-", os.path.basename(os.path.dirname(ex)))
         for p in sorted(glob.glob(os.path.join(ex, ".gemini", "*", "conversations", "*.db"))):
             alt = f"{rh}-{os.path.basename(os.path.dirname(os.path.dirname(p)))}"
@@ -388,7 +388,7 @@ def raw_to_remote(remote: str, home: Optional[str] = None, timeout: int = 10800)
             (os.path.join(mir, "codex"), "codex", ["*.sqlite", "*.sqlite-wal"])]
     import glob
     gem_inc = ["*/conversations/*.db", "*/conversations/*.db-wal", "*/conversation_summaries.db", "*/conversation_summaries.db-wal"]
-    for ex in sorted(glob.glob(os.path.join(mir, "*", "extract"))):      # uzak host (yuhem, ulak_31) ham sqlite'ları da gdrive'a
+    for ex in sorted(glob.glob(os.path.join(mir, "*", "extract"))):      # uzak host (node_b, node_a) ham sqlite'ları da gdrive'a
         rh = re.sub(r"[^A-Za-z0-9._-]+", "-", os.path.basename(os.path.dirname(ex)))
         jobs.append((os.path.join(ex, ".gemini"), f"{rh}/gemini", gem_inc))
         jobs.append((os.path.join(ex, ".codex"), f"{rh}/codex", ["*.sqlite", "*.sqlite-wal"]))
@@ -467,7 +467,7 @@ def upload_files(remote: str, files: List[Tuple[str, str]], timeout: int = 3600)
     return bad
 
 
-# ------------------------------------------------------------------ uzak host arşivleri (yuhem, ulak_31)
+# ------------------------------------------------------------------ uzak host arşivleri (node_b, node_a)
 def prune_remote_archives(mir: str, keep: int = 3, apply: bool = False) -> List[Tuple[str, int]]:
     """Eski uzak tgz'leri budar: host başına en yeni `keep` arşiv kalır. Silme YALNIZ en yeni arşiv doğrulanmışsa (başarıyla açıldı:
     extract/.done damgası onunla eşleşir) ve yalnız ondan eski arşivlere uygulanır. apply=False: kuru çalıştırma, yalnız listeler.

@@ -155,7 +155,7 @@ fn listeners(proc_root: &Path, a: SocketAddr) -> Vec<(u64, u32)> {
 ///
 /// Yalnız systemd'nin birim ağacını tutan satırlara bakılır: birleşik ağaç `0::<yol>` (cgroup v2 ve hibrit), yoksa
 /// `N:name=systemd:<yol>` (v1). v1/hibrit makinede denetleyici satırları (`12:pids:/user.slice/.../user@1000.service`) kullanıcı
-/// yöneticisinin yolunu gösterir ve dosyada ÖNCE gelir; onlara bakmak her süreci `user@<uid>.service` sayardı (yuhem 20.04).
+/// yöneticisinin yolunu gösterir ve dosyada ÖNCE gelir; onlara bakmak her süreci `user@<uid>.service` sayardı (node_b 20.04).
 pub fn unit_of(proc_root: &Path, pid: u32) -> Option<String> {
     let text = std::fs::read_to_string(proc_root.join(pid.to_string()).join("cgroup")).ok()?;
     let path_of = |want: &dyn Fn(&str, &str) -> bool| {

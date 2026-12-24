@@ -631,7 +631,7 @@ fn address_filters_match_python() {
     let ports = guard::reach_loopback_ports(None);
     let pairs = vec![
         json!(["https://a.example", "https://b.example"]),
-        json!(["https://a.example", "http://10.20.4.1:8765"]),
+        json!(["https://a.example", "http://10.0.0.1:8765"]),
         json!(["https://a.example", "http://192.168.1.5"]),
         json!(["https://a.example", "http://172.16.0.1"]),
         json!(["https://a.example", "http://127.0.0.1:18765"]),
@@ -1493,7 +1493,7 @@ fn steward_client_parts_match_python() {
 #[test]
 fn choose_for_matches_python() {
     let base = "https://x.example";
-    let lan = "http://10.20.4.31:8765";
+    let lan = "http://10.0.0.31:8765";
     let public = "http://8.8.8.8:8765";
     let win = |med: u64, fails: usize| {
         let mut w: Vec<Value> = (0..15).map(|i| json!(med + [0, 20, 40][i % 3])).collect();

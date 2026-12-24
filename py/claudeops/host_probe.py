@@ -1,6 +1,6 @@
 """Uzak host adres yoklaması (periodic iş `host_probe`): her host'un `base_url` + `extra_urls` adreslerini birkaç dakikada bir yoklar
 (erişilebilirlik, gecikme ms, son N ortalaması, hata sayısı), sonucu `CLAUDEOPS_DIR/host_probe.json` durum deposuna yazar.
-Host istemcisi (`web_hosts._poll_once`) en hızlı SAĞLIKLI adresi buradan OKUR; istek anında ölçmez (sahip 19 Kas, ulak_31 maddesi:
+Host istemcisi (`web_hosts._poll_once`) en hızlı SAĞLIKLI adresi buradan OKUR; istek anında ölçmez (sahip 19 Kas, node_a maddesi:
 devtunnels ~300-420 ms, LAN ~3 ms). Panelde Hostlar sekmesi aynı depoyu gösterir.
 
 Güvenlik: https `base_url` varken http aday yalnız özel-ağ (RFC1918) IP literaliyse yoklanır/seçilir (`web_hosts._candidate_allowed`)."""
