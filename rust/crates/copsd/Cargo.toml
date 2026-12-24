@@ -44,7 +44,6 @@ cops-ep-orch = { path = "../cops-ep-orch" }
 cops-ep-agents = { path = "../cops-ep-agents" }
 cops-orch-store = { path = "../cops-orch-store" }
 cops-session-svc = { path = "../cops-session-svc" }
-cops-ep-agents = { path = "../cops-ep-agents" }
 cops-hosts = { path = "../cops-hosts" }
 # C9: reviewer HTTP yüzünün trait kapısı (`front::ReviewFront`); gerçek uygulama `cops-review-wire`da (copsd-ent gömer).
 cops-review-run = { path = "../cops-review-run" }
