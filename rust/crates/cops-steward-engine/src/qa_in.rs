@@ -7,8 +7,8 @@
 //! TASARIM: karar çekirdekte (`cops_steward_core::{store, gates, ask, notify, questions}`); burası yalnız G/Ç ve akış. Dış dünya PORTLAR:
 //! ntfy `notify(sid, metin)`, `answer_gate` eklentisi (yoksa kapalı düşer), direktif (`DirectiveReq` = `_give_directive`), iş türü kataloğu,
 //! `auto_detail`, `review_where` (`apply_review_where_answer`), `after_answer` (`invalidate_summary` + `notify_status_changed`), uzak host + git
-//! (`persist`). Beyin tarafı, `python_gate` ve kimlik başına bellek kilidi (`ctx.lock`) ÇAĞIRANDA kalır; `QaCtx::now` tek saat. Anahtar KAPALI:
-//! tick/yönlendirmeye bağ YOK.
+//! (`persist`). Beyin tarafı, `python_gate` ve kimlik başına bellek kilidi (`ctx.lock`) ÇAĞIRANDA kalır; `QaCtx::now` tek saat. HTTP bağı
+//! `realports_ops.rs` (dilim 77; yalnız `cops-stewardd --apply --wire-sess`).
 //!
 //! SAHİP KARARI (q20261208_162743_d912, main `4f4d0ca4`): ntfy bildirimine `/q/<id>?k=` bağlantısı ve `Click` başlığı KONMAZ. [`http_ask`]
 //! bildirimi `question_notification(q, "", ..)` ile kurar (yalnız soru metni + seçenekler + CLI ipucu); bağlantı yalnız yetkili API yanıtındaki
@@ -359,8 +359,8 @@ fn key_matches(key: &str, q: &Question) -> bool {
     !key.is_empty() && !q.key.is_empty() && ct_eq(key, &q.key)
 }
 
-fn find_in(c: &QaCtx<'_>, qid: &str, sid: &str) -> Option<Question> {
-    StoreWriter::new(c.dir, sid)
+fn find_in(dir: &Path, qid: &str, sid: &str) -> Option<Question> {
+    StoreWriter::new(dir, sid)
         .reader()
         .questions(sid)
         .ok()?
@@ -376,14 +376,25 @@ pub fn find_question_any(
     key: &str,
     sid: &str,
 ) -> (String, Option<Question>) {
+    find_question_in(c.dir, c.known_sids, qid, key, sid)
+}
+
+/// [`find_question_any`], istek bağlamı olmadan.
+pub fn find_question_in(
+    dir: &Path,
+    known: &[String],
+    qid: &str,
+    key: &str,
+    sid: &str,
+) -> (String, Option<Question>) {
     let cands: Vec<String> = if sid.is_empty() {
-        c.known_sids.to_vec()
+        known.to_vec()
     } else {
         vec![sid.to_string()]
     };
     let hits: Vec<(String, Question)> = cands
         .into_iter()
-        .filter_map(|s| find_in(c, qid, &s).map(|q| (s, q)))
+        .filter_map(|s| find_in(dir, qid, &s).map(|q| (s, q)))
         .collect();
     if let Some((s, q)) = hits.iter().find(|(_, q)| key_matches(key, q)) {
         return (s.clone(), Some(q.clone()));
@@ -392,11 +403,11 @@ pub fn find_question_any(
         return (s, Some(q));
     }
     if !sid.is_empty() && !key.is_empty() {
-        for s in c.known_sids {
+        for s in known {
             if s == sid {
                 continue;
             }
-            if let Some(q) = find_in(c, qid, s).filter(|q| key_matches(key, q)) {
+            if let Some(q) = find_in(dir, qid, s).filter(|q| key_matches(key, q)) {
                 return (s.clone(), Some(q));
             }
         }
@@ -865,7 +876,7 @@ pub fn http_answer(c: &QaCtx<'_>, p: &mut QaPorts<'_>, data: &Value) -> Result<V
     let q = match answer_q(c, p, &store, sid, reply) {
         Ok(Some(q)) => q,
         // denetimle yazım arasında cevaplandı
-        Ok(None) if by == "brain" && find_in(c, &id, sid).is_some() => {
+        Ok(None) if by == "brain" && find_in(c.dir, &id, sid).is_some() => {
             return Ok(already_answered())
         }
         Ok(None) => return Ok(json!({"ok": false, "error": "unknown question id"})),

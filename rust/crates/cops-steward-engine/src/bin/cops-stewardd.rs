@@ -20,7 +20,9 @@ use cops_steward_engine::live::LiveFacts;
 use cops_steward_engine::reader::{Doc, Reader};
 use cops_steward_engine::realfx::RealEffects;
 use cops_steward_engine::realports_get::{self, GetEnv, RuntimeBook};
+use cops_steward_engine::realports_ops::{tick_reply, LiveProbe, Ops, OpsParts, TickAsk};
 use cops_steward_engine::realports_post::{PostFace, RealPosts};
+use cops_steward_engine::realports_wire::{requested_model_effort, WireData};
 use cops_steward_engine::shadow::Sources;
 use cops_steward_engine::shadowdb::ShadowDb;
 use cops_steward_engine::sidebind;
@@ -33,6 +35,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::mpsc::RecvTimeoutError;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -282,6 +285,36 @@ fn effects_for(
     }
 }
 
+/// HTTP yüzünün oturum/soru uçları için kapılar (`--wire-sess`): uygulayıcı tick'inkiyle aynı kurucudan ([`effects_for`]).
+fn ops_parts(
+    state_dir: &std::path::Path,
+    status_file: &std::path::Path,
+    max_age: Duration,
+    sid: &str,
+) -> Option<OpsParts> {
+    let wire = WIRE.get()?;
+    let reader = Reader::new(state_dir);
+    let settings = reader.settings().ok()?;
+    let mut cfg = reader.config(&settings, sid).ok()?;
+    if cfg.brain_name.is_empty() {
+        cfg.brain_name = "degnekci".into();
+    }
+    let (dir, sess) = wire.ports(sid, &cfg.lang);
+    let (rule, cli) = (wire.data(sid), wire.data(sid));
+    Some(OpsParts {
+        gate: gate_for(&reader, &settings, &cfg, sid, status_file, max_age)?,
+        fx: effects_for(&reader, state_dir, sid, true, status_file, max_age)?,
+        dir: Box::new(dir),
+        sess: Box::new(sess),
+        probe: Box::new(LiveProbe(wire.live())),
+        io: Box::new(wire.remote_io()),
+        asked_model: Arc::new(move |n: &str, m: &str, e: &str| {
+            requested_model_effort(&*rule, n, m, e)
+        }),
+        cli_of: Box::new(move |n: &str| cli.project_cli(n)),
+    })
+}
+
 /// `RealEffects` kimlik/uzak kapı bağı: dünya + host tazeliği (`hosts[]` `ok`).
 fn gate_for(
     reader: &Reader,
@@ -368,9 +401,10 @@ fn round_sids(args: &Args, reader: &Reader) -> Result<Vec<String>, String> {
     }
 }
 
-/// py `_kick_delivery`in ara tick'i: iletilecek iş var, zamanlı tick beklenmez. Amaç yalnız teslim: makine geneli başlatma bütçesi zamanlı
-/// turundur (`starts_left=0`). Yinelemeli ara tick yok.
-fn kick_tick(
+/// Tur dışı tek tick. py `_kick_delivery`in ara tick'i (`trigger` = `jobs`, `starts_left=0`: amaç yalnız teslim, makine geneli
+/// başlatma bütçesi zamanlı turundur) ya da elle tick (`manual`, sınırsız: Python `starts_left=None`). Yinelemeli ara tick yok.
+#[allow(clippy::too_many_arguments)]
+fn extra_tick(
     args: &Args,
     reader: &Reader,
     db: &ShadowDb,
@@ -378,7 +412,9 @@ fn kick_tick(
     owner: &Owner,
     book: &RuntimeBook,
     sid: &str,
-) {
+    trigger: &str,
+    starts_left: Option<i64>,
+) -> Value {
     let mut fx = fx_for(args, reader, sid);
     let (row, rep) = cops_steward_engine::realports_brain::with_tick_lock(sid, || {
         live_tick(
@@ -388,16 +424,37 @@ fn kick_tick(
             owner,
             sid,
             now(),
-            Some(0),
+            starts_left,
             args.apply,
             fx.as_mut().map(|f| f as &mut dyn Effects),
         )
     });
-    book.note("jobs", &row, &rep);
+    book.note(trigger, &row, &rep);
     println!(
         "{}",
-        serde_json::json!({"sid": rep.sid, "tick": rep.state, "trigger": "jobs", "results": rep.results})
+        serde_json::json!({"sid": rep.sid, "tick": rep.state, "trigger": trigger, "results": rep.results})
     );
+    tick_reply(&row, &rep)
+}
+
+/// `POST /api/steward/tick`: istemci hâlâ bekliyorsa ve kimlik hâlâ bu motorunsa bir tick.
+fn manual_tick(
+    args: &Args,
+    reader: &Reader,
+    db: &ShadowDb,
+    src: &mut FileStatus,
+    owner: Option<&Owner>,
+    book: &RuntimeBook,
+    ask: &TickAsk,
+) {
+    if !ask.claim() {
+        return;
+    }
+    let owner = owner.filter(|o| args.apply && sidebind::ours(reader, o, &ask.sid));
+    ask.answer(match owner {
+        Some(o) => extra_tick(args, reader, db, src, o, book, &ask.sid, "manual", None),
+        None => serde_json::json!({"ok": false, "error": "the steward engine no longer runs this identity"}),
+    });
 }
 
 /// İki tur arasındaki hızlı adım (`--apply`): kilidi tutulan kimliklerde uzak cevap yazımı, iş yoklaması, gerekirse ara tick.
@@ -414,7 +471,7 @@ fn fast_round(
             fx_for(args, reader, s).map(|f| Box::new(f) as Box<dyn Effects>)
         });
         if kick {
-            kick_tick(args, reader, db, src, owner, book, &sid);
+            extra_tick(args, reader, db, src, owner, book, &sid, "jobs", Some(0));
         }
     }
 }
@@ -505,7 +562,7 @@ fn round(
         }
         if rep.kick {
             if let Some(o) = owner.as_ref() {
-                kick_tick(args, reader, db, src, o, book, &sid);
+                extra_tick(args, reader, db, src, o, book, &sid, "jobs", Some(0));
             }
         }
         if let Some(l) = left.as_mut() {
@@ -740,6 +797,8 @@ fn main() -> ExitCode {
         live,
     };
     let book = Arc::new(RuntimeBook::default());
+    // elle tick istekleri; gönderen burada da durur ki HTTP yüzü yokken kanal kapanmış sayılmasın
+    let (tick_tx, tick_rx) = std::sync::mpsc::channel::<TickAsk>();
     if let (Some(addr), Some(secret)) = (args.listen.as_deref(), secret) {
         let l = match httpface::bind(addr) {
             Ok(l) => l,
@@ -761,6 +820,16 @@ fn main() -> ExitCode {
                     book: book.clone(),
                     remote: WIRE.get().map(|w| w.remote_reads()),
                     brain: WIRE.get().map(|w| w.brain()),
+                    ops: WIRE.get().map(|_| {
+                        let (dir, status) = (args.state_dir.clone(), args.status_file.clone());
+                        let max_age = statusfile::max_age(args.interval);
+                        Ops::new(
+                            args.state_dir.clone(),
+                            book.clone(),
+                            Arc::new(move |sid: &str| ops_parts(&dir, &status, max_age, sid)),
+                            Some(tick_tx.clone()),
+                        )
+                    }),
                 }) as Arc<dyn PostFace>
             });
         let ctx = httpface::Ctx {
@@ -802,7 +871,16 @@ fn main() -> ExitCode {
                 if left.is_zero() {
                     break;
                 }
-                std::thread::sleep(left.min(JOBS_FAST_TICK));
+                match tick_rx.recv_timeout(left.min(JOBS_FAST_TICK)) {
+                    Ok(ask) => {
+                        manual_tick(&args, &reader, &db, &mut src, owner.as_ref(), &book, &ask);
+                        continue;
+                    }
+                    Err(RecvTimeoutError::Timeout) => {}
+                    Err(RecvTimeoutError::Disconnected) => {
+                        std::thread::sleep(left.min(JOBS_FAST_TICK))
+                    }
+                }
                 if let Some(o) = owner
                     .as_ref()
                     .filter(|_| args.apply && left > JOBS_FAST_TICK)

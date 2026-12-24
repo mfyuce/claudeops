@@ -178,6 +178,32 @@ impl LiveFacts {
         (live.session_record_status(Some(&sid)).as_deref() == Some("idle")).then_some(sid)
     }
 
+    /// Oturumda tur sürüyor mu: claude'un KENDİ süreç kaydı (`busy`/`idle`/`shell`); kayıt yoksa ya da başka CLI'de ekran.
+    pub fn busy(&self, s: &crate::localsess::LocalSess, now: f64) -> bool {
+        let cli = Cli::parse(&s.cli);
+        let live = self.live(now);
+        if s.cli == "claude" {
+            let status = live
+                .session_file_sid(i64::from(s.pid))
+                .filter(|c| !c.is_empty())
+                .and_then(|c| live.session_record_status(Some(&c)));
+            match status.as_deref() {
+                Some("busy") => return true,
+                Some("idle" | "shell") => return false,
+                _ => {}
+            }
+        } else if let Some(b) = live.live_busy(cli, &s.cwd, s.sid.as_deref()) {
+            return b;
+        }
+        let screen = self.tmux.capture_plain(&s.name, 20).unwrap_or_default();
+        cli.screen_busy(&screen)
+    }
+
+    /// py `_shell_only_stale(cli, sid)`.
+    pub fn shell_only_stale(&self, s: &crate::localsess::LocalSess, now: f64) -> bool {
+        s.cli == "claude" && self.live(now).shell_only_stale(s.sid.as_deref(), now)
+    }
+
     /// py `subagent_active_for(cwd, sid, name=, cli=)`: ekran/transkript arka plan işi ya da (claude) taze alt ajan transkripti.
     pub fn background_active(
         &self,

@@ -218,6 +218,23 @@ pub fn main_model_effort(d: &dyn WireData, project: &str, name: &str) -> (String
     (m, e)
 }
 
+/// py `_main_model_effort(project, cfg, name, "", model, effort)`: direktifte AÇIK verilen değer (aynı kuraldan geçer).
+pub fn requested_model_effort(
+    d: &dyn WireData,
+    name: &str,
+    model: &str,
+    effort: &str,
+) -> (String, String) {
+    let (m, e) = main_session_model_effort(model, effort, &d.project_cli(name), &d.default_model());
+    if (m.as_str(), e.as_str()) != (model, effort) {
+        d.log(
+            "steward_main_model",
+            json!({"name": name, "registered": format!("{model}/{effort}"), "used": format!("{m}/{e}")}),
+        );
+    }
+    (m, e)
+}
+
 /// py `_live_sessions` ad çözümü: `target` bir projeye çözülüyorsa oturum aynı projedendir; çözülmüyorsa (kayıtsız) oturumun
 /// blueprint'i ya da taban adı `target`tir.
 pub fn same_project(d: &dyn WireData, target: &str, session: &str) -> bool {

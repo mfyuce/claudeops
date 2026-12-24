@@ -172,11 +172,7 @@ impl LiveWire {
     /// `RealEffects::with_remote` (dilim 72): `RealRemoteIo` (önbellek = `Federation` poller'ı, vekil `HostClient`, devre kesici
     /// süreç ortak). Host kaydı SALT OKUNUR. Uzak yaşam döngüsü (`_ensure_running_remote` vb.) Rust'ta hâlâ BİLİNÇLİ RED (G6).
     pub fn remote(&self, effects: RealEffects) -> RealEffects {
-        effects.with_remote(Box::new(crate::realports::RealRemoteIo::new(
-            self.fed.clone(),
-            self.rt.handle().clone(),
-            self.breaker.clone(),
-        )))
+        effects.with_remote(Box::new(self.remote_io()))
     }
 
     /// HTTP yüzünün uzak host okumaları (`realports_get`): aynı poller önbelleği ve devre kesici, ağa gitmez.
@@ -364,13 +360,49 @@ impl LiveWire {
 
     /// `effects`e kimlik için yerel oturum kapılarını takar (`lang`: devir mesajı dili).
     pub fn wire(&self, effects: RealEffects, sid: &str, lang: &str) -> RealEffects {
-        let data = Arc::new(RealWireData::new(
+        wire_sess(effects, self.ports(sid, lang))
+    }
+
+    /// Kimliğin motor durumu okumaları.
+    pub fn data(&self, sid: &str) -> Arc<RealWireData> {
+        Arc::new(RealWireData::new(
             self.svc.clone(),
             self.scan.clone(),
             &self.home,
             self.dir.clone(),
             sid,
-        ));
+        ))
+    }
+
+    /// Yerel oturum/pane okuması ([`crate::live::LiveFacts`]).
+    pub fn live(&self) -> crate::live::LiveFacts {
+        crate::live::LiveFacts::new(
+            self.scan.clone(),
+            &self.home,
+            &self.dir.to_string_lossy(),
+            self.tmux.clone(),
+        )
+    }
+
+    /// Uzak host G/Ç'si ([`Self::remote`] ile aynı poller, vekil ve devre kesici).
+    pub fn remote_io(&self) -> crate::realports::RealRemoteIo {
+        crate::realports::RealRemoteIo::new(
+            self.fed.clone(),
+            self.rt.handle().clone(),
+            self.breaker.clone(),
+        )
+    }
+
+    /// Yerel oturum kapıları (tick'in [`Self::wire`]i ve HTTP yüzü aynı kurucu).
+    pub fn ports(
+        &self,
+        sid: &str,
+        lang: &str,
+    ) -> (
+        crate::realports_sess::RealDirectivePorts,
+        crate::realports_sess::RealSessOps,
+    ) {
+        let data = self.data(sid);
         let mk = || {
             let handover = act_handover_hook(
                 act_handover_fn(HandoverEnv::new(
@@ -399,9 +431,6 @@ impl LiveWire {
             sess_hooks(data.clone(), x)
         };
         let runner: Arc<dyn crate::realports_sess::SessRunner> = self.svc.clone();
-        wire_sess(
-            effects,
-            sess_ports(runner, self.scan.clone(), self.tmux.clone(), mk),
-        )
+        sess_ports(runner, self.scan.clone(), self.tmux.clone(), mk)
     }
 }
