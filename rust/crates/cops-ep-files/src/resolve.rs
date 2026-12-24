@@ -75,6 +75,19 @@ pub fn is_secret(path: &Path, state_dir: &Path) -> bool {
         })
 }
 
+/// `files._closed_state_path`: durum dizininin altındaki her şey kapalı; yalnız kökü onun İÇİNDE olan oturum kendi
+/// kökünü görür. Durum dizini çözülemiyorsa kapalı yöne.
+fn closed_state_path(real: &Path, roots: &[(String, String)], state_dir: &Path) -> bool {
+    let Some(state) = state_dir.to_str().and_then(realpath) else {
+        return true;
+    };
+    real.starts_with(&state)
+        && !roots
+            .iter()
+            .filter_map(|(_, r)| realpath(r))
+            .any(|inner| inner != state && inner.starts_with(&state) && real.starts_with(&inner))
+}
+
 /// `files._holds_state_dir`: durum dizini bu klasör ya da içinde; silmek/taşımak sırları korumanın dışına çıkarır.
 pub fn holds_state_dir(path: &Path, state_dir: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|m| m.is_dir())
@@ -97,7 +110,7 @@ pub fn within_roots(path: &str, roots: &[(String, String)], state_dir: &Path) ->
             .to_string()
     };
     let real = realpath(&abs)?;
-    if is_secret(&real, state_dir) {
+    if is_secret(&real, state_dir) || closed_state_path(&real, roots, state_dir) {
         return None;
     }
     roots.iter().find_map(|(_, r)| {
@@ -256,7 +269,7 @@ mod tests {
             assert!(within_roots(&format!("other/{n}"), &roots, &state).is_some());
         }
         assert_eq!(within_roots("other/alias", &roots, &state), None);
-        assert!(within_roots("state/diag.log", &roots, &state).is_some());
+        assert_eq!(within_roots("state/diag.log", &roots, &state), None); // durum dizini tümden kapalı
     }
 
     #[test]

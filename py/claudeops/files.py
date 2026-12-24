@@ -65,6 +65,19 @@ def _is_secret(path: str) -> bool:
     return any(path == os.path.realpath(os.path.join(state, n)) for n in _SECRET_BASENAMES)
 
 
+def _closed_state_path(real: str, roots: List[Tuple[str, str]]) -> bool:
+    """Durum dizininin altındaki her şey (anahtarlar, DB ve -wal/-shm, günlükler) dosya uçlarına kapalı; tek istisna kökü
+    durum dizininin İÇİNDE olan oturumun (ör. değnekçi beyni `steward/.../workspace`) kendi kökü."""
+    state = os.path.realpath(CLAUDEOPS_DIR)
+    if not _under(real, state):
+        return False
+    for _key, root in roots:
+        inner = os.path.realpath(root)
+        if inner != state and _under(inner, state) and _under(real, inner):
+            return False
+    return True
+
+
 def _holds_state_dir(path: str) -> bool:
     """Durum dizini bu klasör ya da içinde mi: silmek/taşımak sırları yok eder ya da korumanın dışına çıkarır."""
     return not os.path.islink(path) and os.path.isdir(path) and _under(os.path.realpath(CLAUDEOPS_DIR), path)
@@ -83,8 +96,8 @@ def _resolve_within_roots(path: str, roots: List[Tuple[str, str]]) -> Optional[s
         real = os.path.realpath(_absolute(path, roots))
     except (OSError, ValueError):       # ValueError: yolda NUL (Python 3.10) -> yanıtsız bağlantı kopması yerine reddet
         return None
-    if _is_secret(real):
-        return None          # panel token'ı / hosts / settings (byok anahtarları): dosya gezgininden asla okunmaz/yazılmaz
+    if _is_secret(real) or _closed_state_path(real, roots):
+        return None          # durum dizini ve sır dosyaları: dosya gezgininden asla okunmaz/yazılmaz
     for _key, root in roots:
         real_root = os.path.realpath(root)
         prefix = real_root if real_root.endswith(os.sep) else real_root + os.sep      # kök "/" ise "//" olmasın

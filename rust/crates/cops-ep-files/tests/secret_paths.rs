@@ -51,8 +51,31 @@ fn secrets_are_protected_on_write_paths() {
         assert!(do_rename(&cfg, "s1", &s(&t), "moved").is_none(), "{t:?}");
     }
     assert!(state.join("web.token").is_file());
+    // durum dizinindeki her dosya kapalı
+    for n in [
+        "ucli_key_anthropic",
+        "claudeops.db",
+        "claudeops.db-wal",
+        "claudeops.db-shm",
+    ] {
+        std::fs::write(state.join(n), "sir").unwrap();
+        assert!(
+            within_roots(&s(&state.join(n)), &roots, &state).is_none(),
+            "{n}"
+        );
+    }
+    // kökü durum dizininin içinde olan oturum kendi kökünü görür, dışını (bağla bile) göremez
+    let work = state.join("steward/workspace");
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::write(work.join("TODO.md"), "t").unwrap();
+    symlink(state.join("web.token"), work.join("leak")).unwrap();
+    let inner = vec![("project".to_string(), s(&work))];
+    assert!(within_roots("TODO.md", &inner, &state).is_some());
+    assert!(within_roots("leak", &inner, &state).is_none());
+    assert!(within_roots("settings.json", &inner, &state).is_none());
     // sıradan dosyalar serbest
-    assert!(do_rename(&cfg, "s1", &s(&state.join("notes.txt")), "n2.txt").is_some());
+    std::fs::write(home.join("n.txt"), "x").unwrap();
+    assert!(do_rename(&cfg, "s1", &s(&home.join("n.txt")), "n2.txt").is_some());
     std::fs::create_dir(home.join("src")).unwrap();
     assert!(do_delete(&cfg, "s1", &s(&home.join("src"))).is_some());
 }

@@ -21,7 +21,7 @@ class SecretDenylistTest(unittest.TestCase):
             roots = [("project", home)]
             for n in ("web.token", "hosts.json", "settings.json"):
                 self.assertIsNone(files._resolve_within_roots(os.path.join(state, n), roots), n)
-            self.assertIsNotNone(files._resolve_within_roots(os.path.join(state, "notes.txt"), roots))
+            self.assertIsNone(files._resolve_within_roots(os.path.join(state, "notes.txt"), roots))   # durum dizini tümden kapalı
             other = os.path.join(home, "settings.json")          # state dışındaki aynı ad serbest
             open(other, "w").write("x")
             self.assertIsNotNone(files._resolve_within_roots(other, roots))

@@ -65,8 +65,27 @@ class SecretWritePathsTest(unittest.TestCase):
             self.assertEqual(files.rename_path(None, target, "moved")["error"], "forbidden", target)
         self.assertTrue(os.path.isfile(token))
 
+    def test_every_state_file_is_closed_to_a_root_that_contains_the_state_dir(self):
+        for n in ("ucli_key_anthropic", "claudeops.db", "claudeops.db-wal", "claudeops.db-shm", "tunnel.log"):
+            path = self.secret(n)
+            self.assertEqual(files.resolve_download(None, path), (None, "forbidden"), n)
+            self.assertEqual(files.resolve_upload_target(None, self.state, n, True), (None, "forbidden"), n)
+        self.assertEqual(files.list_dir(None, self.state)["error"], "forbidden")
+
+    def test_session_rooted_inside_the_state_dir_keeps_its_own_root(self):
+        work = os.path.join(self.state, "steward", "workspace")
+        os.makedirs(work)
+        _write(os.path.join(work, "TODO.md"))
+        self.secret()
+        os.symlink(os.path.join(self.state, "web.token"), os.path.join(work, "leak"))
+        with mock.patch.object(files, "roots_for_session", lambda s: [("project", work)]):
+            self.assertTrue(files.list_dir(None, None)["ok"])
+            self.assertIsNone(files.resolve_download(None, "TODO.md")[1])
+            self.assertIsNone(files.resolve_upload_target(None, None, "notes.txt", True)[1])
+            self.assertEqual(files.resolve_upload_target(None, None, "settings.json", True), (None, "forbidden"))
+            self.assertEqual(files.resolve_download(None, "leak"), (None, "forbidden"))
+
     def test_ordinary_files_stay_writable(self):
-        self.assertIsNone(files.resolve_upload_target(None, self.state, "notes.txt", True)[1])
         self.assertIsNone(files.resolve_upload_target(None, None, "settings.json", True)[1])     # durum dizini dışı
         os.mkdir(os.path.join(self.home, "src"))
         self.assertTrue(files.delete_path(None, os.path.join(self.home, "src"))["ok"])
