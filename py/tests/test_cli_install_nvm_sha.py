@@ -91,7 +91,7 @@ class NvmShaGate(unittest.TestCase):
             try:
                 with open(f"/proc/{pid}/stat") as fh:
                     return fh.read().rsplit(")", 1)[1].split()[0] != "Z"
-            except FileNotFoundError:
+            except (FileNotFoundError, ProcessLookupError):     # open ile read arasında süreç toplanabilir
                 return False
         end = time.monotonic() + 5
         while alive() and time.monotonic() < end:
