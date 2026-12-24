@@ -581,7 +581,7 @@ fn reviewer_where_answer_is_written_to_the_project() {
     let b = bench();
     let copy = b.tmp.path().join("kopya");
     let ask = |project: &str| {
-        let q = json!([{"id": "w1", "project": project, "text": "nerede?", "status": "open", "key": "anahtar2",
+        let q = json!([{"id": "w1", "project": project, "text": "uzak: yuhem uzak host'unda. Reviewer üzerinde nerede çalışsın?", "status": "open", "key": "anahtar2",
                         "created_at": 1.0, "source": "reviewer-where"}]);
         std::fs::write(b.state.join("steward/questions.json"), q.to_string()).unwrap();
     };
