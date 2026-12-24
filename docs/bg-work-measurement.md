@@ -123,7 +123,7 @@ Canli olcum yok; bu makinedeki mevcut `~/.copilot/session-state/<uuid>/events.js
 
 ### Yontem
 - `agy --effort low` acildi. Acilista "Do you trust the contents of this project?" (`/tmp/claude-1000/bgm/agy`) sordu; "Yes, I trust this folder" secildi (parola/giris degil; yan etki: `~/.gemini` altindaki guvenilir klasorler listesine bu gecici dizin yazilmis olabilir).
-- Hesap satiri: `mfyuce@gmail.com (Google AI Pro)`, varsayilan `Gemini 4 Argon (Low)`. `/model` ile `Gemini 3.8 Flash (Medium)` secildi (`⎿  Model set to Gemini 3.8 Flash (Medium)`).
+- Hesap satiri: `user@example.com (Google AI Pro)`, varsayilan `Gemini 4 Argon (Low)`. `/model` ile `Gemini 3.8 Flash (Medium)` secildi (`⎿  Model set to Gemini 3.8 Flash (Medium)`).
 - Istem: `Run 'sleep 90' as a background command (do not wait for it) and immediately reply with the single word: basladi`. Sonuc:
 ```
 > Run 'sleep 90' as a background command (do not wait for it) and immediately reply with the single word: basladi
