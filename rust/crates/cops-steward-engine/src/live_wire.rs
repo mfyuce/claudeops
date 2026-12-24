@@ -158,6 +158,23 @@ impl LiveWire {
         self.svc.clone()
     }
 
+    /// `default_model_for(get_provider(cli))` (`register`: model verilmeyen yeni proje).
+    pub fn default_model(&self) -> crate::realports_post::DefaultModel {
+        let svc = self.svc.clone();
+        Arc::new(move |cli: &str| {
+            let cli = cops_providers::Cli::parse(cli);
+            let (settings, probe, paths) = (svc.settings(), svc.rt.probe(), svc.rt.paths());
+            let catalog = svc.rt.models.catalog(cli, &settings, paths, &probe);
+            cops_providers::Providers {
+                settings: &settings,
+                catalog: &catalog,
+                paths,
+                probe: &probe,
+            }
+            .default_model_for(cli)
+        })
+    }
+
     /// Eklenti oturum MCP'si bağlı değilse açılış uyarısı (R1-09): panelden açılan oturumda olan araçlar motorun açtığında olmaz.
     pub fn session_mcp_gap(&self) -> Option<&'static str> {
         self.svc.session_mcp.is_none().then_some(

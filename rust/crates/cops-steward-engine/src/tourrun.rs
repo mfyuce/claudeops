@@ -1,6 +1,6 @@
 //! C8d dilim 28: `run_tour(items)` (beyne tur prompt'u gönderme) ve `brain_restart_for_stuck_input`. Beyin AÇMA/DURDURMA (spawn/kill: C5b/C5c),
 //! araçsız-beyin kurtarma, madde zenginleştirme (kart/belge başı/son konuşma) ve generic iş listesi [`TourPorts`] ile enjekte edilir (sahte
-//! kapı); prompt kurma, benzer cevaplar, tur dosyası + budama, state ve olay burada Python ile aynı. `items=None` (elle tur) kolu YOK.
+//! kapı); prompt kurma, benzer cevaplar, tur dosyası + budama, state ve olay burada Python ile aynı. `items=None` (elle tur) kolu: [`crate::manualtour`].
 use crate::localsess::Local;
 use crate::storewrite::StoreWriter;
 use cops_state::Json;

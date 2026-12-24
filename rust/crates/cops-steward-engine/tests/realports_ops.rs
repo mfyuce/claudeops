@@ -5,16 +5,22 @@ use cops_state::Json;
 use cops_steward_engine::gate::GateOwned;
 use cops_steward_engine::httpface::{question_endpoint, read_endpoint, write_endpoint, Ctx};
 use cops_steward_engine::localsess::{Local, LocalSess};
+use cops_steward_engine::manualtour::manual_tour;
 use cops_steward_engine::reader::Reader;
 use cops_steward_engine::realfx::{DirectivePorts, RealEffects, SessOps};
 use cops_steward_engine::realports_get::RuntimeBook;
-use cops_steward_engine::realports_ops::{tick_reply, Ops, OpsParts, Page, Probe};
+use cops_steward_engine::realports_ops::{tick_reply, Ops, OpsParts, Page, Probe, TickAsk};
 use cops_steward_engine::realports_post::{PostFace, RealPosts};
 use cops_steward_engine::remotesess::RemoteIo;
+use cops_steward_engine::shadow::Sources;
 use cops_steward_engine::shadowdb::ShadowRow;
 use cops_steward_engine::tickloop::TickReport;
+use cops_steward_engine::tourrun::TourPorts;
+use cops_steward_engine::views::LocalFacts;
+use indexmap::IndexMap;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 #[derive(Default)]
@@ -227,7 +233,8 @@ fn parts(dir: &Path, sid: &str, fake: &Fake) -> Option<OpsParts> {
 }
 
 struct Bench {
-    _tmp: tempfile::TempDir,
+    tmp: tempfile::TempDir,
+    book: Arc<RuntimeBook>,
     state: PathBuf,
     todo: PathBuf,
     fake: Fake,
@@ -237,6 +244,10 @@ struct Bench {
 const QUESTION: &str = r#"[{"id": "q1", "project": "p1", "text": "hangisi?", "status": "open", "key": "anahtar1", "created_at": 1.0}]"#;
 
 fn bench() -> Bench {
+    bench_with(None)
+}
+
+fn bench_with(ticks: Option<Sender<TickAsk>>) -> Bench {
     let tmp = tempfile::tempdir().unwrap();
     let state = tmp.path().join("state");
     let cwd = tmp.path().join("p1");
@@ -267,10 +278,11 @@ fn bench() -> Bench {
         state.clone(),
         book.clone(),
         Arc::new(move |sid: &str| parts(&d, sid, &f)),
-        None,
+        ticks,
     );
     let mut scan = cops_procscan::Config::for_dirs(&tmp.path().join("home"), &state);
     scan.proc_root = tmp.path().join("proc");
+    std::fs::create_dir_all(&scan.proc_root).unwrap();
     let ctx = Ctx {
         state_dir: state.clone(),
         db_path: state.join("steward_engine.db"),
@@ -279,14 +291,16 @@ fn bench() -> Bench {
         post: Some(Arc::new(RealPosts {
             state_dir: state.clone(),
             scan,
-            book,
+            book: book.clone(),
             remote: None,
             brain: None,
+            default_model: Some(Arc::new(|c: &str| format!("varsayilan-{c}"))),
             ops: Some(ops),
         })),
     };
     Bench {
-        _tmp: tmp,
+        tmp,
+        book,
         state,
         todo,
         fake,
@@ -559,4 +573,193 @@ fn tick_reply_has_the_python_shape() {
     let v = tick_reply(&row, &rep);
     assert_eq!((&v["ok"], &v["error"]), (&json!(false), &json!("x")));
     assert_eq!(v["dry"], json!([]));
+}
+
+/// `reviewer-where` cevabı oturuma değil projeye yazılır; tanınmayan cevap projeyi değiştirmez. Telefondan da aynı.
+#[test]
+fn reviewer_where_answer_is_written_to_the_project() {
+    let b = bench();
+    let copy = b.tmp.path().join("kopya");
+    let ask = |project: &str| {
+        let q = json!([{"id": "w1", "project": project, "text": "nerede?", "status": "open", "key": "anahtar2",
+                        "created_at": 1.0, "source": "reviewer-where"}]);
+        std::fs::write(b.state.join("steward/questions.json"), q.to_string()).unwrap();
+    };
+    let project = || b.read("steward/projects.json")["uzak"].clone();
+    let events = || std::fs::read_to_string(b.state.join("steward/log.jsonl")).unwrap();
+
+    ask("uzak");
+    let answer = format!("yerel {}/", copy.display());
+    let r = b.post("answer", json!({"id": "w1", "answer": answer}));
+    let r = r.unwrap();
+    assert_eq!(r["ok"], true, "{r}");
+    assert!(
+        r.get("persisted").is_none(),
+        "proje dosyasına yazılmaz: {r}"
+    );
+    assert_eq!(project()["review_where"], "local");
+    assert_eq!(project()["local_path"], json!(copy));
+    assert_eq!(project()["host"], "yuhem");
+    let q = &b.read("steward/questions.json")[0];
+    assert!(q["delivered_at"].as_f64().unwrap() > 0.0, "{q}");
+    assert!(
+        events().contains(r#""event": "review_where""#),
+        "{}",
+        events()
+    );
+
+    ask("uzak");
+    let page = b.page("/q/w1?k=anahtar2", "answer=uzak", Some("k"));
+    assert_eq!(page.unwrap().0, 200);
+    assert_eq!(project()["review_where"], "remote");
+
+    ask("uzak");
+    b.post("answer", json!({"id": "w1", "answer": "bilmem"}))
+        .unwrap();
+    assert_eq!(project()["review_where"], "remote");
+    // silinmiş proje geri gelmez, cevap yine kayıtta
+    ask("silinmis");
+    b.post("answer", json!({"id": "w1", "answer": "uzak"}))
+        .unwrap();
+    assert!(b.read("steward/projects.json").get("silinmis").is_none());
+    assert_eq!(b.read("steward/questions.json")[0]["answer"], "uzak");
+    assert!(events().contains("review_where_failed"));
+    assert!(b.fake.calls().is_empty(), "oturuma iletilmez");
+}
+
+/// Roster'da olmayan proje: klasör + git + GOAL.md + roster/models satırı + değnekçi kaydı; oturum açılmaz.
+#[test]
+fn new_project_is_registered_in_the_roster() {
+    let b = bench();
+    let cwd = b.tmp.path().join("yeni");
+    let r = b
+        .post(
+            "register",
+            json!({"name": "yeni", "cwd": cwd, "goal": "bir amaç"}),
+        )
+        .unwrap();
+    assert_eq!(
+        (&r["ok"], &r["roster"]),
+        (&json!(true), &json!({"ok": true})),
+        "{r}"
+    );
+    assert!(cwd.join(".git").is_dir() && cwd.join("GOAL.md").is_file());
+    let tsv = |f: &str| std::fs::read_to_string(b.state.join(f)).unwrap();
+    let row = format!("yeni\t{}\tvarsayilan-claude\tclaude\n", cwd.display());
+    assert!(tsv("roster.tsv").ends_with(&row), "{}", tsv("roster.tsv"));
+    assert!(tsv("models.tsv").ends_with("yeni\tvarsayilan-claude\n"));
+    assert!(b.read("steward/projects.json")["yeni"].is_object());
+    // Python `_register_project`in reddi aynen döner, değnekçi kaydı açılmaz
+    let bad = b
+        .post(
+            "register",
+            json!({"name": "Kotu-ad", "cwd": b.tmp.path().join("kotu")}),
+        )
+        .unwrap();
+    assert_eq!(bad["ok"], false, "{bad}");
+    assert!(b.read("steward/projects.json").get("Kotu-ad").is_none());
+    assert!(!tsv("roster.tsv").contains("Kotu-ad"));
+    assert!(b.fake.calls().is_empty());
+}
+
+/// Hedefin motoru Rust: yalnız kilidi bu süreçteyse silinir.
+#[test]
+fn rust_identity_is_removed_only_by_its_lock_holder() {
+    let b = bench();
+    let settings = r#"{"steward": {"enabled": true, "engine": "rust"}, "stewards": {"iso": {"enabled": "off", "engine": "rust"}}}"#;
+    std::fs::write(b.state.join("settings.json"), settings).unwrap();
+    let root = b.state.join("steward/stewards/iso");
+    std::fs::create_dir_all(&root).unwrap();
+    let body = json!({"target": "iso"});
+    assert!(b.post("identity/remove", body.clone()).is_none());
+    assert!(root.is_dir());
+    let held = ["default", "iso"].map(str::to_string);
+    b.book.set_held(held.into());
+    let r = b.post("identity/remove", body).unwrap();
+    assert_eq!((&r["ok"], &r["removed"]), (&json!(true), &json!("iso")));
+    assert!(!root.exists());
+    assert!(b.read("settings.json")["stewards"].get("iso").is_none());
+}
+
+#[test]
+fn manual_tour_goes_to_the_main_loop() {
+    let (tx, rx) = std::sync::mpsc::channel::<TickAsk>();
+    let b = bench_with(Some(tx));
+    let main = std::thread::spawn(move || {
+        for _ in 0..2 {
+            let ask = rx.recv().unwrap();
+            assert!(ask.claim());
+            ask.answer(json!({"ok": true, "sid": ask.sid, "tour": ask.tour}));
+        }
+    });
+    let want = |tour: bool| json!({"ok": true, "sid": "default", "tour": tour});
+    assert_eq!(b.post("tour", json!({})).unwrap(), want(true));
+    assert_eq!(b.post("tick", json!({})).unwrap(), want(false));
+    main.join().unwrap();
+}
+
+impl TourPorts for Fake {
+    fn brain_start(&mut self) -> Value {
+        self.call("brain_start".into());
+        self.w().live.push(sess("degnekci"));
+        json!({"ok": true, "started": true})
+    }
+    fn notools_recover(&mut self) -> Option<Value> {
+        None
+    }
+    fn enrich(&mut self, item: &Map<String, Value>) -> Map<String, Value> {
+        self.call(format!("item {}", item["kind"]));
+        item.clone()
+    }
+    fn stop_brain(&mut self) -> Value {
+        json!({"ok": false})
+    }
+}
+
+struct NoRows;
+
+impl Sources for NoRows {
+    fn status_rows(&mut self) -> Result<Vec<Map<String, Value>>, String> {
+        Ok(vec![])
+    }
+    fn local_facts(&mut self, _: &[Map<String, Value>]) -> IndexMap<String, LocalFacts> {
+        IndexMap::new()
+    }
+}
+
+/// Elle tur maddesiz de gider; `ask_gate` açıkken gösterilen sahip sorusu sayılır (en çok iki tur).
+#[test]
+fn manual_tour_collects_items_and_counts_shown_questions() {
+    let b = bench();
+    let reader = Reader::new(&b.state);
+    let tour = |now: f64| {
+        let mut fx = parts(&b.state, "default", &b.fake).unwrap().fx;
+        fx = fx.with_tour(Box::new(b.fake.clone()));
+        let r = manual_tour(&reader, &mut NoRows, &mut fx, "default", &|| now);
+        assert_eq!(r["ok"], true, "{r}");
+        (r["items"].clone(), b.fake.calls())
+    };
+    let (n, calls) = tour(5000.0);
+    assert_eq!(n, 0);
+    assert_eq!(calls, ["brain_start", "send degnekci"]);
+    assert!(b.read("steward/state.json").get("ask_seen").is_none());
+    std::fs::write(
+        b.state.join("settings.json"),
+        r#"{"steward": {"enabled": true, "mode": "act", "engine": "rust", "ask_gate": "shadow"}}"#,
+    )
+    .unwrap();
+    let (n, calls) = tour(6000.0);
+    assert_eq!(n, 1);
+    assert_eq!(calls, ["brain_start", "item \"ask\"", "send degnekci"]);
+    let seen = &b.read("steward/state.json")["ask_seen"]["q1"];
+    assert_eq!((&seen["n"], &seen["at"]), (&json!(1), &json!(6000.0)));
+    assert_eq!(tour(6060.0).0, 0, "yarım saat içinde yinelenmez");
+    // okunamayan durum: beyin açılmaz
+    std::fs::write(b.state.join("steward/state.json"), "{bozuk").unwrap();
+    let mut fx = parts(&b.state, "default", &b.fake);
+    if let Some(p) = fx.as_mut() {
+        let r = manual_tour(&reader, &mut NoRows, &mut p.fx, "default", &|| 9000.0);
+        assert_eq!(r["ok"], false, "{r}");
+    }
+    assert!(b.fake.calls().is_empty());
 }

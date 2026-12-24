@@ -849,6 +849,7 @@ dependencies = [
  "cops-procscan",
  "cops-providers",
  "cops-review-core",
+ "cops-review-run",
  "cops-session-svc",
  "cops-state",
  "cops-steward-core",

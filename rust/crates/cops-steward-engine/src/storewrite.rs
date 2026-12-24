@@ -6,8 +6,8 @@
 use crate::reader::Reader;
 use cops_state::fsutil::FileLock;
 use cops_state::{Json, StateDocs};
-use cops_steward_core::store::{self, AddKind, Added, Answered, Ask, Minted, Reply};
-use cops_steward_core::types::{Idea, Question};
+use cops_steward_core::store::{self, AddKind, Added, Answered, Ask, Minted, Reply, UpsertContext};
+use cops_steward_core::types::{Idea, Project, Question};
 use indexmap::IndexMap;
 use serde_json::Map;
 use serde_json::Value;
@@ -486,7 +486,36 @@ impl StoreWriter {
         fields: Map<String, Value>,
         now: f64,
     ) -> Result<(), String> {
-        use cops_steward_core::store::{upsert_project, UpsertContext};
+        let up = self.with_upsert(now, |projects, ctx| {
+            // dry-run kopya: etiket denetimi yazımdan ÖNCE
+            let mut probe = projects.clone();
+            let up = store::upsert_project(&mut probe, project, &fields, ctx)
+                .map_err(|e| e.to_string())?;
+            self.save_projects(&probe)?;
+            if fields.contains_key("phase") {
+                self.rmw_state(|st| Self::drop_no_work(st, project))?;
+            }
+            Ok(up)
+        })?;
+        if let Some(via) = up.auto_label_via {
+            self.auto_remove_labels(project, &via, now);
+        }
+        Ok(())
+    }
+
+    fn save_projects(&self, projects: &IndexMap<String, Project>) -> Result<(), String> {
+        self.save(
+            "projects.json",
+            &serde_json::to_value(projects).map_err(|e| e.to_string())?,
+        )
+    }
+
+    /// `f`: sahiplik kilidi + kimlik kilidi altında, `upsert_project` bağlamıyla.
+    fn with_upsert<R>(
+        &self,
+        now: f64,
+        f: impl FnOnce(&IndexMap<String, Project>, &UpsertContext<'_>) -> Result<R, String>,
+    ) -> Result<R, String> {
         let settings = self.reader.settings()?;
         let reviewers = cops_ep_steward::post::reviewer_ids(&settings);
         let _ = std::fs::create_dir_all(self.reader.root("default"));
@@ -499,7 +528,7 @@ impl StoreWriter {
             "ownership lock timeout",
         )?;
         let _l = self.lock()?;
-        let mut projects: IndexMap<String, _> = self.reader.projects(&self.sid)?;
+        let projects = self.reader.projects(&self.sid)?;
         let index = self.reader.ownership_index(&settings)?;
         let owner = |n: &str| self.owner_elsewhere(n, &reviewers);
         let host_known = |_: &str| true;
@@ -515,20 +544,62 @@ impl StoreWriter {
             force: false,
             now,
         };
-        // dry-run kopya: etiket denetimi yazımdan ÖNCE
-        let mut probe = projects.clone();
-        let up = upsert_project(&mut probe, project, &fields, &ctx).map_err(|e| e.to_string())?;
-        projects = probe;
-        self.save(
-            "projects.json",
-            &serde_json::to_value(&projects).map_err(|e| e.to_string())?,
-        )?;
-        if fields.contains_key("phase") {
-            self.rmw_state(|st| Self::drop_no_work(st, project))?;
+        f(&projects, &ctx)
+    }
+
+    /// py `apply_review_where_answer`: `reviewer-where` sorusunun cevabı projeye yazılır, soru `delivered_at` alır (oturuma İLETİLMEZ).
+    /// `parsed` = `parse_answer(q.answer)`. Proje yazılamazsa cevap kayıtta kalır (`review_where_failed`). `Err` = soru işaretlenemedi.
+    pub fn apply_review_where(
+        &self,
+        q: &Question,
+        parsed: (&str, &str),
+        find_local_copy: &dyn Fn(&str) -> String,
+        now: f64,
+    ) -> Result<(), String> {
+        let applied = self.with_upsert(now, |projects, ctx| {
+            let (mut projects, mut qs) = (projects.clone(), self.reader.questions(&self.sid)?);
+            let r = store::apply_review_where_answer(
+                q,
+                parsed,
+                find_local_copy,
+                &mut projects,
+                ctx,
+                &mut qs,
+            );
+            if r.upserted.is_some() {
+                self.save_projects(&projects)?;
+            }
+            Ok(r)
+        });
+        let (event, failed) = match applied {
+            Ok(r) => (r.event, r.failed),
+            Err(e) => (Map::new(), Some(e)),
+        };
+        let text = |k: &str| Json::from(event.get(k).and_then(Value::as_str).unwrap_or(""));
+        if let Some(e) = failed {
+            self.log(
+                "review_where_failed",
+                vec![
+                    ("project", Json::from(q.project.as_str())),
+                    ("error", Json::from(e.as_str())),
+                ],
+                now,
+            );
         }
-        if let Some(via) = up.auto_label_via {
-            self.auto_remove_labels(project, &via, now);
-        }
+        self.mark_delivered(&q.id, now)?;
+        self.log(
+            "review_where",
+            vec![
+                ("project", Json::from(q.project.as_str())),
+                ("where", text("where")),
+                ("path", text("path")),
+                (
+                    "answer",
+                    Json::from(cops_steward_core::pyc::head(&q.answer, 80)),
+                ),
+            ],
+            now,
+        );
         Ok(())
     }
 

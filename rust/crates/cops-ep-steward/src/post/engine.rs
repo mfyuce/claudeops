@@ -6,11 +6,10 @@
 //! `Partial`dır, istek yinelenmez.
 //!
 //! Python'a bırakılanlar ([`engine_serves`], [`engine_passes`]) ve nedenleri:
-//! - `tick`, `tour`: motorun ana döngüsündeki kaynaklar (kilit, olgular) istek iş parçacığında yok;
+//! - `tick`, `tour`: ana döngünün kaynaklarını ister, motorun kendi yüzü sunar (`realports_ops`);
 //! - `shutdown` başlatma, kapatmayı ilerleten adım bağlı değilse ([`EnginePorts::shutdown`]) ya da kapsamda uzak host'lu proje varsa
 //!   (uzak devir/durdurma Rust'ta yok): başlatılan kapatma hiç bitmez ve `engine::tick_gate` motoru durdururdu. Durum sorusu hep sunulur;
-//! - `config ask_gate` (`off` dışı): `tick_gate` motoru durdururdu (Rust'ta `steward_ask` kancası yok);
-//! - `identity/remove`, hedef Rust motorundaysa: motor hedefin kilidini tutuyor;
+//! - `identity/remove`, hedefin motoru Rust ama kilidi bu süreçte değilse ([`EnginePorts::owns`]): öteki motor hâlâ yazıyor olabilir;
 //! - `brain`, `up`: beyin kapısı bağlı değilse;
 //! - `review/*`: reviewer işleri Python sürecinin belleğinde; `panic`: makine geneli, K1 istisnası.
 use super::*;
@@ -28,6 +27,8 @@ pub struct EnginePorts<'a> {
     pub brain: bool,
     /// Motor döngüsü başlatılan kapatmayı ilerletebiliyor mu (`sidebind::shutdown_round`: oturum kapıları bağlı).
     pub shutdown: bool,
+    /// Kimliğin motor kilidi bu süreçte mi (`identity/remove` hedefi).
+    pub owns: &'a dyn Fn(&str) -> bool,
 }
 
 #[derive(Debug, PartialEq)]
@@ -96,14 +97,13 @@ fn engine_passes(
                 && !data.get("status").is_some_and(Json::truthy)
                 && !(ports.shutdown && shutdown_is_local(docs, data, raw_query))
         }
-        "/api/steward/config" => {
-            !by_brain
-                && text(data, "key") == "ask_gate"
-                && pycompat::lower(pycompat::strip(&text(data, "value"))) != "off"
-        }
         "/api/steward/identity/remove" => {
             let target = pycompat::strip(&text(data, "target")).to_string();
-            !by_brain && engine_is_rust(docs, &target) != Some(false)
+            let free = match engine_is_rust(docs, &target) {
+                Some(rust) => !rust || (ports.owns)(&target),
+                None => false,
+            };
+            !by_brain && !free
         }
         "/api/steward/brain" => !brain_wired,
         "/api/steward/up" => {
