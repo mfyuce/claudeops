@@ -30,7 +30,7 @@ for c in sc:
         return (None, {"error": c["err"]}) if c["err"] is not None else (s, None)
     def send(name, text, settle_delay=None):
         calls.append("send:%s:%s:%s" % (name, text, settle_delay)); return c["send"]
-    def wait(s_, p, b, snap, baseline_marker=None):
+    def wait(s_, p, b, snap, baseline_marker=None, **extra):
         calls.append("wait:%s:%s:%s" % (b, snap, baseline_marker)); return c["reply"]
     with mock.patch.object(web, "_term_resolve", resolve), mock.patch.object(web, "get_provider", lambda cli: P()), \
          mock.patch.object(web, "tmux_send_keys", send), mock.patch.object(web, "open_dialog_reason", lambda *a, **k: c.get("blocked", "")), mock.patch.object(web.turns, "wait_for_reply", wait), \

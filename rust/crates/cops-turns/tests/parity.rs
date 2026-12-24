@@ -124,7 +124,7 @@ impl TurnIo for Fake {
     fn live_sid_discovered(&self, _sid: &str) {
         self.diag.borrow_mut().push("live_sid_discovered");
     }
-    fn live_sid_unknown(&self) {
+    fn live_sid_unknown(&self, _shared: bool) {
         self.diag.borrow_mut().push("live_sid_unknown");
     }
     fn last_exchange(&self, sid: Option<&str>) -> Option<Value> {
