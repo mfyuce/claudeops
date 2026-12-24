@@ -437,7 +437,17 @@ fn extra_tick(
     tick_reply(&row, &rep)
 }
 
-/// `POST /api/steward/tick`: istemci hâlâ bekliyorsa ve kimlik hâlâ bu motorunsa bir tick.
+/// `POST /api/steward/tour`: tick'in uygulayıcısı ve kilidiyle.
+fn tour_now(args: &Args, reader: &Reader, src: &mut FileStatus, sid: &str) -> Value {
+    let Some(mut fx) = fx_for(args, reader, sid) else {
+        return serde_json::json!({"ok": false, "error": "steward state unreadable"});
+    };
+    cops_steward_engine::realports_brain::with_tick_lock(sid, || {
+        cops_steward_engine::manualtour::manual_tour(reader, src, &mut fx, sid, &now)
+    })
+}
+
+/// `POST /api/steward/{tick,tour}`: istemci hâlâ bekliyorsa ve kimlik hâlâ bu motorunsa bir tick ya da tur.
 fn manual_tick(
     args: &Args,
     reader: &Reader,
@@ -452,6 +462,7 @@ fn manual_tick(
     }
     let owner = owner.filter(|o| args.apply && sidebind::ours(reader, o, &ask.sid));
     ask.answer(match owner {
+        Some(_) if ask.tour => tour_now(args, reader, src, &ask.sid),
         Some(o) => extra_tick(args, reader, db, src, o, book, &ask.sid, "manual", None),
         None => serde_json::json!({"ok": false, "error": "the steward engine no longer runs this identity"}),
     });
@@ -820,6 +831,7 @@ fn main() -> ExitCode {
                     book: book.clone(),
                     remote: WIRE.get().map(|w| w.remote_reads()),
                     brain: WIRE.get().map(|w| w.brain()),
+                    default_model: WIRE.get().map(|w| w.default_model()),
                     ops: WIRE.get().map(|_| {
                         let (dir, status) = (args.state_dir.clone(), args.status_file.clone());
                         let max_age = statusfile::max_age(args.interval);

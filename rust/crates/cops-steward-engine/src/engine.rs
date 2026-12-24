@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
 use std::os::fd::AsRawFd;
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
 pub const LOCK_FILE: &str = ".engine.lock";
@@ -149,6 +149,18 @@ impl EngineLock {
         let file = open_lock(root)?;
         Ok(flock(&file, libc::LOCK_EX).then_some(EngineLock { file }))
     }
+
+    /// Tutulan dosya hâlâ kimliğin kilit dosyası mı (silinen kimliğin dizini taşınır; aynı adla yaratılan yenisinin kilidi AYRI dosyadır).
+    fn is_current(&self, root: &Path) -> bool {
+        let id = |m: std::fs::Metadata| (m.dev(), m.ino());
+        match (
+            self.file.metadata(),
+            std::fs::metadata(root.join(LOCK_FILE)),
+        ) {
+            (Ok(a), Ok(b)) => id(a) == id(b),
+            _ => false,
+        }
+    }
 }
 
 impl Drop for EngineLock {
@@ -182,6 +194,13 @@ pub fn precheck(reader: &Reader, sid: &str) -> Result<(), String> {
         return Err("süren kontrollü kapatma var (state.shutdown)".into());
     }
     tick_gate(reader, sid, false)?;
+    // yalnız devirde: Python'da eklentinin kapısından geçen cevaplar burada hep reddedilirdi (`answer_gate` kancası yok)
+    let gate = reader.config(&reader.settings()?, sid)?.ask_gate;
+    if gate != "off" && !gate.is_empty() {
+        return Err(format!(
+            "ask_gate {gate}: cevap kapısı eklentisi Rust motorunda yok, beynin cevapları hep reddedilirdi (önce off)"
+        ));
+    }
     let nonempty = |k: &str| match state.get(k) {
         Some(Value::Object(m)) => !m.is_empty(),
         Some(Value::Array(a)) => !a.is_empty(),
@@ -206,7 +225,8 @@ fn writes_served() -> Result<(), String> {
     }
 }
 
-/// Motorun her tick'inde geçerli kapı: Rust'ta karşılığı olmayan durumda (`ask_gate`, ilerletilemeyen kapatma) eylem uygulanmaz.
+/// Motorun her tick'inde geçerli kapı: ilerletilemeyen kapatma sürerken eylem uygulanmaz. `ask_gate` açıkken
+/// koşar: eklentisiz Python gibi beynin sahip sorusuna cevabı kapalı düşer (`no_gate`).
 /// `shutdown_bound`: bu süreç kapatmayı ilerletebiliyor (`Effects::shutdown_bound`). Yeniden açılmış kimlikte (`steward up`) kapatma
 /// yalnız iptal edileceği için kapı gerekmez.
 pub fn tick_gate(reader: &Reader, sid: &str, shutdown_bound: bool) -> Result<(), String> {
@@ -230,14 +250,6 @@ pub fn tick_gate(reader: &Reader, sid: &str, shutdown_bound: bool) -> Result<(),
         if let Some(why) = crate::tickside::shutdown_unsupported(sd, &reader.projects(sid)?) {
             return Err(why);
         }
-    }
-    let cfg_v = serde_json::to_value(&cfg).unwrap_or(Value::Null);
-    if cfg_v
-        .get("ask_gate")
-        .and_then(Value::as_str)
-        .is_some_and(|g| g != "off" && !g.is_empty())
-    {
-        return Err("ask_gate açık: steward_ask kancası Rust'ta yok".into());
     }
     Ok(())
 }
@@ -273,6 +285,14 @@ impl Owner {
     ) -> Vec<Value> {
         let dir = reader.state_root().to_path_buf();
         let mut out = Vec::new();
+        // silinen kimlik: kilidi bırak; günlük YAZMA (taşınan dizini yeniden yaratırdı)
+        self.held.retain(|sid, l| {
+            let keep = l.is_current(&reader.root(sid));
+            if !keep {
+                out.push(json!({"kind": "engine_lock_gone", "sid": sid, "at": now}));
+            }
+            keep
+        });
         for sid in sids {
             let flag = flag_of(&dir, sid);
             let held = self.held.contains_key(sid);

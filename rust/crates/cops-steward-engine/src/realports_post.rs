@@ -6,7 +6,7 @@
 //! `Partial`: istek Python'a YİNELENMEZ.
 //!
 //! Bilinmeyen (`None` = Python'a, yazmadan önce sorulur): reviewer kimliğinin süren işleri (Python'un belleğinde), uzak host önbelleği
-//! (`--wire-sess` yoksa), roster'da OLMAYAN projenin kaydı (`register`: varsayılan model kataloğu bu süreçte kurulmadı). Beyin
+//! (`--wire-sess` yoksa), varsayılan model kataloğu ([`RealPosts::default_model`]) yoksa roster'da OLMAYAN projenin kaydı. Beyin
 //! başlat/durdur yalnız `--wire-sess` ile ([`BrainControl`], tick ile ortak kimlik kilidi; durdurma `kill.py` kuralı). Kapatma başlatma
 //! da öyle: istek yalnız durumu yazar (kimlik kilidi altında), adımları ana döngü ilerletir (`sidebind::shutdown_round`).
 use crate::realports_brain::{with_tick_lock, BrainControl};
@@ -47,6 +47,8 @@ pub trait PostFace: Send + Sync {
     }
 }
 
+pub type DefaultModel = Arc<dyn Fn(&str) -> String + Send + Sync>;
+
 /// Süreç ömürlü bağlam (istekler paylaşır).
 pub struct RealPosts {
     pub state_dir: PathBuf,
@@ -56,6 +58,8 @@ pub struct RealPosts {
     pub remote: Option<Arc<dyn RemoteReads>>,
     /// `None` = beyin kapısı yok: `brain`/`up` Python'a.
     pub brain: Option<Arc<BrainControl>>,
+    /// `default_model_for(get_provider(cli))`; `None` = roster'da olmayan projenin `register`ı Python'a.
+    pub default_model: Option<DefaultModel>,
     /// Oturum/soru uçları ([`crate::realports_ops`]); `None` (`--wire-sess` yok) = Python'a.
     pub ops: Option<Ops>,
 }
@@ -85,7 +89,7 @@ impl PostFace for RealPosts {
         };
         // `skip`: canlı oturum adları (tembel; `/proc` listelenemezse Python'a)
         let resolve = |sid: &str, name: &str| {
-            let names: Vec<String> = live.sessions()?.into_iter().map(|s| s.0).collect();
+            let names: Vec<String> = live.sessions()?.into_iter().map(|s| s.name).collect();
             let resolver = live_resolver(&docs, &names);
             resolver(sid, name)
         };
@@ -104,6 +108,7 @@ impl PostFace for RealPosts {
                     brain: self.brain.is_some(),
                     // beyin kapısı da oturum kapıları da `--wire-sess` ile gelir (`cops-stewardd`)
                     shutdown: self.brain.is_some(),
+                    owns: &|s: &str| self.book.holds(s),
                 },
             )
         };
@@ -111,10 +116,21 @@ impl PostFace for RealPosts {
             path == "/api/steward/shutdown" && !body.get("status").is_some_and(Json::truthy);
         if starts_shutdown {
             // py `with ctx.lock` (`shutdown_start`): süren `shutdown_tick` sonunda kendi kopyasını yazar, genişleyen kapsamı ezerdi
-            with_tick_lock(&sid, handle)
-        } else {
-            handle()
+            return with_tick_lock(&sid, handle);
         }
+        let target = match body.get("target") {
+            Some(Json::Str(t)) if path == "/api/steward/identity/remove" => t.trim(),
+            _ => "",
+        };
+        if target.is_empty() || !self.book.holds(target) {
+            return handle();
+        }
+        // hedefin süren tick'i bitsin: taşınan dizine yazmasın
+        let out = with_tick_lock(target, handle);
+        if matches!(&out, EngineOut::Reply(v) if v.get("ok").is_some_and(Json::truthy)) {
+            self.book.forget(target);
+        }
+        out
     }
 
     fn question(&self, qid: &str, key: &str, sid: &str, answer: &str) -> Page {
@@ -136,13 +152,13 @@ struct Live<'a> {
 }
 
 impl Live<'_> {
-    /// `find_sessions(measure_cpu=False)`: (ad, klasör); `None` = `/proc` listelenemedi ("oturum yok" sayılmaz).
-    fn sessions(&self) -> Option<Vec<(String, String)>> {
+    /// `find_sessions(measure_cpu=False)`; `None` = `/proc` listelenemedi ("oturum yok" sayılmaz).
+    fn sessions(&self) -> Option<Vec<cops_procscan::Session>> {
         let s = find_sessions(&self.env.scan, CpuMode::Skip);
         if s.diag.proc_root_error.is_some() || s.diag.sessions_dir_error.is_some() {
             return None;
         }
-        Some(s.sessions.into_iter().map(|x| (x.name, x.cwd)).collect())
+        Some(s.sessions)
     }
 
     fn uncomment(&self, name: &str) -> Option<bool> {
@@ -154,7 +170,7 @@ impl Live<'_> {
 
 impl SetPorts for Live<'_> {
     fn brain_running(&self, brain_name: &str) -> Option<bool> {
-        Some(self.sessions()?.iter().any(|(n, _)| n == brain_name))
+        Some(self.sessions()?.iter().any(|s| s.name == brain_name))
     }
 
     /// Review işi yalnız reviewer kimliğinde açılır (`web_review._JOBS`, Python'un belleği): öteki rolde yok, reviewer'da bilinmiyor.
@@ -194,14 +210,45 @@ impl SetPorts for Live<'_> {
         )
     }
 
-    /// Kayıtlı değilse `None`: [`Self::register_project`] bağlı olmadığından istek klasör/git yan etkisinden ÖNCE Python'a.
+    /// Klasör/git yan etkisinden ÖNCE sorulur: kayıt yapılamayacaksa (katalog yok, süreçler okunamıyor) `None`.
     fn fleet_has(&self, name: &str) -> Option<bool> {
         let fleet = Roster::new(self.docs).fleet_status().ok()?;
-        fleet.contains_key(name).then_some(true)
+        let known = fleet.contains_key(name);
+        if !known {
+            self.env.default_model.as_ref()?;
+            self.sessions()?;
+        }
+        Some(known)
     }
 
-    fn register_project(&self, _: &str, _: &str, _: &str, _: &str, _: &str) -> Option<Json> {
-        None
+    fn register_project(
+        &self,
+        name: &str,
+        cwd: &str,
+        model: &str,
+        cli: &str,
+        lang: &str,
+    ) -> Option<Json> {
+        let default_model = self.env.default_model.as_ref()?;
+        let running: Vec<(String, String)> = self
+            .sessions()?
+            .iter()
+            .map(|s| (s.name.clone(), s.base().to_string()))
+            .collect();
+        let body = store::object([
+            ("name", Json::from(name)),
+            ("cwd", Json::from(cwd)),
+            ("model", Json::from(model)),
+            ("cli", Json::from(cli)),
+        ]);
+        let ctx = cops_ep_registry::Ctx {
+            docs: self.docs,
+            lang,
+            running: &running,
+            default_model: &**default_model,
+            has_history: &|_, _| false, // yalnız `edit` sorar
+        };
+        Some(cops_ep_registry::register(&ctx, &body).body)
     }
 
     fn git_init(&self, cwd: &str) {

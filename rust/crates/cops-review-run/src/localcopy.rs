@@ -47,6 +47,44 @@ pub fn find_local_copy(name: &str, roots: &[&str], home: &str) -> String {
     String::new()
 }
 
+static PATH_RE: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r#"(?:^|\s)((?:/|~/)[^\s`'"]+)"#).ok());
+static LOCAL_RE: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^(?:yerel|local)\b").ok());
+static REMOTE_RE: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"^(?:uzak|remote)\b").ok());
+static OFF_RE: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^vazge\w*\b").ok());
+/// Kısa ret kelimeleri yalnız KISA cevapta ("no idea..." projeyi çıkarmasın).
+static OFF_WEAK_RE: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"^(?:skip|off|hay[ıi]r|no)\b").ok());
+const OFF_WEAK_MAX_WORDS: usize = 3;
+
+/// `parse_answer(answer)`: "nerede review edeyim?" cevabı -> (`review_where`, yol). Tanınmazsa ("", "").
+pub fn parse_answer(answer: &str, home: &str) -> (&'static str, String) {
+    let hit = |re: &LazyLock<Option<Regex>>, t: &str| re.as_ref().is_some_and(|r| r.is_match(t));
+    let text = py::collapse_ws(answer);
+    let low = py::casefold(&text);
+    let path = PATH_RE
+        .as_ref()
+        .and_then(|r| r.captures(&text))
+        .and_then(|c| c.get(1))
+        .map(|m| {
+            expanduser(m.as_str(), home)
+                .trim_end_matches('/')
+                .to_string()
+        });
+    let words = text.split(' ').count();
+    if hit(&OFF_RE, &low) || (hit(&OFF_WEAK_RE, &low) && words <= OFF_WEAK_MAX_WORDS) {
+        return ("off", String::new());
+    }
+    if hit(&REMOTE_RE, &low) {
+        return ("remote", String::new());
+    }
+    if path.is_some() || hit(&LOCAL_RE, &low) {
+        return ("local", path.unwrap_or_default());
+    }
+    ("", String::new())
+}
+
 /// `eligible(choice_where, local_path)`: sahip yerel kopyayı seçti ve yol geçerli bir git deposu.
 pub fn eligible(choice_where: &str, local_path: &str) -> bool {
     choice_where == "local" && is_git_dir(local_path)

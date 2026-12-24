@@ -369,6 +369,7 @@ fn posting(c: &Ctx, tmp: &Path, book: &Arc<RuntimeBook>, remote: bool) -> Ctx {
             book: book.clone(),
             remote: remote.then(|| Arc::new(FakeRemote) as Arc<dyn RemoteReads>),
             brain: None,
+            default_model: None,
             ops: None,
         })),
         ..c.clone()

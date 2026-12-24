@@ -236,6 +236,43 @@ fn exclusive_lock_alone_stops_python() {
     assert!(py_gate(tmp.path(), "default"));
 }
 
+/// Silinen kimlik: kilit bırakılır, taşınan dizin hiçbir yazımla yeniden yaratılmaz; aynı adla yaratılan yenisi eski kilitle sahiplenilmez.
+#[test]
+fn removed_identity_is_let_go_without_a_trace() {
+    let (tmp, r, db) = setup();
+    let d = tmp.path();
+    engine::set_flag(d, "iso", Engine::Rust).unwrap();
+    let mut owner = Owner::new(600.0);
+    owner.sync(&r, &db, &sids(), 1000.0);
+    assert!(owner.holds("iso"));
+    let root = r.root("iso");
+    std::fs::rename(&root, d.join("eski")).unwrap();
+    struct Boom;
+    impl cops_steward_engine::shadow::Sources for Boom {
+        fn status_rows(&mut self) -> Result<Vec<cops_steward_engine::reader::Doc>, String> {
+            panic!("okunmamalı")
+        }
+        fn local_facts(
+            &mut self,
+            _: &[cops_steward_engine::reader::Doc],
+        ) -> indexmap::IndexMap<String, cops_steward_engine::views::LocalFacts> {
+            Default::default()
+        }
+    }
+    let (_, rep) = cops_steward_engine::tickloop::live_tick(
+        &r, &db, &mut Boom, &owner, "iso", 1001.0, None, true, None,
+    );
+    assert_eq!(rep.state, "removed");
+    let ev = owner.sync(&r, &db, &["default".to_string()], 1010.0);
+    assert_eq!(ev[0]["kind"], "engine_lock_gone");
+    assert!(!owner.holds("iso") && !root.exists());
+    // yeniden yaratılan kimlik: yeni dosyanın kilidi alınır
+    write(&root.join("projects.json"), &json!({}));
+    let ev = owner.sync(&r, &db, &sids(), 1020.0);
+    assert_eq!(ev[0]["kind"], "engine_takeover");
+    assert!(EngineLock::try_acquire(&root).unwrap().is_none());
+}
+
 #[test]
 fn precheck_and_cli() {
     let (tmp, r, _db) = setup();
@@ -271,6 +308,18 @@ fn precheck_and_cli() {
         .0
         .contains("act_journal"));
     write(&d.join("steward/state.json"), &json!({}));
+    // Python'daki cevap kapısı eklentisi burada yok: açıkken devredilmez, sonradan açılırsa tick durmaz
+    let settings = |gate: &str| {
+        let mut v: Value =
+            serde_json::from_str(&std::fs::read_to_string(d.join("settings.json")).unwrap())
+                .unwrap();
+        v["steward"]["ask_gate"] = json!(gate);
+        write(&d.join("settings.json"), &v);
+    };
+    settings("on");
+    assert!(engine::cli(d, &["default", "rust"]).0.contains("ask_gate"));
+    assert_eq!(engine::tick_gate(&r, "default", false), Ok(()));
+    settings("off");
     // reviewer ve bilinmeyen kimlik devredilmez
     assert_eq!(engine::cli(d, &["rev", "rust"]).1, 2);
     assert_eq!(engine::cli(d, &["nope", "rust"]).1, 2);

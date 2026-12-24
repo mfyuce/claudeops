@@ -10,6 +10,8 @@ license.workspace = true
 cops-steward-core = { path = "../cops-steward-core" }
 # yalnız `redact` (ntfy gövdesi); zaten `cops-ep-steward` üzerinden geliyordu
 cops-review-core = { path = "../cops-review-core" }
+# yalnız `localcopy` (`reviewer-where` cevabı: `parse_answer`, `find_local_copy`)
+cops-review-run = { path = "../cops-review-run" }
 cops-mcp-stdio = { path = "../cops-mcp-stdio" }
 cops-session-svc = { path = "../cops-session-svc" }
 cops-ep-session = { path = "../cops-ep-session" }

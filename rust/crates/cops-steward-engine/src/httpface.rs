@@ -32,7 +32,7 @@ pub const SECRET_HEADER: &str = "x-cops-front-secret";
 pub const PASS_HEADER: &str = "x-cops-stewardd";
 /// Panelin ve beynin BÜTÜN `/api/steward/*` yazımları burada sunuluyor mu. `false` iken `cops steward engine <sid> rust` reddedilir
 /// ([`crate::engine::cli`]). Sahibin işletme uçları dilim 77'de geldi ([`crate::realports_ops`]); HÂLÂ yok: uzak host'lu projenin
-/// `directive`/`restart`/`stop`/`handover`/`shutdown`u, `cards/refresh`, `tour`, yeni projenin `register`ı, `config ask_gate`.
+/// `directive`/`restart`/`stop`/`handover`/`shutdown`u, `cards/refresh`.
 pub const SERVES_WRITES: bool = false;
 const MAX_HEAD: usize = 16 * 1024;
 

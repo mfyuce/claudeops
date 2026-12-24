@@ -25,6 +25,7 @@ pub mod ideaexport;
 pub mod jobpoll;
 pub mod jobport;
 pub mod live;
+pub mod manualtour;
 pub mod localsess;
 pub mod mcpsteward;
 pub mod ntfy;

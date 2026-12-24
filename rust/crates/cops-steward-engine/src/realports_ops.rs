@@ -1,13 +1,12 @@
 //! Dilim 77 (R1-04): sahibin bir kimliği İŞLETMESİ için gereken POST uçları, `cops-stewardd` yüzünde: `answer`, `ask`, `directive`,
-//! `restart`, `stop`, `handover`, `idea/export`, `tick` (elle) ve telefon sayfasının cevabı (`POST /q/<id>`). Karar ve akış
+//! `restart`, `stop`, `handover`, `idea/export`, `tick` ve `tour` (elle) ve telefon sayfasının cevabı (`POST /q/<id>`). Karar ve akış
 //! [`crate::qa_in`], [`crate::directive_in`], [`crate::ideaexport`]tedir; burası onları GERÇEK kapılara bağlar.
 //!
 //! Koşul: `--apply` + `--wire-sess` ([`Ops`] yoksa hepsi eskisi gibi Python'a), kimliğin bayrağı `rust` ve kilidi bu süreçte.
 //! - Oturum eylemleri kimliğin tick kilidi altındadır (Python `_ctx(sid).lock`); anlık görüntü kilit ALINDIKTAN sonra kurulur.
 //! - Durdurma yalnız TAM oturum adıyla, tick'in kullandığı `SessionSvc` kill kuralından; devir aynı [`SessOps::act_handover`]. Hedef
 //!   adı motorun kapısından (`directive_in::gate`) geçer.
-//! - `Pass` yalnız hiçbir şey yazılmadan: uzak host'lu hedef (uzak yaşam döngüsü Rust'ta yok), `reviewer-where` sorusu (cevabı Python
-//!   uygular), okunamayan durum ya da süreç listesi. Yazdıktan sonra düşen iş `Partial`.
+//! - `Pass` yalnız hiçbir şey yazılmadan: uzak host'lu hedef (uzak yaşam döngüsü Rust'ta yok), okunamayan durum ya da süreç listesi. Yazdıktan sonra düşen iş `Partial`.
 //!
 //! Python'dan bilinçli farklar: durdurma her zaman tam adla (Python taban ada da çözer); yeniden başlatma eski sürecin çıktığını
 //! görmeden yönergeyi göndermez; teslim kaydı ayrı dosyada (`directive_in::ENGINE_DELIVERIES_FILE`); beynin `session_busy` denetimi
@@ -36,9 +35,9 @@ use crate::storewrite::{urandom_hex, StoreWriter};
 use crate::tickloop::TickReport;
 use crate::tododoc::DocEnv;
 use cops_ep_steward::post::EngineOut;
+use cops_review_run::localcopy;
 use cops_state::roster::Roster;
 use cops_state::{Json, StateDir, StateDocs};
-use cops_steward_core::consts_gen::REVIEW_ASK_SOURCE;
 use cops_steward_core::pyc;
 use cops_steward_core::types::{Project, Question, World};
 use indexmap::IndexMap;
@@ -51,6 +50,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 pub const TICK_PATH: &str = "/api/steward/tick";
+pub const TOUR_PATH: &str = "/api/steward/tour";
 const EXPORT_PATH: &str = "/api/steward/idea/export";
 const QA_PATHS: [&str; 2] = ["/api/steward/answer", "/api/steward/ask"];
 const SESSION_PATHS: [&str; 4] = [
@@ -61,12 +61,13 @@ const SESSION_PATHS: [&str; 4] = [
 ];
 /// py `BG_SHELL_REPORT_SECONDS`.
 const BG_SHELL_REPORT_SECONDS: f64 = 1800.0;
-/// Elle tick için en uzun bekleme (`copsd::engine_proxy` 600 sn bekler).
+/// Elle tick ve tur için en uzun bekleme (`copsd::engine_proxy` 600 sn bekler).
 const TICK_WAIT: Duration = Duration::from_secs(540);
 
 /// Yol burada mı sunuluyor (kimliğin durumuna bağlı istisnalar: modül başı).
 pub fn serves(path: &str) -> bool {
     path == TICK_PATH
+        || path == TOUR_PATH
         || path == EXPORT_PATH
         || QA_PATHS.contains(&path)
         || SESSION_PATHS.contains(&path)
@@ -154,10 +155,12 @@ pub struct OpsParts {
 /// Kimlik için kapılar; `None` = şu an kurulamıyor (istek yazılmadan Python'a).
 pub type OpsFactory = Arc<dyn Fn(&str) -> Option<OpsParts> + Send + Sync>;
 
-/// Ana döngüye elle tick isteği (tick'in kaynakları orada). `claimed`i önce alan kazanır: istemcinin vazgeçtiği istek
+/// Ana döngüye elle tick ya da tur isteği (kaynakları orada). `claimed`i önce alan kazanır: istemcinin vazgeçtiği istek
 /// sonradan koşmaz.
 pub struct TickAsk {
     pub sid: String,
+    /// `tour`: tick yerine beyne tur ([`crate::manualtour`]).
+    pub tour: bool,
     claimed: Arc<AtomicBool>,
     reply: Sender<Value>,
 }
@@ -268,8 +271,8 @@ impl Ops {
         let Ok(data) = crate::convert::to_value(body) else {
             return EngineOut::Pass;
         };
-        if path == TICK_PATH {
-            return self.tick(sid);
+        if path == TICK_PATH || path == TOUR_PATH {
+            return self.main_loop(sid, path);
         }
         if SESSION_PATHS.contains(&path) {
             // süren tick bitene dek beklenmiş olabilir: kimlik bu arada devredildiyse dokunulmaz
@@ -335,7 +338,7 @@ impl Ops {
             Ok(Effects::give_directive(&mut *fx.borrow_mut(), r))
         };
         let mut job_kinds = |_: &str| fx.borrow_mut().job_kinds();
-        let mut review_where = |_: &Question, _: &str| {}; // o kaynaktaki soru buraya gelmez
+        let mut review_where = |q: &Question, s: &str| self.review_where(q, s);
         let mut after_answer = || {}; // `/ws` yayınını copsd vekili yapar
                                       // RED belleğini yalnız beynin cevabı kullanır; sahibin cevabı onu beklemez
         let mut unused = JobRedSeen::default();
@@ -361,24 +364,21 @@ impl Ops {
         Some(out)
     }
 
-    fn question(&self, sid: &str, id: &str) -> Option<Question> {
-        Reader::new(&self.state_dir)
-            .questions(sid)
-            .ok()?
-            .into_iter()
-            .find(|q| q.id == id)
+    /// py `apply_review_where_answer` (cevap kaydedildikten sonra, kilit dışında).
+    fn review_where(&self, q: &Question, sid: &str) {
+        let home = cops_state::paths::home_env()
+            .map(|h| h.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let (choice, path) = localcopy::parse_answer(&q.answer, &home);
+        let find = |n: &str| localcopy::find_local_copy(n, &localcopy::DEFAULT_ROOTS, &home);
+        let store = StoreWriter::new(&self.state_dir, sid);
+        if let Err(e) = store.apply_review_where(q, (choice, &path), &find, real_now()) {
+            eprintln!("cops-stewardd: review_where {}: {e}", q.id);
+        }
     }
 
     fn qa_post(&self, sid: &str, path: &str, data: &Value) -> EngineOut {
         let answer = path == QA_PATHS[0];
-        let id = data.get("id").map(pyc::str_of).unwrap_or_default();
-        if answer
-            && self
-                .question(sid, &id)
-                .is_some_and(|q| q.source == REVIEW_ASK_SOURCE)
-        {
-            return EngineOut::Pass;
-        }
         let brain = data.get("actor").and_then(Value::as_str) == Some("brain");
         let r = self.with_qa(sid, brain, |c, p| match answer {
             true => http_answer(c, p, data),
@@ -396,7 +396,7 @@ impl Ops {
             return Page::Pass;
         }
         let (found, q) = find_question_in(&self.state_dir, &known, qid, key, asked);
-        let Some(q) = q.filter(|q| q.source != REVIEW_ASK_SOURCE && self.ours(&found)) else {
+        let Some(q) = q.filter(|_| self.ours(&found)) else {
             return Page::Pass;
         };
         let form = json!({"answer": answer});
@@ -591,9 +591,9 @@ impl Ops {
         )
     }
 
-    // ── elle tick ──────────────────────────────────────────────────────────────────────────────────────────────────────
+    // ── elle tick / tur ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
-    fn tick(&self, sid: &str) -> EngineOut {
+    fn main_loop(&self, sid: &str, path: &str) -> EngineOut {
         let Some(tx) = &self.ticks else {
             return EngineOut::Pass;
         };
@@ -601,6 +601,7 @@ impl Ops {
         let claimed = Arc::new(AtomicBool::new(false));
         let ask = TickAsk {
             sid: sid.to_string(),
+            tour: path == TOUR_PATH,
             claimed: claimed.clone(),
             reply,
         };
@@ -608,17 +609,17 @@ impl Ops {
         if sent.is_err() {
             return EngineOut::Pass;
         }
-        wait_tick(&got, &claimed, TICK_WAIT)
+        wait_main(path, &got, &claimed, TICK_WAIT)
     }
 }
 
-fn wait_tick(got: &Receiver<Value>, claimed: &AtomicBool, wait: Duration) -> EngineOut {
+fn wait_main(path: &str, got: &Receiver<Value>, claimed: &AtomicBool, wait: Duration) -> EngineOut {
     match got.recv_timeout(wait) {
-        Ok(v) => to_reply(TICK_PATH, Ok(v)),
+        Ok(v) => to_reply(path, Ok(v)),
         Err(RecvTimeoutError::Timeout) if !claimed.swap(true, Ordering::SeqCst) => to_reply(
-            TICK_PATH,
+            path,
             Ok(
-                json!({"ok": false, "code": "engine_busy", "error": "the steward engine is busy; the tick was not run"}),
+                json!({"ok": false, "code": "engine_busy", "error": "the steward engine is busy; the request was not run"}),
             ),
         ),
         // koşuyor ya da koşarken düştü
@@ -854,21 +855,25 @@ mod tests {
         let claimed = Arc::new(AtomicBool::new(false));
         let ask = TickAsk {
             sid: "default".into(),
+            tour: false,
             claimed: claimed.clone(),
             reply,
         };
         let short = Duration::from_millis(5);
-        let EngineOut::Reply(v) = wait_tick(&got, &claimed, short) else {
+        let EngineOut::Reply(v) = wait_main(TICK_PATH, &got, &claimed, short) else {
             panic!("koşmadığı bilinen tick açık ret olmalı");
         };
         assert_eq!(v.get("code").and_then(Json::as_str), Some("engine_busy"));
         assert!(!ask.claim(), "vazgeçilen istek alınamaz");
 
         let claimed = Arc::new(AtomicBool::new(true));
-        assert_eq!(wait_tick(&got, &claimed, short), EngineOut::Partial);
+        assert_eq!(
+            wait_main(TICK_PATH, &got, &claimed, short),
+            EngineOut::Partial
+        );
         ask.answer(json!({"ok": true}));
         assert!(matches!(
-            wait_tick(&got, &claimed, short),
+            wait_main(TICK_PATH, &got, &claimed, short),
             EngineOut::Reply(_)
         ));
     }

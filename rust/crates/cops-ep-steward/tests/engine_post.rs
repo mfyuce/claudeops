@@ -97,6 +97,7 @@ fn engine_with(w: &W, path: &str, body: &str, brain: bool, shutdown: bool) -> En
             ctl: &ctl,
             brain,
             shutdown,
+            owns: &|s| s == "bizde",
         },
     )
 }
@@ -182,11 +183,7 @@ fn unported_requests_pass_without_writing() {
         // kapatmayı ilerletecek adım bağlı değil (`EnginePorts::shutdown`)
         ("/api/steward/shutdown", "{}"),
         ("/api/steward/shutdown", r#"{"only": ["p1"]}"#),
-        // motorun tick kapısı `ask_gate` açıkken durur
-        (
-            "/api/steward/config",
-            r#"{"key": "ask_gate", "value": "on"}"#,
-        ),
+        // hedefin kilidi bu süreçte değil (`EnginePorts::owns`)
         ("/api/steward/identity/remove", r#"{"target": "rst"}"#),
         ("/api/steward/brain", r#"{"action": "start"}"#),
         ("/api/steward/up", "{}"),
@@ -209,12 +206,13 @@ fn unported_requests_pass_without_writing() {
         r#"{"status": true}"#,
         false
     )));
-    assert!(ok(&engine(
-        &w,
-        "/api/steward/config",
-        r#"{"key": "ask_gate", "value": "off"}"#,
-        false
-    )));
+    for gate in ["shadow", "on", "off"] {
+        let body = format!(r#"{{"key": "ask_gate", "value": "{gate}"}}"#);
+        let r = engine(&w, "/api/steward/config", &body, false);
+        assert!(ok(&r), "{gate}: {r:?}");
+        let s = std::fs::read_to_string(w.dir.join("settings.json")).unwrap();
+        assert!(s.contains(&format!(r#""ask_gate": "{gate}""#)), "{s}");
+    }
     // beynin yasak isteği yazmadan reddedilir (Python'a bırakılmaz)
     for path in ["/api/steward/shutdown", "/api/steward/up"] {
         let r = engine(&w, path, r#"{"actor": "brain"}"#, false);

@@ -24,7 +24,7 @@ use serde_json::{json, Value};
 #[derive(Debug, Clone, PartialEq)]
 pub struct TickReport {
     pub sid: String,
-    /// `shadow` (uygulama yok) | `observe` (devir sonrası ilk tick) | `applied` | `precheck:<neden>` | `error`
+    /// `shadow` (uygulama yok) | `observe` (devir sonrası ilk tick) | `applied` | `precheck:<neden>` | `error` | `removed`
     pub state: String,
     pub forced_observe: bool,
     pub results: Vec<Value>,
@@ -165,6 +165,28 @@ fn tick_inner(
     apply_on: bool,
     fx: Option<&mut dyn Effects>,
 ) -> (ShadowRow, TickReport) {
+    // kimlik bu turda silindi (`identity/remove`): yazılan her şey taşınan dizini yeniden yaratırdı
+    if owner.holds(sid) && !reader.root(sid).is_dir() {
+        let row = ShadowRow {
+            sid: sid.to_string(),
+            at: now,
+            skipped: "removed".into(),
+            actions: "[]".into(),
+            dry: "[]".into(),
+            logs: "[]".into(),
+            gaps: "[]".into(),
+            ..ShadowRow::default()
+        };
+        let rep = TickReport {
+            sid: sid.to_string(),
+            state: "removed".into(),
+            forced_observe: false,
+            results: vec![],
+            error: String::new(),
+            kick: false,
+        };
+        return (row, rep);
+    }
     // Ön adımlar (state/soru yazar) YALNIZ kilit tutuluyken + önkoşul geçtiyse + uygulayıcı verildiyse (Python sırası: planlamadan önce).
     let mut fx = fx;
     let live = apply_on && owner.holds(sid);
