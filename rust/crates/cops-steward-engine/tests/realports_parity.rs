@@ -66,11 +66,18 @@ fn serve_one(mut s: TcpStream, routes: &Value, log: &Log) {
     let (method, target) = (it.next().unwrap_or(""), it.next().unwrap_or(""));
     let mut clen = 0usize;
     let mut ctype = Value::Null;
+    let mut bearer = Value::Null;
     for l in lines {
         if let Some((k, v)) = l.split_once(':') {
             match k.trim().to_ascii_lowercase().as_str() {
                 "content-length" => clen = v.trim().parse().unwrap_or(0),
                 "content-type" => ctype = json!(v.trim()),
+                "authorization" => {
+                    bearer = v
+                        .trim()
+                        .strip_prefix("Bearer ")
+                        .map_or(Value::Null, |t| json!(t))
+                }
                 _ => {}
             }
         }
@@ -95,14 +102,18 @@ fn serve_one(mut s: TcpStream, routes: &Value, log: &Log) {
         serde_json::from_slice(body_raw).unwrap_or(json!("<bad-json>"))
     };
     log.lock().unwrap().push(
-        json!({"method": method, "path": path, "query": query, "body": body, "ctype": ctype}),
+        json!({"method": method, "path": path, "query": query, "body": body, "ctype": ctype, "bearer": bearer}),
     );
     let mut spec = routes
         .get(format!("{method} {path}"))
         .cloned()
         .unwrap_or(json!({"status": 404, "body": {"error": "no route"}}));
     if let Some(bt) = spec.get("by_token") {
-        let tok = query.get("token").and_then(Value::as_str).unwrap_or("");
+        let tok = query
+            .get("token")
+            .and_then(Value::as_str)
+            .or_else(|| bearer.as_str())
+            .unwrap_or("");
         spec = bt
             .get(tok)
             .cloned()
