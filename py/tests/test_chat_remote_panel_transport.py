@@ -19,7 +19,7 @@ class PanelTransportTest(unittest.TestCase):
     def test_idle_rejects_continuation_and_repl_prompts(self):
         tr = cr.PanelTransport("h", "s")
         for last, want in (("> ", False), (">>> ", False), ("... ", False), ("heredoc> ", False), ("for> ", False),
-                           ("user@h:~$ ", True), ("host% ", True), ("root@h:/# ", True)):
+                           ("user@h:~$ ", True), ("Total 5$", False), ("Progress 50%", False), ("1.5 $", False), ("sh-5.1$ ", True), ("host% ", True), ("root@h:/# ", True)):
             with self.subTest(last=last), mock.patch.object(H, "proxy_get", return_value=({"ok": True, "text": "x\n" + last}, 200)):
                 self.assertIs(tr.idle(), want)
 
