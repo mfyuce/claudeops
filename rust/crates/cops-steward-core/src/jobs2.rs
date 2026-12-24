@@ -19,6 +19,7 @@ use crate::recovery::{doc, truthy_at};
 use regex::Regex;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeSet;
+use std::net::{IpAddr, Ipv6Addr};
 use std::sync::LazyLock;
 
 type Doc = Map<String, Value>;
@@ -77,6 +78,33 @@ fn decoded(r: Result<Decoded, JsonError>) -> Result<Option<Decoded>, BadValue> {
     }
 }
 
+/// NP-6 iletisi (Python `ValueError` metni).
+pub const REMOTE_HTTP_ERROR: &str = "uzak servis https:// olmalı (http yalnız loopback ya da özel ağ IP'si)";
+
+/// `localhost`, loopback ya da yerel ağ IP literali (DNS adı değil: rebinding yok). `host` = `SplitResult.hostname`.
+///
+/// py: steward_jobs._local_host
+pub fn local_host(host: &str) -> bool {
+    if host == "localhost" {
+        return true;
+    }
+    // Python `ipaddress` IPv6 bölge kimliğini (`%eth0`) kabul eder ve ağ üyeliğinde yok sayar
+    let ip = match host.split_once('%') {
+        Some((addr, zone)) if !zone.is_empty() && !zone.contains('%') => addr.parse::<Ipv6Addr>().map(IpAddr::V6).ok(),
+        Some(_) => None,
+        None => host.parse::<IpAddr>().ok(),
+    };
+    let ip = match ip {
+        Some(IpAddr::V6(v6)) => v6.to_ipv4_mapped().map_or(IpAddr::V6(v6), IpAddr::V4),
+        Some(v4) => v4,
+        None => return false,
+    };
+    match ip {
+        IpAddr::V4(a) => a.is_loopback() || a.is_private(),
+        IpAddr::V6(a) => a.is_loopback() || (a.segments()[0] & 0xfe00) == 0xfc00,
+    }
+}
+
 /// Kök adres doğrulaması: http/https, host var, kullanıcı bilgisi/sorgu/parça YOK. Düzeltilmiş adres (şema küçük harf,
 /// sondaki `/` atılmış) ya da `BadValue` (Python'da `ValueError`; `urlsplit`in kendi denetimleri dahil).
 ///
@@ -90,6 +118,10 @@ pub fn validate_url(url: &str) -> Result<String, BadValue> {
     let set = |x: Option<&str>| x.is_some_and(|s| !s.is_empty());
     if set(user) || set(password) || !u.query.is_empty() || !u.fragment.is_empty() {
         return Err(BadValue("url kullanıcı bilgisi/sorgu/parça içeremez (token DOSYASI kullanın)".into()));
+    }
+    // NP-6: token genel ağa şifresiz çıkmasın
+    if u.scheme == "http" && !local_host(&pylib::hostname(&u.netloc)) {
+        return Err(BadValue(REMOTE_HTTP_ERROR.into()));
     }
     // `urlunsplit((scheme, netloc, path.rstrip("/"), "", ""))`: netloc burada hep dolu
     let path = u.path.trim_end_matches('/');

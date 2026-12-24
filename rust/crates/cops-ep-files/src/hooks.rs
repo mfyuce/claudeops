@@ -3,11 +3,12 @@
 //! uzak host, belirsiz/çalışmayan oturum, hata kodları, büyük dosya, imzalı iletim = Python'a bırakılır (Python 404/403/409'u
 //! üretir; Rust bu yollarda dosya DÖNDÜRMEZ ve hiçbir şey yazmaz).
 use crate::headers::ticket_file_headers;
-use crate::resolve::resolve_download;
+use crate::resolve::{open_resolved, resolve_download};
 use crate::ticket::{issue, resolve_url_path, verify, TTL_SECONDS};
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_auth::Token;
 use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse};
+use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
@@ -27,6 +28,8 @@ pub struct FilesCfg {
     pub token: Token,
     /// `~/.claude/projects` (claude oturumlarının ek dosya kökü).
     pub projects_dir: PathBuf,
+    /// `CLAUDEOPS_DIR`: altındaki sır dosyaları hiçbir uçtan çözülmez (`resolve::within_roots`).
+    pub state_dir: PathBuf,
     pub lookup: Lookup,
 }
 
@@ -37,7 +40,12 @@ pub(crate) struct Found {
 
 impl FilesCfg {
     /// Üretim: `/proc` taraması (`find_sessions`).
-    pub fn system(token: Token, scan: cops_procscan::Config, projects_dir: PathBuf) -> FilesCfg {
+    pub fn system(
+        token: Token,
+        scan: cops_procscan::Config,
+        projects_dir: PathBuf,
+        state_dir: PathBuf,
+    ) -> FilesCfg {
         let lookup: Lookup = Arc::new(move |name: &str| {
             let scan = cops_procscan::find_sessions(&scan, cops_procscan::CpuMode::Skip);
             if scan.diag.proc_root_error.is_some() {
@@ -53,6 +61,7 @@ impl FilesCfg {
         FilesCfg {
             token,
             projects_dir,
+            state_dir,
             lookup,
         }
     }
@@ -85,7 +94,7 @@ impl FilesCfg {
     /// Ortak adım: yerel, çalışan, kök içi, ≤ [`SERVE_MAX`] dosya.
     fn locate(&self, name: &str, path: &str) -> Option<PathBuf> {
         let f = self.find(name)?;
-        let real = resolve_download(path, &self.roots(&f)).ok()?;
+        let real = resolve_download(path, &self.roots(&f), &self.state_dir).ok()?;
         (std::fs::metadata(&real).ok()?.len() <= SERVE_MAX).then_some(real)
     }
 }
@@ -181,7 +190,15 @@ impl ReadfileHook {
                 .unwrap_or_else(|| base(&tk.path)),
         )?;
         let real = cfg.locate(tk.name.trim(), target.trim())?;
-        let body = std::fs::read(&real).ok()?;
+        let mut body = Vec::new();
+        open_resolved(&real)
+            .ok()?
+            .take(SERVE_MAX + 1)
+            .read_to_end(&mut body)
+            .ok()?;
+        if body.len() as u64 > SERVE_MAX {
+            return None;
+        }
         let headers = ticket_file_headers(&base(&real.to_string_lossy()), target != tk.path)
             .into_iter()
             .map(|(k, v)| (k.to_string(), v))

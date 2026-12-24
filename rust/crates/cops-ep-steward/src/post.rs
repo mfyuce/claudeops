@@ -1079,6 +1079,14 @@ impl Cx<'_> {
             return Some(store::error("match 'prefix' ya da 'exact' olmalı"));
         }
         let url = plain_url(&text(data, "url"))?;
+        // NP-6 (`validate_url`): token genel ağa şifresiz çıkmasın
+        if let Some(authority) = url.strip_prefix("http://") {
+            let netloc = authority.split('/').next().unwrap_or("");
+            let host = netloc.split(':').next().unwrap_or("").to_ascii_lowercase();
+            if !local_http_host(&host) {
+                return Some(store::error(REMOTE_HTTP_ERROR));
+            }
+        }
         let token_file = text(data, "token_file");
         let tf = if token_file.is_empty() {
             None
@@ -1824,6 +1832,19 @@ impl Cx<'_> {
             ("panic", Json::Bool(flag.exists())),
         ]))
     }
+}
+
+/// Python `steward_jobs.validate_url` NP-6 iletisi.
+const REMOTE_HTTP_ERROR: &str =
+    "uzak servis https:// olmalı (http yalnız loopback ya da özel ağ IP'si)";
+
+/// `steward_jobs._local_host`, [`plain_url`]in kabul ettiği hostlar için (IPv6 oraya giremez); tam eşi
+/// `cops_steward_core::jobs2::local_host` (bağlanılamaz: Cargo.toml notu).
+fn local_http_host(host: &str) -> bool {
+    host == "localhost"
+        || host
+            .parse::<std::net::Ipv4Addr>()
+            .is_ok_and(|a| a.is_loopback() || a.is_private())
 }
 
 /// `validate_url` (`urlsplit` eşi) YALNIZ düz biçim için: `http(s)://host[:port][/yol]`, host `[A-Za-z0-9.-]+`, yol

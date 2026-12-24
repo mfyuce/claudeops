@@ -7,6 +7,7 @@
 //! [`StreamGetHook`] `LocalAuth` sormaz: çok kullanıcıda kayıt YOK (`copsd` `files_cfg`).
 use crate::headers::guess;
 use crate::hooks::{quote, signed_forward, FilesCfg, SERVE_MAX};
+use crate::resolve::open_resolved;
 use bytes::Bytes;
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_proxy::gate::{StreamGetHook, StreamGetStart, StreamResponse};
@@ -89,7 +90,7 @@ impl DownloadHook {
             return None;
         }
         let f = cfg.find(&name)?;
-        let real = crate::resolve::resolve_download(&path, &cfg.roots(&f)).ok()?;
+        let real = crate::resolve::resolve_download(&path, &cfg.roots(&f), &cfg.state_dir).ok()?;
         let fname = real.file_name()?.to_str()?.to_string();
         let ext = fname
             .rsplit_once('.')
@@ -101,7 +102,7 @@ impl DownloadHook {
         } else {
             guess(&ext)? // tabloda yok: Python `mimetypes` karar versin
         };
-        let file = File::open(&real).ok()?;
+        let file = open_resolved(&real).ok()?;
         let size = file.metadata().ok()?.len();
         if size > SERVE_MAX {
             return None;

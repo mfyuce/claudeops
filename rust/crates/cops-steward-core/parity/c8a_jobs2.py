@@ -295,6 +295,12 @@ URLS = [
     "http://h\ufe55", "http://h\u2a74", "javascript:alert(1)", "http:\\\\h", "http://h\\x", "http://h@", "http://u@",
     "http://h:80@x:90", "http://a@b@c", "http://a@b:c@d", "http://h/a?b#c", "http://h/a#b?c", "https://h//", "http://h///",
     "http://h/a b/", "http://h/%2F/", "HTTPS://[::1]/", "http://[FE80::A%Eth0]:1/x/", "hTtP://Ü.example/",
+    # NP-6: http yalnız loopback/özel ağ literali
+    "http://LocalHost:9/a/", "http://127.9.9.9", "http://10.1.2.3:8080", "http://172.16.0.1", "http://172.31.255.255",
+    "http://172.32.0.1", "http://192.168.1.5", "http://192.169.0.1", "http://8.8.8.8", "http://169.254.1.1",
+    "http://0.0.0.0", "http://010.0.0.1", "http://10.0.0.1.", "http://localhost.", "http://[fc00::1]",
+    "http://[fdff::1]:80", "http://[fe00::1]", "http://[fe80::1]", "http://[::ffff:10.0.0.1]",
+    "http://[::ffff:8.8.8.8]", "http://[::ffff:127.0.0.1]", "http://[fc00::1%Eth0]", "http://[::1%x]",
 ]
 for u in URLS:
     url(u)

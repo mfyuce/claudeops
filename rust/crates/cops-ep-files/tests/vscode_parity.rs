@@ -100,6 +100,7 @@ async fn vscode_open_matches_python() {
     let cfg = Arc::new(FilesCfg {
         token: Token::new("vsc-NOT-REAL"),
         projects_dir: root.join("nope"),
+        state_dir: std::path::PathBuf::from("/nonexistent-state"),
         lookup: {
             let c = cwd.clone();
             Arc::new(move |n: &str| (n == "s").then(|| (c.clone(), "codex".to_string())))
@@ -115,6 +116,8 @@ async fn vscode_open_matches_python() {
         serde_json::json!({"name": "s", "path": p("lnk")}),
         serde_json::json!({"name": "s", "path": p("d/../a.txt")}),
         serde_json::json!({"name": "s", "path": p(""), "host": "local"}),
+        serde_json::json!({"name": "s", "path": "a.txt"}),
+        serde_json::json!({"name": "s", "path": "d/../a.txt"}),
     ];
     let pass = [
         serde_json::json!({"name": "s", "path": p("yok")}),
@@ -122,7 +125,8 @@ async fn vscode_open_matches_python() {
         serde_json::json!({"name": "s", "path": p("leak")}),
         serde_json::json!({"name": "s", "path": p("kirik")}),
         serde_json::json!({"name": "s", "path": " ".to_string() + &p("a.txt")}),
-        serde_json::json!({"name": "s", "path": "a.txt"}),
+        serde_json::json!({"name": "s", "path": "../out/s"}),
+        serde_json::json!({"name": "s", "path": "yok"}),
         serde_json::json!({"name": "yok"}),
         serde_json::json!({"name": 5}),
         serde_json::json!({"name": "s", "path": 5}),

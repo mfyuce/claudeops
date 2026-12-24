@@ -2,8 +2,7 @@
 //! penceresinde açar (ateşle-unut). Yol çözümü `files.resolve_path`: `path` yoksa İLK kök; kök içi (symlink çözülmüş) ve VAR
 //! (dosya ya da dizin) olmalı; okuma kökleri (claude transkript dizini) da geçerlidir (yazan uçların aksine).
 //!
-//! İlke (`browse.rs` ile aynı): Rust yalnız başarıyı cevaplar; kök dışı/yok, kök yok, `code` yok, göreli yol (Python süreç
-//! cwd'sine göre çözer), NUL, uzak `host`, imzalı iletim, canlı-tekil olmayan oturum = `None` (Python hata kodunu üretir).
+//! İlke (`browse.rs` ile aynı): Rust yalnız başarıyı cevaplar; kök dışı/yok, kök yok, `code` yok, NUL, uzak `host`, imzalı iletim, canlı-tekil olmayan oturum = `None` (Python hata kodunu üretir).
 //! Pencereyi açan dış dünya [`CodeLauncher`] arkasında (görünür pencere = test edilemez yan etki); bağlanmadıkça uç kaydedilmez.
 use crate::hooks::{signed_forward, FilesCfg};
 use crate::mutate::text;
@@ -61,7 +60,7 @@ fn resolve(cfg: &FilesCfg, name: &str, path: Option<&str>) -> Option<std::path::
     let f = cfg.find(name)?;
     let roots = cfg.roots(&f);
     let first = roots.first()?;
-    let real = within_roots(path.unwrap_or(&first.1), &roots)?;
+    let real = within_roots(path.unwrap_or(&first.1), &roots, &cfg.state_dir)?;
     real.exists().then_some(real)
 }
 
@@ -100,7 +99,7 @@ fn serve(
         Some(_) => return None,
     };
     if let Some(p) = path {
-        if !p.starts_with('/') || p.starts_with("//") || p.contains('\0') {
+        if p.starts_with("//") || p.contains('\0') {
             return None;
         }
     }

@@ -3,7 +3,7 @@
 //! Karar gövdeden ÖNCE: parametre/boyut hataları Python ile aynı yanıtı Rust'ta verir; uzak host, bilinmeyen/belirsiz oturum,
 //! kök dışı hedef, geçersiz ad, var olan dosya (overwrite yok) = Python'a (gövde okunmadan, bayt bayt).
 use crate::hooks::FilesCfg;
-use crate::resolve::within_roots;
+use crate::resolve::{pin_parent, within_roots, PinnedParent};
 use bytes::Bytes;
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_proxy::gate::{BodySink, RouteResponse, StreamHook, StreamStart};
@@ -135,12 +135,12 @@ impl UploadHook {
         }
         let roots = vec![("project".to_string(), cwd.clone())];
         let target_dir = dir_path.unwrap_or(cwd);
-        let real_dir = within_roots(&target_dir, &roots).ok_or(None)?;
+        let real_dir = within_roots(&target_dir, &roots, &cfg.state_dir).ok_or(None)?;
         if !real_dir.is_dir() {
             return Err(None);
         }
         let safe = filename.rsplit('/').next().unwrap_or("").to_string(); // os.path.basename
-        if safe.is_empty() || safe == "." || safe == ".." {
+        if safe.is_empty() || safe == "." || safe == ".." || safe.contains('\0') {
             return Err(None);
         }
         let mut dest = real_dir.join(&safe);
@@ -148,7 +148,7 @@ impl UploadHook {
             .map(|m| m.file_type().is_symlink())
             .unwrap_or(false)
         {
-            dest = within_roots(&dest.to_string_lossy(), &roots).ok_or(None)?;
+            dest = within_roots(&dest.to_string_lossy(), &roots, &cfg.state_dir).ok_or(None)?;
         }
         if !overwrite && dest.exists() {
             return Err(None);
@@ -201,6 +201,8 @@ fn tmp_name(dest: &Path) -> PathBuf {
 struct TmpFile {
     path: PathBuf,
     f: File,
+    /// `path` bu sabitlenmiş dizin üzerinden (F4); `pin.path()` = hedef. Silme (`drop`) anında da açık.
+    pin: PinnedParent,
 }
 
 impl Drop for TmpFile {
@@ -211,7 +213,6 @@ impl Drop for TmpFile {
 
 struct UploadSink {
     t: Target,
-    tmp: PathBuf,
     file: Option<TmpFile>,
     buf: Vec<u8>,
     received: u64,
@@ -219,10 +220,8 @@ struct UploadSink {
 
 impl UploadSink {
     fn new(t: Target) -> UploadSink {
-        let tmp = tmp_name(&t.dest);
         UploadSink {
             t,
-            tmp,
             file: None,
             buf: Vec::with_capacity(CHUNK),
             received: 0,
@@ -236,28 +235,36 @@ impl UploadSink {
             "files_io_error",
             &self.t.name,
             "",
-            &format!("io_error: {e}"),
+            &if e.to_string() == "forbidden" {
+                "forbidden".to_string()
+            } else {
+                format!("io_error: {e}")
+            },
         )
     }
 
-    /// Tamponu diske yazar (ilk çağrıda geçici dosyayı O_EXCL|O_NOFOLLOW açar).
+    /// Tamponu diske yazar (ilk çağrıda hedefin üst dizinini sabitler, geçici dosyayı O_EXCL|O_NOFOLLOW açar).
     async fn flush(&mut self) -> Result<(), RouteResponse> {
         if self.buf.is_empty() {
             return Ok(());
         }
         let data = std::mem::replace(&mut self.buf, Vec::with_capacity(CHUNK));
-        let (tmp, file) = (self.tmp.clone(), self.file.take());
+        let (dest, file) = (self.t.dest.clone(), self.file.take());
         let r = tokio::task::spawn_blocking(move || -> std::io::Result<TmpFile> {
             let mut t = match file {
                 Some(t) => t,
                 None => {
+                    // Python `write_upload`: sabitlenemezse "forbidden" (500 `files_io_error`)
+                    let pin =
+                        pin_parent(&dest).ok_or_else(|| std::io::Error::other("forbidden"))?;
+                    let tmp = tmp_name(pin.path());
                     let f = std::fs::OpenOptions::new()
                         .write(true)
                         .create_new(true)
                         .custom_flags(libc::O_NOFOLLOW)
                         .mode(0o644)
                         .open(&tmp)?;
-                    TmpFile { path: tmp, f }
+                    TmpFile { path: tmp, f, pin }
                 }
             };
             t.f.write_all(&data)?;
@@ -308,14 +315,10 @@ impl BodySink for UploadSink {
                     self.cleanup();
                     return r;
                 }
-                let (tmp, dest, overwrite, file) = (
-                    self.tmp.clone(),
-                    self.t.dest.clone(),
-                    self.t.overwrite,
-                    self.file.take(),
-                );
-                let r = tokio::task::spawn_blocking(move || {
-                    commit(file.as_ref().map(|t| &t.f), &tmp, &dest, overwrite)
+                let (overwrite, file) = (self.t.overwrite, self.file.take());
+                let r = tokio::task::spawn_blocking(move || match file {
+                    Some(t) => commit(&t.f, &t.path, t.pin.path(), overwrite),
+                    None => Commit::Err(std::io::Error::other("boş gövde")),
                 })
                 .await;
                 return match r {
@@ -374,12 +377,9 @@ enum Commit {
 }
 
 /// `write_upload` sonu: fsync, izin koru, `replace` ya da `link` (atomik, ezmez), dizin fsync.
-fn commit(file: Option<&File>, tmp: &Path, dest: &Path, overwrite: bool) -> Commit {
+fn commit(f: &File, tmp: &Path, dest: &Path, overwrite: bool) -> Commit {
     let res = (|| -> Result<Commit, std::io::Error> {
-        match file {
-            Some(f) => f.sync_all()?,
-            None => return Err(std::io::Error::other("boş gövde")),
-        }
+        f.sync_all()?;
         // Üzerine yazılan dosyanın izinleri (+x) korunur; setuid/setgid/sticky taşınmaz.
         if !std::fs::symlink_metadata(dest)
             .map(|m| m.file_type().is_symlink())

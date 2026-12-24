@@ -54,6 +54,7 @@ fn cfg(t: &Tree) -> Arc<FilesCfg> {
     Arc::new(FilesCfg {
         token: Token::new("dl-NOT-REAL"),
         projects_dir: t.root.join("nope"),
+        state_dir: std::path::PathBuf::from("/nonexistent-state"),
         lookup: Arc::new(move |n: &str| (n == "s").then(|| (cwd.clone(), "codex".to_string()))),
     })
 }
@@ -182,6 +183,7 @@ async fn download_matches_python() {
     ];
     let mut reqs: Vec<String> = ok.iter().map(|r| qs(r)).collect();
     reqs.push(format!("{}&lang=en&host=local", qs("a.txt")));
+    reqs.push("name=s&path=a.txt".to_string()); // göreli: proje köküne göre
     let want = py(&t, &reqs);
     let hook = DownloadHook(cfg(&t));
     for (i, q) in reqs.iter().enumerate() {
@@ -254,6 +256,7 @@ async fn streams_in_chunks_with_fixed_length() {
     let hook = DownloadHook(Arc::new(FilesCfg {
         token: Token::new("dl-NOT-REAL"),
         projects_dir: cwd.join("nope"),
+        state_dir: std::path::PathBuf::from("/nonexistent-state"),
         lookup: Arc::new(move |n: &str| (n == "s").then(|| (c.clone(), "codex".to_string()))),
     }));
     let q = format!("name=s&path={}", quote(&f.to_string_lossy()));

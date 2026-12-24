@@ -2,19 +2,19 @@
 //! write_text`). YALNIZ proje kökü yazılabilir (`files._writable_roots`: sağlayıcı meta kökleri okunur ama değiştirilmez).
 //!
 //! İlke (`browse.rs`/`hooks.rs` ile aynı): Rust yalnız BAŞARI yolunu cevaplar. Her ön koşul (kök dışı, kökün kendisi, yok,
-//! var, geçersiz ad, UTF-8 olmayan eski içerik, boyut sınırı, `create` kuralları, göreli yol, NUL, uzak `host`, imzalı iletim,
+//! var, geçersiz ad, UTF-8 olmayan eski içerik, boyut sınırı, `create` kuralları, NUL, uzak `host`, imzalı iletim,
 //! canlı-tekil olmayan oturum) yan etkiden ÖNCE denetlenir ve sağlanmazsa `None` = Python hata kodu/durumuyla cevaplar.
 //! Yan etki başladıktan sonra bir G/Ç hatası gelirse de `None`: tek sistem çağrılı işlemlerde (unlink/mkdir/rename) etki
 //! olmamıştır; `delete` dizin ağacında kısmi silme olabilir, Python kalanı yeniden dener (yanıt `io_error` yerine
 //! `ok`/`not_found` olabilir; kayıp yok). Python `io_error.detail` metni Rust'ta ÜRETİLMEZ (bilinçli).
 //!
-//! İnce noktalar: yol mutlak olmalı (Python göreli yolu süreç cwd'sine göre çözer, Rust'ın cwd'si başka olabilir);
+//! İnce noktalar: göreli yol ilk köke (proje) göre çözülür (`files._absolute`); `write` üst dizini sabitleyip yazar (F4);
 //! `rename` dosyada `link`+`unlink` (hedef VARSA ezmez), dizinde `renameat2(RENAME_NOREPLACE)`; `write` mevcut dosyada aynı
 //! dizinde geçici dosya + fsync + chmod + `rename` + dizin fsync, izinler korunur, tutarlı CRLF dosya CRLF kalır. `create`
 //! de geçici dosya + fsync + üzerine YAZMAYAN rename. TEK istisna yukarıdaki `None` kuralına: `create` yarışında hedef
 //! arada oluşmuşsa Rust Python'un `io_error` yanıtını (500) kendisi verir; `None` olsa Python yeniden dener ve ezerdi.
 use crate::hooks::{normpath, signed_forward, FilesCfg};
-use crate::resolve::{realpath, within_roots};
+use crate::resolve::{pin_parent, realpath, within_roots};
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_proxy::gate::{BodyError, RouteHook, RouteRequest, RouteResponse};
 use cops_state::{pycompat::strip, Json, Map};
@@ -71,13 +71,15 @@ fn is_link(p: &Path) -> bool {
 }
 
 /// `files._resolve_entry`: son bileşen symlink ise ÇÖZMEZ (dizin çözülür ve kök-içi doğrulanır).
-fn resolve_entry(path: &str, roots: &[(String, String)]) -> Option<PathBuf> {
-    let lex = PathBuf::from(normpath(path));
+fn resolve_entry(path: &str, roots: &[(String, String)], state_dir: &Path) -> Option<PathBuf> {
+    // `files._absolute`: göreli yol ilk köke (proje) göre
+    let abs = Path::new(&roots.first()?.1).join(path);
+    let lex = PathBuf::from(normpath(abs.to_str()?));
     if is_link(&lex) {
-        let parent = within_roots(lex.parent()?.to_str()?, roots)?;
+        let parent = within_roots(lex.parent()?.to_str()?, roots, state_dir)?;
         return Some(parent.join(lex.file_name()?));
     }
-    within_roots(path, roots)
+    within_roots(path, roots, state_dir)
 }
 
 /// `files._is_a_root`.
@@ -100,11 +102,11 @@ fn safe_name(x: &str) -> Option<String> {
 }
 
 pub fn do_delete(cfg: &FilesCfg, name: &str, path: &str) -> Option<Json> {
-    if !path.starts_with('/') || path.starts_with("//") || !clean(path) {
+    if path.starts_with("//") || !clean(path) {
         return None;
     }
     let roots = writable_roots(cfg, name)?;
-    let real = resolve_entry(path, &roots)?;
+    let real = resolve_entry(path, &roots, &cfg.state_dir)?;
     if is_a_root(&real, &roots) || !lexists(&real) {
         return None;
     }
@@ -152,11 +154,11 @@ fn rename_noreplace(src: &Path, dst: &Path) -> std::io::Result<bool> {
 }
 
 pub fn do_rename(cfg: &FilesCfg, name: &str, path: &str, new_name: &str) -> Option<Json> {
-    if !path.starts_with('/') || path.starts_with("//") || !clean(path) {
+    if path.starts_with("//") || !clean(path) {
         return None;
     }
     let roots = writable_roots(cfg, name)?;
-    let real = resolve_entry(path, &roots)?;
+    let real = resolve_entry(path, &roots, &cfg.state_dir)?;
     if is_a_root(&real, &roots) || !lexists(&real) {
         return None;
     }
@@ -204,14 +206,14 @@ pub fn do_rename(cfg: &FilesCfg, name: &str, path: &str, new_name: &str) -> Opti
 
 pub fn do_mkdir(cfg: &FilesCfg, name: &str, dir_path: Option<&str>, folder: &str) -> Option<Json> {
     if let Some(d) = dir_path {
-        if !d.starts_with('/') || d.starts_with("//") || !clean(d) {
+        if d.starts_with("//") || !clean(d) {
             return None;
         }
     }
     let roots = writable_roots(cfg, name)?;
     let first = roots.first()?;
     let target = dir_path.unwrap_or(&first.1);
-    let real_dir = within_roots(target, &roots)?;
+    let real_dir = within_roots(target, &roots, &cfg.state_dir)?;
     if !std::fs::metadata(&real_dir).is_ok_and(|m| m.is_dir()) {
         return None;
     }
@@ -297,11 +299,17 @@ pub fn do_write(
     content: &str,
     create: bool,
 ) -> Option<(u16, Json)> {
-    if !path.starts_with('/') || path.starts_with("//") || !clean(path) {
+    if path.starts_with("//") || !clean(path) {
         return None;
     }
     let roots = writable_roots(cfg, name)?;
-    let real = within_roots(path, &roots)?;
+    let resolved = within_roots(path, &roots, &cfg.state_dir)?;
+    if !resolved.parent().is_some_and(|d| d.is_dir()) {
+        return None;
+    }
+    // F4: üst dizin sabitlenir; aşağıdaki her adım `/proc/self/fd/<n>/<ad>` üzerinden
+    let pin = pin_parent(&resolved)?;
+    let real = pin.path().to_path_buf();
     let is_file = std::fs::metadata(&real).is_ok_and(|m| m.is_file());
     if !is_file {
         let base = real.file_name()?.to_str()?;

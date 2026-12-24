@@ -395,6 +395,8 @@ fn service_add_parity() {
             "degnekci",
             vec!["--url", "http://127.0.0.1:9", "--token-file", &good[..]],
         ),
+        // NP-6: genel adrese şifresiz http iki tarafta aynı ileti
+        ("gw2", vec!["--url", "http://h", "--token-file", &good[..]]),
     ] {
         let v = add(name, &extra);
         let r: Vec<&str> = v.iter().map(String::as_str).collect();
@@ -406,7 +408,7 @@ fn service_add_parity() {
         vec!["--url", "http://127.0.0.1:9"],
         vec!["--url", "ftp://h", "--token-file", &good[..]],
         vec!["--url", "http://u:p@h", "--token-file", &good[..]],
-        vec!["--url", "http://h", "--token-file", "tok/good"],
+        vec!["--url", "https://h", "--token-file", "tok/good"],
     ] {
         let v = add("gw3", &extra);
         let r: Vec<&str> = v.iter().map(String::as_str).collect();

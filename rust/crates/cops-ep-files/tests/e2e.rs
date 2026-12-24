@@ -68,6 +68,7 @@ async fn rig(sessions: &'static [(&'static str, bool)]) -> Rig {
     let cfg = Arc::new(FilesCfg {
         token: token.clone(),
         projects_dir: dir.join("nope"),
+        state_dir: std::path::PathBuf::from("/nonexistent-state"),
         lookup: Arc::new(move |n: &str| {
             sessions
                 .iter()

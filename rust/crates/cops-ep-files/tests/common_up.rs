@@ -48,6 +48,7 @@ pub async fn rig(tag: &str) -> Rig {
     let cfg = Arc::new(FilesCfg {
         token: Token::new(TOKEN),
         projects_dir: root.join("nope"),
+        state_dir: std::path::PathBuf::from("/nonexistent-state"),
         lookup: Arc::new(move |n: &str| (n == "s1").then(|| (cwd.clone(), "codex".to_string()))),
     });
     let mut t = RouteTable::new();

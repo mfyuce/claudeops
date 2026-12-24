@@ -241,9 +241,12 @@ pub fn apply_remote(rec: &Doc, remote: &Doc, now: f64) -> Doc {
         let names: Vec<String> = arts
             .iter()
             .take(10)
-            .map(|a| match a {
-                Value::Object(o) => pyc::str_of(o.get("name").unwrap_or(&Value::Null)),
-                _ => pyc::str_of(a),
+            .map(|a| {
+                let name = match a {
+                    Value::Object(o) => pyc::str_of(o.get("name").unwrap_or(&Value::Null)),
+                    _ => pyc::str_of(a),
+                };
+                pyc::head(&name, 120).to_string() // NP-9
             })
             .collect();
         if !names.is_empty() {

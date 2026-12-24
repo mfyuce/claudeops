@@ -7,10 +7,11 @@
 //! UTF-8 `errors="replace"` (U+FFFD); `mtime` Python `st_mtime` ile aynı `sec + nsec*1e-9` kayan nokta; sıralama
 //! `(not is_dir, name.lower())` kararlı.
 use crate::hooks::{signed_forward, FilesCfg};
-use crate::resolve::within_roots;
+use crate::resolve::{open_resolved, within_roots};
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_proxy::gate::{BodyError, RouteHook, RouteRequest, RouteResponse};
 use cops_state::{pycompat::strip, Json, Map};
+use std::io::Read;
 use std::os::unix::fs::MetadataExt;
 use std::sync::Arc;
 
@@ -45,7 +46,7 @@ pub fn list_dir(cfg: &FilesCfg, name: &str, path: Option<&str>) -> Option<Json> 
     let roots = cfg.roots(&f);
     let first = roots.first()?;
     let target = path.unwrap_or(&first.1);
-    let real = within_roots(target, &roots)?;
+    let real = within_roots(target, &roots, &cfg.state_dir)?;
     if !std::fs::metadata(&real).ok()?.is_dir() {
         return None;
     }
@@ -105,12 +106,21 @@ pub fn decode_text(bytes: &[u8]) -> String {
 pub fn read_text(cfg: &FilesCfg, name: &str, path: &str) -> Option<Json> {
     let f = cfg.find(name)?;
     let roots = cfg.roots(&f);
-    let real = within_roots(path, &roots)?;
+    let real = within_roots(path, &roots, &cfg.state_dir)?;
     let md = std::fs::metadata(&real).ok()?;
     if !md.is_file() || md.len() > MAX_VIEW_BYTES {
         return None;
     }
-    let text = decode_text(&std::fs::read(&real).ok()?);
+    let mut data = Vec::new();
+    open_resolved(&real)
+        .ok()?
+        .take(MAX_VIEW_BYTES + 1)
+        .read_to_end(&mut data)
+        .ok()?;
+    if data.len() as u64 > MAX_VIEW_BYTES {
+        return None;
+    }
+    let text = decode_text(&data);
     let mut m = Map::new();
     m.insert("ok".into(), Json::Bool(true));
     m.insert("text".into(), Json::Str(text));
@@ -198,7 +208,7 @@ impl RouteHook for BrowseHook {
 
 /// `files_mod.validate_candidates` + `_files_validate` başarı yolu. `paths` Python'daki gibi yorumlanır: liste değilse
 /// `valid: []`; yalnız metin öğeler, ilk [`MAX_VALIDATE_CANDIDATES`]. `None` = Python'a bırak (oturum canlı-tekil değil,
-/// NUL içeren aday: Python `realpath` ValueError ile 500 verir; ya da göreli aday: Python onu kendi süreç dizinine göre çözer).
+/// NUL içeren aday). Göreli aday ilk köke göre çözülür.
 pub fn validate(cfg: &FilesCfg, name: &str, paths: Option<&Json>) -> Option<Json> {
     let f = cfg.find(name)?;
     let mut valid: Vec<Json> = Vec::new();
@@ -214,12 +224,8 @@ pub fn validate(cfg: &FilesCfg, name: &str, paths: Option<&Json>) -> Option<Json
         let roots = cfg.roots(&f);
         let mut seen: Vec<std::path::PathBuf> = Vec::new();
         if !roots.is_empty() {
-            // boş aday Python'da da dosya değildir (süreç dizini): elenir
-            if cands.iter().any(|c| !c.is_empty() && !c.starts_with('/')) {
-                return None;
-            }
             for c in cands {
-                let Some(real) = within_roots(c, &roots) else {
+                let Some(real) = within_roots(c, &roots, &cfg.state_dir) else {
                     continue;
                 };
                 if seen.contains(&real) || !std::fs::metadata(&real).is_ok_and(|m| m.is_file()) {

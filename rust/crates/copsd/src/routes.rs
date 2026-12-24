@@ -426,6 +426,7 @@ fn files_cfg(ctx: &RouteCtx, what: &str) -> Option<Arc<cops_ep_files::hooks::Fil
         cops_auth::Token::from_file(&ctx.ws.token_file),
         cops_procscan::Config::for_dirs(home, &ctx.state_dir),
         home.join(".claude").join("projects"),
+        ctx.state_dir.clone(),
     )))
 }
 

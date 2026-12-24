@@ -648,6 +648,10 @@ def chain(seed, steps=10):
 for seed in range(40):
     chain(seed)
 
+# NP-9: artifact adı 120 karakter (sona eklenir: önceki rastgele akış kaymasın)
+apply({"state": "running"}, {"state": "done", "artifacts": ["ç" * 119 + "xyz", {"name": "n" * 500}, "a" * 120,
+                                                             {"name": "b" * 121}]})
+
 need = ["find:hit", "find:miss", "open:True", "open:False", "known:True", "known:False", "new_record", "view:note",
         "view:plain", "appr:set", "appr:empty", "apply:state_change", "apply:same_state", "apply:artifacts",
         "apply:position", "apply:summary_json", "apply:summary_str", "mism:True", "mism:False", "stage:result",

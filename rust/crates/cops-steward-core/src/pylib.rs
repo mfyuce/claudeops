@@ -355,14 +355,28 @@ pub fn urlsplit(url: &str) -> Result<SplitUrl, BadValue> {
     Ok(out)
 }
 
-/// `SplitResult.hostname` dolu mu (`_hostinfo`; küçük harfe çevirmek boşluğu değiştirmez).
+/// `SplitResult.hostname` dolu mu (küçük harfe çevirmek boşluğu değiştirmez).
 pub fn has_hostname(netloc: &str) -> bool {
+    !raw_hostname(netloc).is_empty()
+}
+
+/// `SplitResult.hostname` (`None` = boş dizge): küçük harf, `%` sonrası (IPv6 bölge kimliği) olduğu gibi.
+pub fn hostname(netloc: &str) -> String {
+    let host = raw_hostname(netloc);
+    match host.find('%') {
+        Some(i) => host[..i].to_lowercase() + &host[i..],
+        None => host.to_lowercase(),
+    }
+}
+
+/// `_hostinfo`nun host parçası.
+fn raw_hostname(netloc: &str) -> &str {
     let hostinfo = netloc.rsplit_once('@').map_or(netloc, |(_, h)| h);
     let host = match hostinfo.split_once('[') {
         Some((_, bracketed)) => bracketed.split_once(']').map_or(bracketed, |(h, _)| h),
         None => hostinfo.split_once(':').map_or(hostinfo, |(h, _)| h),
     };
-    !host.is_empty()
+    host
 }
 
 /// `(SplitResult.username, SplitResult.password)`: `@` yoksa ikisi de `None`; `:` yoksa parola `None`.

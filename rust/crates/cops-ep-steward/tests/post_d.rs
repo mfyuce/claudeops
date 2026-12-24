@@ -925,7 +925,7 @@ fn svc_scenarios(tok: &str) -> Vec<(Sc, bool)> {
             mk(
                 "sa buyuk harf sema",
                 raw(format!(
-                    r#"{{"name": " svc ", "url": " HTTP://Host:80 ", "token_file": {}, "label": "L"}}"#,
+                    r#"{{"name": " svc ", "url": " HTTPS://Host:80 ", "token_file": {}, "label": "L"}}"#,
                     tj(&t600)
                 )),
                 vec![],
@@ -936,7 +936,7 @@ fn svc_scenarios(tok: &str) -> Vec<(Sc, bool)> {
             mk(
                 "sa yol normallesir",
                 raw(format!(
-                    r#"{{"name": "svc", "url": "http://h/p", "token_file": {}}}"#,
+                    r#"{{"name": "svc", "url": "https://h/p", "token_file": {}}}"#,
                     tj(&format!("{tok}/alt/../tok600"))
                 )),
                 vec![],
@@ -949,7 +949,7 @@ fn svc_scenarios(tok: &str) -> Vec<(Sc, bool)> {
             mk(
                 "sa sayi ad",
                 raw(format!(
-                    r#"{{"name": 5, "url": "http://h", "token_file": {}}}"#,
+                    r#"{{"name": 5, "url": "https://h", "token_file": {}}}"#,
                     tj(&t600)
                 )),
                 vec![],
@@ -960,7 +960,7 @@ fn svc_scenarios(tok: &str) -> Vec<(Sc, bool)> {
             mk(
                 "sa ad yok",
                 raw(format!(
-                    r#"{{"url": "http://h", "token_file": {}}}"#,
+                    r#"{{"url": "https://h", "token_file": {}}}"#,
                     tj(&t600)
                 )),
                 vec![],
@@ -975,7 +975,7 @@ fn svc_scenarios(tok: &str) -> Vec<(Sc, bool)> {
             mk(
                 "sa token yok",
                 raw(format!(
-                    r#"{{"name": "svc", "url": "http://h", "token_file": {}}}"#,
+                    r#"{{"name": "svc", "url": "https://h", "token_file": {}}}"#,
                     tj(&format!("{tok}/yok"))
                 )),
                 vec![],
@@ -994,7 +994,7 @@ fn svc_scenarios(tok: &str) -> Vec<(Sc, bool)> {
             mk(
                 "sa token dizin",
                 raw(format!(
-                    r#"{{"name": "svc", "url": "http://h", "token_file": {}}}"#,
+                    r#"{{"name": "svc", "url": "https://h", "token_file": {}}}"#,
                     tj(tok)
                 )),
                 vec![],
@@ -1004,7 +1004,7 @@ fn svc_scenarios(tok: &str) -> Vec<(Sc, bool)> {
         (
             mk(
                 "sa ev dizini",
-                raw(r#"{"name": "svc", "url": "http://h", "token_file": "~/__yok__/t"}"#.into()),
+                raw(r#"{"name": "svc", "url": "https://h", "token_file": "~/__yok__/t"}"#.into()),
                 vec![],
             ),
             false,
@@ -1047,6 +1047,105 @@ fn svc_scenarios(tok: &str) -> Vec<(Sc, bool)> {
                 "sa services liste",
                 body("svc", ""),
                 vec![("steward/services.json", "[1]")],
+            ),
+            false,
+        ),
+        (
+            mk(
+                "sa uzak http",
+                raw(format!(
+                    r#"{{"name": "svc", "url": " HTTP://Host:80 ", "token_file": {}}}"#,
+                    tj(&t600)
+                )),
+                vec![],
+            ),
+            false,
+        ),
+        (
+            mk(
+                "sa genel ip http",
+                raw(format!(
+                    r#"{{"name": "svc", "url": "http://8.8.8.8/p", "token_file": {}}}"#,
+                    tj(&t600)
+                )),
+                vec![],
+            ),
+            false,
+        ),
+        (
+            mk(
+                "sa ozel ag http",
+                raw(format!(
+                    r#"{{"name": "svc", "url": "http://10.1.2.3:8080/", "token_file": {}}}"#,
+                    tj(&t600)
+                )),
+                vec![],
+            ),
+            false,
+        ),
+        (
+            mk(
+                "sa ozel ag 172",
+                raw(format!(
+                    r#"{{"name": "svc", "url": "http://172.31.0.1", "token_file": {}}}"#,
+                    tj(&t600)
+                )),
+                vec![],
+            ),
+            false,
+        ),
+        (
+            mk(
+                "sa 172 disi http",
+                raw(format!(
+                    r#"{{"name": "svc", "url": "http://172.32.0.1", "token_file": {}}}"#,
+                    tj(&t600)
+                )),
+                vec![],
+            ),
+            false,
+        ),
+        (
+            mk(
+                "sa ozel ag 192",
+                raw(format!(
+                    r#"{{"name": "svc", "url": "http://192.168.1.5", "token_file": {}}}"#,
+                    tj(&t600)
+                )),
+                vec![],
+            ),
+            false,
+        ),
+        (
+            mk(
+                "sa localhost http",
+                raw(format!(
+                    r#"{{"name": "svc", "url": "http://LocalHost:9/a/", "token_file": {}}}"#,
+                    tj(&t600)
+                )),
+                vec![],
+            ),
+            false,
+        ),
+        (
+            mk(
+                "sa loopback aralik",
+                raw(format!(
+                    r#"{{"name": "svc", "url": "http://127.9.9.9", "token_file": {}}}"#,
+                    tj(&t600)
+                )),
+                vec![],
+            ),
+            false,
+        ),
+        (
+            mk(
+                "sa bas sifir ip",
+                raw(format!(
+                    r#"{{"name": "svc", "url": "http://010.0.0.1", "token_file": {}}}"#,
+                    tj(&t600)
+                )),
+                vec![],
             ),
             false,
         ),
@@ -1108,7 +1207,7 @@ fn svc_scenarios(tok: &str) -> Vec<(Sc, bool)> {
         (
             mk(
                 "sa goreli token",
-                raw(r#"{"name": "svc", "url": "http://h", "token_file": "tok"}"#.into()),
+                raw(r#"{"name": "svc", "url": "https://h", "token_file": "tok"}"#.into()),
                 vec![],
             ),
             true,
@@ -1116,7 +1215,9 @@ fn svc_scenarios(tok: &str) -> Vec<(Sc, bool)> {
         (
             mk(
                 "sa cift egik",
-                raw(r#"{"name": "svc", "url": "http://h", "token_file": "//etc/hostname"}"#.into()),
+                raw(
+                    r#"{"name": "svc", "url": "https://h", "token_file": "//etc/hostname"}"#.into(),
+                ),
                 vec![],
             ),
             true,
@@ -1124,7 +1225,7 @@ fn svc_scenarios(tok: &str) -> Vec<(Sc, bool)> {
         (
             mk(
                 "sa ~kullanici",
-                raw(r#"{"name": "svc", "url": "http://h", "token_file": "~root/x"}"#.into()),
+                raw(r#"{"name": "svc", "url": "https://h", "token_file": "~root/x"}"#.into()),
                 vec![],
             ),
             true,

@@ -141,7 +141,10 @@ fn steps(r: &Path) -> Vec<Step> {
             json!({"path": p("a.txt"), "content": "x".repeat(5 * 1024 * 1024 + 1)}),
         ),
         pass("write", json!({"path": p("a.txt"), "content": 5})),
-        pass("write", json!({"path": "a.txt", "content": "x"})),
+        // göreli yol: proje köküne göre (süreç dizinine değil)
+        st("write", json!({"path": "a.txt", "content": "goreli"})),
+        st("write", json!({"path": "d/f.txt", "content": "goreli alt"})),
+        pass("write", json!({"path": "../out/secret", "content": "x"})),
         st(
             "write",
             json!({"path": p("NEW/../TOBEDECIDED.md").replace("NEW/../", ""), "content": "# yeni\n", "create": true}),
@@ -192,9 +195,12 @@ fn steps(r: &Path) -> Vec<Step> {
         pass("mkdir", json!({"path": p("a.txt"), "folder_name": "z"})),
         pass("mkdir", json!({"path": p("yok"), "folder_name": "z"})),
         pass("mkdir", json!({"path": "rel", "folder_name": "z"})),
+        st("mkdir", json!({"path": "d", "folder_name": "goreli"})),
+        pass("mkdir", json!({"path": "../out", "folder_name": "z"})),
         pass("mkdir", json!({"folder_name": "a.txt"})),
         // ---- rename
-        st("rename", json!({"path": p("b.txt"), "new_name": "b2.txt"})),
+        st("rename", json!({"path": "b.txt", "new_name": "b1.txt"})),
+        st("rename", json!({"path": p("b1.txt"), "new_name": "b2.txt"})),
         st(
             "rename",
             json!({"path": p("d/f.txt"), "new_name": "f2.txt"}),
@@ -225,7 +231,8 @@ fn steps(r: &Path) -> Vec<Step> {
         // symlink KENDİSİ yeniden adlandırılır (hedef kök dışında olsa da): başarı
         st("rename", json!({"path": p("leak"), "new_name": "leak2"})),
         // ---- delete
-        st("delete", json!({"path": p("c.txt")})),
+        st("delete", json!({"path": "d/sub/../../c.txt"})),
+        pass("delete", json!({"path": "../out/secret"})),
         st("delete", json!({"path": p("dd")})),
         st("delete", json!({"path": p("lnk_dir")})),
         st("delete", json!({"path": p("kirik2")})),
@@ -345,6 +352,7 @@ async fn mutations_match_python() {
     let cfg = Arc::new(FilesCfg {
         token: Token::new("mut-NOT-REAL"),
         projects_dir: root.join("nope"),
+        state_dir: std::path::PathBuf::from("/nonexistent-state"),
         lookup: Arc::new(move |n: &str| (n == "s").then(|| (cwd.clone(), "codex".to_string()))),
     });
     for (i, s) in sc.iter().enumerate() {

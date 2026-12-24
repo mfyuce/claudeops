@@ -73,6 +73,7 @@ fn cfg(t: &Tree) -> Arc<FilesCfg> {
     Arc::new(FilesCfg {
         token: Token::new("browse-NOT-REAL"),
         projects_dir: t.root.join("nope"),
+        state_dir: std::path::PathBuf::from("/nonexistent-state"),
         lookup: Arc::new(move |n: &str| (n == "s").then(|| (cwd.clone(), "codex".to_string()))),
     })
 }
@@ -192,6 +193,8 @@ async fn browse_matches_python() {
         ("read", p("zeta.txt")),
         ("read", p("lnk_file")),
         ("read", p("Zdir/inner/n.txt")),
+        ("list", "Zdir".to_string()),
+        ("read", "a.txt".to_string()),
     ];
     let want = py(
         &t,
@@ -236,8 +239,8 @@ async fn browse_matches_python() {
         ("read", "name=s&path=".to_string() + &enc(&p("Zdir"))),
         ("read", "name=s&path=".to_string() + &enc(&p("yok.txt"))),
         ("read", "name=s&path=a.txt&host=uzak".into()),
-        ("list", "name=s&path=Zdir".into()),
-        ("read", "name=s&path=a.txt".into()),
+        ("list", "name=s&path=..%2Fout".into()),
+        ("read", "name=s&path=..%2Fout%2Fsecret".into()),
     ];
     for (kind, qs) in &pass {
         assert!(
@@ -294,6 +297,7 @@ async fn validate_matches_python() {
         serde_json::json!([p("uni.txt"), p("İz.txt"), p("zeta.txt"), p("kirik")]),
         serde_json::json!(null),
         serde_json::json!(false),
+        serde_json::json!(["a.txt", "./a.txt", "Zdir/../a.txt", "", "../out/secret"]),
     ];
     let want = py(
         &t,
@@ -319,7 +323,6 @@ async fn validate_matches_python() {
         r#"{"name": "s", "host": "uzak", "paths": []}"#,
         r#"{"name": 5, "paths": []}"#,
         r#"{"name": "s", "paths": ["a\u0000b"]}"#,
-        r#"{"name": "s", "paths": ["a.txt"]}"#,
         r#"[1]"#,
         "{bozuk",
     ] {

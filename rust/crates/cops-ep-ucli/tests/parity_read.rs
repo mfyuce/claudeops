@@ -308,9 +308,6 @@ fn rust_side(e: &Env, spec: &Value) -> Vec<Outcome> {
                 &viewer_of(r),
             )
             .expect("tanınan yol");
-            if reply.status == 500 {
-                return Err("raised".into());
-            }
             let calls = Value::Array(net.calls.lock().unwrap().clone());
             Ok((
                 reply.status,
@@ -372,8 +369,14 @@ fn oracle(e: &Env, spec: &Value) -> Vec<Outcome> {
     let out: Vec<Value> = serde_json::from_slice(o.stdout.trim_ascii_end()).unwrap();
     out.into_iter()
         .map(|r| {
+            // yakalanmayan istisna (`do_GET` TypeError/ValueError/AttributeError/KeyError dışındakiler): Python bağlantıyı
+            // düşürür, Rust aynı 500 gövdesini verir (`cops_ep_ucli` modül belgesi). Yakalananlarda Python da bu gövdeyi döner.
             if r.get("raised").is_some() {
-                return Err("raised".into());
+                return Ok((
+                    500,
+                    r#"{"ok": false, "error": "internal error"}"#.to_string(),
+                    json!([]),
+                ));
             }
             Ok((
                 r["s"].as_u64().unwrap() as u16,
