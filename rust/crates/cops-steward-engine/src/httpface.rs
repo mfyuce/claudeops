@@ -7,11 +7,13 @@
 //! - `cops-ep-steward` GET uçları ([`read_endpoint`]): `Endpoint::ALL` (yalnız dosya/DB) ve `PlusEndpoint::ALL` (canlı kapılar, [`Ctx::plus`])
 //! - `POST /api/steward/*` ([`write_endpoint`], [`Ctx::post`]): `cops-ep-steward` D/D+/SET/CTL işleyicileri; bağlı değilse ya da
 //!   işleyici yazmadan "bilmiyorum" derse 404 + [`PASS_HEADER`], yazdıktan sonra vazgeçerse 500 (işaretsiz: YİNELENMEZ).
+//! - `POST /q/<id>` ([`question_endpoint`]) ve `GET /api/steward/directive/status`: [`crate::realports_ops`]
 //! - Yerler doluyken (16 bağlantı) istek işlenmeden 503 + [`PASS_HEADER`]; başlıklar toplam 5 sn'de gelmezse bağlantı kapanır.
 //!   Gizli: `x-cops-front-secret` başlığı = `front.secret` içeriği (sabit zamanlı karşılaştırma); boş gizli = TÜM uçlar 401 (healthz hariç).
 use crate::engine::flag_of;
 use crate::reader::Reader;
 use crate::realports_get::PortsFactory;
+use crate::realports_ops::Page;
 use crate::realports_post::PostFace;
 use crate::shadowdb::ShadowDb;
 use cops_ep_steward::getplus::PlusEndpoint;
@@ -29,8 +31,8 @@ pub const SECRET_HEADER: &str = "x-cops-front-secret";
 /// Bu yanıtı taşıyan isteği copsd vekili Python'a yollar (`copsd::engine_proxy::PASS_HEADER`).
 pub const PASS_HEADER: &str = "x-cops-stewardd";
 /// Panelin ve beynin BÜTÜN `/api/steward/*` yazımları burada sunuluyor mu. `false` iken `cops steward engine <sid> rust` reddedilir
-/// ([`crate::engine::cli`]). D/D+/SET/CTL uçları sunuluyor ama `answer`, `ask`, `directive`, `restart`, `stop`, `handover`,
-/// `idea/export`, `cards/refresh`, `tick`, `tour` ve uzak projeli kapatma HÂLÂ yok: devir sahibin cevabını kilitlerdi.
+/// ([`crate::engine::cli`]). Sahibin işletme uçları dilim 77'de geldi ([`crate::realports_ops`]); HÂLÂ yok: uzak host'lu projenin
+/// `directive`/`restart`/`stop`/`handover`/`shutdown`u, `cards/refresh`, `tour`, yeni projenin `register`ı, `config ask_gate`.
 pub const SERVES_WRITES: bool = false;
 const MAX_HEAD: usize = 16 * 1024;
 
@@ -76,7 +78,7 @@ pub fn route(ctx: &Ctx, method: &str, target: &str, secret_hdr: Option<&str>) ->
     }
     if method != "GET" {
         // Sunmadığımız `/api/steward/*` yazımı 405 değil 404: [`handle`] ona "Python'a" işaretini ekler.
-        if path.starts_with(STEWARD_PREFIX) {
+        if path.starts_with(STEWARD_PREFIX) || path.starts_with(QUESTION_PREFIX) {
             return (404, json!({"ok": false, "error": "not found"}));
         }
         return (405, json!({"ok": false, "error": "method not allowed"}));
@@ -166,10 +168,13 @@ pub fn read_endpoint(
     }
     let file = Endpoint::ALL.into_iter().find(|e| e.path() == path);
     let plus = PlusEndpoint::ALL.into_iter().find(|e| e.path() == path);
-    if file.is_none() && plus.is_none() {
+    if file.is_none() && plus.is_none() && path != DIRECTIVE_STATUS {
         return None;
     }
     let answer = || {
+        if path == DIRECTIVE_STATUS {
+            return ctx.post.as_ref()?.delivery_status(q);
+        }
         let docs = StateDocs::new(StateDir::at(&ctx.state_dir)).into_read_only();
         match (file, plus, &ctx.plus) {
             (Some(e), _, _) => e.answer(&docs, q),
@@ -251,6 +256,52 @@ pub fn write_endpoint(
     }
 }
 
+/// `POST /q/<id>` (`application/x-www-form-urlencoded`): sahibin telefondan cevabı. `None` = 404 + işaret. Panel token'ı buraya
+/// gelmez; yetki sorunun `k=` anahtarıdır.
+pub fn question_endpoint(
+    ctx: &Ctx,
+    method: &str,
+    target: &str,
+    secret_hdr: Option<&str>,
+    body: Option<&[u8]>,
+) -> Option<Raw> {
+    if method != "POST"
+        || ctx.secret.is_empty()
+        || !secret_hdr.is_some_and(|h| ct_eq(h, &ctx.secret))
+    {
+        return None;
+    }
+    let face = ctx.post.as_ref()?;
+    let (path, q) = target.split_once('?').unwrap_or((target, ""));
+    let qid = path.strip_prefix(QUESTION_PREFIX)?.trim_matches('/');
+    let form = body.filter(|b| b.len() <= MAX_FORM)?;
+    let form = String::from_utf8_lossy(form);
+    let get = |raw: &str, k: &str| cops_ep_steward::store::param(raw, k).unwrap_or_default();
+    let (key, sid, answer) = (get(q, "k"), get(q, "s"), get(&form, "answer"));
+    let page = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        face.question(qid, &key, &sid, &answer)
+    }))
+    .unwrap_or_else(|_| {
+        eprintln!("cops-stewardd: POST /q/: işleyici düştü");
+        Page::Partial
+    });
+    let (code, html) = match page {
+        Page::Pass => return None,
+        Page::Html(code, html) => (code, html),
+        Page::Partial => (
+            500,
+            "<h1>Cevabın kaydedildiği doğrulanamadı / could not confirm the answer was saved</h1>\
+             <p>Panelden bak / check the panel.</p>"
+                .to_string(),
+        ),
+    };
+    let headers = vec![
+        ("Content-Type".into(), "text/html; charset=utf-8".into()),
+        ("Cache-Control".into(), "no-store".into()),
+    ];
+    Some((code, headers, html.into_bytes()))
+}
+
 fn reason(code: u16) -> &'static str {
     match code {
         200 => "OK",
@@ -266,6 +317,10 @@ fn reason(code: u16) -> &'static str {
 /// Gövde sınırı (copsd vekilinin gönderdiği en büyük POST gövdesi; web.py `MAX_JSON_BODY_BYTES`). Aşan gövde işlenmez, boşaltılır.
 const MAX_BODY: u64 = 2 << 20;
 const STEWARD_PREFIX: &str = "/api/steward/";
+const QUESTION_PREFIX: &str = "/q/";
+const DIRECTIVE_STATUS: &str = "/api/steward/directive/status";
+/// py `MAX_FORM_BYTES`.
+const MAX_FORM: usize = 16 * 1024;
 /// Gövdesindeki `host` alanı projenin makinesi olan uçlar (`copsd::engine_proxy` ile aynı liste).
 const PROJECT_HOST_PATHS: [&str; 2] = ["/api/steward/project", "/api/steward/register"];
 
@@ -358,6 +413,15 @@ pub fn handle(ctx: &Ctx, mut s: TcpStream) {
                 whole.then_some(raw.as_slice()),
             )
         })
+        .or_else(|| {
+            question_endpoint(
+                ctx,
+                &method,
+                &target,
+                secret.as_deref(),
+                whole.then_some(raw.as_slice()),
+            )
+        })
         .unwrap_or_else(|| {
             let (code, v) = if method.is_empty() || target.is_empty() {
                 (400, json!({"ok": false, "error": "bad request"}))
@@ -368,7 +432,9 @@ pub fn handle(ctx: &Ctx, mut s: TcpStream) {
                 ("Content-Type".to_string(), "application/json".to_string()),
                 ("Cache-Control".to_string(), "no-store".to_string()),
             ];
-            if code == 404 && target.starts_with(STEWARD_PREFIX) {
+            if code == 404
+                && (target.starts_with(STEWARD_PREFIX) || target.starts_with(QUESTION_PREFIX))
+            {
                 headers.push((PASS_HEADER.to_string(), "pass".to_string()));
             }
             (code, headers, v.to_string().into_bytes())

@@ -88,6 +88,8 @@ pub struct RealEffects {
     tour: Option<Box<dyn crate::tourrun::TourPorts>>,
     /// `_give_directive` yerel kol bağı (dilim 29; spawn C5b/C5c: yoksa RED)
     dports: Option<Box<dyn DirectivePorts>>,
+    /// HTTP direktifinin AÇIK model/effort isteği (dilim 77, [`RealEffects::give_directive_as`]); yalnız oturum açılırken sorulur.
+    model_of: Option<ModelOf>,
     /// yerel oturum eylemleri bağı (dilim 30: handover/respawn/start/stop; spawn/kill C5b/C5c: yoksa RED)
     sess: Option<Box<dyn SessOps>>,
 }
@@ -95,6 +97,9 @@ pub struct RealEffects {
 fn unbound(what: &str) -> Value {
     json!({"ok": false, "error": format!("unbound: {what} (Rust Effects)")})
 }
+
+/// Açılışta kullanılacak (model, effort).
+pub type ModelOf = Box<dyn FnMut() -> (String, String)>;
 
 /// Test bildirim işlevi (metin -> gönderildi mi).
 pub type Notifier = Box<dyn FnMut(&str) -> bool>;
@@ -164,6 +169,7 @@ impl RealEffects {
             remote: None,
             tour: None,
             dports: None,
+            model_of: None,
             sess: None,
         }
     }
@@ -172,6 +178,34 @@ impl RealEffects {
     pub fn with_process_memory(mut self) -> RealEffects {
         self.mem = process_memory(&self.dir);
         self
+    }
+
+    /// py `_give_directive(p, ...)` HTTP yolundan: `project` çağıranın TAZE kaydıdır (faz az önce açılmış olabilir) ya da kayıtsız
+    /// (ad hoc) oturumdur; ikinci hâlde yalnız gönderilir, proje kaydı açılmaz. `model_of` = `None` ise fazın değeri.
+    pub fn give_directive_as(
+        &mut self,
+        project: &Project,
+        req: &DirectiveReq,
+        model_of: Option<ModelOf>,
+    ) -> Value {
+        self.projects.insert(project.name.clone(), project.clone());
+        self.model_of = model_of;
+        let out = self.give_directive_impl(req);
+        self.model_of = None;
+        out
+    }
+
+    /// py `_job_kinds_list`: kayıtlı servislerin iş türleri; servis yoksa ya da ulaşılamazsa boş.
+    pub fn job_kinds(&mut self) -> Vec<String> {
+        let now = (self.clock)();
+        let Some(port) = self.varaka.as_mut() else {
+            return Vec::new();
+        };
+        let mut mem = self.mem.lock().unwrap_or_else(|e| e.into_inner());
+        mem.kinds
+            .registered(port.as_mut(), now)
+            .1
+            .unwrap_or_default()
     }
 
     fn mem(&self) -> MutexGuard<'_, DeliveryMem> {

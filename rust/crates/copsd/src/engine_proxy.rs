@@ -7,6 +7,8 @@
 //! - Rust kimlikleri bellekte tutulur (`settings.json`, saniyede bir tazelenir; `route` G/Ç yapamaz).
 //! - stewardd [`PASS_HEADER`] derse istek Python'a. Bağlantı KURULAMAZSA da Python'a (hiç bayt gitmedi). POST bağlandıktan
 //!   sonra düşerse 503: yazım yapılmış olabilir, Python'a yinelenmez.
+//! - `POST /q/<id>` (telefondan cevap, [`QuestionProxy`]): kimlik `s=` sorgusundan (yoksa `default`; formu üreten sayfa yazar).
+//!   Yetki sorunun `k=` anahtarıdır, stewardd denetler. Sunulamazsa 503 sayfası: Python `rust` kimliğe zaten yazmaz. GET Python'da.
 //! - stewardd 401 derse (gizli uyuşmuyor; istek İŞLENMEDİ) istemciye taşınmaz, panel onu kendi token'ı sanırdı: GET Python'a,
 //!   POST 502.
 use crate::routes::RouteCtx;
@@ -26,6 +28,9 @@ use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 pub const PATTERN: &str = "/api/steward/*";
+pub const QUESTION_PATTERN: &str = "/q/*";
+/// web_steward `MAX_FORM_BYTES`.
+const FORM_LIMIT: usize = 16 * 1024;
 pub const PASS_HEADER: &str = "x-cops-stewardd";
 const SECRET_HEADER: &str = "x-cops-front-secret";
 /// web.py `MAX_JSON_BODY_BYTES` (`cops-stewardd` gövde sınırı da bu).
@@ -114,12 +119,17 @@ pub(crate) fn register(table: &mut RouteTable, ctx: &RouteCtx) {
             *w = new;
         };
     });
-    let hook: Arc<dyn RouteHook> = Arc::new(EngineProxy {
+    let hook = Arc::new(EngineProxy {
         addr,
         secret,
         rust,
         wake: ctx.wake.clone(),
     });
+    table.own_auth(
+        "POST",
+        QUESTION_PATTERN,
+        Arc::new(QuestionProxy(hook.clone())),
+    );
     table.first("GET", PATTERN, hook.clone());
     table.first("POST", PATTERN, hook);
     eprintln!("copsd: {PATTERN} rust kimlikleri cops-stewardd'ye ({addr})");
@@ -196,7 +206,14 @@ impl EngineProxy {
             .method(view.method.as_str())
             .uri(target)
             .header("host", self.addr.to_string())
-            .header("content-type", "application/json")
+            .header(
+                "content-type",
+                if view.path.starts_with("/q/") {
+                    "application/x-www-form-urlencoded"
+                } else {
+                    "application/json"
+                },
+            )
             .header("content-length", body.len())
             .header("connection", "close")
             .header(SECRET_HEADER, &self.secret)
@@ -325,6 +342,87 @@ impl RouteHook for EngineProxy {
                 Err(Fail::Sent(e)) => {
                     eprintln!("copsd: {}: cops-stewardd: {e}", req.view.path);
                     Some(RouteResponse::error(503, "steward engine did not answer"))
+                }
+            }
+        })
+    }
+}
+
+/// `POST /q/<id>`: Rust kimliğinin sorusuna telefondan cevap.
+struct QuestionProxy(Arc<EngineProxy>);
+
+/// Cevap yazılmadı (ya da yazıldığı bilinmiyor): sayfa bunu açıkça söyler, istek yinelenmez.
+fn answer_page(status: u16, tr: &str, en: &str) -> RouteResponse {
+    RouteResponse {
+        status,
+        headers: vec![
+            ("Content-Type".into(), "text/html; charset=utf-8".into()),
+            ("Cache-Control".into(), "no-store".into()),
+        ],
+        body: format!(
+            "<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width'><p>{tr}</p><p>{en}</p>"
+        )
+        .into_bytes(),
+    }
+}
+
+fn not_saved() -> RouteResponse {
+    answer_page(
+        503,
+        "Cevap KAYDEDİLMEDİ. Soruyu panelden yeniden aç.",
+        "The answer was NOT saved. Open the question again from the panel.",
+    )
+}
+
+impl RouteHook for QuestionProxy {
+    fn route(&self, view: &RequestView) -> Option<usize> {
+        let sid = |_: &str| {
+            let s = cops_auth::query_param(&view.raw_query, "s").unwrap_or_default();
+            let s = s.trim();
+            Some(if s.is_empty() { "default" } else { s }.to_string())
+        };
+        let to = engine_route::route(
+            &view.path,
+            &view.raw_query,
+            None,
+            &|s| self.0.is_rust(s),
+            &sid,
+        );
+        (view.method == "POST" && to == Ok(Route::Stewardd)).then_some(FORM_LIMIT)
+    }
+
+    fn timeout(&self) -> Duration {
+        TIMEOUT
+    }
+
+    fn handle(&self, req: RouteRequest) -> BoxFut<'_, RouteResponse> {
+        Box::pin(async move {
+            let Ok(body) = req.body else {
+                return RouteResponse::error(400, "invalid or oversized form");
+            };
+            match self.0.forward(&req.view, body).await {
+                Ok(Some(r)) => {
+                    if r.status == 200 {
+                        self.0.wake.wake();
+                    }
+                    r
+                }
+                Ok(None) => not_saved(),
+                Err(Fail::Connect(e)) => {
+                    eprintln!("copsd: /q/: cops-stewardd: {e}");
+                    not_saved()
+                }
+                Err(Fail::Secret) => {
+                    eprintln!("copsd: /q/: cops-stewardd: {SECRET_MISMATCH}");
+                    not_saved()
+                }
+                Err(Fail::Sent(e)) => {
+                    eprintln!("copsd: /q/: cops-stewardd: {e}");
+                    answer_page(
+                        503,
+                        "Cevabın kaydedildiği doğrulanamadı. Panelden bak.",
+                        "Could not confirm that the answer was saved. Check the panel.",
+                    )
                 }
             }
         })

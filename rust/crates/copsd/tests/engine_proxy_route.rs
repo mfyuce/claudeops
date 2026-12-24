@@ -327,3 +327,46 @@ async fn post_dropped_by_engine_is_503_not_replayed() {
     assert!(status.contains("503"), "{status}");
     assert_eq!(hits(&w), 1);
 }
+
+/// Telefondan cevap (`POST /q/<id>`): Rust kimliğininki panel token'ı OLMADAN stewardd'ye; yetkiyi sorunun anahtarı verir.
+#[tokio::test]
+async fn phone_answer_of_a_rust_identity_goes_to_engine() {
+    let w = world(Some(Some("ENGINE"))).await;
+    let (_, body) = call(&w, "POST", "/q/q1?k=a&s=iso", "answer=evet", false).await;
+    assert_eq!(body, "ENGINE");
+    let seen = w.engine.lock().unwrap()[0].clone();
+    assert!(seen.starts_with("POST /q/q1?k=a&s=iso HTTP/1.1"), "{seen}");
+    assert!(seen.ends_with("answer=evet"), "{seen}");
+    // Python kimliği, `default` (burada Python'da) ve sayfanın kendisi Python'da
+    for t in ["/q/q1?k=a&s=eski", "/q/q1?k=a"] {
+        let (_, body) = call(&w, "POST", t, "answer=evet", false).await;
+        assert_eq!(body, "PYTHON", "{t}");
+    }
+    let (_, body) = call(&w, "GET", "/q/q1?k=a&s=iso", "", false).await;
+    assert_eq!(body, "PYTHON");
+    assert_eq!(hits(&w), 1);
+}
+
+/// Cevap yazılamadıysa sayfa bunu söyler; istek yinelenmez.
+#[tokio::test]
+async fn unsaved_phone_answer_is_said_so() {
+    let w = world(Some(Some("ENGINE"))).await;
+    let (status, body) = call(&w, "POST", "/q/pass?k=a&s=iso", "answer=x", false).await;
+    assert!(
+        status.contains("503") && body.contains("NOT saved"),
+        "{body}"
+    );
+    let w = world(Some(None)).await;
+    let (status, body) = call(&w, "POST", "/q/q1?k=a&s=iso", "answer=x", false).await;
+    assert!(
+        status.contains("503") && body.contains("NOT saved"),
+        "{body}"
+    );
+    let w = world(Some(Some(""))).await;
+    let (status, body) = call(&w, "POST", "/q/q1?k=a&s=iso", "answer=x", false).await;
+    assert!(
+        status.contains("503") && body.contains("Could not confirm"),
+        "{body}"
+    );
+    assert_eq!(hits(&w), 1);
+}

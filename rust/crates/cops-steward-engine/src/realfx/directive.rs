@@ -178,7 +178,10 @@ impl RealEffects {
             if !req.start_if_stopped {
                 return json!({"ok": false, "error": "not running"});
             }
-            let (model, effort) = ports.main_model_effort(&project.name, &target);
+            let (model, effort) = match self.model_of.as_mut() {
+                Some(asked) => asked(),
+                None => ports.main_model_effort(&project.name, &target),
+            };
             let fresh = self.w.fresh_start_wanted(&project.name) || force_fresh;
             let res = ports.ensure_running(&target, &model, &effort, fresh);
             if !res.get("ok").is_some_and(cops_steward_core::pyc::truthy) {

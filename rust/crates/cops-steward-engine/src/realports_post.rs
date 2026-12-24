@@ -11,6 +11,7 @@
 //! da öyle: istek yalnız durumu yazar (kimlik kilidi altında), adımları ana döngü ilerletir (`sidebind::shutdown_round`).
 use crate::realports_brain::{with_tick_lock, BrainControl};
 use crate::realports_get::{RemoteReads, RuntimeBook};
+use crate::realports_ops::{Ops, Page};
 use crate::storewrite::StoreWriter;
 use crate::varaka_http::{HttpVaraka, Outgoing};
 use cops_ep_steward::ctlports::{CtlPorts, JobSubmit};
@@ -36,6 +37,14 @@ const GIT_INIT_TIMEOUT: Duration = Duration::from_secs(10);
 /// `httpface::Ctx::post`: `/api/steward/*` POST'u işler.
 pub trait PostFace: Send + Sync {
     fn post(&self, path: &str, raw_query: &str, body: &Json) -> EngineOut;
+    /// `POST /q/<id>` (sorunun anahtarı, `s=` kimliği, cevap).
+    fn question(&self, _qid: &str, _key: &str, _sid: &str, _answer: &str) -> Page {
+        Page::Pass
+    }
+    /// `GET /api/steward/directive/status`; `None` = Python'a.
+    fn delivery_status(&self, _raw_query: &str) -> Option<Json> {
+        None
+    }
 }
 
 /// Süreç ömürlü bağlam (istekler paylaşır).
@@ -47,17 +56,26 @@ pub struct RealPosts {
     pub remote: Option<Arc<dyn RemoteReads>>,
     /// `None` = beyin kapısı yok: `brain`/`up` Python'a.
     pub brain: Option<Arc<BrainControl>>,
+    /// Oturum/soru uçları ([`crate::realports_ops`]); `None` (`--wire-sess` yok) = Python'a.
+    pub ops: Option<Ops>,
 }
 
 impl PostFace for RealPosts {
     fn post(&self, path: &str, raw_query: &str, body: &Json) -> EngineOut {
-        if !engine_serves(path) {
+        let ops = self
+            .ops
+            .as_ref()
+            .filter(|_| crate::realports_ops::serves(path));
+        if ops.is_none() && !engine_serves(path) {
             return EngineOut::Pass;
         }
         let docs = StateDocs::new(StateDir::at(&self.state_dir));
         let Some(sid) = engine_sid(&docs, raw_query, body).filter(|s| self.book.holds(s)) else {
             return EngineOut::Pass;
         };
+        if let Some(ops) = ops {
+            return ops.post(&sid, path, body);
+        }
         let Some(clock) = clock_now() else {
             return EngineOut::Pass;
         };
@@ -97,6 +115,17 @@ impl PostFace for RealPosts {
         } else {
             handle()
         }
+    }
+
+    fn question(&self, qid: &str, key: &str, sid: &str, answer: &str) -> Page {
+        self.ops
+            .as_ref()
+            .map_or(Page::Pass, |o| o.question_answer(qid, key, sid, answer))
+    }
+
+    fn delivery_status(&self, raw_query: &str) -> Option<Json> {
+        let v = self.ops.as_ref()?.delivery_status(raw_query)?;
+        Json::parse(&v.to_string()).ok()
     }
 }
 

@@ -489,7 +489,8 @@ fn directive_in_matches_python() {
             c["n_deliv"].as_u64().unwrap(),
             "{name}: teslim sayisi"
         );
-        let ids: Vec<&String> = state.deliveries().keys().collect();
+        let deliveries = state.deliveries();
+        let ids: Vec<&String> = deliveries.keys().collect();
         let mut got_ids: Vec<Value> = Vec::new();
         if let Some(f) = ids.first() {
             got_ids.push(json!(f));
