@@ -13,7 +13,6 @@ fn read(d: &std::path::Path, f: &str) -> String {
 
 #[test]
 fn tail_steps_match_python() {
-    std::env::set_var("TZ", "UTC");
     let g: Value =
         serde_json::from_str(include_str!("../../fixtures/ticktail_golden.json")).unwrap();
     let dir = tempfile::tempdir().unwrap();

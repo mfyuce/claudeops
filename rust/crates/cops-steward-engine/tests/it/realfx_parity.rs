@@ -10,7 +10,6 @@ use std::rc::Rc;
 
 #[test]
 fn real_effects_match_python_apply() {
-    std::env::set_var("TZ", "UTC");
     let g: Value =
         serde_json::from_str(include_str!("../../fixtures/real_apply_golden.json")).unwrap();
     let dir = tempfile::tempdir().unwrap();

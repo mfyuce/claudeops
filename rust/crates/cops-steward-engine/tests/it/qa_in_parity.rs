@@ -101,7 +101,6 @@ fn put(d: &Path, f: &str, v: &Value) {
 
 #[test]
 fn qa_in_matches_python() {
-    std::env::set_var("TZ", "UTC");
     let g: Value = serde_json::from_str(include_str!("../../fixtures/qa_in_golden.json")).unwrap();
     let dir = tempfile::tempdir().unwrap();
     let d = dir.path();

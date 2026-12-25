@@ -26,7 +26,6 @@ impl Fetch for Scripted<'_> {
 
 #[test]
 fn jobs_tick_matches_python() {
-    std::env::set_var("TZ", "UTC");
     let g: Value =
         serde_json::from_str(include_str!("../../fixtures/jobpoll_golden.json")).unwrap();
     let dir = tempfile::tempdir().unwrap();

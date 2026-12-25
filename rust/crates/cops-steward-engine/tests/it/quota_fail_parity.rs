@@ -200,7 +200,6 @@ fn diag_of(errors: &[String]) -> Vec<Value> {
 
 #[test]
 fn direct_outcome_matches_python_class() {
-    std::env::set_var("TZ", "UTC");
     let g = golden();
     let now = g["now"].as_f64().unwrap();
     let mut raised = 0;
@@ -255,7 +254,6 @@ fn direct_outcome_matches_python_class() {
 
 #[test]
 fn poll_chain_matches_python_on_failures() {
-    std::env::set_var("TZ", "UTC");
     let g = golden();
     let now = g["now"].as_f64().unwrap();
     let mut polled = 0;

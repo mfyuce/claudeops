@@ -7,7 +7,6 @@ use serde_json::Value;
 
 #[test]
 fn audits_match_python() {
-    std::env::set_var("TZ", "UTC");
     let g: Value = serde_json::from_str(include_str!("../../fixtures/audit_golden.json")).unwrap();
     let dir = tempfile::tempdir().unwrap();
     let d = dir.path();

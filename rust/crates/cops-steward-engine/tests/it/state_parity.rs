@@ -12,7 +12,6 @@ fn strs(v: &Value) -> Vec<String> {
 
 #[test]
 fn state_writes_match_python() {
-    std::env::set_var("TZ", "UTC");
     let g: Value = serde_json::from_str(include_str!("../../fixtures/state_golden.json")).unwrap();
     let dir = tempfile::tempdir().unwrap();
     let d = dir.path();

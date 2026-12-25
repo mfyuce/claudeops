@@ -33,7 +33,6 @@ impl RemoteIo for Fake {
 
 #[test]
 fn todo_record_matches_python() {
-    std::env::set_var("TZ", "UTC");
     let g: Value =
         serde_json::from_str(include_str!("../../fixtures/tododoc_golden.json")).unwrap();
     let dir = tempfile::tempdir().unwrap();

@@ -98,7 +98,6 @@ fn usage(v: &Value) -> Option<Usage> {
 
 #[test]
 fn quota_guard_matches_python() {
-    std::env::set_var("TZ", "UTC");
     let g: Value = serde_json::from_str(include_str!("../../fixtures/quota_golden.json")).unwrap();
     let dir = tempfile::tempdir().unwrap();
     let d = dir.path();

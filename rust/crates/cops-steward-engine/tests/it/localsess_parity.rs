@@ -32,7 +32,6 @@ fn local_reads_match_python() {
     if !crate::in_own_process() {
         return;
     }
-    std::env::set_var("TZ", "UTC");
     let g: Value =
         serde_json::from_str(include_str!("../../fixtures/localsess_golden.json")).unwrap();
     for c in g["cases"].as_array().unwrap() {

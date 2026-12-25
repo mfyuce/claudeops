@@ -41,7 +41,6 @@ impl RemoteIo for Fake {
 
 #[test]
 fn idea_export_matches_python() {
-    std::env::set_var("TZ", "UTC");
     let g: Value =
         serde_json::from_str(include_str!("../../fixtures/ideaexport_golden.json")).unwrap();
     let dir = tempfile::tempdir().unwrap();

@@ -5,7 +5,6 @@ use serde_json::Value;
 use std::path::Path;
 
 fn golden() -> Value {
-    std::env::set_var("TZ", "UTC");
     serde_json::from_str(include_str!("../../fixtures/brainws_golden.json")).unwrap()
 }
 

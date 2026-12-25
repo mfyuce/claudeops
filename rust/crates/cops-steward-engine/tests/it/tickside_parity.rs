@@ -91,7 +91,6 @@ fn views_of(v: &Value) -> Vec<SessionView> {
 
 #[test]
 fn tickside_matches_python() {
-    std::env::set_var("TZ", "UTC");
     let g: Value =
         serde_json::from_str(include_str!("../../fixtures/tickside_golden.json")).unwrap();
     // ---- A) shell_command / bg_shells / long_bg_shells

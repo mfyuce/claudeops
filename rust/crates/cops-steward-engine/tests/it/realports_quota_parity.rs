@@ -102,7 +102,6 @@ fn usage_matches_python() {
     if !crate::in_own_process() {
         return;
     }
-    std::env::set_var("TZ", "UTC");
     let g = golden();
     let body = g["script_body"].as_str().unwrap();
     for c in g["usage_cases"].as_array().unwrap() {
@@ -212,7 +211,6 @@ fn collect(state: &Path) -> std::collections::BTreeMap<String, String> {
 
 #[test]
 fn poll_chain_matches_python() {
-    std::env::set_var("TZ", "UTC");
     let g = golden();
     let st = tempfile::tempdir().unwrap();
     let root = tempfile::tempdir().unwrap();

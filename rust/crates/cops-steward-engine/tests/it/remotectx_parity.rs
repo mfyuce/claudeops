@@ -53,7 +53,6 @@ impl RemoteIo for Fake {
 
 #[test]
 fn remote_context_match_python() {
-    std::env::set_var("TZ", "UTC");
     let g: Value =
         serde_json::from_str(include_str!("../../fixtures/remotectx_golden.json")).unwrap();
     let dir = tempfile::tempdir().unwrap();

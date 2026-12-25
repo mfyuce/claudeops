@@ -5,7 +5,6 @@ use serde_json::{json, Value};
 
 #[test]
 fn store_writes_match_python() {
-    std::env::set_var("TZ", "UTC");
     let g: Value = serde_json::from_str(include_str!("../../fixtures/store_golden.json")).unwrap();
     let dir = tempfile::tempdir().unwrap();
     let d = dir.path();

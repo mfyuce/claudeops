@@ -61,7 +61,6 @@ fn ask(f: &mut RealEffects, project: &str) -> String {
 
 #[test]
 fn written_already_no_folder_remote() {
-    std::env::set_var("TZ", "UTC");
     let d = tempfile::tempdir().unwrap();
     let state = d.path().join("st");
     std::fs::create_dir_all(state.join("steward")).unwrap();

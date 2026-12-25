@@ -4,7 +4,6 @@ use serde_json::Value;
 
 #[test]
 fn append_qa_matches_python() {
-    std::env::set_var("TZ", "UTC");
     let g: Value = serde_json::from_str(include_str!("../../fixtures/qalog_golden.json")).unwrap();
     let dir = tempfile::tempdir().unwrap();
     for c in g["cases"].as_array().unwrap() {

@@ -72,7 +72,6 @@ fn norm(d: &std::path::Path, s: &str) -> String {
 
 #[test]
 fn run_tour_matches_python() {
-    std::env::set_var("TZ", "UTC");
     let g: Value =
         serde_json::from_str(include_str!("../../fixtures/tourrun_golden.json")).unwrap();
     let dir = tempfile::tempdir().unwrap();

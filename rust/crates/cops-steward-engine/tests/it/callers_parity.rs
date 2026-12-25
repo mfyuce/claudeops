@@ -14,12 +14,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// Süreç içi yerel saat testleri UTC ister (golden `TZ=UTC`); bir kez ayarlanır. Çok `TZ`'li vektörler ÇOCUK süreçlerde koşar.
-fn utc() {
-    static O: std::sync::Once = std::sync::Once::new();
-    O.call_once(|| std::env::set_var("TZ", "UTC"));
-}
-
 fn golden() -> Value {
     serde_json::from_str(include_str!("../../fixtures/callers_golden.json")).unwrap()
 }
@@ -381,7 +375,6 @@ fn local_stamp_without_tz_matches_live_python() {
 /// Dalgalanmayan birim kuralları (TZ bağımsız yüzey).
 #[test]
 fn local_stamp_edge_inputs() {
-    utc();
     assert_eq!(local_stamp(f64::NAN), None);
     assert_eq!(local_stamp(f64::INFINITY), None);
     assert_eq!(local_stamp(f64::NEG_INFINITY), None);
@@ -428,7 +421,6 @@ impl Clock for FixedClock {
 
 #[test]
 fn append_qa_now_none_matches_python() {
-    utc(); // golden TZ=UTC (bu ikilide başka TZ testi aynı iş parçacığında koşmaz: çocuk süreçler)
     let g = golden();
     let tmp = tempfile::tempdir().unwrap();
     for c in g["qa"].as_array().unwrap() {
@@ -459,7 +451,6 @@ fn append_qa_now_none_matches_python() {
 /// `now=None`: gerçek saat okunur; satırın damgası [önce, sonra] dakikalarından biri.
 #[test]
 fn append_qa_real_clock_stamps_current_minute() {
-    utc();
     let tmp = tempfile::tempdir().unwrap();
     let base = tmp.path().join("p");
     std::fs::create_dir_all(format!("{}-prv", base.display())).unwrap();
@@ -913,7 +904,6 @@ mod export {
 
     #[test]
     fn inputs_feed_idea_export() {
-        utc();
         // act + brain: gerçek yazım, damga yerel tarih
         let (res, todo, inp) = run("act", "brain");
         assert_eq!(res["ok"], true, "{res}");

@@ -175,7 +175,6 @@ fn str_list(v: &Value) -> Vec<String> {
 
 #[test]
 fn cardjob_matches_python() {
-    std::env::set_var("TZ", "UTC");
     let g: Value =
         serde_json::from_str(include_str!("../../fixtures/cardjob_golden.json")).unwrap();
     let dir = tempfile::tempdir().unwrap();

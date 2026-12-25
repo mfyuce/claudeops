@@ -140,7 +140,6 @@ fn apply_docs(root: &Path, ops: &Value) {
 
 #[test]
 fn persist_matches_python() {
-    std::env::set_var("TZ", "UTC");
     let g: Value =
         serde_json::from_str(include_str!("../../fixtures/persist_golden.json")).unwrap();
     let dir = tempfile::tempdir().unwrap();
