@@ -353,16 +353,29 @@ impl SessionSvc {
         }
 
         let mut reply: Option<Option<Json>> = None;
-        self.with_ctx(lang, &mut |ctx, host| {
+        let read_only = self.read_only_docs(kind);
+        let docs = read_only.as_ref().unwrap_or(&self.docs);
+        self.with_docs_ctx(docs, lang, &mut |ctx, host| {
             reply = Some(self.dispatch(kind, body, lang, ctx, host));
         });
         reply.flatten().map(|r| (200, r))
+    }
+
+    /// Yalnız okuyan türler için belgelerin salt okuma görünümü. Canlı model/effort hiçbir şey yazmaz: yazılabilir
+    /// tutamak roster okurken DB aynasını günceller (`shadow_tsv`).
+    pub fn read_only_docs(&self, kind: Kind) -> Option<StateDocs> {
+        matches!(kind, Kind::LiveModel | Kind::LiveEffort).then(|| self.docs.read_only_view())
     }
 
     /// Gerçek yan etkiler (`RealHost`) ve planlayıcı bağlamı ([`Ctx`]) TAZE taramayla kurulur, `f` çağrılır. Her çağrıda yeniden
     /// kurulur (Python `_start`/`_stop` de her çağrıda taze `find_sessions`/`_fleet_status` yapar); `/api/snapshot/resume` her
     /// oturum için bir kez çağırır.
     pub fn with_ctx(&self, lang: &str, f: &mut dyn FnMut(&Ctx, &RealHost)) {
+        self.with_docs_ctx(&self.docs, lang, f);
+    }
+
+    /// [`SessionSvc::with_ctx`], durum belgeleri `docs`tan.
+    fn with_docs_ctx(&self, docs: &StateDocs, lang: &str, f: &mut dyn FnMut(&Ctx, &RealHost)) {
         let settings = self.settings();
         let probe = self.rt.probe();
         let paths = self.rt.paths();
@@ -388,7 +401,7 @@ impl SessionSvc {
             }),
             Box::new(ProcfsScan(scan_cfg)),
             Box::new(SystemClock),
-            &self.docs,
+            docs,
         )
         .with_diag(&self.rt.diag)
         .with_hooks(HostHooks {
@@ -447,7 +460,7 @@ impl SessionSvc {
         let running = host.scan();
         let today = local_today();
         let ctx = Ctx {
-            docs: &self.docs,
+            docs,
             lang,
             running: &running,
             display: &display,
@@ -587,7 +600,7 @@ impl SessionSvc {
                     m.insert("reason".into(), Json::from(reason));
                     Json::Object(m)
                 };
-                let info = cops_state::roster::Roster::new(&self.docs)
+                let info = cops_state::roster::Roster::new(ctx.docs)
                     .fleet_status()
                     .ok()
                     .and_then(|f| f.get(s.name.as_str()).cloned());

@@ -260,6 +260,20 @@ impl StateDocs {
         self.read_only = true;
         self
     }
+    /// Aynı dizin, kip ve DB yoluyla SALT OKUMA görünümü ([`StateDocs::into_read_only`]); yazabilen bir tutamağın yanında
+    /// yalnız okuyan uçlar için (ör. `/api/live-model`: roster okuması DB aynasını güncellemesin). Günlükçü taşınmaz.
+    pub fn read_only_view(&self) -> StateDocs {
+        StateDocs {
+            dir: self.dir.clone(),
+            forced: self.forced,
+            read_env: self.read_env,
+            db_url: self.db_url.clone(),
+            db_path: self.db_path.clone(),
+            state: Mutex::new(State::default()),
+            logger: None,
+            read_only: true,
+        }
+    }
     pub fn is_read_only(&self) -> bool {
         self.read_only
     }
