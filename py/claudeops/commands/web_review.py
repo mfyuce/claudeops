@@ -1684,9 +1684,9 @@ def run_job(paths: Any, cfg: Any, project: str, cwd: str, target: rv.ReviewTarge
             from ..settings import resolved_binary
             argv = copilot_argv(resolved_binary("copilot"), target.model, str(target.effort or getattr(cfg, "review_copilot_effort", "low") or ""), prompt)
         elif target.mode == "agy":
-            from ..providers.agy_provider import AgyProvider
+            from ..providers import get_provider
             from ..settings import resolved_binary
-            prov = provider or AgyProvider()
+            prov = provider or get_provider("agy")
             models = agy_models if agy_models is not None else prov.model_choices()
             if target.model not in models:
                 raise RuntimeError(f"agy model listesinde yok: {target.model}")
@@ -2170,8 +2170,9 @@ def available_models() -> Tuple[List[str], List[str]]:
     agy: List[str] = []
     evren: List[str] = []
     try:
-        from ..providers.agy_provider import AgyProvider
-        agy = list(AgyProvider().model_choices() or [])
+        from ..providers import get_provider
+        # KAYITLI ortak örnek: soğuk önbellek boş döner ve listeyi arka planda o ÖRNEĞE çeker; her çağrıda yeni örnek = hep boş
+        agy = list(get_provider("agy").model_choices() or [])
     except Exception:
         agy = []
     try:
@@ -3033,8 +3034,8 @@ def verify_argv(cfg: Any, cwd: str, prompt: str, *, api_key: Optional[str] = Non
         binary = ucli_client.resolve_binary(None)
         return evren_argv(binary, cwd, model, prompt, (endpoint_fn or up.endpoint)(), False), env
     if prov == "agy":
-        from ..providers.agy_provider import AgyProvider
-        prov_obj = AgyProvider()
+        from ..providers import get_provider
+        prov_obj = get_provider("agy")
         argv = agy_argv(resolved_binary("agy"), model, prompt, prov_obj)
         allow = rv.agy_allow_list(getattr(cfg, "review_agy_allow", ""))
         if allow:
