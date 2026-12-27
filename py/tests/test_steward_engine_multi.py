@@ -79,7 +79,7 @@ class _Engine(_Tmp):
                      start=lambda *a, **k: {"ok": True}, stop=stop, handover=handover, register_project=register)
         patches = [
             mock.patch.object(ws, "_CARD_BACKGROUND", False),
-            mock.patch.object(ws, "_collect_views", lambda cfg: list(self.views)),
+            mock.patch.object(ws, "_collect_views", lambda cfg, **kw: list(self.views)),
             mock.patch.object(ws, "_running", lambda name: None),
             mock.patch.object(ws, "_ensure_running",
                               lambda name, **kw: self.touched.append(name) or {"ok": False, "error": "no tmux here"}),
@@ -366,7 +366,7 @@ class TestEngineGolden(_Tmp):
                 now = _tm.T0 + step * 1200
                 got = []
                 with mock.patch.object(ws, "steward_config", lambda sid="default": cfg), \
-                        mock.patch.object(ws, "_collect_views", lambda c, s=step: _tm._golden_views(s)), \
+                        mock.patch.object(ws, "_collect_views", lambda c, s=step, **kw: _tm._golden_views(s)), \
                         mock.patch.object(ws, "_apply", lambda a, c, p, w=None: got.append(a) or {"ok": True}), \
                         mock.patch.object(ws, "maybe_pending_digest", lambda c, n: False), \
                         mock.patch.object(ws, "_maintain_owned", lambda v, p, w, *a: w), \

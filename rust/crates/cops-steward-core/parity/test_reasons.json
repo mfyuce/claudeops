@@ -261,7 +261,7 @@
  "test_steward_ucli_send.UcliSendTest": "`web_steward._send` ucli metnini tek satıra katlar, kutuda kalırsa bir Enter daha, her çağrı sid verir (tmux sahte + kaynak denetimi); gönderim uygulaması, iz T10",
  "test_steward_ui_api.UiConfigTest": "`web_steward.http_config/http_enable` geçersiz değer ve beyin aktörü reddi; HTTP ucu, iz T10",
  "test_steward_ui_api.UiIdentityTest": "`web_steward.http_identity_*` beyin aktörü reddi; HTTP ucu, iz T10",
- "test_steward_upper_main.TestCollectViews": "AÇIK: `web_steward._remote_view` uzak satırdan live_model/live_effort aktarımı; saf dönüşüm, iz T10",
+ "test_steward_upper_main.TestCollectViews": "AÇIK: `web_steward._remote_view` uzak satırdan live_model/live_effort aktarımı; saf dönüşüm, iz T10. `_collect_views(markers_only)` ağır okuma atlaması: yalnız Python başarım düzeltmesi, kayıt sonucu aynı",
  "test_tmux_send_raw_semicolon.JobAttemptsResetOnStateChange": "AÇIK: `pending_stage/apply_remote` durum değişince deneme sayacı sıfırlanır, saf; `steward_jobs.py` (dış iş kuyruğu istemcisi), iz T10",
  "test_tmux_send_raw_semicolon.RealTmux": "gerçek tmux gidiş-dönüşü, rs/tmux izinde `real_tmux::literal_text_raw_and_special_keys_arrive_unchanged` (dal rs/tmux 6ce6a135, docs/rs-tmux.md)",
  "test_steward_open_dialog.Transcript": "`owner_dialog.owner_dialog_state` transkriptten açık diyalog; Rust'ta yok, iz T10",

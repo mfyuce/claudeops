@@ -232,6 +232,35 @@ class TestCollectViews(NoRealReviewMixin, _Engine):
         self.assertEqual(got["a20261029"], "a")                 # türetilmiş ad projeye çözülür
         self.assertEqual(got["ab20261029"], "ab20261029")        # salt önek komşusu başka projenin oturumu DEĞİL
 
+    def test_markers_only_skips_heavy_reads_and_records_the_same_question(self):
+        """Kapalı kimlik taraması: ağır okumalar YOK, `plan_markers` sonucu tam görünümle aynı."""
+        sw.upsert_project("a", phase="planned", cadence_minutes=60)
+        ws.configure(status_payload=lambda: {"sessions": [
+            {"name": "a", "running": True, "cwd": "/tmp/x", "cli": "claude", "host": "local"}]})
+        live = mock.Mock(cli="claude", cwd="/tmp/x", sid="s1", pid=os.getpid())
+        live.name = "a"
+        provider = mock.Mock()
+        provider.last_exchange.return_value = {"assistant": "is bitti\nSTEWARD-ASK: devam edilsin mi?"}
+        provider.last_request_epoch.return_value = 0.0
+        cfg = settings.steward_config()
+        with mock.patch.object(ws, "find_sessions", lambda measure_cpu=False: [live]), \
+                mock.patch.object(ws, "get_provider", lambda cli: provider), \
+                mock.patch.object(ws, "conversation_ambiguous", lambda *a: False), \
+                mock.patch.object(ws, "context_tokens_for", return_value=None) as ctx, \
+                mock.patch.object(ws, "subagent_active_for", return_value=False) as sub, \
+                mock.patch.object(ws, "owner_dialog_for", return_value=(False, 0.0, "", 0.0)) as dlg:
+            light = _real_collect(cfg, markers_only=True)
+            self.assertEqual((ctx.call_count, sub.call_count, dlg.call_count,
+                              provider.last_request_epoch.call_count), (0, 0, 0, 0))
+            full = _real_collect(cfg)
+        self.assertEqual(dlg.call_count, 1)
+
+        def plan(views):
+            acts, _ = sw.plan_markers(views, sw.load_projects(), {}, cfg)
+            return [(a.kind, a.name, a.reason, a.payload) for a in acts]
+        self.assertTrue(plan(light))
+        self.assertEqual(plan(light), plan(full))
+
     def test_remote_row_live_values_reach_the_view(self):
         v = ws._remote_view({"name": "a", "running": True, "live_model": "claude-fable-5-1", "live_effort": None},
                             "node_b", 0.0)

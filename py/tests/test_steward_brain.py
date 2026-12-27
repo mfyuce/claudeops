@@ -501,7 +501,7 @@ class TestCtxFor(_Brain):
     def test_manual_tick_and_note_and_skip_use_the_identity(self):
         sw.upsert_project("k", paths="kitap", phase="planned", cadence_minutes=0)
         before = dict(ws._LAST_TICK)
-        with mock.patch.object(ws, "_collect_views", lambda cfg: []), mock.patch.object(ws, "maybe_daily_summary", lambda c, n: None):
+        with mock.patch.object(ws, "_collect_views", lambda cfg, **kw: []), mock.patch.object(ws, "maybe_daily_summary", lambda c, n: None):
             r = ws.http_post("/api/steward/tick", {"steward": "kitap"})
         self.assertTrue(r["ok"])
         self.assertEqual(ws._ctx("kitap").last_tick["trigger"], "manual")

@@ -327,7 +327,7 @@ class ApplyLayer(_App):
                 applied = []
                 with mock.patch.object(ws, "steward_ids", lambda: ["default"]), \
                         mock.patch.object(ws, "shutdown_start", lambda sid: {"ok": True}), \
-                        mock.patch.object(ws, "_collect_views", lambda cfg: views), \
+                        mock.patch.object(ws, "_collect_views", lambda cfg, **kw: views), \
                         mock.patch.dict(ws._QUOTA, {"closed": [], "closed_at": 0.0}), \
                         mock.patch.object(ws, "_apply", lambda a, *r: applied.append((a.kind, a.name)) or {"ok": True}):
                     ws._quota_stop("sınır", hard=True)
@@ -346,7 +346,7 @@ class ApplyLayer(_App):
                 applied, downs = [], []
                 with mock.patch.object(ws, "steward_ids", lambda: ["default"]), \
                         mock.patch.object(ws, "shutdown_start", lambda sid: downs.append(sid) or settings.save_settings(off)), \
-                        mock.patch.object(ws, "_collect_views", lambda cfg: views), \
+                        mock.patch.object(ws, "_collect_views", lambda cfg, **kw: views), \
                         mock.patch.dict(ws._QUOTA, {"closed": [], "closed_at": 0.0}), \
                         mock.patch.object(ws, "_apply", lambda a, *r: applied.append((a.kind, a.name)) or {"ok": True}):
                     ws._quota_stop("kademe", hard=False)
@@ -360,7 +360,7 @@ class ApplyLayer(_App):
         settings.save_settings({"steward": {"enabled": "off", "mode": "act"}})
         applied = []
         with mock.patch.object(ws, "steward_ids", lambda: ["default"]), \
-                mock.patch.object(ws, "_collect_views", lambda cfg: [sw.SessionView(name="p", running=True, cli="claude")]), \
+                mock.patch.object(ws, "_collect_views", lambda cfg, **kw: [sw.SessionView(name="p", running=True, cli="claude")]), \
                 mock.patch.dict(ws._QUOTA, {"closed": [], "closed_at": 0.0}), \
                 mock.patch.object(ws, "_apply", lambda a, *r: applied.append(a) or {"ok": True}):
             ws._quota_stop("sınır", hard=True)

@@ -416,7 +416,7 @@ class SmallFixesTest(_Tmp):
         sw.upsert_project("p", phase="planned", goal="g")
         sw.save_questions([sw.Question(id="q1", project="p", text="[TOBEDECIDED TBD#1] x", created_at=1.0, source=sw.TBD_FILE_SOURCE + "TBD#1")])
         v = sw.SessionView(name="p", running=True, blueprint="p", busy=False, last_activity=time.time() - 9e5, started_at=time.time() - 9e5)
-        with mock.patch.object(ws, "_collect_views", lambda cfg: [v]), mock.patch.object(ws, "_ready_check_of", lambda *a: None), \
+        with mock.patch.object(ws, "_collect_views", lambda cfg, **kw: [v]), mock.patch.object(ws, "_ready_check_of", lambda *a: None), \
                 mock.patch.object(ws, "brain_start", lambda cfg: {"ok": False, "error": "madde var"}):
             r = ws.run_tour(cfg=sw.Config(), world=sw.World(sid="default", owners={"p": "default"}, owned={"p": "p"}))
         self.assertEqual(r["error"], "madde var")

@@ -1645,10 +1645,14 @@ def _ucli_idle_info(s: Any) -> Tuple[float, str]:
     return idle, ttl
 
 
-def _collect_views(cfg: sw.Config, rt: Optional[_RemoteTick] = None) -> List[sw.SessionView]:
+def _collect_views(cfg: sw.Config, rt: Optional[_RemoteTick] = None, *, markers_only: bool = False) -> List[sw.SessionView]:
     """Tick'in oturum görünümleri: yerel `/api/status` satırları (+ provider okumaları) ve uzak projelerin taze
     host'lardaki satırları (`_remote_views`, `rt`: tick'in tazelik anlık görüntüsü). Satır seçimi `sw.select_rows`: adı
-    uzak projeye çözülen yerel satır düşer."""
+    uzak projeye çözülen yerel satır düşer.
+
+    `markers_only` (kapalı kimliğin `passive_scan`i): yerel satırda yalnız `plan_markers`in okuduğu alanlar (ad, kimlik,
+    çalışıyor, son yanıt) doldurulur; diyalog/bağlam/alt ajan okumaları her turda saniyelerce CPU yakıyordu (27 Ara).
+    Böyle görünüm `plan_tick`e VERİLMEZ."""
     payload = _act("status_payload") or {}
     world = _world(cfg.sid, cfg)
     rows = sw.select_rows([r for r in (payload.get("sessions") or []) if not sw.normalize_host(r.get("host"))], world)
@@ -1672,6 +1676,7 @@ def _collect_views(cfg: sw.Config, rt: Optional[_RemoteTick] = None) -> List[sw.
                 v.last_assistant = ex.get("assistant") or ""
             except Exception:
                 v.last_assistant = ""
+        if v.running and s is not None and not markers_only:
             try:
                 v.last_activity = float(provider.last_request_epoch(s.cwd, s.sid, s.pid) or 0.0)
             except Exception:
@@ -5763,7 +5768,7 @@ def _passive_scan_inner(sid: str, *, views: Optional[List[sw.SessionView]] = Non
             if not projects and sid != "default":
                 return {"ok": True, "recorded": 0}
             world = _world(sid, cfg, 0, index if index is not None else _ownership_index())
-            vs = views if views is not None else _collect_views(cfg)
+            vs = views if views is not None else _collect_views(cfg, markers_only=True)
             if sw.load_state(paths).get("act_journal"):
                 _replay_journal(cfg, projects, world, paths, sid, kinds=("ask_user", "idea"))
             with sw.steward_lock(paths):
@@ -6578,7 +6583,7 @@ def _tick_round_inner(trigger: str = "timer") -> List[Dict[str, Any]]:
             diag_log("steward_shutdown_crashed", sid=sid, error=repr(e))
     if disabled:    # kapalı kimlikler: yalnız soru/fikir kaydı (oturuma dokunmaz)
         try:
-            views = _collect_views(steward_config(disabled[0]))
+            views = _collect_views(steward_config(disabled[0]), markers_only=True)
             idx = _ownership_index()
             for sid in disabled:
                 passive_scan(sid, views=views, index=idx)

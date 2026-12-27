@@ -572,7 +572,7 @@ class Apply(_Tmp):
         sw.save_state({"owned": {"sesim": "sesim"}, "manual_hold": {"sesim": {"since": time.time() - H - 5, "session": S}}})
         now = time.time()
         views = [idle_view(busy=False, started_at=now - 10 * H, last_activity=now - H - 5, owner_input_at=now - H - 60)]
-        with mock.patch.object(ws, "_collect_views", lambda cfg: views), mock.patch.object(ws, "_running", lambda n: None), \
+        with mock.patch.object(ws, "_collect_views", lambda cfg, **kw: views), mock.patch.object(ws, "_running", lambda n: None), \
                 mock.patch.object(ws, "_apply", lambda *a, **k: {"ok": True}), \
                 mock.patch.object(ws, "maybe_daily_summary", lambda c, n: None):
             ws.tick_once("test", cards=False)
