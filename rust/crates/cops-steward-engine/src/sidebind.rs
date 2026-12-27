@@ -197,8 +197,23 @@ pub fn shutdown_round(
     out
 }
 
-/// Turun pasif taraması. `disabled`: turdaki BÜTÜN kapalı kimlikler (Python motorundakiler dahil), sırasıyla: Python görünümleri bir kez,
-/// ilk kapalı kimliğin ayarıyla toplar. Yalnız `ready` ve [`ours`] olanlar taranır. Dönen: (kimlik, sonuç).
+/// Paylaşılan görünüm: satır seçimi ve proje (`blueprint`) kimliğe bağlıdır (`owned`, tarihli ad), o yüzden her kapalı kimliğin
+/// dünyasıyla toplanıp birleştirilir: herhangi birinin gördüğü oturum kalır, projesiz görünüm projeyi bilen kimlikten alır.
+fn merge_views(into: &mut Vec<SessionView>, more: Vec<SessionView>) {
+    for v in more {
+        match into
+            .iter_mut()
+            .find(|x| x.name == v.name && x.host == v.host)
+        {
+            Some(x) if x.blueprint.is_none() => x.blueprint = v.blueprint,
+            Some(_) => {}
+            None => into.push(v),
+        }
+    }
+}
+
+/// Turun pasif taraması. `disabled`: turdaki BÜTÜN kapalı kimlikler (Python motorundakiler dahil), sırasıyla; görünümler hepsinin
+/// dünyasıyla toplanır (py `_collect_views(..., peers=)`). Yalnız `ready` ve [`ours`] olanlar taranır. Dönen: (kimlik, sonuç).
 pub fn passive_round(
     reader: &Reader,
     src: &mut dyn Sources,
@@ -222,13 +237,16 @@ pub fn passive_round(
         let world = reader.world(sid, &cfg, &index, &reader.state(sid)?, None);
         Ok(collect_views(src, &world, clock())?.views)
     };
-    let views = match views_of(&disabled[0]) {
-        Ok(v) => v,
-        Err(e) => {
-            diag("steward_passive_scan_crashed", Value::from(e));
-            return Vec::new();
+    let mut views = Vec::new();
+    for sid in disabled {
+        match views_of(sid) {
+            Ok(v) => merge_views(&mut views, v),
+            Err(e) => {
+                diag("steward_passive_scan_crashed", Value::from(e));
+                return Vec::new();
+            }
         }
-    };
+    }
     let mut out = Vec::new();
     for sid in mine {
         let Some(mut fx) = fx_of(sid) else {

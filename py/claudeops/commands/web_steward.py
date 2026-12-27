@@ -26,7 +26,7 @@ import threading
 import time
 import urllib.request
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import psutil
 
@@ -775,7 +775,8 @@ def _apply_facts(v: sw.SessionView, f: Dict[str, Any], now: float, row_history: 
     v.last_assistant = str(f.get("last_assistant") or "")
 
 
-def _remote_views(world: sw.World, now: Optional[float] = None, rt: Optional[_RemoteTick] = None) -> List[sw.SessionView]:
+def _remote_views(world: sw.World, now: Optional[float] = None, rt: Optional[_RemoteTick] = None,
+                  peers: Sequence[sw.World] = ()) -> List[sw.SessionView]:
     """Uzak projelerin (tüm kimliklerin: `max_active_total` sayımı için) taze host'lardaki oturum görünümleri.
     Satır seçimi `sw.select_rows` (saf). Zenginleştirme: host `session_facts` bildiriyorsa host başına TEK facts isteği
     (started/subagent/bağlam/son asistan); bildirmeyen (eski) host ve olgusu gelmeyen oturum için A1 yolu (term/chat).
@@ -795,16 +796,13 @@ def _remote_views(world: sw.World, now: Optional[float] = None, rt: Optional[_Re
             continue
         fresh.add(h)
         rows.extend(dict(r, host=h) for r in (st.get("sessions") or []) if isinstance(r, dict))
-    selected = sw.select_rows(rows, world, fresh)
+    worlds = [world, *peers]
+    selected = _select_for(rows, worlds, fresh)
     views = [_remote_view(r, r["host"], now) for r in selected]
     for v in views:
         # Instance kaydı (blueprint) taşımayan uzak satır: tarih sonekli ad (`oiso20261017`) projesine çözülür, yoksa
         # `SessionView.project` adın kendisi olur ve proje "çalışmıyor" sayılıp ikinci bir başlatma planlanırdı.
-        if not v.blueprint:
-            key = _remote_key(v.name, v.host, world)
-            if key and key != v.name and _derived_of(v.name, key):
-                v.blueprint = key
-        v.blueprint = world.registered_project(v.name, v.blueprint) or v.blueprint
+        v.blueprint = _view_blueprint(v.name, v.blueprint, worlds, lambda w: _remote_key(v.name, v.host, w))
     history = {(r["host"], str(r.get("name") or "")): r.get("history_size") for r in selected}
     deadline = time.monotonic() + REMOTE_READ_BUDGET_SECONDS
     running: Dict[str, List[sw.SessionView]] = {}
@@ -1645,17 +1643,44 @@ def _ucli_idle_info(s: Any) -> Tuple[float, str]:
     return idle, ttl
 
 
-def _collect_views(cfg: sw.Config, rt: Optional[_RemoteTick] = None, *, markers_only: bool = False) -> List[sw.SessionView]:
+def _select_for(rows: List[Dict[str, Any]], worlds: Sequence[sw.World], fresh: Any = ()) -> List[Dict[str, Any]]:
+    """`sw.select_rows`, birden çok kimlik için: herhangi birinin seçtiği satır (satır sırası korunur)."""
+    if len(worlds) == 1:
+        return sw.select_rows(rows, worlds[0], fresh)
+    keep = {id(r) for w in worlds for r in sw.select_rows(rows, w, fresh)}
+    return [r for r in rows if id(r) in keep]
+
+
+def _view_blueprint(name: str, blueprint: Optional[str], worlds: Sequence[sw.World],
+                    key_of: Callable[[sw.World], str]) -> Optional[str]:
+    """Görünümün projesi: blueprint yoksa tarih/_N sonekli ad projesine çözülür; `owned`da kayıtlı ad projesini alır.
+    İkisi de kimliğe bağlı olduğundan paylaşılan görünümde her kimliğin dünyasına bakılır."""
+    if not blueprint:
+        for w in worlds:
+            key = key_of(w)
+            if key and key != name and _derived_of(name, key):
+                blueprint = key
+                break
+    for w in worlds:
+        proj = w.registered_project(name, blueprint)
+        if proj:
+            return proj
+    return blueprint
+
+
+def _collect_views(cfg: sw.Config, rt: Optional[_RemoteTick] = None, *, markers_only: bool = False,
+                   peers: Sequence[str] = ()) -> List[sw.SessionView]:
     """Tick'in oturum görünümleri: yerel `/api/status` satırları (+ provider okumaları) ve uzak projelerin taze
     host'lardaki satırları (`_remote_views`, `rt`: tick'in tazelik anlık görüntüsü). Satır seçimi `sw.select_rows`: adı
     uzak projeye çözülen yerel satır düşer.
 
     `markers_only` (kapalı kimliğin `passive_scan`i): yerel satırda yalnız `plan_markers`in okuduğu alanlar (ad, kimlik,
     çalışıyor, son yanıt) doldurulur; diyalog/bağlam/alt ajan okumaları her turda saniyelerce CPU yakıyordu (27 Ara).
-    Böyle görünüm `plan_tick`e VERİLMEZ."""
+    Böyle görünüm `plan_tick`e VERİLMEZ. `peers`: görünümü paylaşacak öteki kimlikler (satır seçimi ve proje onlara göre de)."""
     payload = _act("status_payload") or {}
     world = _world(cfg.sid, cfg)
-    rows = sw.select_rows([r for r in (payload.get("sessions") or []) if not sw.normalize_host(r.get("host"))], world)
+    worlds = [world] + [_world(p) for p in peers]
+    rows = _select_for([r for r in (payload.get("sessions") or []) if not sw.normalize_host(r.get("host"))], worlds)
     live = {s.name: s for s in _scan()}
     views: List[sw.SessionView] = []
     for r in rows:
@@ -1703,18 +1728,14 @@ def _collect_views(cfg: sw.Config, rt: Optional[_RemoteTick] = None, *, markers_
                 v.started_at = 0.0
             if s.cli == "ucli":
                 v.idle_since, v.cache_ttl = _ucli_idle_info(s)
-        if not v.blueprint:
-            # Instance kaydı (blueprint) taşımayan yerel tarihli oturum (`ncs20261029`): uzak yoldaki `_derived_of` düzeltmesinin
-            # yerel karşılığı; yoksa `SessionView.project` adın kendisi olur, proje "çalışmıyor" sayılıp her cadence şablon
-            # uyandırması + sahte `start` (bütçeyi yer) üretilirdi.
-            key = world.project_key(name)
-            if key and key != name and _derived_of(name, key):
-                v.blueprint = key
-        v.blueprint = world.registered_project(name, v.blueprint) or v.blueprint
+        # Instance kaydı (blueprint) taşımayan yerel tarihli oturum (`ncs20261029`): uzak yoldaki `_derived_of` düzeltmesinin
+        # yerel karşılığı; yoksa `SessionView.project` adın kendisi olur, proje "çalışmıyor" sayılıp her cadence şablon
+        # uyandırması + sahte `start` (bütçeyi yer) üretilirdi.
+        v.blueprint = _view_blueprint(name, v.blueprint, worlds, lambda w: w.project_key(name))
         views.append(v)
     if world.hosts:
         try:
-            views.extend(_remote_views(world, rt=rt))
+            views.extend(_remote_views(world, rt=rt, peers=worlds[1:]))
         except Exception as e:      # uzak okuma yerel görünümleri düşürmesin
             diag_log("steward_remote_views_failed", sid=cfg.sid, error=repr(e))
     return views
@@ -6583,7 +6604,7 @@ def _tick_round_inner(trigger: str = "timer") -> List[Dict[str, Any]]:
             diag_log("steward_shutdown_crashed", sid=sid, error=repr(e))
     if disabled:    # kapalı kimlikler: yalnız soru/fikir kaydı (oturuma dokunmaz)
         try:
-            views = _collect_views(steward_config(disabled[0]), markers_only=True)
+            views = _collect_views(steward_config(disabled[0]), markers_only=True, peers=disabled[1:])
             idx = _ownership_index()
             for sid in disabled:
                 passive_scan(sid, views=views, index=idx)

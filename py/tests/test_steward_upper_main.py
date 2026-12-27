@@ -261,6 +261,33 @@ class TestCollectViews(NoRealReviewMixin, _Engine):
         self.assertTrue(plan(light))
         self.assertEqual(plan(light), plan(full))
 
+    def test_shared_passive_views_keep_the_second_identitys_project(self):
+        """R-1: kapalı kimlikler görünümü paylaşır; ikinci kimliğin tarihli ve `owned`da kayıtlı oturumu projesini kaybetmesin."""
+        self.settings(default={"enabled": "off"}, kitap={"enabled": "off"})
+        sw.upsert_project("a", phase="planned")
+        sw.upsert_project("k", paths="kitap", phase="planned")
+        sw.upsert_project("m", paths="kitap", phase="planned")
+        st = sw.load_state("kitap")
+        st["owned"] = {"m": "ozel-ad"}
+        sw.save_state(st, sw.paths_for("kitap"))
+        rows = [{"name": n, "running": True, "cwd": "/tmp/x", "cli": "claude", "host": "local"}
+                for n in ("k20261118", "ozel-ad")]
+        ws.configure(status_payload=lambda: {"sessions": rows})
+        live = []
+        for n in ("k20261118", "ozel-ad"):
+            x = mock.Mock(cli="claude", cwd="/tmp/x", sid=n, pid=os.getpid())
+            x.name = n
+            live.append(x)
+        provider = mock.Mock()
+        provider.last_exchange.side_effect = lambda cwd, sid: {"assistant": f"STEWARD-ASK: {sid} sorusu?"}
+        with mock.patch.object(ws, "_collect_views", _real_collect), \
+                mock.patch.object(ws, "find_sessions", lambda measure_cpu=False: live), \
+                mock.patch.object(ws, "get_provider", lambda cli: provider), \
+                mock.patch.object(ws, "conversation_ambiguous", lambda *a: False):
+            ws.tick_round("timer")
+        self.assertEqual(sorted(q.project for q in sw.load_questions("kitap")), ["k", "m"])
+        self.assertEqual(sw.load_questions(), [])      # ilk kimlik onları kayıtsız oturum sanmaz
+
     def test_remote_row_live_values_reach_the_view(self):
         v = ws._remote_view({"name": "a", "running": True, "live_model": "claude-fable-5-1", "live_effort": None},
                             "node_b", 0.0)

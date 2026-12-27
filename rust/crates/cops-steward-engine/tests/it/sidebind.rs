@@ -174,13 +174,17 @@ fn world(shutdown: Value) -> W {
 
 impl W {
     fn fx(&self, now: f64, sess: bool) -> RealEffects {
+        self.fx_for("default", now, sess)
+    }
+
+    fn fx_for(&self, sid: &str, now: f64, sess: bool) -> RealEffects {
         let settings = self.reader.settings().unwrap();
-        let cfg: Config = self.reader.config(&settings, "default").unwrap();
+        let cfg: Config = self.reader.config(&settings, sid).unwrap();
         let index = self.reader.ownership_index(&settings).unwrap();
-        let state = self.reader.state("default").unwrap();
-        let world = self.reader.world("default", &cfg, &index, &state, None);
+        let state = self.reader.state(sid).unwrap();
+        let world = self.reader.world(sid, &cfg, &index, &state, None);
         let gate = GateOwned {
-            sid: "default".into(),
+            sid: sid.into(),
             role: cfg.role.clone(),
             cfg,
             world,
@@ -192,9 +196,9 @@ impl W {
         let notes = self.calls.clone();
         let fx = RealEffects::new(
             self.tmp.path(),
-            "default",
+            sid,
             "",
-            self.reader.projects("default").unwrap(),
+            self.reader.projects(sid).unwrap(),
             Box::new(move || now),
             Box::new(|k| "ab".repeat(k)),
         )
@@ -374,6 +378,48 @@ fn disabled_identity_only_records_markers() {
     assert_eq!(r[0].1["recorded"], json!(0));
     let calls = w.calls();
     assert!(calls.iter().all(|c| c.starts_with("ntfy ")), "{calls:?}");
+}
+
+/// İkinci kapalı kimliğin `owned` oturumu paylaşılan görünümde projesini kaybetmez; ilk kimlik onu kayıtsız sanmaz.
+#[test]
+fn shared_passive_views_keep_the_second_identitys_project() {
+    let mut w = world(json!({"done": 1.0}));
+    let d = w.tmp.path().to_path_buf();
+    write(
+        &d.join("settings.json"),
+        &json!({"steward": {"enabled": "off", "mode": "act"},
+                "stewards": {"aux": {"enabled": "off", "mode": "act"}}}),
+    );
+    write(&d.join("steward/projects.json"), &json!({}));
+    write(&d.join("steward/state.json"), &json!({}));
+    write(
+        &d.join("steward/stewards/aux/projects.json"),
+        &json!({"beta": {"phase": "planned"}}),
+    );
+    write(
+        &d.join("steward/stewards/aux/state.json"),
+        &json!({"owned": {"beta": "alfa"}}),
+    );
+    engine::set_flag(&d, "aux", Engine::Rust).unwrap();
+    let all = ["default".to_string(), "aux".to_string()];
+    w.owner.sync(&w.reader, &w.db, &all, NOW);
+    let mut src = Src::new("Bitti.\n\nSTEWARD-ASK: Hangi renk?", NOW - 100.0);
+    let mut fx_of = |sid: &str| Some(Box::new(w.fx_for(sid, NOW, true)) as Box<dyn Effects>);
+    passive_round(
+        &w.reader,
+        &mut src,
+        &w.owner,
+        &all,
+        &all,
+        &|| NOW,
+        &mut fx_of,
+    );
+    let aux = w.reader.questions("aux").unwrap();
+    assert_eq!(
+        aux.iter().map(|q| q.project.as_str()).collect::<Vec<_>>(),
+        ["beta"]
+    );
+    assert!(w.reader.questions("default").unwrap().is_empty());
 }
 
 /// İş yokken uygulayıcı hiç kurulmaz; iletilecek iş yalnız açık ve `act` kimlikte ara tick ister.
