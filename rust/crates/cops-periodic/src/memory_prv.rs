@@ -2,7 +2,7 @@
 //! Claude hafızası (`~/.claude/projects/*/memory/*.md`) YALNIZ public ya da "public olacak" işaretli projelerde kişisel `<ad>-prv` reposuna gider
 //! (ayrı gitdir `~/.<ad>-docs.git`, work-tree = proje dizini, yalnız açık yolla `add`, iki remote). Ana repoya GİRMEZ (`.git/info/exclude`).
 //! Dış dünya ([`Sys`]): git/gh/glab çağrıları tek arayüzden geçer; testler sahte `gh/glab` + gerçek `git` (yalnız geçici dizin) kullanır.
-//! Sır taraması Python `SECRET_PATTERNS` ile aynı altı kalıp; sır DEĞERİ hiçbir iletiye/hataya girmez (yalnız dosya adı + etiket).
+//! Sır taraması Python `SECRET_PATTERNS` ile aynı kalıplar; sır DEĞERİ hiçbir iletiye/hataya girmez (yalnız dosya adı + etiket).
 //! Python'un istisna fırlatacağı kenarlar (okunamayan kaynak dizini, kısmi G/Ç hatası, geçersiz UTF-8 roster, tanınmayan işaret türü) burada
 //! [`Unsupported`] verir: çağıran işi Python'a bırakır. Bu modül hiçbir işe/READY listesine bağlı DEĞİL (copsd bağı sonra).
 use crate::schedule::Unsupported;
@@ -29,12 +29,17 @@ type R<T> = Result<T, Unsupported>;
 
 /// Python `SECRET_PATTERNS` (sıra ve etiketler aynı). `\s` Python'da `\x1c-\x1f`i de kapsar: sınıfa açıkça eklendi.
 static SECRETS: LazyLock<Vec<(&'static str, Regex)>> = LazyLock::new(|| {
-    let defs: [(&str, &str); 6] = [
+    let defs: [(&str, &str); 11] = [
         ("BEGIN PRIVATE KEY", r"BEGIN [A-Z ]*PRIVATE KEY"),
         ("sk-ant-", r"sk-ant-[A-Za-z0-9_\-]{8,}"),
         ("ghp_", r"ghp_[A-Za-z0-9]{20,}"),
         ("glpat-", r"glpat-[A-Za-z0-9_\-]{10,}"),
         ("AKIA", r"AKIA[0-9A-Z]{16}"),
+        ("sk-or-", r"sk-or-[A-Za-z0-9_\-]{20,}"),
+        ("evren_llm_", r"evren_llm_[A-Za-z0-9_\-]{20,}"),
+        ("gsk_", r"gsk_[A-Za-z0-9]{20,}"),
+        ("xai-", r"xai-[A-Za-z0-9]{20,}"),
+        ("AIza", r"AIza[0-9A-Za-z_\-]{35}"),
         (
             "password=",
             r#"(?i)(?:password|passwd|pwd)[\s\x1c-\x1f]*[=:][\s\x1c-\x1f]*['"]?[^\s\x1c-\x1f'"<>$*]{4,}"#,

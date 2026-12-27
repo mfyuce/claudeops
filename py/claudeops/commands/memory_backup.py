@@ -31,6 +31,11 @@ SECRET_PATTERNS = [
     ("ghp_", re.compile(r"ghp_[A-Za-z0-9]{20,}")),
     ("glpat-", re.compile(r"glpat-[A-Za-z0-9_\-]{10,}")),
     ("AKIA", re.compile(r"AKIA[0-9A-Z]{16}")),
+    ("sk-or-", re.compile(r"sk-or-[A-Za-z0-9_\-]{20,}")),
+    ("evren_llm_", re.compile(r"evren_llm_[A-Za-z0-9_\-]{20,}")),
+    ("gsk_", re.compile(r"gsk_[A-Za-z0-9]{20,}")),
+    ("xai-", re.compile(r"xai-[A-Za-z0-9]{20,}")),
+    ("AIza", re.compile(r"AIza[0-9A-Za-z_\-]{35}")),
     ("password=", re.compile(r"(?i)(?:password|passwd|pwd)\s*[=:]\s*['\"]?[^\s'\"<>$*]{4,}")),
 ]
 README_TEXT = """# Claude hafıza yedeği

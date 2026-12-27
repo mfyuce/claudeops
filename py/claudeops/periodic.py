@@ -166,6 +166,9 @@ def _mask_pem(text: str) -> Tuple[str, int]:
 SECRET_RES = [
     re.compile(r"sk-ant-[A-Za-z0-9_\-]{8,}"),
     re.compile(r"sk-or-[A-Za-z0-9_\-]{12,}"),
+    re.compile(r"evren_llm_[A-Za-z0-9_\-]{8,}"),       # Evren (byok; kesik hali de maskelensin diye alt sınır kısa)
+    re.compile(r"gsk_[A-Za-z0-9]{8,}"),                 # Groq
+    re.compile(r"xai-[A-Za-z0-9]{20,}"),                # xAI
     re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"),
     re.compile(r"github_pat_[A-Za-z0-9_]{20,}"),         # ince taneli GitHub PAT
     re.compile(r"sk-(?:proj|svcacct|admin)-[A-Za-z0-9_\-]{20,}"),   # OpenAI (codex)

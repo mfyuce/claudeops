@@ -20,7 +20,7 @@ type R<T> = Result<T, Unsupported>;
 /// Python `_REDACT`.
 pub const REDACT: &str = "[GİZLİ-MASKELENDİ]";
 /// Python `MASK_VER` (`_PEM_VER` + PEM kalıpları + `SECRET_RES` kalıp metinlerinin sha256'sı, ilk 12 hane); test Python ile eşitliği doğrular.
-pub const MASK_VER: &str = "9af3746251b3";
+pub const MASK_VER: &str = "1b4ed38c9f03";
 /// Python `CHUNK_MB`.
 pub const CHUNK_MB: u64 = 45;
 const TEXT_EXT: [&str; 2] = [".jsonl", ".jsonl.zst"];
@@ -291,6 +291,9 @@ static SECRETS: LazyLock<Vec<(Regex, bool)>> = LazyLock::new(|| {
     let defs: Vec<(String, bool)> = vec![
         (r"sk-ant-[A-Za-z0-9_\-]{8,}".into(), false),
         (r"sk-or-[A-Za-z0-9_\-]{12,}".into(), false),
+        (r"evren_llm_[A-Za-z0-9_\-]{8,}".into(), false),
+        (r"gsk_[A-Za-z0-9]{8,}".into(), false),
+        (r"xai-[A-Za-z0-9]{20,}".into(), false),
         (r"gh[pousr]_[A-Za-z0-9]{20,}".into(), false),
         (r"github_pat_[A-Za-z0-9_]{20,}".into(), false),
         (
