@@ -532,7 +532,7 @@ export const apiDesktopStart = (lang: Lang): Promise<DesktopStartResult> =>
 export const apiGraphicalStatus = (): Promise<GraphicalStatus> => apiGet<GraphicalStatus>("/api/session/graphical");
 export const apiSessionActivate = (confirm: boolean): Promise<SessionActivateResult> =>
   apiPost<SessionActivateResult>("/api/session/activate", { confirm });
-/** Lock / unlock the daemon's OWN graphical session (local host only, human only; `confirm:true` is what the confirm dialog sends). */
+/** Lock / unlock the daemon's OWN graphical session (local host only; `confirm:true` is what the confirm dialog sends. Caller-declared, not proof of a human: any panel-token holder can call it). */
 export const apiSessionLock = (action: "lock" | "unlock", confirm: boolean): Promise<SessionLockResult> =>
   apiPost<SessionLockResult>(`/api/session/${action}`, { confirm });
 export const apiDesktopStop = (lang: Lang): Promise<DesktopStopResult> =>

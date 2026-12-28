@@ -82,13 +82,18 @@ class SetLock(unittest.TestCase):
             self.assertEqual(lock("lock", Login("no"), confirm=True)["ok"], True)    # kilitleme kapatılmaz
             self.assertFalse(gs.status(Login("yes"), "fatihyuce")["unlock_enabled"])
 
-    def test_unlock_setting_default_on_and_tolerant(self):
-        for raw in ({}, None, "x", {"unlock": ""}, {"unlock": "on"}, {"unlock": "garbage"}):
+    def test_unlock_setting_default_on_and_fail_closed(self):
+        def got(raw):
             with mock.patch.object(gs.settings, "load_settings", return_value={"remote_desktop": raw}):
-                self.assertTrue(gs.unlock_enabled(), raw)
-        for v in ("off", "OFF", "0", "false", "no"):
-            with mock.patch.object(gs.settings, "load_settings", return_value={"remote_desktop": {"unlock": v}}):
-                self.assertFalse(gs.unlock_enabled(), v)
+                return gs.unlock_enabled()
+        # yok/null/boş = varsayılan AÇIK; nesne olmayan blok da (eski davranış) açık kalır
+        for raw in ({}, None, "x", {"unlock": None}, {"unlock": ""}):
+            self.assertTrue(got(raw), raw)
+        for v in ("on", " On ", "1", "true", "YES", True):
+            self.assertTrue(got({"unlock": v}), v)
+        # tanınmayan her değer KAPALI (yazım hatası açık bırakmasın)
+        for v in ("off", "OFF", "0", "false", "no", False, "garbage", "weird", "disabled", "kapalı", "ofF.", 0, 1, 1.0, [], {}):
+            self.assertFalse(got({"unlock": v}), v)
 
     def test_failures(self):
         self.assertEqual(lock("reboot", Login(), confirm=True)["error"], "bad_action")

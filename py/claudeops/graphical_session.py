@@ -8,6 +8,7 @@ Güvenlik kuralları (sahip):
   yalnız rakam kabul edilir).
 - Ekranı KİLİTLEME/KİLİDİ AÇMA (`lock`/`unlock`, 14 Kas sahip kararı) yalnız KENDİ oturumumuz için, açık onayla (`confirm=True`); açma
   `remote_desktop.unlock=off` ayarıyla tümden kapatılabilir. Parola alanına yazmak ayrı yol (uzakgoz girdisi).
+  `confirm` çağıranın beyanıdır, insan olduğunu kanıtlamaz: panel token'ını tutan herkes kilidi açabilir.
 - Başka bir kullanıcı aktifse onay (`confirm=True`) olmadan geçilmez, adı döner; `session_auto_activate` (varsayılan KAPALI)
   açıksa istemci (Uzak Masaüstü sekmesi) onaysız isteyebilir, çünkü ayar sahibin önceden verdiği onaydır.
 
@@ -35,10 +36,13 @@ def auto_activate_enabled() -> bool:
 
 
 def unlock_enabled() -> bool:
-    """`remote_desktop.unlock` ayarı: yalnız açık kapatma sözcükleri ("off", "0", "false", "no") kapatır; yok/boş/tanınmayan = AÇIK."""
+    """`remote_desktop.unlock` ayarı, kapalıya düşer: yok/null/boş = AÇIK (varsayılan); açık "on" sözcükleri ("on", "1", "true", "yes",
+    JSON true) = AÇIK; diğer HER değer (yazım hatası, "disabled", sayı) = KAPALI. Nesne olmayan `remote_desktop` bloğu = AÇIK."""
     raw = settings.load_settings().get("remote_desktop")
     v = raw.get("unlock") if isinstance(raw, dict) else None
-    return str(v if v is not None else "").strip().lower() not in ("off", "0", "false", "no")
+    if v is None or v is True:
+        return True
+    return isinstance(v, str) and v.strip().lower() in ("", "on", "1", "true", "yes")
 
 
 def _sessions(run: Runner) -> List[Dict[str, str]]:

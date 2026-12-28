@@ -3,6 +3,7 @@
 //! Güvenlik kuralları Python ile AYNI: oturum YALNIZ `whoami` hesabından çözülür; argv'ye istemciden gelen HİÇBİR değer girmez
 //! (oturum no `loginctl` çıktısından okunur, yalnız rakam kabul edilir); `lock`/`unlock` açık onayla (`confirm`); `unlock`
 //! `remote_desktop.unlock=off` ile tümden kapatılabilir; başka kullanıcı aktifse `activate` onaysız geçmez.
+//! `confirm` (ve uçtaki `actor`) çağıranın beyanıdır, insan olduğunu kanıtlamaz: panel token'ını tutan herkes kilidi açabilir.
 //!
 //! Saf mantık: dış dünya ([`Env`]) enjekte edilir, testler gerçek `loginctl`e dokunmaz. Yanıt anahtar sırası Python sözlükleriyle
 //! aynıdır (JSON bayt eşitliği).
@@ -49,21 +50,21 @@ pub fn auto_activate_enabled(settings: &Json) -> bool {
     )
 }
 
-/// `unlock_enabled`: yalnız açık kapatma sözcükleri kapatır; yok/boş/tanınmayan = AÇIK.
+/// `unlock_enabled`, kapalıya düşer: yok/null/boş ve açık "on" sözcükleri (JSON `true` dahil) = AÇIK; diğer HER değer (yazım
+/// hatası, sayı) = KAPALI. Nesne olmayan `remote_desktop` bloğu = AÇIK.
 pub fn unlock_enabled(settings: &Json) -> bool {
     let v = match settings.get("remote_desktop") {
         Some(Json::Object(m)) => m.get("unlock"),
         _ => None,
     };
-    let s = match v {
-        None | Some(Json::Null) => String::new(),
-        Some(Json::Str(s)) => s.clone(),
-        Some(other) => cops_state::pycompat::repr(other),
-    };
-    !matches!(
-        s.trim().to_lowercase().as_str(),
-        "off" | "0" | "false" | "no"
-    )
+    match v {
+        None | Some(Json::Null) | Some(Json::Bool(true)) => true,
+        Some(Json::Str(s)) => matches!(
+            s.trim().to_lowercase().as_str(),
+            "" | "on" | "1" | "true" | "yes"
+        ),
+        Some(_) => false,
+    }
 }
 
 struct Row {
@@ -741,17 +742,48 @@ mod tests {
         assert!(!auto_activate_enabled(&j(
             r#"{"session_auto_activate": "maybe"}"#
         )));
-        assert!(unlock_enabled(&j("{}")));
-        assert!(unlock_enabled(&j(
-            r#"{"remote_desktop": {"unlock": "weird"}}"#
-        )));
-        assert!(!unlock_enabled(&j(
-            r#"{"remote_desktop": {"unlock": "OFF"}}"#
-        )));
-        assert!(!unlock_enabled(&j(
-            r#"{"remote_desktop": {"unlock": false}}"#
-        )));
-        assert!(unlock_enabled(&j(r#"{"remote_desktop": "x"}"#)));
+        // yok/null/boş = varsayılan AÇIK; nesne olmayan blok da (eski davranış) açık kalır
+        for raw in [
+            "{}",
+            r#"{"remote_desktop": null}"#,
+            r#"{"remote_desktop": "x"}"#,
+            r#"{"remote_desktop": {}}"#,
+            r#"{"remote_desktop": {"unlock": null}}"#,
+            r#"{"remote_desktop": {"unlock": ""}}"#,
+        ] {
+            assert!(unlock_enabled(&j(raw)), "{raw}");
+        }
+        let with = |v: &str| j(&format!(r#"{{"remote_desktop": {{"unlock": {v}}}}}"#));
+        for v in [
+            r#""on""#,
+            r#"" On ""#,
+            r#""1""#,
+            r#""true""#,
+            r#""YES""#,
+            "true",
+        ] {
+            assert!(unlock_enabled(&with(v)), "{v}");
+        }
+        // tanınmayan her değer KAPALI (yazım hatası açık bırakmasın)
+        for v in [
+            r#""off""#,
+            r#""OFF""#,
+            r#""0""#,
+            r#""false""#,
+            r#""no""#,
+            "false",
+            r#""garbage""#,
+            r#""weird""#,
+            r#""disabled""#,
+            r#""kapalı""#,
+            "0",
+            "1",
+            "1.0",
+            "[]",
+            "{}",
+        ] {
+            assert!(!unlock_enabled(&with(v)), "{v}");
+        }
     }
 
     /// Python kehaneti: AYNI sahte `loginctl` senaryoları `py/claudeops/graphical_session.py`'ye verilir, JSON bayt eşit olmalı.

@@ -191,7 +191,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
                               # %7'sini aşarsa amber); `off` (ya da 0/false/no) = o kademe KAPALI. YALNIZ renk/uyarı:
                               # otomatik durdurma YOK. `ucli_limits`le AYNI alan-bazlı merge. Okuma tarafı:
                               # `ucli_usage_warn_thresholds()`.
-    "remote_desktop": {},    # {unlock: "off"}: Uzak Masaüstü "Kilidi aç" düğmesini/uç noktasını KAPATIR (varsayılan AÇIK); `graphical_session.unlock_enabled()`.
+    "remote_desktop": {},    # {unlock: "off"}: "Kilidi aç" düğmesini/uç noktasını KAPATIR (varsayılan AÇIK; tanınmayan değer = kapalı, `graphical_session.unlock_enabled()`). Uç, insan olduğunu doğrulamaz: panel token'ı yeter.
     "session_auto_activate": "off",   # "on" | "off" — Uzak Masaüstü sekmesi açılınca kendi grafik oturumumuzu OTOMATİK öne al
                               # (7 Kas, sahip). VARSAYILAN KAPALI: başka kullanıcıyı ekrandan alır. Kilit AÇILMAZ.
                               # Okuma tarafı: `graphical_session.auto_activate_enabled()` (yalnız açık "on" sözcükleri açar).

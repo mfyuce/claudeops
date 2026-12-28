@@ -580,6 +580,8 @@ fn graphical_run(inner: &Inner, view: &RequestView, body: &Json) -> Option<Optio
     } else {
         "unlock"
     };
+    // "Yalnız insan" denetimi DEĞİL: `actor` (yoksa "human") ve `confirm` çağıranın beyanıdır; panel token'ını tutan herkes
+    // kilidi açabilir. Günlükteki `actor` doğrulanmış kimlik değildir.
     let actor = match body.get("actor") {
         Some(v) if v.truthy() => match v {
             Json::Str(s) => pycompat::strip(s).to_string(),

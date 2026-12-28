@@ -5609,8 +5609,10 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _session_lock(self, action: str, data: dict) -> None:
         """`/api/session/lock|unlock` (POST): kendi grafik oturumumuzu kilitle/aç (`graphical_session.set_lock`). Yalnız YEREL host
-        (`HOST_ROUTED_PATHS`'ta DEĞİL; `host` alanı yerel dışıysa 400), yalnız insan: ajan token'ı ve `actor` alanı insan dışı olan istek
-        403, `confirm:true` ŞART (panel onay penceresinden sonra gönderir). Her çağrı olay günlüğüne (diag.log: kim/ne zaman/IP/sonuç)."""
+        (`HOST_ROUTED_PATHS`'ta DEĞİL; `host` alanı yerel dışıysa 400), `confirm:true` ŞART. Kendini insan dışı bildiren `actor` ya da
+        ajan token'ı 403 alır, ama bu "yalnız insan" denetimi DEĞİLDİR: `actor` (yoksa "human") ve `confirm` çağıranın beyanıdır,
+        panel token'ını tutan HERKES kilidi açabilir. Her çağrı olay günlüğüne (diag.log: ne zaman/IP/sonuç; `actor` doğrulanmış kimlik
+        değildir)."""
         host = _host_from_body(data)
         actor = str(data.get("actor") or "human").strip() or "human"
         ip = self._client_ip()
