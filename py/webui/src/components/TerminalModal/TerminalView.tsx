@@ -53,6 +53,7 @@ import { PhaseBadge } from "../shared/PhaseBadge";
 import { UsageBadge } from "../shared/UsageBadge";
 import { computeFitFontSize, fitContainerToTerm } from "./xtermSizing";
 import { UrlBanner } from "./UrlBanner";
+import { lockDragAxis, type DragAxis } from "./touchAxis";
 
 // The live-changeable mode list is NOT hardcoded here any more: it comes from
 // the backend per CLI (`cli_options[cli].cyclable_modes`, i.e. the provider's
@@ -444,24 +445,42 @@ export function TerminalView({ name, host, activeSubTab, onView }: TerminalViewP
         // equivalent API), so `{ passive: false }` + `preventDefault()` on
         // move is required to actually stop the browser's own touch-scroll/
         // pull-to-refresh from fighting it.
-        let touchLastY: number | null = null;
+        // Sideways too (28 Ara): a pane wider than the screen (the font stops shrinking at 7px) overflows the
+        // container, and `touchAction: pan-y` leaves horizontal panning to us. The first real movement locks the
+        // direction; "x" moves the container's scrollLeft, "y" scrolls xterm's rows.
+        let drag: { x0: number; y0: number; x: number; y: number; axis: DragAxis | null } | null = null;
         function handleTouchStart(ev: TouchEvent) {
           if (ev.touches.length !== 1) return;
-          touchLastY = ev.touches[0].clientY;
+          const { clientX: x, clientY: y } = ev.touches[0];
+          drag = { x0: x, y0: y, x, y, axis: null };
         }
         function handleTouchMove(ev: TouchEvent) {
           // `!container` is always false here (the outer `if (!container) return`
           // above already guarantees it) — TS just can't carry that narrowing
           // into a function used as an addEventListener callback, since it runs
           // at an arbitrary later time it can't statically connect back.
-          if (touchLastY === null || ev.touches.length !== 1 || !container) return;
-          const y = ev.touches[0].clientY;
+          if (drag === null || ev.touches.length !== 1 || !container) return;
+          const { clientX: x, clientY: y } = ev.touches[0];
+          drag.axis ??= lockDragAxis(x - drag.x0, y - drag.y0);
+          if (drag.axis === null) {
+            // Undecided: still claim the event, or the browser starts its own pan. x/y are left at the start
+            // point so this movement is applied once the direction is known.
+            ev.preventDefault();
+            return;
+          }
+          const dx = drag.x - x;
           // Finger moving DOWN the screen (y increasing) is the "pull down
           // to reveal earlier content" gesture — same convention as any
           // native scrollable list — so a falling touchLastY-minus-y (i.e.
           // negative) must scroll UP, matching scrollLines' own sign.
-          const dy = touchLastY - y;
-          touchLastY = y;
+          const dy = drag.y - y;
+          drag.x = x;
+          drag.y = y;
+          if (drag.axis === "x") {
+            ev.preventDefault();
+            container.scrollLeft += dx;
+            return;
+          }
           if (dy === 0) return;
           ev.preventDefault();
           const rows = term.rows || INITIAL_ROWS;
@@ -477,7 +496,7 @@ export function TerminalView({ name, host, activeSubTab, onView }: TerminalViewP
           term.scrollLines(Math.sign(rowsDelta) * Math.min(rounded, maxRows));
         }
         function handleTouchEnd() {
-          touchLastY = null;
+          drag = null;
         }
         container.addEventListener("touchstart", handleTouchStart, { passive: true });
         container.addEventListener("touchmove", handleTouchMove, { passive: false });
@@ -1077,7 +1096,8 @@ export function TerminalView({ name, host, activeSubTab, onView }: TerminalViewP
             // (2026-08-31, live mobile report: "terminal doesn't scroll").
             // touch-action: pan-y is the standard hint for "a vertical drag
             // here is a scroll, not something else" — cheap/safe to set even
-            // if it turns out not to be the whole story.
+            // if it turns out not to be the whole story. Horizontal drags are
+            // handled in handleTouchMove (scrollLeft).
             touchAction: "pan-y",
             maxWidth: "calc(95vw - 1.4rem)",
             // dvh, see TerminalModal.tsx's maxHeight comment. 270px = what the modal needs around

@@ -463,3 +463,9 @@ button.linkbtn { background: none; border: 0; padding: 0; color: var(--accent, i
 .label-dot { width: .6rem; height: .6rem; border-radius: 50%; flex: none; }
 .label-tick { margin-left: auto; }
 .label-new { font-size: .75rem; margin-top: .2rem; padding: .2rem .35rem; }
+
+/* A pane wider than the screen is panned sideways (TerminalView touch handler): xterm's own
+   background must reach the last column, not stop at the visible width. */
+.xterm {
+  min-width: max-content;
+}
