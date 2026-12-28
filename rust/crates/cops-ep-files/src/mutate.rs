@@ -8,7 +8,7 @@
 //! olmamıştır; `delete` dizin ağacında kısmi silme olabilir, Python kalanı yeniden dener (yanıt `io_error` yerine
 //! `ok`/`not_found` olabilir; kayıp yok). Python `io_error.detail` metni Rust'ta ÜRETİLMEZ (bilinçli).
 //!
-//! İnce noktalar: göreli yol ilk köke (proje) göre çözülür (`files._absolute`); `write` üst dizini sabitleyip yazar (F4);
+//! İnce noktalar: göreli yol ilk köke (proje) göre çözülür (`files._absolute`); `write`, `delete`, `rename`, `mkdir` üst dizini sabitleyip işler (F4, S26);
 //! `rename` dosyada `link`+`unlink` (hedef VARSA ezmez), dizinde `renameat2(RENAME_NOREPLACE)`; `write` mevcut dosyada aynı
 //! dizinde geçici dosya + fsync + chmod + `rename` + dizin fsync, izinler korunur, tutarlı CRLF dosya CRLF kalır. `create`
 //! de geçici dosya + fsync + üzerine YAZMAYAN rename. TEK istisna yukarıdaki `None` kuralına: `create` yarışında hedef
@@ -111,14 +111,21 @@ pub fn do_delete(cfg: &FilesCfg, name: &str, path: &str) -> Option<Json> {
     if is_a_root(&real, &roots) || !lexists(&real) || holds_state_dir(&real, &cfg.state_dir) {
         return None;
     }
-    let is_dir = std::fs::metadata(&real).is_ok_and(|m| m.is_dir()) && !is_link(&real);
-    let r = if is_dir {
-        std::fs::remove_dir_all(&real)
-    } else {
-        std::fs::remove_file(&real)
-    };
-    r.ok()?;
+    delete_resolved(&real)?;
     Some(ok_obj(&[]))
+}
+
+/// Doğrulanmış yolu siler; üst dizin sabitlenir (S26: ara dizin sonradan bağa çevrilirse kök dışı silinmesin).
+fn delete_resolved(real: &Path) -> Option<()> {
+    let pin = pin_parent(real)?;
+    let real = pin.path();
+    let is_dir = std::fs::metadata(real).is_ok_and(|m| m.is_dir()) && !is_link(real);
+    let r = if is_dir {
+        std::fs::remove_dir_all(real)
+    } else {
+        std::fs::remove_file(real)
+    };
+    r.ok()
 }
 
 /// `files._rename_noreplace`: hedef VARSA hata (boş dizin dahil ezmez). `Ok(true)` yapıldı, `Ok(false)` hedef var.
@@ -175,16 +182,29 @@ pub fn do_rename(cfg: &FilesCfg, name: &str, path: &str, new_name: &str) -> Opti
     if lexists(&new_real) {
         return None; // exists
     }
-    let is_dir = std::fs::metadata(&real).is_ok_and(|m| m.is_dir()) && !is_link(&real);
+    rename_resolved(&real, &new_real)?;
+    Some(ok_obj(&[(
+        "path",
+        Json::Str(new_real.to_str()?.to_string()),
+    )]))
+}
+
+/// Doğrulanmış yolu AYNI dizindeki `new_real` adına taşır; hedef varsa `None`.
+fn rename_resolved(real: &Path, new_real: &Path) -> Option<()> {
+    // S26: iki ad aynı dizinde, tek sabitleme ikisine yeter
+    let pin = pin_parent(real)?;
+    let real = pin.path();
+    let new_real = &real.parent()?.join(new_real.file_name()?);
+    let is_dir = std::fs::metadata(real).is_ok_and(|m| m.is_dir()) && !is_link(real);
     if is_dir {
-        if !rename_noreplace(&real, &new_real).ok()? {
+        if !rename_noreplace(real, new_real).ok()? {
             return None;
         }
     } else {
-        match std::fs::hard_link(&real, &new_real) {
+        match std::fs::hard_link(real, new_real) {
             Ok(()) => {
-                if std::fs::remove_file(&real).is_err() {
-                    let _ = std::fs::remove_file(&new_real);
+                if std::fs::remove_file(real).is_err() {
+                    let _ = std::fs::remove_file(new_real);
                     return None;
                 }
             }
@@ -195,17 +215,14 @@ pub fn do_rename(cfg: &FilesCfg, name: &str, path: &str, new_name: &str) -> Opti
                     Some(libc::EPERM | libc::ENOTSUP | libc::EXDEV | libc::EMLINK)
                 ) =>
             {
-                if !rename_noreplace(&real, &new_real).ok()? {
+                if !rename_noreplace(real, new_real).ok()? {
                     return None;
                 }
             }
             Err(_) => return None,
         }
     }
-    Some(ok_obj(&[(
-        "path",
-        Json::Str(new_real.to_str()?.to_string()),
-    )]))
+    Some(())
 }
 
 pub fn do_mkdir(cfg: &FilesCfg, name: &str, dir_path: Option<&str>, folder: &str) -> Option<Json> {
@@ -226,8 +243,14 @@ pub fn do_mkdir(cfg: &FilesCfg, name: &str, dir_path: Option<&str>, folder: &str
     if is_secret(&dest, &cfg.state_dir) || dest.exists() {
         return None;
     }
-    std::fs::create_dir(&dest).ok()?;
+    mkdir_resolved(&dest)?;
     Some(ok_obj(&[("path", Json::Str(dest.to_str()?.to_string()))]))
+}
+
+/// Doğrulanmış yolda tek seviye dizin açar.
+fn mkdir_resolved(dest: &Path) -> Option<()> {
+    let pin = pin_parent(dest)?; // S26
+    std::fs::create_dir(pin.path()).ok()
 }
 
 fn fsync_dir(p: &Path) {
@@ -541,5 +564,45 @@ mod tests {
             cops_ep_state::json_response(&v).body,
             br#"{"ok": false, "error": "s: [Errno 17] File exists: \"/a/it's/TODO.md\"", "code": "files_io_error"}"#
         );
+    }
+}
+
+#[cfg(test)]
+mod pin_tests {
+    use super::*;
+
+    /// `root/sub` doğrulandıktan sonra dışarıyı (`out`) gösteren bağa çevrilmiş.
+    fn swapped() -> (tempfile::TempDir, PathBuf, PathBuf) {
+        let d = tempfile::tempdir().unwrap();
+        let base = std::fs::canonicalize(d.path()).unwrap();
+        let (sub, out) = (base.join("root/sub"), base.join("out"));
+        for p in [&sub, &out] {
+            std::fs::create_dir_all(p.join("t")).unwrap();
+            std::fs::write(p.join("a.txt"), "eski").unwrap();
+        }
+        std::fs::rename(&sub, base.join("root/sub.old")).unwrap();
+        std::os::unix::fs::symlink(&out, &sub).unwrap();
+        (d, sub, out)
+    }
+
+    fn names(d: &Path) -> Vec<String> {
+        let mut v: Vec<String> = std::fs::read_dir(d)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        v.sort();
+        v
+    }
+
+    /// S26: ara dizin değiştiyse silme/yeniden adlandırma/klasör açma kök dışında hiçbir şeye dokunmaz.
+    #[test]
+    fn swapped_parent_is_refused_by_delete_rename_mkdir() {
+        let (_d, sub, out) = swapped();
+        assert!(delete_resolved(&sub.join("a.txt")).is_none());
+        assert!(delete_resolved(&sub.join("t")).is_none());
+        assert!(rename_resolved(&sub.join("a.txt"), &sub.join("b.txt")).is_none());
+        assert!(rename_resolved(&sub.join("t"), &sub.join("u")).is_none());
+        assert!(mkdir_resolved(&sub.join("yeni")).is_none());
+        assert_eq!(names(&out), ["a.txt", "t"]);
     }
 }

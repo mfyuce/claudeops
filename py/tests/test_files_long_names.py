@@ -87,7 +87,7 @@ class RenameRaces(unittest.TestCase):
         f = os.path.join(d, "f"); open(f, "w").write("x")
         real_unlink = os.unlink
         def unl(p, *a, **k):
-            if p == f:
+            if os.path.basename(p) == "f":      # yol sabitlenmiş üst dizin üzerinden gelir (S26)
                 raise PermissionError(13, "no", p)
             return real_unlink(p, *a, **k)
         with mock.patch.object(files, "_writable_roots", lambda s: [("project", d)]), mock.patch.object(files.os, "unlink", unl):

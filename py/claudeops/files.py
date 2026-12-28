@@ -441,13 +441,16 @@ def delete_path(s: Session, path: str) -> dict:
         return {"ok": False, "error": "not_found"}
     if _holds_state_dir(real):
         return {"ok": False, "error": "forbidden"}
-    try:
-        if os.path.isdir(real) and not os.path.islink(real):
-            shutil.rmtree(real)
-        else:
-            os.remove(real)
-    except OSError as e:
-        return {"ok": False, "error": "io_error", "detail": str(e)}
+    with _pinned_parent(real) as at:        # S26: doğrulama ile silme arasında ara dizin bağa çevrilirse kök dışı silinmesin
+        if at is None:
+            return {"ok": False, "error": "forbidden"}
+        try:
+            if os.path.isdir(at) and not os.path.islink(at):
+                shutil.rmtree(at)
+            else:
+                os.remove(at)
+        except OSError as e:
+            return {"ok": False, "error": "io_error", "detail": str(e)}
     return {"ok": True}
 
 
@@ -474,6 +477,15 @@ def rename_path(s: Session, path: str, new_name: str) -> dict:
         return {"ok": False, "error": "forbidden"}
     if new_real == real:
         return {"ok": True, "path": real}
+    with _pinned_parent(real) as at:        # S26: eski ve yeni ad aynı dizinde, tek sabitleme ikisine yeter
+        if at is None:
+            return {"ok": False, "error": "forbidden"}
+        err = _rename_at(at, os.path.join(os.path.dirname(at), safe_name))
+    return err or {"ok": True, "path": new_real}
+
+
+def _rename_at(real: str, new_real: str) -> Optional[dict]:
+    """None = yapıldı; yoksa hata yanıtı."""
     if os.path.lexists(new_real):      # dangling symlink de "var" sayılır (exists onu yok görüp sessizce ezerdi)
         return {"ok": False, "error": "exists"}
     try:
@@ -503,7 +515,7 @@ def rename_path(s: Session, path: str, new_name: str) -> dict:
         return {"ok": False, "error": "exists"}
     except OSError as e:
         return {"ok": False, "error": "io_error", "detail": str(e)}
-    return {"ok": True, "path": new_real}
+    return None
 
 
 def make_folder(s: Session, dir_path: Optional[str], folder_name: str) -> dict:
@@ -528,12 +540,15 @@ def make_folder(s: Session, dir_path: Optional[str], folder_name: str) -> dict:
         return {"ok": False, "error": "forbidden"}
     if os.path.exists(dest):
         return {"ok": False, "error": "exists"}
-    try:
-        os.mkdir(dest)
-    except FileExistsError:             # exists denetimi ile mkdir arası yarış: yanıltıcı io_error değil
-        return {"ok": False, "error": "exists"}
-    except OSError as e:
-        return {"ok": False, "error": "io_error", "detail": str(e)}
+    with _pinned_parent(dest) as at:        # S26
+        if at is None:
+            return {"ok": False, "error": "forbidden"}
+        try:
+            os.mkdir(at)
+        except FileExistsError:             # exists denetimi ile mkdir arası yarış: yanıltıcı io_error değil
+            return {"ok": False, "error": "exists"}
+        except OSError as e:
+            return {"ok": False, "error": "io_error", "detail": str(e)}
     return {"ok": True, "path": dest}
 
 

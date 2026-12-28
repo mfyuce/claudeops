@@ -32,7 +32,7 @@ class RenameNoClobberTest(unittest.TestCase):
 
         def racy(path):
             res = real_lexists(path)
-            if path == self.p("b") and calls["n"] == 0:      # denetim geçtikten SONRA hedef beliriyor
+            if os.path.basename(path) == "b" and calls["n"] == 0:      # denetim geçtikten SONRA hedef beliriyor (yol sabitlenmiş gelir)
                 calls["n"] += 1
                 open(self.p("b"), "w").write("OTHER")
             return res

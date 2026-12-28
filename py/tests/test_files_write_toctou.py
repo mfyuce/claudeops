@@ -64,6 +64,71 @@ class TestWriteToctou(unittest.TestCase):
         self.assertEqual(res, {"ok": False, "error": "forbidden"})
         self.assertEqual(self._read(self.out), "eski")
 
+    # ── S26: silme / yeniden adlandırma / klasör açma da üst dizini sabitler ──
+
+    def _call(self, fn, *args, swap_after="resolve"):
+        """`fn`i kök=`root` ile koşar; doğrulama ile sistem çağrısı arasında `sub` dışarıyı gösteren bağa çevrilir."""
+        roots = [("project", os.path.join(self.tmp, "root"))]
+        name = "_resolve_entry" if fn is not files.make_folder else "_resolve_within_roots"
+        resolve = getattr(files, name)
+
+        def resolve_then_swap(path, r):
+            real = resolve(path, r)
+            self._swap()
+            return real
+
+        with mock.patch.object(files, "_writable_roots", return_value=roots), \
+                mock.patch.object(files, name, resolve_then_swap):
+            return fn(None, *args)
+
+    def _outside_intact(self):
+        self.assertEqual(os.listdir(self.out), ["a.txt"])
+        self.assertEqual(self._read(self.out), "eski")
+
+    def test_delete_refuses_swapped_parent(self):
+        res = self._call(files.delete_path, os.path.join(self.sub, "a.txt"))
+        self.assertEqual(res, {"ok": False, "error": "forbidden"})
+        self._outside_intact()
+
+    def test_delete_tree_refuses_swapped_parent(self):
+        for d in (self.sub, self.out):
+            os.mkdir(os.path.join(d, "t"))
+        res = self._call(files.delete_path, os.path.join(self.sub, "t"))
+        self.assertEqual(res, {"ok": False, "error": "forbidden"})
+        self.assertTrue(os.path.isdir(os.path.join(self.out, "t")))
+
+    def test_rename_refuses_swapped_parent(self):
+        res = self._call(files.rename_path, os.path.join(self.sub, "a.txt"), "b.txt")
+        self.assertEqual(res, {"ok": False, "error": "forbidden"})
+        self._outside_intact()
+
+    def test_mkdir_refuses_swapped_parent(self):
+        res = self._call(files.make_folder, self.sub, "yeni")
+        self.assertEqual(res, {"ok": False, "error": "forbidden"})
+        self._outside_intact()
+
+    def test_delete_swap_after_pin_stays_in_pinned_dir(self):
+        roots = [("project", os.path.join(self.tmp, "root"))]
+        remove = os.remove
+
+        def swap_then_remove(p):
+            self._swap()
+            remove(p)
+
+        with mock.patch.object(files, "_writable_roots", return_value=roots), \
+                mock.patch.object(files.os, "remove", swap_then_remove):
+            self.assertEqual(files.delete_path(None, os.path.join(self.sub, "a.txt")), {"ok": True})
+        self._outside_intact()
+        self.assertEqual(os.listdir(self.sub + ".old"), [])
+
+    def test_rename_returns_real_path(self):
+        roots = [("project", os.path.join(self.tmp, "root"))]
+        with mock.patch.object(files, "_writable_roots", return_value=roots):
+            res = files.rename_path(None, os.path.join(self.sub, "a.txt"), "b.txt")
+            made = files.make_folder(None, self.sub, "k")
+        self.assertEqual(res, {"ok": True, "path": os.path.join(self.sub, "b.txt")})
+        self.assertEqual(made, {"ok": True, "path": os.path.join(self.sub, "k")})
+
 
 if __name__ == "__main__":
     unittest.main()
