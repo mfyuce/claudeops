@@ -49,6 +49,8 @@ export interface SessionInfo {
   history_size: number | null;
   registered: boolean;
   tmux: boolean;
+  /** Başka bir oturumun (shell) içinde elle açılmış CLI: barındıran oturumun adı; terminal ve girdi o pane'e gider. */
+  inside?: string;
   /** tmux yok + pty silinmiş/yok (terminalsiz süreç); yoksa/eski sunucuda undefined. */
   no_terminal?: boolean;
   /** terminalsiz + CPU >= %50: boşa dönüyor olabilir. */

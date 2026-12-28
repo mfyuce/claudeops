@@ -30,7 +30,10 @@ pub use keys::{
     send_text_timeout, MaskGuard, ALLOWED_SPECIAL_KEYS, RAW_PROBE_TTL, RESIZE_COLS, RESIZE_ROWS,
 };
 pub use mask::tty_is_masked;
-pub use proc::{pid_childless, CtxPusher, OuterBash, ANCESTOR_WALK_LIMIT};
+pub use proc::{
+    host_pane_in, pane_id_of, pane_target, pid_childless, CtxPusher, HostPane, OuterBash, PaneRoot,
+    ANCESTOR_WALK_LIMIT,
+};
 pub use query::{PaneInfo, PaneSize, SessionInfo, Snapshot, HISTORY_LIMIT, SNAPSHOT_FORMAT};
 pub use runner::{
     addressable, escape_arg, exact_target, format_literal, Tmux, DEFAULT_TIMEOUT, MAX_TIMEOUT,

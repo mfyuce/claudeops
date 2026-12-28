@@ -471,6 +471,7 @@ fn rust_side(v: &X) -> Json {
         resolved_model: &|_, stored| stored.to_string(),
         today: "20261206",
         tmux_backed: &|pid| pid != 999,
+        host_session: &|_, _| None,
         has_conversation: &|cli| cli != "shell",
         open_dialog: &|_| String::new(),
         compact_command: &|cli| (cli == "claude").then(|| "/compact".to_string()),

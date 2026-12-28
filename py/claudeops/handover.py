@@ -43,7 +43,7 @@ from .providers import CliProvider, get_provider
 from .providers.base import _Switch
 from .providers.claude_provider import jsonl_path_for, live_or_spawn_effort, live_or_spawn_model
 from .settings import load_settings
-from .tmux_backend import (input_box, is_tmux_backed, strip_ansi, tmux_available, tmux_pane_snapshot, tmux_send_keys,
+from .tmux_backend import (input_box, is_tmux_backed, strip_ansi, tmux_available, tmux_host_pane, tmux_pane_snapshot, tmux_send_keys,
                            tmux_submit_pending)
 
 # 2026-08-25: isim-bazlı hariç-tutma (HO_EXCLUDE_BASES={co,cops,ulaksec}) KALDIRILDI
@@ -559,6 +559,12 @@ def handover_faz1(
         # tmux-backed olmayan (eski/bare) bir session'a canlı enjeksiyon mümkün değil —
         # handover kapsamı dışı bırak (kill/resume'a düşmüyoruz, [[stale-tui-title-cross-suffix-resume]]
         # sınıfı sürprizlere geri dönmemek için).
+        host = tmux_host_pane(session.pid, session.name)
+        if host is not None:      # shell içinde elle açılmış: ad-hedefli mesaj kabuğa/başka oturuma giderdi
+            print(f" skip ({host.session} içinde elle açılmış)")
+            summary.results.append(Faz1Result(session.name, "skipped-not-tmux"))
+            continue
+
         if not is_tmux_backed(session.pid):
             print(" skip (tmux-backed değil, canlı mesaj gönderilemiyor)")
             summary.results.append(Faz1Result(session.name, "skipped-not-tmux"))

@@ -51,6 +51,10 @@ impl Env for RealEnv {
         self.tmux.is_tmux_backed(pid)
     }
 
+    fn nested(&self, pid: u32, name: &str) -> bool {
+        self.tmux.host_pane(pid, name).is_some()
+    }
+
     fn outer_windows(&self, name: &str) -> Vec<(u32, f64)> {
         self.tmux.find_outer_bash_pids(name)
     }

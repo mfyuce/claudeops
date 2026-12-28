@@ -37,7 +37,7 @@ from .providers.claude_provider import _live_transcript, live_or_spawn_effort, l
 from .session import Session
 from .settings import default_model_for
 from .spawn import _HeldUnknown, _ids_held_by_others, _reopen_refusal, spawn_session, detect_display
-from .tmux_backend import is_tmux_backed
+from .tmux_backend import is_tmux_backed, tmux_host_pane
 from .turns import is_busy_now
 
 
@@ -157,6 +157,9 @@ def recover_stuck(
     s = info.session
     if not get_provider(s.cli).wants_stuck_recovery():   # shell; codex/agy kimliği kesin değil (TBD#441)
         return "skipped: bu CLI'de otomatik takılma kurtarması kapalı"
+    host = tmux_host_pane(s.pid, s.name)
+    if host is not None:      # kapatıp aynı adla yeni oturum açmak elle açılanı taşırdı
+        return f"skipped: {host.session} içinde elle açılmış"
 
     sid = s.sid
     resume_id = None            # ötekiler (ucli): sağlayıcının kendi resume araması

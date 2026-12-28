@@ -40,9 +40,11 @@ pub fn do_open_window(
         Ok(x) => x,
         Err(e) => return Ok(e),
     };
+    // içerideki CLI: barındıran oturumun penceresi
+    let session = target.host.as_ref().map_or(&target.name, |h| &h.session);
     if !force {
         // `if clients:` — Err (bilinmiyor) ve 0 geçer
-        if let Ok(n) = t.tmux.client_count(&target.name) {
+        if let Ok(n) = t.tmux.client_count(session) {
             if n > 0 {
                 return Ok(werr(
                     en,
@@ -52,7 +54,7 @@ pub fn do_open_window(
             }
         }
     }
-    if w.open(&target.name)? {
+    if w.open(session)? {
         w.wake();
         let mut m = Map::new();
         m.insert("ok".into(), Json::Bool(true));

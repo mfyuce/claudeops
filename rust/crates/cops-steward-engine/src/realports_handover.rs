@@ -72,6 +72,9 @@ impl HandoverEnv {
             })
             .collect();
         let tmux = self.pane.tmux().clone();
+        let host_tmux = tmux.clone();
+        let host_session =
+            move |pid: u32, name: &str| host_tmux.host_pane(pid, name).map(|h| h.session);
         let tmux_backed = move |pid: u32| tmux.is_tmux_backed(pid);
         let has_conversation = |cli: &str| Cli::parse(cli).has_conversation();
         let open_dialog = |p: &Proc| {
@@ -97,6 +100,7 @@ impl HandoverEnv {
             resolved_model: &none_s2,
             today: "",
             tmux_backed: &tmux_backed,
+            host_session: &host_session,
             has_conversation: &has_conversation,
             open_dialog: &open_dialog,
             compact_command: &|_| None,

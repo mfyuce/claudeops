@@ -72,6 +72,10 @@ impl Probe for SysProbe {
         self.tmux.is_tmux_backed(pid)
     }
 
+    fn host_pane(&self, pid: u32, name: &str) -> Option<cops_tmux::HostPane> {
+        self.tmux.host_pane(pid, name)
+    }
+
     fn has_session(&self, name: &str) -> bool {
         self.tmux.has_session(name).unwrap_or(false)
     }

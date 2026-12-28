@@ -176,7 +176,7 @@ def _kill_front_and_parent(pid: int, grace: float = KILL_GRACE_SECONDS,
     cmdline'da taşırken) yakalanmalı — sonra `exec bash` argv'yi silip
     tanınmaz hale getirir.
     """
-    from .tmux_backend import find_outer_bash_pids, is_tmux_backed, tmux_kill_session
+    from .tmux_backend import find_outer_bash_pids, is_tmux_backed, tmux_host_pane, tmux_kill_session
 
     try:
         pid_ct: Optional[float] = psutil.Process(pid).create_time()    # PID yeniden kullanımına karşı kimlik
@@ -184,6 +184,12 @@ def _kill_front_and_parent(pid: int, grace: float = KILL_GRACE_SECONDS,
         pid_ct = None
     if create_time is not None and pid_ct != create_time:      # taranan süreç gitmiş, PID başkasının olabilir
         return "already_dead"
+
+    # Başka oturumun (shell) pane'inde elle açılmış CLI: YALNIZ süreci kapat. `tmux kill-session NAME` / dış pencere
+    # taraması adı başlık olan satırda ilgisiz bir oturumu ya da kabuğun kendisini öldürürdü (28 Ara).
+    if name and tmux_host_pane(pid, name) is not None:
+        diag_log("kill_step", name=name, pid=pid, step="nested_process_only")
+        return kill_session(pid, grace=grace, name=name, create_time=pid_ct)
 
     tmux_backed = False
     try:

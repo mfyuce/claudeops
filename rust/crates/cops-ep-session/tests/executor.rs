@@ -16,6 +16,8 @@ struct Fake {
     open: Opened,
     /// `scan()` yanıtları sırayla (son eleman tekrarlanır): kilit içi yeniden çözümü taklit eder.
     scans: RefCell<Vec<Vec<Proc>>>,
+    /// `host_session`: bu pid'ler verilen oturumun içinde.
+    nested: Vec<(u32, &'static str)>,
     /// `diag` olayları (ayrı: `log` sırası testlerini bozmaz): `olay {json alanlar}`.
     diags: RefCell<Vec<String>>,
 }
@@ -29,6 +31,7 @@ impl Fake {
             trust: "none".into(),
             open: Opened::Yes,
             scans: RefCell::new(vec![vec![]]),
+            nested: vec![],
             diags: RefCell::new(vec![]),
         }
     }
@@ -60,6 +63,12 @@ impl Host for Fake {
         } else {
             s[0].clone()
         }
+    }
+    fn host_session(&self, pid: u32, _: &str) -> Option<String> {
+        self.nested
+            .iter()
+            .find(|(p, _)| *p == pid)
+            .map(|(_, s)| s.to_string())
     }
     fn spawn(&self, a: &[(String, String)]) -> Result<String, SpawnErr> {
         self.l(format!("spawn {}", a[0].1));
@@ -304,6 +313,19 @@ fn stop_kilit_icinde_yeniden_cozer_ve_yalniz_cozulen_pid_olur() {
     assert!(!l.contains(&"kill 100 acik".to_string()), "{l:?}");
     assert_eq!(l.last().unwrap(), "parent_closed acik");
     assert_eq!(l[0], "lock 60");
+}
+
+/// Aynı adda kabuk + içinde elle açılmış CLI: Durdur yalnız içeridekini kapatır.
+#[test]
+fn stop_barindiran_kabugu_oldurmez() {
+    let mut h = Fake::new();
+    h.nested = vec![(200, "shell_x")];
+    *h.scans.borrow_mut() = vec![vec![p("shell_x", 100), p("shell_x", 200)]];
+    let r = apply_stop(&h, "tr", &stop_plan(&[("shell_x", 100)]), "shell_x", false).reply;
+    assert!(is_ok(&r));
+    let l = h.log();
+    assert!(l.contains(&"kill 200 shell_x".to_string()), "{l:?}");
+    assert!(!l.contains(&"kill 100 shell_x".to_string()), "{l:?}");
 }
 
 #[test]

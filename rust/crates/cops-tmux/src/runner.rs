@@ -22,6 +22,9 @@ pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(5);
 /// [`addressable`] olmayan ad `BadArgument("name")`: tmux onu BAŞKA bir oturuma çözer (TBD#366 P1-P3); çağıran işlev
 /// hiçbir tmux komutu çalıştırmadan döner.
 pub fn exact_target(name: &str) -> Result<String, TmuxError> {
+    if let Some(pane) = crate::proc::pane_id_of(name) {
+        return Ok(pane.to_string());
+    }
     if !addressable(name) {
         return Err(TmuxError::BadArgument("name"));
     }

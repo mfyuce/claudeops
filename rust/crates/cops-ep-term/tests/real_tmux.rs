@@ -295,7 +295,8 @@ fn every_request_matches_python_byte_for_byte() {
         "ambiguous_name",
         "not_running",
         "not_tmux_backed",
-        "term_session_gone",
+        // `term_session_gone` burada yok: başka adlı oturumun pane'indeki süreç (`qqgone`, `qq:x`) artık o pane'den okunur
+        // (28 Ara); oturum gidince olan durum `gone_session_drops_the_cache_and_rescans`ta.
         "invalid_range",
         "ok mode=Some(Str(\"plan\")) masked=Some(Bool(false))",
         "ok mode=Some(Str(\"manual\")) masked=Some(Bool(true))",
@@ -333,18 +334,26 @@ fn every_tmux_call_uses_the_test_socket() {
     let rs = rust(&w, &tmux, &requests(&w));
     assert!(rs.iter().any(|r| r.contains("\"ok\": true")));
     let text = std::fs::read_to_string(&log).unwrap();
+    // `-u` (UTF-8 `-F` çıktısı: `list-panes -a`) soketten önce gelebilir; hedef yine yalnız test soketi
     let want = format!("{}|-L {} ", w.srv.path().display(), w.srv.tmux.socket());
+    let utf8 = format!("{}|-u -L {} ", w.srv.path().display(), w.srv.tmux.socket());
     let lines: Vec<&str> = text.lines().collect();
     assert!(lines.len() > 20, "{}", lines.len());
     for l in &lines {
-        assert!(l.starts_with(&want), "başka sokete/dizine giden çağrı: {l}");
+        assert!(
+            l.starts_with(&want) || l.starts_with(&utf8),
+            "başka sokete/dizine giden çağrı: {l}"
+        );
         assert!(
             !l.contains(" -t qq") && !l.contains("copy-mode") && !l.contains("send-keys"),
             "{l}"
         );
     }
-    let kinds: std::collections::BTreeSet<&str> =
-        lines.iter().filter_map(|l| l.split(' ').nth(2)).collect();
+    let kinds: std::collections::BTreeSet<&str> = lines
+        .iter()
+        // komut adı `-L <soket>`ten sonraki sözcük (`-u` varsa bir kayar)
+        .filter_map(|l| l.split(' ').skip_while(|w| !w.ends_with("-L")).nth(2))
+        .collect();
     assert_eq!(
         kinds.into_iter().collect::<Vec<_>>(),
         vec![

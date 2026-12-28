@@ -460,6 +460,10 @@ impl Host for RealHost<'_> {
         drop(self.lock.lock().unwrap_or_else(|e| e.into_inner()).take());
     }
 
+    fn host_session(&self, pid: u32, name: &str) -> Option<String> {
+        self.tmux.host_pane(pid, name).map(|h| h.session)
+    }
+
     fn scan(&self) -> Vec<Proc> {
         let sessions = find_sessions(&self.scan_cfg, CpuMode::Skip).sessions;
         *self.scanned.lock().unwrap_or_else(|e| e.into_inner()) = sessions

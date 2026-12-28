@@ -222,13 +222,14 @@ impl Tmux {
 
     /// Pane'in GERÇEK boyutu (bağlı istemci varsa onun boyutu).
     pub fn pane_size(&self, name: &str) -> Result<PaneSize, TmuxError> {
-        let out = self.text(&[
-            "list-panes",
-            "-t",
-            &exact_target(name)?,
-            "-F",
-            "#{pane_width} #{pane_height} #{history_size} #{alternate_on}",
-        ])?;
+        const FORMAT: &str = "#{pane_width} #{pane_height} #{history_size} #{alternate_on}";
+        let target = exact_target(name)?;
+        // pane hedefi: `list-panes -t %N` pencerenin BÜTÜN pane'lerini döker (ilk satır başka pane olabilir)
+        let out = if crate::proc::pane_id_of(name).is_some() {
+            self.text(&["display-message", "-p", "-t", &target, FORMAT])?
+        } else {
+            self.text(&["list-panes", "-t", &target, "-F", FORMAT])?
+        };
         // Python: `stdout.strip().splitlines()[0].split()`.
         let first = py_splitlines(py_strip(&out))
             .into_iter()

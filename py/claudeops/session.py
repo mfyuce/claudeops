@@ -31,6 +31,7 @@ class Session:
     parked_job_id: Optional[str] = None    # ön yüz kaydının park ettiği işin jobId'si
     create_time: Optional[float] = None    # taramada okunan psutil create_time: öldürmede PID yeniden kullanımına karşı kimlik
     bg_pid: Optional[int] = None           # ön yüze katlanmış bg sürecinin pid'i (Durdur bunu da kapatır)
+    host_pane: Optional[object] = None     # `tmux_backend.HostPane`: başka oturumun pane'inde (terminal çözümü doldurur)
 
     @property
     def is_fresh(self) -> bool:

@@ -121,7 +121,17 @@ fn fill(tpl: &str, params: &[(&str, &str)]) -> String {
 }
 
 /// Bu uçlara özgü hata anahtarları (`code`, tr, en).
-pub const WRITE_ERRORS: [(&str, &str, &str); 16] = [
+pub const WRITE_ERRORS: [(&str, &str, &str); 18] = [
+    (
+        "nested_not_foreground",
+        "{name}: {session} içinde ön planda değil (askıda ya da arka planda); yazılan kabukta çalışırdı, gönderilmedi",
+        "{name}: not in the foreground inside {session} (suspended or background); the text would run in the shell, not sent",
+    ),
+    (
+        "nested_unsupported",
+        "{name}: {session} içinde elle açılmış; bu eylem desteklenmiyor (terminalden elle yapın)",
+        "{name}: started by hand inside {session}; this action is not supported (do it from the terminal)",
+    ),
     (
         "term_mask_blocked",
         "{name}: pane parola bekliyor olabilir (durum kesin değil), otomatik gönderim yapılmadı",
@@ -257,6 +267,16 @@ fn resolve_x(t: &Term, name: &str, en: bool, exact: bool) -> Result<Target, Json
     }
 }
 
+/// Python `_not_foreground`: içerideki CLI ön planda değilse yazılan her şey KABUKTA çalışırdı.
+fn not_foreground(target: &Target, name: &str, en: bool) -> Option<Json> {
+    let host = target.host.as_ref().filter(|h| !h.foreground)?;
+    Some(werr(
+        en,
+        "nested_not_foreground",
+        &[("name", name), ("session", &host.session)],
+    ))
+}
+
 fn gone(en: bool, name: &str) -> Json {
     err(en, Key::TermSessionGone, name, "")
 }
@@ -271,6 +291,9 @@ pub fn do_input_x(t: &Term, name: &str, text: &str, en: bool, exact: bool) -> Js
         Ok(x) => x,
         Err(e) => return e,
     };
+    if let Some(e) = not_foreground(&target, name, en) {
+        return e;
+    }
     let cli = cops_providers::Cli::parse(&target.cli);
     let prepared = cli.prepare_input(text);
     let settle = Duration::from_secs_f64(cli.input_settle_delay());
@@ -299,6 +322,14 @@ pub fn do_input_auto_x(t: &Term, name: &str, text: &str, en: bool, exact: bool) 
         Ok(x) => x,
         Err(e) => return e,
     };
+    if let Some(host) = &target.host {
+        // motor metni elle açılmış CLI'ye gitmez
+        return werr(
+            en,
+            "nested_unsupported",
+            &[("name", name), ("session", &host.session)],
+        );
+    }
     if t.tmux.pane_is_masked_input(&target.name) != Some(false) {
         return with(
             werr(en, "term_mask_blocked", &[("name", name)]),
@@ -332,6 +363,9 @@ pub fn do_key(t: &Term, name: &str, key: &str, en: bool) -> Json {
         Ok(x) => x,
         Err(e) => return e,
     };
+    if let Some(e) = not_foreground(&target, name, en) {
+        return e;
+    }
     match t
         .tmux
         .send_special_key(&target.name, key, MaskGuard::UserTyped)
@@ -359,6 +393,9 @@ pub fn do_raw(t: &Term, name: &str, data: &str, en: bool) -> Json {
         Ok(x) => x,
         Err(e) => return e,
     };
+    if let Some(e) = not_foreground(&target, name, en) {
+        return e;
+    }
     match t.tmux.send_raw(&target.name, data, MaskGuard::UserTyped) {
         Ok(()) => {
             t.notify_activity();
@@ -427,6 +464,9 @@ pub fn do_set_mode(t: &Term, name: &str, target_mode: &str, en: bool) -> Json {
             "mode_not_cyclable",
             &[("mode", target_mode), ("modes", &cyclable.join("/"))],
         );
+    }
+    if let Some(e) = not_foreground(&target, name, en) {
+        return e;
     }
     let detect = |t: &Term| -> Option<&'static str> {
         let text = t.tmux.capture(&target.name, MODE_CAPTURE_LINES).ok()?;

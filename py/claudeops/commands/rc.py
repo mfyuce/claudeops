@@ -33,6 +33,7 @@ from ..roster import read_models, roster_by_name
 from ..settings import resolved_model_for
 from ..spawn import _reopen_refusal, spawn_session, detect_display
 from ..textutil import split_names
+from ..tmux_backend import tmux_host_pane
 
 # Geçiş savunması: suffix'li girdiyi (hc58) base'e (hc) indirger. Saf base de eşleşir.
 from ..session import _NAME_RE     # TEK kaynak (review R-1)
@@ -196,6 +197,11 @@ def _run_inner(args, display, models, roster) -> int:
                     errors += 1
                     continue
                 procs = base_matches
+            # shell içinde elle açılmış CLI kapatılıp aynı adla yeniden açılmaz (ad kabuk oturumunun olabilir: `-A` ona bağlanır)
+            inside = next((h for h in (tmux_host_pane(s.pid, s.name) for s in procs) if h), None)
+            if inside is not None:
+                print(f"  ⊘ {full_name}: {inside.session} içinde elle açılmış, atlandı")
+                continue
             protected = ancestor_pids()
             self_hits = [s for s in procs if runs_inside(s, protected)]
             if self_hits:

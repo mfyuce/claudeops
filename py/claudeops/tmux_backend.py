@@ -20,10 +20,11 @@ import sys
 import termios
 import time
 import unicodedata
+from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
 
-from .paths import trusted_path_env
+from .paths import proc_ppid, proc_stat_fields, trusted_path_env
 
 def _default_socket() -> str:
     """Canlı soket `cops`; `python -m unittest` altında süreç başına ayrı soket (23 Ara: bir testin bekçi iş parçacığı,
@@ -87,9 +88,92 @@ def _exact(name: str) -> str:
 
     Adı `=ad:` ile TAM hedeflenemeyen ad (`_addressable` False) ValueError verir: tmux bunları BAŞKA oturuma çözer
     (TBD#366 P1-P3). Çağıran işlevler bunu kendi "olmadı" değerine çevirir; hiçbir tmux komutu çalışmaz."""
+    if isinstance(name, PaneTarget):
+        return str(name)
     if not _addressable(name):
         raise ValueError("tmux hedefi olamayan oturum adı")
     return f"={name}:"
+
+
+class PaneTarget(str):
+    """Pane kimliği (`%12`) ile hedef: bir shell oturumunun içinde elle açılan CLI'nin pane'i. Oturum adlarıyla
+    karışamaz (tür ayrımı). Yalnız pane işlemleri (yakala, yaz, boyut) için: oturumu kapatan yollar bunu reddeder."""
+
+
+@dataclass(frozen=True)
+class HostPane:
+    """Süreç atasındaki, kendi adını taşımayan tmux pane'i."""
+    session: str
+    pane_id: str
+    foreground: bool      # süreç pane tty'sinin ön plan grubunda mı (değilse yazılan metin KABUĞA gider)
+
+
+_SHELL_ROOT_TAG = "claudeops-shell"      # providers.shell_provider.PROC_TAG
+_PANES_TTL = 1.0
+_panes_cache: tuple = (0.0, [])
+
+
+def _list_host_panes(max_age: float) -> list:
+    global _panes_cache
+    now = time.monotonic()
+    if max_age > 0 and now - _panes_cache[0] < max_age:
+        return _panes_cache[1]
+    rows = []
+    try:
+        r = subprocess.run(_base_argv_utf8() + ["list-panes", "-a", "-F",
+                                                 "#{pane_pid}\t#{pane_id}\t#{pane_tty}\t#{session_name}"],
+                           capture_output=True, text=True, timeout=_TIMEOUT)
+        if r.returncode == 0:
+            for line in r.stdout.splitlines():
+                f = line.split("\t", 3)
+                if len(f) == 4 and f[0].isdigit():
+                    rows.append((int(f[0]), f[1], f[2], f[3]))
+    except Exception:
+        pass
+    _panes_cache = (now, rows)
+    return rows
+
+
+def _argv0(pid: int) -> str:
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            return os.path.basename(f.read().split(b"\0")[0].decode("utf-8", "replace"))
+    except OSError:
+        return ""
+
+
+def tmux_host_pane(pid: int, name: str, max_age: float = 0.0) -> Optional[HostPane]:
+    """`name` adlı satırın süreci (`pid`) BAŞKA bir oturumun pane'inde mi koşuyor (shell içinde elle açılan claude; satır
+    adı CLI'nin başlığıdır, o adda tmux oturumu yoktur). Ata zincirindeki ilk pane bulunur; None = sıradan oturum (pane
+    `name` oturumunun) ya da pane yok/sorulamadı. Ad oturumla AYNI olsa da pane kökü panelin düz shell'iyse ve süreç o
+    kabuğun kendisi değilse içeridedir (`claude -n shell_x`, COPS_NAME'i miras alan codex).
+
+    `max_age` > 0: pane listesi en çok bu kadar eski olabilir (durum tablosu); yıkıcı/yazan yollar 0 (taze) verir."""
+    panes = {p[0]: p for p in _list_host_panes(max_age)}
+    if not panes:
+        return None
+    cur = pid
+    for _ in range(64):
+        if cur in panes:
+            break
+        try:
+            cur = proc_ppid(cur)
+        except (OSError, ValueError, IndexError):
+            return None
+        if cur <= 1:
+            return None
+    else:
+        return None
+    pane_pid, pane_id, tty, session = panes[cur]
+    if session in (name, name.replace(".", "_").replace(":", "_")) and (
+            pid == pane_pid or _argv0(pane_pid) != _SHELL_ROOT_TAG):
+        return None
+    try:
+        st = proc_stat_fields(pid)
+        foreground = st[2] == st[5] and int(st[4]) == os.stat(tty).st_rdev
+    except (OSError, ValueError, IndexError):
+        foreground = False      # bilinmiyor: yazma yok
+    return HostPane(session, pane_id, foreground)
 
 
 def _addressable(name: str) -> bool:
@@ -655,8 +739,10 @@ def tmux_pane_size(name: str) -> Optional[tuple]:
     yanıltıcı (sürekli "0/2000") göstermek yerine gizlemesi/farklı yorumlaması için."""
     try:
         r = subprocess.run(
-            _base_argv() + ["list-panes", "-t", _exact(name),
-                             "-F", "#{pane_width} #{pane_height} #{history_size} #{alternate_on}"],
+            # pane hedefi: `list-panes -t %N` pencerenin BÜTÜN pane'lerini döker (ilk satır başka pane olabilir)
+            _base_argv() + (["display-message", "-p"] if isinstance(name, PaneTarget) else ["list-panes"])
+            + ["-t", _exact(name)] + ([] if isinstance(name, PaneTarget) else ["-F"])
+            + ["#{pane_width} #{pane_height} #{history_size} #{alternate_on}"],
             capture_output=True, text=True, timeout=_TIMEOUT,
         )
         if r.returncode != 0 or not r.stdout.strip():
@@ -893,6 +979,8 @@ def _pid_childless(pid: str) -> bool:
 
 
 def tmux_kill_session(name: str) -> None:
+    if isinstance(name, PaneTarget):
+        return                   # pane hedefi oturumu (shell'i) kapatırdı
     try:
         subprocess.run(_base_argv() + ["kill-session", "-t", _exact(name)],
                         capture_output=True, timeout=_TIMEOUT)

@@ -60,6 +60,9 @@ pub fn do_context(t: &Term, name: &str, en: bool, settle: Duration) -> Json {
     if !t.probe.tmux_backed(s.pid) {
         return unavailable("no_tmux");
     }
+    if t.probe.host_pane(s.pid, &s.name).is_some() {
+        return unavailable("nested");
+    }
     if t.probe.busy(&s.name, &s.cli) == Some(true) {
         return unavailable("busy");
     }

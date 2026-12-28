@@ -182,6 +182,9 @@ impl Tmux {
     /// Oturumu kapatır. Yalnız kapatma modülü (Python `kill.py` karşılığı) ve hayalet temizliği çağırır: süreç/pencere
     /// temizliği ve devir kuralları ORADADIR.
     pub fn kill_session(&self, name: &str) -> Result<(), TmuxError> {
+        if crate::proc::pane_id_of(name).is_some() {
+            return Err(TmuxError::BadArgument("name")); // pane hedefi oturumu (shell'i) kapatırdı
+        }
         self.run(&["kill-session", "-t", &exact_target(name)?])
             .map(drop)
     }

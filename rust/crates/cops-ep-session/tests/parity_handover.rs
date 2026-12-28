@@ -285,6 +285,7 @@ fn rust_side(spec: &Value, e: &Env) -> Json {
         default_effort: &|_| "medium".to_string(),
         resolved_model: &|_, stored| stored.to_string(),
         today: "20261206",
+        host_session: &|_, _| None,
         tmux_backed: &|pid| {
             fake.l(format!("tmux_backed|{pid}"));
             !non_tmux.contains(&u64::from(pid))

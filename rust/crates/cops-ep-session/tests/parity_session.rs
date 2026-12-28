@@ -357,6 +357,7 @@ fn rust_side(v: &V) -> Json {
         default_effort: &de,
         resolved_model: &|_, stored| stored.to_string(),
         today: "20261206",
+        host_session: &|_, _| None,
         tmux_backed: &|pid| pid != 999,
         has_conversation: &|cli| cli != "shell",
         open_dialog: &|p| {

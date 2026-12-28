@@ -110,6 +110,11 @@ fn assign<'a>(
     out
 }
 
+/// Python `_inside_of`: süreç başka bir oturumun pane'indeyse o oturumun adı.
+fn inside_of(panes: &[cops_tmux::PaneRoot], s: &Session) -> Option<String> {
+    cops_tmux::host_pane_in(panes, s.pid, &s.name).map(|h| h.session)
+}
+
 /// Satırın süreçten gelen ilk alanları (`running` .. `kind`).
 fn process_fields(row: &mut Map, s: Option<&Session>) {
     row.insert("running".into(), s.is_some().into());
@@ -172,10 +177,13 @@ fn session_rows(
         .collect();
     roster.sort_by_cached_key(|(name, p)| key(name, &p.cwd));
 
+    // tek tmux çağrısı: shell içinde elle açılan CLI'nin `inside` alanı
+    let panes = src.tmux.host_panes();
     let mut rows: Vec<((String, String), Json)> = Vec::new();
     for (name, p) in roster {
         let s = assigned.get(name.as_str()).copied();
         let backed = s.is_some_and(|s| probe.is_tmux_backed(s.pid));
+        let inside = s.filter(|_| backed).and_then(|s| inside_of(&panes, s));
         let history = s
             .filter(|_| backed)
             .and_then(|s| state.history_size(src.tmux, &s.name, mono));
@@ -202,9 +210,12 @@ fn session_rows(
                 ("instance", false.into()),
                 ("blueprint", name.as_str().into()),
                 ("tmux", backed.into()),
-                ("host", "local".into()),
             ],
         );
+        if let Some(inside) = inside {
+            put(&mut row, [("inside", inside.into())]);
+        }
+        put(&mut row, [("host", "local".into())]);
         tail_fields(&mut row, &turn, &mut state.rows, s);
         rows.push((key(name, &p.cwd), Json::Object(row)));
     }
@@ -234,6 +245,7 @@ fn session_rows(
             return Err(err(F, "instance blueprint dize değil"));
         }
         let backed = probe.is_tmux_backed(s.pid);
+        let inside = backed.then(|| inside_of(&panes, s)).flatten();
         let history = backed
             .then(|| state.history_size(src.tmux, &s.name, mono))
             .flatten();
@@ -260,6 +272,14 @@ fn session_rows(
                 ("instance", rec.is_some().into()),
                 ("blueprint", blueprint),
                 ("tmux", backed.into()),
+            ],
+        );
+        if let Some(inside) = inside {
+            put(&mut row, [("inside", inside.into())]);
+        }
+        put(
+            &mut row,
+            [
                 ("no_terminal", probe.no_terminal(s.pid).into()),
                 ("idle_spin", probe.idle_spin(s.pid, s.cpu).into()),
                 ("host", "local".into()),

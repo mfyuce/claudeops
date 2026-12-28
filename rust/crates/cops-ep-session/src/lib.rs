@@ -49,6 +49,8 @@ pub struct Ctx<'a> {
     pub today: &'a str,
     /// `is_tmux_backed(pid)`.
     pub tmux_backed: &'a dyn Fn(u32) -> bool,
+    /// `tmux_host_pane(pid, name)`: süreç başka bir oturumun pane'indeyse o oturumun adı.
+    pub host_session: &'a dyn Fn(u32, &str) -> Option<String>,
     /// `get_provider(cli).has_conversation()`.
     pub has_conversation: &'a dyn Fn(&str) -> bool,
     /// `open_dialog_reason(cli, cwd, sid, pid)` ("" = diyalog yok).

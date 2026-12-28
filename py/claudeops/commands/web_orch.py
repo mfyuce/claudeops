@@ -32,7 +32,7 @@ from ..discovery import find_sessions
 from ..handover import open_dialog_reason
 from ..paths import proc_stat_fields
 from ..providers import get_provider
-from ..tmux_backend import is_tmux_backed, strip_ansi, tmux_send_keys
+from ..tmux_backend import is_tmux_backed, strip_ansi, tmux_host_pane, tmux_send_keys
 from . import web_hosts
 from . import web_term_lite
 from . import web_ws
@@ -107,7 +107,7 @@ def _eligible_index() -> Dict[Tuple[str, str], Any]:
     düşer, aynı sonuç, sadece preflight yerine dispatch anında fark edilir)."""
     out: Dict[Tuple[str, str], Any] = {}
     for s in find_sessions(measure_cpu=False):
-        if not is_tmux_backed(s.pid):
+        if not is_tmux_backed(s.pid) or tmux_host_pane(s.pid, s.name) is not None:
             continue
         if not get_provider(s.cli).has_conversation():
             continue

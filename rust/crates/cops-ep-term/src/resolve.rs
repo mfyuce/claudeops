@@ -6,6 +6,7 @@
 //! önbellek `/ws/term` ile ORTAK, bu önbellek yalnız copsd'nin iki REST ucunun (R3: `docs/rs-ep-term.md`).
 use crate::err::{err, Key};
 use cops_state::{Json, Map};
+use cops_tmux::HostPane;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -24,8 +25,11 @@ pub struct Live {
 /// Çözülen hedef: tmux oturum adı ve mod deseni için cli.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
+    /// tmux hedefi: oturum adı ya da (shell içinde elle açılan CLI) [`cops_tmux::pane_target`].
     pub name: String,
     pub cli: String,
+    /// Yalnız içeride açılan CLI'de.
+    pub host: Option<HostPane>,
 }
 
 /// Çözümün dış dünyası (üretimde `/proc` + tmux + `instances.json`; testte sahte).
@@ -36,6 +40,10 @@ pub trait Probe: Send + Sync {
     fn registered(&self, name: &str) -> bool;
     /// `is_tmux_backed(pid)` (bu soketin tmux sunucusu ata zincirinde mi).
     fn tmux_backed(&self, pid: u32) -> bool;
+    /// `tmux_host_pane(pid, name)`: süreç başka bir oturumun pane'inde mi.
+    fn host_pane(&self, _pid: u32, _name: &str) -> Option<HostPane> {
+        None
+    }
     /// `tmux_has_session(name)`; tmux sorulamadıysa `false` (Python `except: False`).
     fn has_session(&self, name: &str) -> bool;
     /// `handover.open_dialog_reason` (yalnız `auto:true` yazma): oturum bir diyalogda bekliyorsa nedeni, değilse ""
@@ -113,15 +121,34 @@ pub fn term_resolve_with(
     en: bool,
     base_fallback: bool,
 ) -> Result<Result<Target, Json>, String> {
-    let s = match find_for_action_with(probe, name, base_fallback)? {
+    let mut found = match find_for_action_with(probe, name, base_fallback)? {
         Found::None => return Ok(Err(err(en, Key::NotRunning, name, ""))),
         Found::Ambiguous(procs) => {
             let c: Vec<&str> = procs.iter().map(|s| s.name.as_str()).collect();
             return Ok(Err(err(en, Key::AmbiguousName, name, &c.join(", "))));
         }
-        Found::Exact(mut procs) => procs.remove(0),
-        Found::UniqueBase(s) => s,
+        Found::Exact(procs) => procs
+            .into_iter()
+            .map(|s| {
+                let host = probe.host_pane(s.pid, &s.name);
+                (s, host)
+            })
+            .collect::<Vec<_>>(),
+        Found::UniqueBase(s) => {
+            let host = probe.host_pane(s.pid, &s.name);
+            vec![(s, host)]
+        }
     };
+    // Aynı adda kabuk satırı da varsa oturumun sahibi (içeride olmayan) kazanır.
+    let at = found.iter().position(|(_, h)| h.is_none()).unwrap_or(0);
+    let (s, host) = found.swap_remove(at);
+    if let Some(host) = host {
+        return Ok(Ok(Target {
+            name: cops_tmux::pane_target(&host.pane_id),
+            cli: s.cli,
+            host: Some(host),
+        }));
+    }
     if !probe.tmux_backed(s.pid) {
         return Ok(Err(err(en, Key::NotTmuxBacked, name, "")));
     }
@@ -131,6 +158,7 @@ pub fn term_resolve_with(
     Ok(Ok(Target {
         name: s.name,
         cli: s.cli,
+        host: None,
     }))
 }
 
@@ -181,6 +209,9 @@ impl Probe for Scanned<'_> {
     }
     fn has_session(&self, name: &str) -> bool {
         self.inner.has_session(name)
+    }
+    fn host_pane(&self, pid: u32, name: &str) -> Option<HostPane> {
+        self.inner.host_pane(pid, name)
     }
     fn open_dialog(&self, name: &str) -> String {
         self.inner.open_dialog(name)

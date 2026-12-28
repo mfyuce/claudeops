@@ -29,6 +29,7 @@ import contextlib
 import datetime
 import faulthandler
 import ipaddress
+import dataclasses
 import json
 import mimetypes
 import os
@@ -98,6 +99,7 @@ from ..providers.base import conversation_ambiguous
 from .. import turns
 from ..discovery import terminal_lost as _terminal_lost, idle_spin as _idle_spin
 from ..tmux_backend import (
+    HostPane, PaneTarget, tmux_host_pane, _PANES_TTL,
     is_tmux_backed, tmux_has_session, tmux_capture, tmux_capture_range, tmux_client_count, tmux_send_keys, tmux_submit_pending, tmux_send_raw,
     tmux_send_special_key, tmux_resize_window, tmux_release_size, tmux_pane_size, tmux_pane_snapshot, pane_is_masked_input, tty_is_masked,
     ALLOWED_SPECIAL_KEYS, strip_ansi,
@@ -237,6 +239,10 @@ ERR = {
                          "en": "{name}: this CLI (e.g. a plain shell) has no conversation to inject into"},
     "term_session_gone": {"tr": "{name}: tmux session artık yok (kapanmış olabilir)",
                            "en": "{name}: tmux session no longer exists (may have closed)"},
+    "nested_not_foreground": {"tr": "{name}: {session} içinde ön planda değil (askıda ya da arka planda); yazılan kabukta çalışırdı, gönderilmedi",
+                              "en": "{name}: not in the foreground inside {session} (suspended or background); the text would run in the shell, not sent"},
+    "nested_unsupported": {"tr": "{name}: {session} içinde elle açılmış; bu eylem desteklenmiyor (terminalden elle yapın)",
+                           "en": "{name}: started by hand inside {session}; this action is not supported (do it from the terminal)"},
     "term_mask_blocked": {"tr": "{name}: pane parola bekliyor olabilir (durum kesin değil), otomatik gönderim yapılmadı",
                            "en": "{name}: the pane may be waiting for a password (state not certain), automatic send skipped"},
     "invalid_key": {"tr": "geçersiz tuş", "en": "invalid key"},
@@ -1965,6 +1971,7 @@ def _status_payload() -> dict:
             "instance": False,
             "blueprint": name,
             "tmux": is_tmux_backed(s.pid) if s else False,
+            **_inside_row(s),
             "host": LOCAL_HOST_NAME,
             # `model` roster/models.tsv'nin KAYITLI değeri (durmuş satırlarda da
             # dolu, "bir sonraki başlatmada bu kullanılacak" anlamında). Bunlar ise
@@ -2010,6 +2017,7 @@ def _status_payload() -> dict:
             "instance": rec is not None,
             "blueprint": rec.get("blueprint") if rec else None,
             "tmux": is_tmux_backed(s.pid),
+            **_inside_row(s),
             "no_terminal": (not is_tmux_backed(s.pid)) and _terminal_lost(s.pid),
             "idle_spin": _idle_spin(s.pid, s.cpu, is_tmux_backed(s.pid)),
             "host": LOCAL_HOST_NAME,
@@ -2339,6 +2347,16 @@ def _start(name: str, model: str = "", permission_mode: str = "", effort: str = 
 NO_EXACT_MATCH = {"ok": False, "error": "no_exact_match"}
 
 
+def _spare_hosts(procs: list) -> list:
+    """Aynı adda hem kabuk hem içinde elle açılmış CLI varsa Durdur YALNIZ içeridekini kapatır (kabuk yaşar; ikinci Durdur
+    kabuğu kapatır)."""
+    if len(procs) < 2:
+        return procs
+    hosts = [(p, tmux_host_pane(p.pid, p.name)) for p in procs]
+    nested_in = {h.session for _, h in hosts if h}
+    return [p for p, h in hosts if h or p.name not in nested_in]
+
+
 def _stop(name: str, lang: str = "tr", exact: bool = False) -> dict:
     """`exact=True` (uzak değnekçi, A2): YALNIZ tam ad eşleşmesi; yoksa unique_base'e DÜŞMEZ, `no_exact_match`."""
     kind, procs = _find_running_for_action(name)
@@ -2355,7 +2373,7 @@ def _stop(name: str, lang: str = "tr", exact: bool = False) -> dict:
             procs_now = _recheck_targets(name, exact)
             if procs_now is None:
                 return _err(lang, "ambiguous_name", name=name, candidates=", ".join(s.name for s in procs))
-            procs = procs_now
+            procs = _spare_hosts(procs_now)
             results = [kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name, create_time=scanned_at(s)) for s in procs]
     except TimeoutError as e:
         return {"ok": False, "error": str(e)}
@@ -2603,6 +2621,46 @@ class _AgentOps:
 _AGENT_OPS = _AgentOps()
 
 
+def _host_of(s) -> Optional[HostPane]:
+    host = getattr(s, "host_pane", None)
+    return host if isinstance(host, HostPane) else None
+
+
+def _tmux_target(s) -> str:
+    """Terminal işlemlerinin tmux hedefi: oturum adı, ya da (shell içinde elle açılan CLI) sürecin pane'i."""
+    host = _host_of(s)
+    return PaneTarget(host.pane_id) if host else s.name
+
+
+def _inside_of(pid: int, name: str, max_age: float = 0.0) -> Optional[str]:
+    """Süreç başka bir oturumun pane'indeyse o oturumun adı (panel: "shell_x içinde"), değilse None."""
+    host = tmux_host_pane(pid, name, max_age=max_age)
+    return host.session if host else None
+
+
+def _inside_row(s) -> Dict[str, str]:
+    """Durum satırının `inside` alanı; yalnız içeride açılmış CLI'de var."""
+    inside = _inside_of(s.pid, s.name, max_age=_PANES_TTL) if s and is_tmux_backed(s.pid) else None
+    return {"inside": inside} if inside else {}
+
+
+def _not_foreground(s, name: str, lang: str) -> Optional[dict]:
+    """İçerideki CLI ön planda değilse (Ctrl-Z, arka plan) yazılan her şey KABUKTA çalışırdı: reddet."""
+    host = _host_of(s)
+    if host is None or host.foreground:
+        return None
+    return dict(_err(lang, "nested_not_foreground", name=name, session=s.host_pane.session), code="nested_not_foreground")
+
+
+def _nested_refusal(s, lang: str) -> Optional[dict]:
+    """Devir/compact/motor gönderimi gibi ad-hedefli eylemler içerideki CLI'de yapılmaz (kabuğa ya da başka oturuma yazardı)."""
+    pid = getattr(s, "pid", None)
+    inside = _inside_of(pid, s.name) if pid else None
+    if inside is None:
+        return None
+    return dict(_err(lang, "nested_unsupported", name=s.name, session=inside), code="nested_unsupported")
+
+
 def _term_resolve(name: str, lang: str = "tr", exact: bool = False):
     """Terminal endpoint'lerinin ortak çözümlemesi: name → tek, canlı, tmux-backed
     Session, yoksa (None, err-dict) döner.
@@ -2619,7 +2677,11 @@ def _term_resolve(name: str, lang: str = "tr", exact: bool = False):
         return None, _err(lang, "not_running", name=name)
     if kind == "ambiguous":
         return None, _err(lang, "ambiguous_name", name=name, candidates=", ".join(s.name for s in procs))
-    s = procs[0]
+    # Aynı adda kabuk satırı da varsa oturumun sahibi (içeride olmayan) kazanır.
+    hosts = [(p, tmux_host_pane(p.pid, p.name)) for p in procs]
+    s, host = next((h for h in hosts if h[1] is None), hosts[0])
+    if host is not None:      # shell içinde elle açılan CLI: hedef o pane (28 Ara)
+        return dataclasses.replace(s, host_pane=host), None
     if not is_tmux_backed(s.pid):
         return None, _err(lang, "not_tmux_backed", name=name)
     if not tmux_has_session(s.name):
@@ -2856,7 +2918,7 @@ def _term_output_viewport(s, name: str, lang: str) -> Optional[dict]:
 
     Tek çağrı başarısızsa None: çağıran sıradan yola düşer, yani bu yol saf bir hızlandırmadır, bir tmux sürümünde
     çalışmazsa kare yine eskisi gibi gelir (oturum gerçekten yoksa hata mesajı da eskisiyle aynıdır)."""
-    snap = tmux_pane_snapshot(s.name)
+    snap = tmux_pane_snapshot(_tmux_target(s))
     if snap is None:
         return None
     (cols, rows, hist, alt, tty), text = snap
@@ -2873,12 +2935,13 @@ def _term_output(name: str, lang: str = "tr", viewport: bool = False) -> dict:
         frame = _term_output_viewport(s, name, lang)
         if frame is not None:
             return frame
-    text = tmux_capture(s.name, lines=2000)
+    target = _tmux_target(s)
+    text = tmux_capture(target, lines=2000)
     if text is None:
         _term_output_resolve_cache.pop(name, None)  # respawn/gone — sıradaki tick taze çözümlesin
         return _err(lang, "term_session_gone", name=name)
-    size = tmux_pane_size(s.name)
-    masked = pane_is_masked_input(s.name)
+    size = tmux_pane_size(target)
+    masked = pane_is_masked_input(target)
     # `mode`/`masked` ikisi de bu ZATEN çekilmiş metne/pane'e biniyor — 200ms'lik
     # poll'a ek bir tmux çağrısı EKLEMİYORLAR. mode None = bu CLI'da canlı izin
     # modu diye bir şey yok (panel seçiciyi hiç göstermez). `history_size` de
@@ -2914,7 +2977,8 @@ def _term_history(name: str, start: int, end: int, lang: str = "tr") -> dict:
     s, err = _term_resolve_for_output(name, lang)
     if err:
         return err
-    size = tmux_pane_size(s.name)
+    target = _tmux_target(s)
+    size = tmux_pane_size(target)
     if size is None:
         _term_output_resolve_cache.pop(name, None)
         return _err(lang, "term_session_gone", name=name)
@@ -2923,7 +2987,7 @@ def _term_history(name: str, start: int, end: int, lang: str = "tr") -> dict:
     if end < start:
         return _err(lang, "invalid_range")
     end = min(end, start + TERM_HISTORY_MAX_LINES - 1)
-    text = tmux_capture_range(s.name, start, end)
+    text = tmux_capture_range(target, start, end)
     if text is None:
         _term_output_resolve_cache.pop(name, None)
         return _err(lang, "term_session_gone", name=name)
@@ -2995,9 +3059,13 @@ def _term_input(name: str, text: str, lang: str = "tr", exact: bool = False, aut
     s, err = _term_resolve(name, lang, exact=True) if exact else _term_resolve(name, lang)
     if err:
         return err
+    refused = (_nested_refusal(s, lang) if auto else None) or _not_foreground(s, name, lang)
+    if refused:
+        return refused
+    target = _tmux_target(s)
     _prov = get_provider(s.cli)
     if auto:     # ikinci yoklama `tmux_send_keys`te (gönderime en yakın an); bu ilki çağırana nedeni söyler
-        masked = pane_is_masked_input(s.name)
+        masked = pane_is_masked_input(target)
         if masked is not False:
             diag_log("send_refused_mask", name=s.name, state="masked" if masked else "unknown", via="term_input")
             return dict(_err(lang, "term_mask_blocked", name=name), code="mask_blocked")
@@ -3007,7 +3075,7 @@ def _term_input(name: str, text: str, lang: str = "tr", exact: bool = False, aut
             diag_log("send_refused_dialog", name=s.name, reason=blocked, via="term_input")
             return dict(_err(lang, "question_open", name=name), code="question_open")
     guard = {} if auto else {"guard": False}
-    ok = tmux_send_keys(s.name, _prov.prepare_input(text), settle_delay=_prov.input_settle_delay(), **guard)
+    ok = tmux_send_keys(target, _prov.prepare_input(text), settle_delay=_prov.input_settle_delay(), **guard)
     if ok:
         web_ws.notify_term_activity(name)
     return {"ok": True} if ok else _err(lang, "term_session_gone", name=name)
@@ -3020,15 +3088,16 @@ def _term_resize(name: str, cols: int, rows: int, release: bool = False, lang: s
     s, err = _term_resolve(name, lang)
     if err:
         return err
+    target = _tmux_target(s)
     if release:
-        return {"ok": True, "released": tmux_release_size(s.name)}
+        return {"ok": True, "released": tmux_release_size(target)}
     if not (isinstance(cols, int) and isinstance(rows, int) and not isinstance(cols, bool) and not isinstance(rows, bool)
             and 20 <= cols <= 500 and 5 <= rows <= 200):
         return _err(lang, "resize_bad_size", name=name)
-    clients = tmux_client_count(s.name)
+    clients = tmux_client_count(target)
     if clients is None or clients > 0:
         return _err(lang, "resize_attached", name=name)
-    if not tmux_resize_window(s.name, cols, rows):
+    if not tmux_resize_window(target, cols, rows):
         return _err(lang, "term_session_gone", name=name)
     web_ws.notify_term_activity(name)
     return {"ok": True, "cols": cols, "rows": rows}
@@ -3040,7 +3109,10 @@ def _term_key(name: str, key: str, lang: str = "tr") -> dict:
     s, err = _term_resolve(name, lang)
     if err:
         return err
-    ok = tmux_send_special_key(s.name, key)
+    refused = _not_foreground(s, name, lang)
+    if refused:
+        return refused
+    ok = tmux_send_special_key(_tmux_target(s), key)
     if ok:
         web_ws.notify_term_activity(name)
     return {"ok": True} if ok else _err(lang, "term_session_gone", name=name)
@@ -3073,7 +3145,10 @@ def _term_raw(name: str, data: str, lang: str = "tr") -> dict:
     s, err = _term_resolve(name, lang)
     if err:
         return err
-    ok = tmux_send_raw(s.name, data)
+    refused = _not_foreground(s, name, lang)
+    if refused:
+        return refused
+    ok = tmux_send_raw(_tmux_target(s), data)
     if ok:
         web_ws.notify_term_activity(name)
     return {"ok": True} if ok else _err(lang, "term_session_gone", name=name)
@@ -3146,15 +3221,19 @@ def _term_set_mode(name: str, target_mode: str, lang: str = "tr") -> dict:
         return _err(lang, "mode_cycle_unsupported", name=name, cli=s.cli)
     if target_mode not in cyclable:
         return _err(lang, "mode_not_cyclable", name=name, mode=target_mode, modes="/".join(cyclable))
-    start_mode = _detect_current_mode(s.name, provider)
+    refused = _not_foreground(s, name, lang)
+    if refused:
+        return refused
+    target = _tmux_target(s)
+    start_mode = _detect_current_mode(target, provider)
     if start_mode == target_mode:
         return {"ok": True, "mode": start_mode, "presses": 0}
     current = start_mode
     for i in range(_MODE_CYCLE_MAX_PRESSES):
-        if not tmux_send_special_key(s.name, "BTab"):
+        if not tmux_send_special_key(target, "BTab"):
             return _err(lang, "term_session_gone", name=name)
         time.sleep(_MODE_CYCLE_POLL_DELAY)
-        current = _detect_current_mode(s.name, provider)
+        current = _detect_current_mode(target, provider)
         if current == target_mode:
             return {"ok": True, "mode": current, "presses": i + 1}
         if start_mode is not None and current == start_mode:
@@ -3306,11 +3385,13 @@ def _open_window(name: str, lang: str = "tr", force: bool = False) -> dict:
     # buydu). Yanlış bir windowless tespiti düzeltildi ama buton yine de bir
     # yarışta/eski veriyle basılabilir — asıl koruma burada, `force` ile
     # bilerek istenirse yine mümkün.
+    host = _host_of(s)
+    session = host.session if host else s.name     # içerideki CLI: barındıran oturumun penceresi
     if not force:
-        clients = tmux_client_count(s.name)
+        clients = tmux_client_count(session)
         if clients:
             return _err(lang, "window_already_attached", name=name, count=clients)
-    ok = open_window(s.name, s.cwd, display=detect_display())
+    ok = open_window(session, s.cwd, display=detect_display())
     return {"ok": True} if ok else _err(lang, "term_session_gone", name=name)
 
 
@@ -3518,6 +3599,9 @@ def _handover(name: str, lang: str = "tr", exact: bool = False, extra: str = "")
     # unique_base'te (`cli` -> tek canlı `cli20261023`) tmux oturumu/günlük HAM ada
     # değil çözülmüş oturum adına gider; ham ad yanlış/yok bir oturumu hedefler.
     name = procs[0].name
+    refused = _nested_refusal(procs[0], lang)
+    if refused:
+        return refused
     if not is_tmux_backed(procs[0].pid):
         return _err(lang, "not_tmux_backed", name=name)
     provider = get_provider(procs[0].cli)
@@ -3631,6 +3715,9 @@ def _compact(name: str, lang: str = "tr") -> dict:
     if kind == "ambiguous":
         return _err(lang, "ambiguous_name", name=name, candidates=", ".join(s.name for s in procs))
     name = procs[0].name      # unique_base: ham ad değil çözülmüş oturum (bkz. `_handover`)
+    refused = _nested_refusal(procs[0], lang)
+    if refused:
+        return refused
     fleet = _fleet_status()
     info = fleet.get(name)
     chosen_cli = info["cli"] if info else procs[0].cli
@@ -4106,6 +4193,8 @@ def _context(name: str, lang: str = "tr") -> dict:
         return {"ok": True, "available": False, "reason": "unsupported"}
     if not is_tmux_backed(s.pid):
         return {"ok": True, "available": False, "reason": "no_tmux"}
+    if _inside_of(s.pid, s.name):
+        return {"ok": True, "available": False, "reason": "nested"}
     if _is_busy_cached(s):
         return {"ok": True, "available": False, "reason": "busy"}
     masked = pane_is_masked_input(s.name)
@@ -4676,7 +4765,7 @@ def _v1_eligible_sessions() -> list:
     provider-registry disiplini)."""
     out = []
     for s in find_sessions(measure_cpu=False):
-        if not is_tmux_backed(s.pid):
+        if not is_tmux_backed(s.pid) or _inside_of(s.pid, s.name, max_age=_PANES_TTL):
             continue
         if not get_provider(s.cli).has_conversation():
             continue

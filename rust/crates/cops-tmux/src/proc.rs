@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::fs;
+use std::os::unix::fs::MetadataExt;
 use std::sync::Mutex;
 
 use crate::runner::{escape_arg, exact_target, Tmux};
@@ -292,6 +293,125 @@ impl CtxPusher {
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<(String, u32), String>> {
         // Zehirli kilit: tablo yalnız bir önbellek, içeriği yine kullanılabilir.
         self.pushed.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+// --- shell oturumunun içinde elle açılan CLI (Python `tmux_backend.tmux_host_pane` / `PaneTarget`): satır adı CLI'nin
+// başlığıdır, o adda tmux oturumu yoktur; terminal işlemleri sürecin atasındaki pane'e gider. ---
+
+/// Pane hedefi işareti: denetim karakteri taşıyan ad [`crate::addressable`] değildir, hiçbir oturum adıyla karışamaz.
+const PANE_MARK: char = '\u{1}';
+/// `providers.shell_provider.PROC_TAG`.
+const SHELL_ROOT_TAG: &str = "claudeops-shell";
+
+/// `%12` pane kimliğinden hedef dizgisi; pane işlemleri (yakala, yaz, boyut) kabul eder, oturum kapatma reddeder.
+pub fn pane_target(pane_id: &str) -> String {
+    format!("{PANE_MARK}{pane_id}")
+}
+
+/// Hedef dizgisi bir pane hedefiyse pane kimliği.
+pub fn pane_id_of(target: &str) -> Option<&str> {
+    let id = target.strip_prefix(PANE_MARK)?;
+    let digits = id.strip_prefix('%')?;
+    (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())).then_some(id)
+}
+
+/// Sunucudaki bir pane (`list-panes -a`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PaneRoot {
+    pub pid: u32,
+    pub pane_id: String,
+    pub tty: String,
+    pub session: String,
+}
+
+/// Süreç atasındaki, kendi adını taşımayan pane.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HostPane {
+    pub session: String,
+    pub pane_id: String,
+    /// Süreç pane tty'sinin ön plan grubunda mı (değilse yazılan metin KABUĞA gider).
+    pub foreground: bool,
+}
+
+/// `/proc/<pid>/stat`in `)` sonrası alanları: durum, ppid, pgrp, session, tty_nr, tpgid, ...
+fn stat_fields(pid: u32) -> Option<Vec<String>> {
+    let raw = fs::read(format!("/proc/{pid}/stat")).ok()?;
+    let text = String::from_utf8_lossy(&raw);
+    let rest = text.get(text.rfind(')')? + 1..)?;
+    Some(rest.split_whitespace().map(str::to_string).collect())
+}
+
+fn argv0_base(pid: u32) -> String {
+    // okunamayan argv boş ad: panelin kabuğu sayılmaz
+    match cmdline(pid) {
+        Some(argv) => argv.first().map_or("", |a| basename(a)).to_string(),
+        None => String::new(),
+    }
+}
+
+fn foreground(pid: u32, tty: &str) -> bool {
+    let (Some(st), Ok(meta)) = (stat_fields(pid), fs::metadata(tty)) else {
+        return false; // bilinmiyor: yazma yok
+    };
+    let tty_nr = st.get(4).and_then(|v| v.parse::<i64>().ok());
+    st.get(2).is_some() && st.get(2) == st.get(5) && tty_nr == i64::try_from(meta.rdev()).ok()
+}
+
+/// `name` adlı satırın süreci başka bir oturumun pane'inde mi (kurallar Python `tmux_host_pane` ile aynı).
+pub fn host_pane_in(panes: &[PaneRoot], pid: u32, name: &str) -> Option<HostPane> {
+    if panes.is_empty() {
+        return None;
+    }
+    let mut current = pid;
+    for _ in 0..64 {
+        if let Some(p) = panes.iter().find(|p| p.pid == current) {
+            let own = p.session == name || p.session == name.replace(['.', ':'], "_");
+            if own && (pid == p.pid || argv0_base(p.pid) != SHELL_ROOT_TAG) {
+                return None;
+            }
+            return Some(HostPane {
+                session: p.session.clone(),
+                pane_id: p.pane_id.clone(),
+                foreground: foreground(pid, &p.tty),
+            });
+        }
+        current = stat_fields(current)?.get(1)?.parse().ok()?;
+        if current <= 1 {
+            return None;
+        }
+    }
+    None
+}
+
+impl Tmux {
+    /// Soketin tüm pane'leri; sorulamazsa boş.
+    pub fn host_panes(&self) -> Vec<PaneRoot> {
+        // `-u`: C yerelinde sekme `_` olurdu (TBD#366 P5).
+        let Ok(out) = self.text_utf8(&[
+            "list-panes",
+            "-a",
+            "-F",
+            "#{pane_pid}\t#{pane_id}\t#{pane_tty}\t#{session_name}",
+        ]) else {
+            return Vec::new();
+        };
+        out.split('\n')
+            .filter_map(|line| {
+                let mut f = line.splitn(4, '\t');
+                Some(PaneRoot {
+                    pid: f.next()?.parse().ok()?,
+                    pane_id: f.next()?.to_string(),
+                    tty: f.next()?.to_string(),
+                    session: f.next()?.to_string(),
+                })
+            })
+            .collect()
+    }
+
+    /// Taze sorgu ile [`host_pane_in`].
+    pub fn host_pane(&self, pid: u32, name: &str) -> Option<HostPane> {
+        host_pane_in(&self.host_panes(), pid, name)
     }
 }
 

@@ -116,6 +116,45 @@ fn tmux_backed_dis_pencere_oldurmeden_once_yakalanir_ust_surece_dokunulmaz() {
     );
 }
 
+/// Shell içinde elle açılan CLI (28 Ara): yalnız süreç; ne `kill-session` ne dış pencere ne üst kabuk.
+#[test]
+fn icerideki_cli_yalniz_surec_olur() {
+    let mut o = FakeOs::default();
+    o.exits_on_term = true;
+    o.ct.extend([(5, 1.0), (50, 7.0), (99, 3.0)]);
+    o.parent = Some((99, 3.0));
+    struct Nested<'a>(FakeEnv<'a>);
+    impl Env for Nested<'_> {
+        fn bg_pid(&self, _: u32) -> Option<u32> {
+            None
+        }
+        fn tmux_backed(&self, _: u32) -> bool {
+            true
+        }
+        fn nested(&self, _: u32, name: &str) -> bool {
+            name == "shell_x"
+        }
+        fn outer_windows(&self, n: &str) -> Vec<(u32, f64)> {
+            self.0.outer_windows(n)
+        }
+        fn tmux_kill_session(&self, n: &str) {
+            self.0.tmux_kill_session(n)
+        }
+        fn step(&self, _: &str, _: u32, _: &str) {}
+    }
+    let env = Nested(FakeEnv {
+        log: &o.log,
+        bg: None,
+        tmux: true,
+        outer: vec![(50, 7.0)],
+    });
+    assert_eq!(
+        kill_session_and_parent(&o, &env, 5, 10.0, "shell_x"),
+        KillResult::Clean
+    );
+    assert_eq!(*o.log.borrow(), ["term 5", "wait 5 10"]);
+}
+
 #[test]
 fn tmux_disi_ust_bash_yalniz_ayni_create_time_ile_olur() {
     for (pct, expect) in [(3.0, true), (4.0, false)] {

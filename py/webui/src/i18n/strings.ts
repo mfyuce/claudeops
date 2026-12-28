@@ -341,6 +341,8 @@ export interface Strings {
   orchSubRun: string;
   regSubNew: string;
   windowlessBadge: string;
+  insideBadge: (session: string) => string;
+  insideHint: (session: string) => string;
   noTerminalBadge: string;
   noTerminalHint: string;
   idleSpinBadge: string;
@@ -1286,6 +1288,8 @@ export const STRINGS: Record<Lang, Strings> = {
     diagOrphanWatch: (items) => `⚠ sahipsiz kaynak (cops'un tanımadığı, 1 saatten eski; otomatik öldürülmez): ${items}`,
     diagWindowless: (names) => `⚠ penceresiz çalışıyor (gnome-terminal fallback, tmux-only): ${names} — panelde görünmezler, sadece "terminal" butonuyla erişilir`,
     windowlessBadge: "penceresiz",
+    insideBadge: (session) => `${session} içinde`,
+    insideHint: (session) => `${session} oturumunun içinde elle açılmış: terminal ve girdi o pencereye gider, Durdur yalnız bu süreci kapatır (kabuk kalır). Devir, compact ve rc bu satırda çalışmaz.`,
     noTerminalBadge: "terminali yok",
     noTerminalHint: "Terminali yok (pty silinmiş, tmux yok): süreç sahipsiz kalmış. Panelden Durdur ile kapatabilirsin (takılırsa 10 sn sonra zorla).",
     idleSpinBadge: "boşa dönüyor?",
@@ -2340,6 +2344,8 @@ export const STRINGS: Record<Lang, Strings> = {
     diagOrphanWatch: (items) => `⚠ orphaned resources (not known to cops, older than 1h; never auto-killed): ${items}`,
     diagWindowless: (names) => `⚠ running windowless (gnome-terminal fallback, tmux-only): ${names} — won't show a window, only reachable via the "terminal" button`,
     windowlessBadge: "windowless",
+    insideBadge: (session) => `inside ${session}`,
+    insideHint: (session) => `Started by hand inside ${session}: terminal and input go to that pane, Stop closes only this process (the shell stays). Handover, compact and rc do not work on this row.`,
     noTerminalBadge: "no terminal",
     noTerminalHint: "No terminal (pty deleted, no tmux): the process is orphaned. Stop closes it (force-kills after 10 s if it hangs).",
     idleSpinBadge: "spinning?",

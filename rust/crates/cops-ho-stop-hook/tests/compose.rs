@@ -244,6 +244,7 @@ impl SessionBinder for Session {
             default_effort: &|_| String::new(),
             resolved_model: &|_, s| s.to_string(),
             today: "20261215",
+            host_session: &|_, _| None,
             tmux_backed: &|_| true,
             has_conversation: &|_| true,
             open_dialog: &|_| String::new(),

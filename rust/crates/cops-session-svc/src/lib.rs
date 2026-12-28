@@ -441,6 +441,9 @@ impl SessionSvc {
         // karşılıklar. `open_dialog` yalnız devir planlayıcısında okunur (`handover_target`: `question_open` reddi); `_stop`/`_start` bakmaz.
         let tmux_for_pid = self.tmux.clone();
         let tmux_backed = move |pid: u32| tmux_for_pid.is_tmux_backed(pid);
+        let tmux_for_host = self.tmux.clone();
+        let host_session =
+            move |pid: u32, name: &str| tmux_for_host.host_pane(pid, name).map(|h| h.session);
         let has_conversation = |cli: &str| Cli::parse(cli).has_conversation();
         let compact_command = |cli: &str| Cli::parse(cli).compact_command().map(str::to_string);
         let open_dialog = |p: &cops_ep_session::Proc| {
@@ -469,6 +472,7 @@ impl SessionSvc {
             resolved_model: &resolved_model,
             today: &today,
             tmux_backed: &tmux_backed,
+            host_session: &host_session,
             has_conversation: &has_conversation,
             open_dialog: &open_dialog,
             compact_command: &compact_command,

@@ -163,6 +163,11 @@ export function SessionRow({
               {t.windowlessBadge}
             </span>
           )}
+          {session.inside && (
+            <span className="unreg-badge" title={t.insideHint(session.inside)}>
+              {t.insideBadge(session.inside)}
+            </span>
+          )}
           {session.no_terminal && (
             <span className="unreg-badge" title={t.noTerminalHint}>
               {t.noTerminalBadge}

@@ -12,6 +12,23 @@ fn name_re(n: &str) -> bool {
     cops_state::roster::valid_project_name(n)
 }
 
+/// Python `_nested_refusal`: ad-hedefli eylem içeride elle açılmış CLI'de yapılmaz (kabuğa/başka oturuma yazardı).
+#[allow(clippy::result_large_err)]
+fn nested_refusal(c: &Ctx, pid: u32, name: &str) -> Result<(), Plan> {
+    let Some(session) = (c.host_session)(pid, name) else {
+        return Ok(());
+    };
+    let mut reply = err(
+        c,
+        "nested_unsupported",
+        &[("name", name), ("session", &session)],
+    );
+    if let Json::Object(m) = &mut reply {
+        m.insert("code".into(), Json::from("nested_unsupported"));
+    }
+    Err(Plan::stop(reply))
+}
+
 /// `_handover`ın planlama öncesi kısmı: hedef çözümü, kapılar, mesaj ve açık diyalog denetimi. `Ok((hedef, mesaj))` ya da hazır
 /// yanıtlı `Plan`. `refused(ad, neden)`: açık diyalog nedeniyle ret (Python `diag_log("handover_refused_dialog")` yeri; planlayıcı
 /// günlük yazmaz, uygulayıcı bu kancaya bağlar).
@@ -46,6 +63,7 @@ pub(crate) fn handover_target(
         None => return Err(Plan::stop(err(c, "not_running", &[("name", &name)]))),
     };
     let name = first.name.clone();
+    nested_refusal(c, first.pid, &name)?;
     if !(c.tmux_backed)(first.pid) {
         return Err(Plan::stop(err(c, "not_tmux_backed", &[("name", &name)])));
     }
@@ -110,6 +128,7 @@ pub(crate) fn compact_target(c: &Ctx, body: &Json) -> Result<CompactTarget, Plan
         return Err(Plan::stop(err(c, "not_running", &[("name", &name)])));
     };
     let name = first.name.clone();
+    nested_refusal(c, first.pid, &name)?;
     let fleet = match Roster::new(c.docs).fleet_status() {
         Ok(f) => f,
         Err(e) => return Err(io_err(e)),

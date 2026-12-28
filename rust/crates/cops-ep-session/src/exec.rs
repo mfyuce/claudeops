@@ -42,6 +42,10 @@ pub trait Host {
     fn unlock(&self);
     /// `find_sessions(measure_cpu=False)` taze tarama (kilit İÇİNDE `_recheck_targets` için).
     fn scan(&self) -> Vec<Proc>;
+    /// `tmux_host_pane(pid, name)`: süreç başka bir oturumun pane'indeyse o oturumun adı.
+    fn host_session(&self, _pid: u32, _name: &str) -> Option<String> {
+        None
+    }
     /// `spawn_session(**kw)`; `Ok(kind)`.
     fn spawn(&self, args: &[(String, String)]) -> Result<String, SpawnErr>;
     /// Claude'a özgü güven diyaloğu (`trust_dialog.handle`): "none" | "handled" | "unregistered" ...
@@ -235,6 +239,23 @@ fn recheck(h: &dyn Host, name: &str, exact: bool) -> Option<Vec<Proc>> {
     }
 }
 
+/// Python `_spare_hosts`: aynı adda hem kabuk hem içinde elle açılmış CLI varsa Durdur YALNIZ içeridekini kapatır.
+fn spare_hosts(h: &dyn Host, procs: Vec<Proc>) -> Vec<Proc> {
+    if procs.len() < 2 {
+        return procs;
+    }
+    let hosts: Vec<Option<String>> = procs
+        .iter()
+        .map(|p| h.host_session(p.pid, &p.name))
+        .collect();
+    procs
+        .into_iter()
+        .zip(&hosts)
+        .filter(|(p, host)| host.is_some() || !hosts.iter().flatten().any(|s| *s == p.name))
+        .map(|(p, _)| p)
+        .collect()
+}
+
 /// Python `kill_session` sonuç sözcüğü (`clean`/`forced`/`already_dead`).
 pub fn kill_word(r: KillResult) -> &'static str {
     match r {
@@ -286,6 +307,7 @@ pub fn apply_stop(h: &dyn Host, lang: &str, plan: &Plan, name: &str, exact: bool
             ),
         };
     };
+    let procs = spare_hosts(h, procs);
     let results: Vec<Json> = procs
         .iter()
         .map(|p| Json::from(kill_word(h.kill(p.pid, &p.name))))

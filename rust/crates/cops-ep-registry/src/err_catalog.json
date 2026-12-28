@@ -163,6 +163,14 @@
 "tr": "{name}: tmux session artık yok (kapanmış olabilir)",
 "en": "{name}: tmux session no longer exists (may have closed)"
 },
+"nested_not_foreground": {
+"tr": "{name}: {session} içinde ön planda değil (askıda ya da arka planda); yazılan kabukta çalışırdı, gönderilmedi",
+"en": "{name}: not in the foreground inside {session} (suspended or background); the text would run in the shell, not sent"
+},
+"nested_unsupported": {
+"tr": "{name}: {session} içinde elle açılmış; bu eylem desteklenmiyor (terminalden elle yapın)",
+"en": "{name}: started by hand inside {session}; this action is not supported (do it from the terminal)"
+},
 "term_mask_blocked": {
 "tr": "{name}: pane parola bekliyor olabilir (durum kesin değil), otomatik gönderim yapılmadı",
 "en": "{name}: the pane may be waiting for a password (state not certain), automatic send skipped"

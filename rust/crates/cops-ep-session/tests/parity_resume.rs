@@ -457,6 +457,7 @@ impl ResumeEnv for FakeEnv<'_> {
             default_effort: &de,
             resolved_model: &|_, stored| stored.to_string(),
             today: "20261206",
+            host_session: &|_, _| None,
             tmux_backed: &|_| true,
             has_conversation: &|_| true,
             open_dialog: &|_| String::new(),
