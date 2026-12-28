@@ -59,7 +59,7 @@ for model in ("gpt-5-mini", "claude-sonnet-4"):
         for p in PROMPTS[:3]:
             rec("copilot_argv", dict(binary="/usr/bin/copilot", model=model, effort=eff, prompt=p),
                 wr.copilot_argv("/usr/bin/copilot", model, eff, p))
-rec("copilot_consts", {}, {"allow": list(wr.COPILOT_ALLOW_SHELL), "deny_shell": list(wr.COPILOT_DENY_SHELL), "deny": list(wr.COPILOT_DENY)})
+rec("copilot_consts", {}, {"deny": list(wr.COPILOT_DENY + wr.COPILOT_DENY_READ)})
 
 for sio in (True, False):
     for live in ([], ["--stream"], ["--stream", "--show-reasoning"]):
@@ -158,7 +158,7 @@ for cwd in ("/nonexistent/a/b", "/nonexistent/a/../c", "/bin/ls", "/usr/bin/../l
                     mock.patch.object(settings_mod, "resolved_binary", lambda n: "/b/" + n), \
                     mock.patch.object(wr.ucli_client, "resolve_binary", lambda b: "/f/ucli"), \
                     mock.patch.object(up, "endpoint", lambda: ENDPOINT), \
-                    mock.patch("claudeops.providers.agy_provider.AgyProvider", FakeAgy), \
+                    mock.patch("claudeops.providers.get_provider", lambda n: FakeAgy()), \
                     mock.patch.object(sw, "paths_for", lambda sid: NS(root=ROOT)):
                 try:
                     argv, venv = wr.verify_argv(c, cwd, "doğrula", api_key=key)

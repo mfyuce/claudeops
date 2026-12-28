@@ -313,8 +313,7 @@ fn check(fx: &Value, v: &Value, root: &str) -> Result<(), String> {
             &st(&inp["effort"]),
             &st(&inp["prompt"])
         ))),
-        "copilot_consts" => eq(serde_json::json!({
-            "allow": COPILOT_ALLOW_SHELL, "deny_shell": copilot_deny_shell(), "deny": copilot_deny()})),
+        "copilot_consts" => eq(serde_json::json!({"deny": copilot_deny()})),
         "evren_argv" => {
             let (live, bud) = (sv(&inp["live_flags"]), sv(&inp["budget_flags"]));
             eq(serde_json::json!(evren_argv(&EvrenArgv {

@@ -10,41 +10,17 @@ pub const EVREN_MAX_IO_MIB: i64 = 2048;
 pub const WALL_WRAP_MARGIN_SECS: i64 = 600;
 pub const REVIEW_ENV_PREFIXES: [&str; 4] = ["CLAUDE", "GEMINI", "ANTIGRAVITY", "ANTHROPIC"];
 
-pub const COPILOT_ALLOW_SHELL: [&str; 5] = ["ls", "grep", "head", "tail", "wc"];
-pub const COPILOT_DENY_SHELL: [&str; 29] = [
-    "rm", "mv", "cp", "curl", "wget", "sed", "find", "sh", "bash", "zsh", "python", "python3",
-    "tee", "awk", "perl", "ruby", "node", "xargs", "env", "nc", "ssh", "scp", "dd", "chmod",
-    "chown", "ln", "touch", "mkdir", "rmdir",
-];
-/// `COPILOT_DENY_SHELL`in `truncate` ve `git ...` kuyruğu (Python tuple'ının devamı).
-pub const COPILOT_DENY_SHELL_TAIL: [&str; 8] = [
-    "truncate",
-    "git push",
-    "git commit",
-    "git checkout",
-    "git apply",
-    "git reset",
-    "git clean",
-    "git stash",
-];
+/// Python `COPILOT_DENY`: kabuk TÜMDEN kapalı (`shell` her komutu kapsar, ret her izinden önceliklidir; yol kuralı kabuk
+/// komutlarına uygulanmadığından `head .env` yasak yolu okurdu).
+pub const COPILOT_DENY: [&str; 2] = ["write", "shell"];
 
-/// `COPILOT_DENY_SHELL` tam sırası (Python tuple'ı: ... rmdir, truncate, git push ... git stash, git add).
-pub fn copilot_deny_shell() -> Vec<&'static str> {
-    let mut v: Vec<&'static str> = COPILOT_DENY_SHELL.to_vec();
-    v.extend(COPILOT_DENY_SHELL_TAIL);
-    v.push("git add");
-    v
-}
-
-/// `COPILOT_DENY`: `write` + `shell(<komut>)` listesi.
+/// `COPILOT_DENY` + yerleşik okuma araçlarında yasak yol retleri (`read(desen)`).
 pub fn copilot_deny() -> Vec<String> {
-    let mut v = vec!["write".to_string()];
-    v.extend(
-        copilot_deny_shell()
-            .into_iter()
-            .map(|c| format!("shell({c})")),
-    );
-    v
+    COPILOT_DENY
+        .iter()
+        .map(|d| d.to_string())
+        .chain(FORBIDDEN_PATHS.iter().map(|p| format!("read({p})")))
+        .collect()
 }
 
 /// `--max-wall-secs` koşu zaman aşımının `WALL_WRAP_MARGIN_SECS` altında tutulur; 0 (kapalı) aynen kalır.
@@ -156,9 +132,6 @@ pub fn copilot_argv(binary: &str, model: &str, effort: &str, prompt: &str) -> Ve
     ];
     if !effort.is_empty() {
         argv.extend([s("--reasoning-effort"), s(effort)]);
-    }
-    for c in COPILOT_ALLOW_SHELL {
-        argv.extend([s("--allow-tool"), format!("shell({c})")]);
     }
     for d in copilot_deny() {
         argv.extend([s("--deny-tool"), d]);
