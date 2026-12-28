@@ -63,7 +63,7 @@ MAP = {
     "_DSN_RE": _m("redact", "DSN_PREFIX", "dsn_matches"),
     "_SECRET_RES": _m("redact", "SECRETS"),
     **_same("redact", "LEARNED_MIN LEARNED_PLAIN_MIN dsn_passwords redact_secrets"),
-    **_same("agy", "AGY_ALLOW_DEFAULT agy_allow_list agy_settings _norm_label agy_label_ok"),
+    **_same("agy", "AGY_ALLOW_DEFAULT AGY_LABEL_ALIASES agy_allow_list agy_settings _norm_label agy_label_ok"),
     "_LABEL_RE": _m("agy", "agy_label_ok::LABEL"),
     **_same("paths", "effort_for review_path draft_path partial_path error_path finding_path finding_paths draft_prompt_suffix"),
     "FINDING_FILE_RE": _m("paths", "FINDING_FILE"),

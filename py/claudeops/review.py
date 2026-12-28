@@ -748,19 +748,26 @@ def agy_settings(cwd: str, allow: Sequence[str]) -> Dict[str, Any]:
 _LABEL_RE = re.compile(r"Propagating selected model override\b.*?\blabel=(\"[^\"]*\"|'[^']*'|\S+)")
 
 
+# agy bazı modellerin etiketinde sürüm numarasını yazmaz (günlük: istenen `gemini-4-neon-high`, etiket `Gemini Neon (High)`).
+# Yalnız burada yazılı (model, etiket) çifti, etiket BİREBİR aynıysa kabul edilir; genel gevşetme yok.
+AGY_LABEL_ALIASES = {"gemini-4-neon-high": "Gemini Neon (High)"}
+
+
 def _norm_label(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", str(s).lower())
 
 
 def agy_label_ok(log_text: str, model: str) -> Tuple[bool, str]:
     """agy log'unda `Propagating selected model override ... label=<L>` satırlarından SONUNCUSU istenen modelle
-    uyuşuyor mu (büyük/küçük harf ve ayraç farkı yok sayılır; tam eşitlik gerekir)? Etiket yoksa
+    uyuşuyor mu (büyük/küçük harf ve ayraç farkı yok sayılır; tam eşitlik gerekir; istisna yalnız `AGY_LABEL_ALIASES`)? Etiket yoksa
     `(False, "")`. Dönüş: (uyuştu, görülen etiket) — sessiz model düşüşünü (`model_fallback`) yakalamak için."""
     labels = [m.group(1).strip("\"'") for m in _LABEL_RE.finditer(str(log_text or ""))]
     if not labels:
         return False, ""
     seen = labels[-1]
     a, b = _norm_label(seen), _norm_label(model)
+    if seen == AGY_LABEL_ALIASES.get(model):
+        return True, seen
     return bool(a and b and a == b), seen     # alt dize YOK: gemini-3-pro, gemini-3-pro-high'ı kabul etmesin
 
 

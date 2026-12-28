@@ -46,6 +46,9 @@ pub fn agy_settings(cwd: &str, allow: &[String]) -> Json {
     Json::Object(m)
 }
 
+/// agy bazı modellerin etiketinde sürüm numarasını yazmaz: yalnız bu (model, etiket) çifti, etiket birebirse kabul.
+pub const AGY_LABEL_ALIASES: [(&str, &str); 1] = [("gemini-4-neon-high", "Gemini Neon (High)")];
+
 fn norm_label(s: &str) -> String {
     s.to_lowercase()
         .chars()
@@ -67,5 +70,8 @@ pub fn agy_label_ok(log_text: &str, model: &str) -> (bool, String) {
     };
     let seen = last[1].trim_matches(['"', '\'']).to_string();
     let (a, b) = (norm_label(&seen), norm_label(model));
-    (!a.is_empty() && !b.is_empty() && a == b, seen)
+    let alias = AGY_LABEL_ALIASES
+        .iter()
+        .any(|&(m, l)| m == model && l == seen);
+    (alias || (!a.is_empty() && !b.is_empty() && a == b), seen)
 }

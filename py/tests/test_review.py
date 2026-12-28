@@ -268,6 +268,20 @@ class TestRedactLabel(unittest.TestCase):
         self.assertEqual(rv.agy_label_ok("hiç yok", "m"), (False, ""))
         self.assertEqual(rv.agy_label_ok('Propagating selected model override label="Claude Sonnet 4"', "claude-sonnet-4")[0], True)
 
+    def test_agy_label_alias_neon(self):
+        """agy, gemini-4-neon-high için günlüğe `Gemini Neon (High)` yazar (sürüm numarası yok). Takma ad YALNIZ bu çifttir."""
+        def log(label):
+            return f'I Propagating selected model override to backend: label="{label}"\n'
+        self.assertEqual(rv.agy_label_ok(log("Gemini Neon (High)"), "gemini-4-neon-high"), (True, "Gemini Neon (High)"))
+        for model, label in (("gemini-4-neon-medium", "Gemini Neon (High)"), ("gemini-4-neon-high", "Gemini Neon (Medium)"),
+                             ("gemini-4-neon-high", "Gemini Neon"), ("gemini-5-neon-high", "Gemini Neon (High)"),
+                             ("gemini-4-carbon-high", "Gemini Carbon (High)"), ("gemini-4-argon-high", "Gemini Argon (High)"),
+                             ("gemini-4-neon-high", "Gemini 3.8 Flash (High)")):
+            self.assertEqual(rv.agy_label_ok(log(label), model), (False, label), (model, label))
+        # sonuncu etiket kazanır: neon'dan sonra başka modele düşüş yine yakalanır
+        self.assertEqual(rv.agy_label_ok(log("Gemini Neon (High)") + log("Gemini 3.8 Flash (High)"), "gemini-4-neon-high"),
+                         (False, "Gemini 3.8 Flash (High)"))
+
 
 class TestPathsAndStores(unittest.TestCase):
     def setUp(self):
