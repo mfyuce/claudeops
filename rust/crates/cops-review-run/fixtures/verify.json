@@ -4685,6 +4685,13 @@
 }
 ],
 [
+"review_agy_unmasked",
+{
+"project": "@ROOT@/proj",
+"model": "gemini-3-pro-high"
+}
+],
+[
 "review_verdicts",
 {
 "project": "proj",
@@ -4915,6 +4922,13 @@
 ],
 "source": "self",
 "verifier": "agy/gemini-3-pro-high"
+}
+],
+[
+"review_agy_unmasked",
+{
+"project": "@ROOT@/proj",
+"model": "gemini-3-pro-high"
 }
 ],
 [

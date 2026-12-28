@@ -1,9 +1,13 @@
-//! Sağlayıcı argv kurucuları (Python `web_review.py` 88-300, 376-390): saf işlevler, süreç/dosya YOK.
+//! Sağlayıcı argv kurucuları (Python `web_review.py` 88-300, 376-390): süreç açmaz; dosya sistemine yalnız `realpath` ve
+//! `mask_jail` (yasak yol taraması) bakar.
 //! Anahtar değerleri argv'ye ASLA girmez (yalnız ortam; bkz. `secret`).
 use crate::secret::{EnvPairs, Secret};
 use cops_providers::oneshot::{build_chat_argv, ChatArgv};
 use cops_review_core::py;
-use cops_review_core::targets::FORBIDDEN_PATHS;
+use cops_review_core::targets::{is_forbidden_name, FORBIDDEN_PATHS};
+use std::collections::BTreeSet;
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
 
 pub const EVREN_MAX_STEPS: i64 = 200;
 pub const EVREN_MAX_IO_MIB: i64 = 2048;
@@ -231,9 +235,124 @@ pub fn bwrap_jail(argv: &[String], home: &str, bwrap: &str) -> Vec<String> {
     out
 }
 
+/// bwrap her bağlamada mountinfo'yu yeniden okur (karesel): ölçüm 900 maske ~0,7 sn, 2000 maske ~17 sn.
+pub const MASK_MAX: usize = 2000;
+/// `mask_jail` hata iletisinin öneki (Python'da bu hatalar `OSError`).
+pub const MASK_ERR_PREFIX: &str = "agy kafesi: ";
+
+/// `cwd` altında `FORBIDDEN_PATHS`e uyan (dosyalar, dizinler): gerçek yollar, iç içe olanlar elenmiş (Python
+/// `forbidden_mounts`). Eşleşen dizin bütün maskelenir, içine inilmez. Symlink'te bağ adı YA DA hedef adı uyuyorsa hedef
+/// maskelenir (hedef `cwd` dışında olsa da). `protect` (agy HOME'u, ikilisi) ile `cwd`yi içeren yol maskelenmez, yoksa koşu
+/// başlamazdı. `.git` taranmaz: dal adı "token" geçen ref'ler maskelenince git bozulurdu.
+pub fn forbidden_mounts(cwd: &str, protect: &[&str]) -> (Vec<PathBuf>, Vec<PathBuf>) {
+    let root = PathBuf::from(realpath(cwd));
+    let skip: Vec<PathBuf> = protect.iter().map(|x| PathBuf::from(realpath(x))).collect();
+    let keep: Vec<&PathBuf> = std::iter::once(&root).chain(&skip).collect();
+    let (mut files, mut dirs) = (BTreeSet::new(), BTreeSet::new());
+    let mut stack = vec![root.clone()];
+    while let Some(dir) = stack.pop() {
+        // okunamayan dizini aynı kullanıcıyla koşan agy de okuyamaz
+        let Ok(entries) =
+            std::fs::read_dir(&dir).and_then(|it| it.collect::<std::io::Result<Vec<_>>>())
+        else {
+            continue;
+        };
+        for e in entries {
+            let (path, name) = (e.path(), e.file_name());
+            if skip.contains(&path) || name == ".git" {
+                continue;
+            }
+            let Ok(kind) = e.file_type() else {
+                continue;
+            };
+            let link = kind.is_symlink();
+            // kopuk bağ: maskelenecek hedef yok
+            let real = if link {
+                std::fs::canonicalize(&path).ok()
+            } else {
+                Some(path.clone())
+            };
+            let isdir = if link {
+                real.as_ref().is_some_and(|r| r.is_dir())
+            } else {
+                kind.is_dir()
+            };
+            let forbidden = |n: &OsStr| is_forbidden_name(&n.to_string_lossy());
+            let hit = forbidden(&name)
+                || (link
+                    && real
+                        .as_ref()
+                        .and_then(|r| r.file_name())
+                        .is_some_and(forbidden));
+            let kept = real
+                .as_ref()
+                .is_some_and(|r| keep.iter().any(|k| k.starts_with(r)));
+            if hit && !kept {
+                if let Some(r) = real.filter(|r| r.exists()) {
+                    if isdir {
+                        dirs.insert(r);
+                    } else {
+                        files.insert(r);
+                    }
+                }
+            } else if isdir && !link {
+                stack.push(path);
+            }
+        }
+    }
+    let covered = |x: &Path| x.ancestors().skip(1).any(|d| dirs.contains(d));
+    // Python `sorted(str)`: bayt sırası (`Path` sıralaması bileşen bazlıdır, farklı olur)
+    let pick = |set: &BTreeSet<PathBuf>| {
+        let mut v: Vec<PathBuf> = set.iter().filter(|x| !covered(x)).cloned().collect();
+        v.sort_by(|a, b| a.as_os_str().cmp(b.as_os_str()));
+        v
+    };
+    (pick(&files), pick(&dirs))
+}
+
+/// `bwrap_jail` argv'sine yasak yol maskelerini ekler (Python `mask_jail`): dosya -> `/dev/null` (okuma "Permission denied"),
+/// dizin -> boş salt okunur tmpfs. Başlatmadan hemen önce çağrılır. SINIRLAR: taramadan sonra oluşan dosya, `cwd` dışındaki
+/// yollar (yalnız symlink hedefi kapsanır), sabit bağın uyumsuz adlı kopyası ve git geçmişi maskelenmez. `Err` = maskesiz
+/// KOŞULMAZ (`MASK_MAX` aşımı; ayrıca argv `String` olduğundan UTF-8 olmayan yasak yol: Python maskeler, burada koşu hata verir).
+pub fn mask_jail(argv: &[String], home: &str, cwd: &str) -> Result<Vec<String>, String> {
+    let split = argv
+        .iter()
+        .position(|a| a == "--")
+        .and_then(|i| argv.get(i + 1).map(|bin| (i, bin)));
+    let Some((i, bin)) = split else {
+        return Err(format!(
+            "{MASK_ERR_PREFIX}argv'de `--` yok; maskesiz başlatılmadı"
+        ));
+    };
+    let (files, dirs) = forbidden_mounts(cwd, &[home, bin]);
+    let n = files.len() + dirs.len();
+    if n > MASK_MAX {
+        return Err(format!(
+            "{MASK_ERR_PREFIX}{n} yasak yol var, sınır {MASK_MAX}; maskesiz başlatılmadı"
+        ));
+    }
+    let utf8 = |p: PathBuf| {
+        p.into_os_string().into_string().map_err(|_| {
+            format!(
+                "{MASK_ERR_PREFIX}UTF-8 olmayan yasak yol maskelenemiyor; maskesiz başlatılmadı"
+            )
+        })
+    };
+    let mut out = argv[..i].to_vec();
+    for f in files {
+        out.extend([s("--ro-bind"), s("/dev/null"), utf8(f)?]);
+    }
+    for d in dirs {
+        let d = utf8(d)?;
+        out.extend([s("--tmpfs"), d.clone(), s("--remount-ro"), d]);
+    }
+    out.extend_from_slice(&argv[i..]);
+    Ok(out)
+}
+
 /// Python `os.path.realpath` (katı değil): var olan önek symlink'leri çözülür, kalan bileşenler sözcüksel eklenir.
 pub fn realpath(p: &str) -> String {
-    use std::path::{Component, PathBuf};
+    use std::path::Component;
     let abs = if p.starts_with('/') {
         PathBuf::from(p)
     } else {

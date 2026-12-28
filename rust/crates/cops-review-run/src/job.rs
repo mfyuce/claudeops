@@ -236,6 +236,8 @@ pub struct JobArgv {
     pub prompt: String,
     pub env_extra: EnvPairs,
     pub agy_home: Option<String>,
+    /// Dolu = argv bwrap kafesinde (agy HOME'u): başlatmadan hemen önce yasak yollar maskelenir (`mask_jail`).
+    pub jail_home: String,
     pub agy_log_dir: String,
 }
 
@@ -274,6 +276,7 @@ pub fn plan_job_argv(inp: &JobInput<'_>, host: &JobHost<'_>) -> Result<JobArgv, 
     let mut prompt = inp.prompt.to_string();
     let mut env: EnvPairs = Vec::new();
     let mut home_out = None;
+    let mut jail_home = String::new();
     let mut agy_log_dir = host.agy_log_dir.to_string();
     let argv: Vec<String>;
     if UCLI_MODES.contains(&t.mode.as_str()) {
@@ -367,6 +370,7 @@ pub fn plan_job_argv(inp: &JobInput<'_>, host: &JobHost<'_>) -> Result<JobArgv, 
             if cfg.review_agy_jail {
                 if let Some(bw) = host.bwrap {
                     a = bwrap_jail(&a, &home, bw);
+                    jail_home = home.clone();
                 }
             }
             if agy_log_dir == host.real_agy_log_dir {
@@ -383,6 +387,7 @@ pub fn plan_job_argv(inp: &JobInput<'_>, host: &JobHost<'_>) -> Result<JobArgv, 
         prompt,
         env_extra: env,
         agy_home: home_out,
+        jail_home,
         agy_log_dir,
     })
 }

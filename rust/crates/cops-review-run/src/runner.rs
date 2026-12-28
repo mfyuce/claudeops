@@ -6,6 +6,7 @@
 //! Uzak kol (D9): `ReviewSettings::remote_driver` sürücü verirse `run_remote` (`RemoteReviewProc.communicate`), sonuç `finish` ile ORTAK. Süreç sinyali yalnız kendi `setsid` grubumuza gider. Anahtar KAPALI: bu modül hiçbir yola bağlı değil.
 use crate::adopt::{adoptable, recover_restart_report, AdoptedProc, Saved};
 use crate::argv::clean_env;
+use crate::argv::mask_jail;
 use crate::env::{ReviewEnv, ReviewSettings, SIGKILL, SIGTERM};
 use crate::evren_scale::EvrenScale;
 use crate::fsx::{self, Utf8Stream};
@@ -30,6 +31,7 @@ use cops_review_core::store::ReviewStore;
 use cops_review_core::targets::{claude_is_subscription, ReviewConfig, ReviewTarget, UCLI_MODES};
 use cops_state::fsutil::atomic_write_text;
 use cops_state::json::{Json, Map};
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 use std::fs::OpenOptions;
 use std::io::{Read, Seek, SeekFrom};
@@ -157,6 +159,8 @@ struct Built {
     env: EnvPairs,
     path: String,
     agy_log_dir: String,
+    /// `JobArgv::jail_home` (boş = kafes yok).
+    jail_home: String,
     prompt: String,
     /// Koşu klasörü: yerel koşuda çağıranın verdiği; uzak koşuda sürücünün uzak klasörü (Python `cwd = rdrv.cwd()`).
     cwd: String,
@@ -179,6 +183,7 @@ struct ExecIn {
     path: String,
     started: f64,
     agy_log_dir: String,
+    jail_home: String,
     timeout_minutes: f64,
     remote: Option<RemoteRun>,
 }
@@ -450,6 +455,7 @@ impl Runner {
             } else {
                 agy_dir
             },
+            jail_home: String::new(),
             timeout_minutes: cfg.budget.review_timeout_minutes,
             remote: None,
         };
@@ -753,6 +759,7 @@ impl Runner {
             path: built.path.clone(),
             started: t0,
             agy_log_dir: built.agy_log_dir,
+            jail_home: built.jail_home,
             timeout_minutes: cfg.budget.review_timeout_minutes,
             remote: built.remote,
         };
@@ -926,6 +933,7 @@ impl Runner {
             env: child_env,
             path: rpath,
             agy_log_dir: plan.agy_log_dir,
+            jail_home: plan.jail_home,
             prompt: plan.prompt,
             cwd: o.cwd.to_string(),
             remote: None,
@@ -982,6 +990,7 @@ impl Runner {
             env: Vec::new(),
             path: rpath,
             agy_log_dir: String::new(),
+            jail_home: String::new(),
             prompt,
             cwd,
             remote: Some(RemoteRun {
@@ -1131,6 +1140,20 @@ impl Runner {
         if !job.prompt.is_empty() && !adopted {
             live.event("user", &job.prompt, "prompt");
         }
+        if t.mode == "agy" && !adopted && x.jail_home.is_empty() {
+            live.system(
+                "UYARI: agy bwrap kafesi yok (bwrap kurulu değil ya da ayar kapalı): yasak yollar maskelenmedi, \
+                 tek koruma istem metni + çıktı maskelemesi",
+            );
+            env.settings().log_event(
+                &self.store.paths.root.to_string_lossy(),
+                "review_agy_unmasked",
+                vec![
+                    ("project".into(), x.project.as_str().into()),
+                    ("model".into(), t.model.as_str().into()),
+                ],
+            );
+        }
         let (outp, errp, rcp) = stream_paths(&x.path);
         let (mut off_out, mut off_err) = (0u64, 0u64);
         let (mut proc, pid, pid_shown): (Proc, u32, String) = if let Some(a) = adopt {
@@ -1155,7 +1178,7 @@ impl Runner {
             (proc, pid, shown)
         } else {
             // Süreç açma: Python'un `except OSError` bloğu (`süreç başlamadı`).
-            let spawned = (|| -> std::io::Result<Child> {
+            let spawn = |argv: &[String]| -> std::io::Result<Child> {
                 for fp in [&outp, &errp, &rcp] {
                     if std::fs::symlink_metadata(fp).is_ok() {
                         std::fs::remove_file(fp)?;
@@ -1170,17 +1193,27 @@ impl Runner {
                 };
                 let (fo, fe) = (open(&outp)?, open(&errp)?);
                 env.settings().before_spawn();
-                env.spawn_detached(&x.argv, &x.cwd, &x.env, fo, fe, &rcp)
-            })();
-            let child = match spawned {
-                Ok(c) => c,
-                Err(e) => {
+                env.spawn_detached(argv, &x.cwd, &x.env, fo, fe, &rcp)
+            };
+            // maske burada (iş parçacığında): büyük depoda tarama saniyeler sürebilir, çağıranı bekletmesin
+            let masked = if x.jail_home.is_empty() {
+                Ok(Cow::Borrowed(x.argv.as_slice()))
+            } else {
+                mask_jail(&x.argv, &x.jail_home, &x.cwd).map(Cow::Owned)
+            };
+            let spawned = masked.and_then(|argv| {
+                spawn(&argv).map_err(|e| {
                     let fname = if Path::new(&x.cwd).is_dir() {
                         "/bin/sh"
                     } else {
                         x.cwd.as_str()
                     };
-                    let msg = fsx::py_oserror(&e, Some(fname));
+                    fsx::py_oserror(&e, Some(fname))
+                })
+            });
+            let child = match spawned {
+                Ok(c) => c,
+                Err(msg) => {
                     live.system(&format!("süreç başlamadı: {msg}"));
                     self.update_pair(
                         &x.project,

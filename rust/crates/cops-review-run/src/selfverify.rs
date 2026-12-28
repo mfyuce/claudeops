@@ -4,12 +4,15 @@
 //! karar eksikse `new`e döner (en çok `VERIFY_MAX_TRIES`, sonra `unclear`). Süreç `ReviewEnv::spawn_piped` ile açılır (testte
 //! YALNIZ sahte ikili); iş parçacığına geçen her şey `Sync` (docs/rs-c9.md §4).
 use crate::argv::clean_env;
+use crate::argv::MASK_ERR_PREFIX;
 use crate::fsx;
 use crate::job::{agy_home_path, JobHost};
 use crate::runner::{lock, Probe, Runner};
 use crate::secret::Secret;
 use crate::text::tail;
-use crate::verify::{verify_agy_slot, verify_argv, verify_model, verify_provider, VerifyCfg};
+use crate::verify::{
+    verify_agy_slot, verify_argv, verify_model, verify_provider, verify_unmasked, VerifyCfg,
+};
 use cops_review_core::agy::agy_allow_list;
 use cops_review_core::flow::{
     apply_verdicts, build_self_verify_prompt, text_hash, VERIFY_MAX_TRIES,
@@ -97,6 +100,15 @@ pub fn os_repr(e: &std::io::Error) -> String {
 
 pub(crate) fn runtime_repr(msg: &str) -> String {
     format!("RuntimeError({})", py::repr(&Json::Str(msg.to_string())))
+}
+
+/// `verify_argv` hatasının Python `repr`i: maske hataları `OSError`, gerisi `RuntimeError`.
+fn verify_repr(msg: &str) -> String {
+    if msg.starts_with(MASK_ERR_PREFIX) {
+        format!("OSError({})", py::repr(&Json::Str(msg.to_string())))
+    } else {
+        runtime_repr(msg)
+    }
 }
 
 enum Comm {
@@ -333,7 +345,7 @@ impl Runner {
             real_agy_log_dir: &agy_log_dir,
         };
         let (argv, extra) =
-            verify_argv(&cfg.verify, cwd, &prompt, &host).map_err(|e| runtime_repr(&e))?;
+            verify_argv(&cfg.verify, cwd, &prompt, &host).map_err(|e| verify_repr(&e))?;
         if prov == "agy" {
             let allow = agy_allow_list(&cfg.verify.review_agy_allow);
             if !allow.is_empty() {
@@ -345,6 +357,17 @@ impl Runner {
                     format!("{root}/agy_home_{slot}")
                 );
             }
+        }
+        if verify_unmasked(&cfg.verify, bwrap.as_deref()) {
+            // kafes yok: yasak yollar açık
+            settings.log_event(
+                &root,
+                "review_agy_unmasked",
+                vec![
+                    ("project".into(), cwd.into()),
+                    ("model".into(), verify_model(&cfg.verify).into()),
+                ],
+            );
         }
         Ok((argv, clean_env(&settings.base_env(), &extra)))
     }

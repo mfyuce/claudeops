@@ -64,6 +64,75 @@ pub const FORBIDDEN_PATHS: [&str; 6] = [
     "*.pem",
     "settings*.json",
 ];
+/// Tek yol parçası (dosya ya da dizin adı) `FORBIDDEN_PATHS` desenlerinden birine uyuyor mu (Python `is_forbidden_name`;
+/// büyük/küçük harf duyarlı).
+pub fn is_forbidden_name(name: &str) -> bool {
+    FORBIDDEN_PATHS.iter().any(|p| star_match(p, name))
+}
+
+/// `fnmatch` alt kümesi: yalnız `*` (desenlerde `?`/`[` yok; `*` satır sonunu da kapsar).
+fn star_match(pattern: &str, name: &str) -> bool {
+    let Some((head, rest)) = pattern.split_once('*') else {
+        return pattern == name;
+    };
+    let Some(mut left) = name.strip_prefix(head) else {
+        return false;
+    };
+    let mut parts: Vec<&str> = rest.split('*').collect();
+    let last = parts.pop().unwrap_or("");
+    for part in parts {
+        match left.find(part) {
+            Some(i) => left = &left[i + part.len()..],
+            None => return false,
+        }
+    }
+    left.ends_with(last)
+}
+
+#[cfg(test)]
+mod forbidden_name_tests {
+    use super::is_forbidden_name;
+
+    #[test]
+    fn matches_python_fnmatch() {
+        for n in [
+            "CLAUDE.md",
+            ".env",
+            ".env.local",
+            ".envrc",
+            "token",
+            "tokens",
+            "my_token.txt",
+            "x\ntoken",
+            "credential",
+            "aws_credentials",
+            "x.pem",
+            ".pem",
+            "settings.json",
+            "settings.local.json",
+        ] {
+            assert!(is_forbidden_name(n), "{n:?}");
+        }
+        for n in [
+            "claude.md",
+            "CLAUDE.md.bak",
+            "a.env",
+            "Token",
+            "CREDENTIALS",
+            "x.pem.bak",
+            "x.PEM",
+            "pem",
+            "settings.jsonl",
+            "my_settings.json",
+            "settingsjson",
+            "README.md",
+            "",
+        ] {
+            assert!(!is_forbidden_name(n), "{n:?}");
+        }
+    }
+}
+
 pub const SUBSCRIPTION_FABLE_EFFORTS: [&str; 3] = ["low", "medium", "high"];
 
 static CAPACITY_RE: LazyLock<Regex> = LazyLock::new(|| {

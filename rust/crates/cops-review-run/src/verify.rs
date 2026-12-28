@@ -1,6 +1,7 @@
 //! Doğrulayıcı seçimi ve argv (Python `web_review.py` 2877-2982).
 use crate::argv::{
-    agy_argv, bwrap_jail, claude_argv, codex_argv, crc32, evren_argv, pstrip, realpath, EvrenArgv,
+    agy_argv, bwrap_jail, claude_argv, codex_argv, crc32, evren_argv, mask_jail, pstrip, realpath,
+    EvrenArgv,
 };
 use crate::job::{agy_env, agy_home_path, JobHost};
 use crate::secret::{EnvPairs, Secret};
@@ -57,7 +58,16 @@ pub fn verify_model(cfg: &VerifyCfg) -> String {
     }
 }
 
-/// `verify_argv`: (argv, ortam eki). `host.ucli_key` boşsa evren için `Evren API anahtarı yok`.
+/// Doğrulayıcı agy ve kafes YOK (izin listesi boş, ayar kapalı ya da bwrap yok): yasak yollar açık.
+pub fn verify_unmasked(cfg: &VerifyCfg, bwrap: Option<&str>) -> bool {
+    verify_provider(cfg) == "agy"
+        && (agy_allow_list(&cfg.review_agy_allow).is_empty()
+            || !cfg.review_agy_jail
+            || bwrap.is_none())
+}
+
+/// `verify_argv`: (argv, ortam eki). `host.ucli_key` boşsa evren için `Evren API anahtarı yok`. agy kafesliyse yasak yollar
+/// maskelenir (`mask_jail`, hatası `Err`); kafessizse `review_agy_unmasked` olayını çağıran yazar (`verify_unmasked`).
 pub fn verify_argv(
     cfg: &VerifyCfg,
     cwd: &str,
@@ -102,7 +112,7 @@ pub fn verify_argv(
                 env.extend(agy_env(host, &home));
                 if cfg.review_agy_jail {
                     if let Some(bw) = host.bwrap {
-                        argv = bwrap_jail(&argv, &home, bw);
+                        argv = mask_jail(&bwrap_jail(&argv, &home, bw), &home, cwd)?;
                     }
                 }
             }
