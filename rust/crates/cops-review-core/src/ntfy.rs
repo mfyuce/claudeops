@@ -1,11 +1,12 @@
-//! C8d dilim 4b: telefon bildirimi (`web_steward._notify` -> `notify_phone`). Karar ([`plan`]) saftır ve Python ile aynı isteği
-//! üretir (`parity/ntfy_golden.py`); gönderim ([`send`]) `curl` çocuk süreci, topic ve gövde ARGV'ye GİRMEZ (yapılandırma stdin'den,
+//! Telefon bildirimi (`web_steward._notify` -> `notify_phone`), Rust'taki TEK gönderici (D16): değnekçi motoru, inceleme koşucusu ve
+//! periyodik işler bunu çağırır. Karar ([`plan`]) saftır ve Python ile aynı isteği üretir (`cops-steward-engine/parity/ntfy_golden.py`);
+//! gönderim ([`send`] beklemez, [`send_wait`] sonucu bekler) `curl` çocuk süreci, topic ve gövde ARGV'ye GİRMEZ (yapılandırma stdin'den,
 //! `-K -`). Python `notify_phone` iş parçacığı kurulunca `True` döner (gönderim hatası yalnız günlüğe); burada da süreç başlatılırsa `true`.
-//! Fark (bilinçli, daha güvenli): topic'te denetim karakteri/boşluk varsa istek kurulmaz (`None`), Python urllib hatası günlüğe yazıp yine `True` derdi.
-//! Anahtar KAPALI: bu modülü çağıran canlı yol yok.
+//! Fark (bilinçli, daha güvenli): topic'te denetim karakteri/boşluk/`/` varsa istek kurulmaz (`None`), Python urllib hatası günlüğe yazıp
+//! yine `True` derdi.
 use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 
 /// Gönderilecek istek.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,7 +33,11 @@ pub fn plan(state_dir: &Path, sid: &str, cfg_topic: &str, text: &str, click: &st
     } else {
         own.to_string()
     };
-    if topic.is_empty() || topic.chars().any(|c| c.is_control() || c.is_whitespace()) {
+    if topic.is_empty()
+        || topic
+            .chars()
+            .any(|c| c.is_control() || c.is_whitespace() || c == '/')
+    {
         return None;
     }
     Some(Post {
@@ -41,11 +46,12 @@ pub fn plan(state_dir: &Path, sid: &str, cfg_topic: &str, text: &str, click: &st
         // main `4f4d0ca4` (sahip kararı 14 Ara): soru bağlantısı (cevap anahtarı) ntfy'ye ASLA gitmez
         click: (!click.is_empty() && !click.contains("/q/")).then(|| click.to_string()),
         // metin üçüncü tarafa gider: anahtar/token/DSN parolası kalıpları maskelenir (S1)
-        body: cops_review_core::redact::redact_secrets(text, &[]),
+        body: crate::redact::redact_secrets(text, &[]),
     })
 }
 
-fn esc(s: &str) -> String {
+/// curl yapılandırmasında tırnaklı dizge kaçışı (`cops-periodic::api_balance` da kullanır).
+pub fn esc(s: &str) -> String {
     let mut o = String::with_capacity(s.len() + 2);
     for c in s.chars() {
         match c {
@@ -78,24 +84,34 @@ pub fn curl_config(p: &Post) -> String {
     s
 }
 
-/// Süreci başlatır ve BEKLEMEZ (Python arka plan iş parçacığı gibi); başlatıldıysa `true`.
-pub fn send(p: &Post) -> bool {
-    let Ok(mut ch) = Command::new("curl")
+fn spawn(p: &Post) -> Option<Child> {
+    let mut ch = Command::new("curl")
         .args(["-K", "-"])
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-    else {
-        return false;
-    };
+        .ok()?;
     if let Some(mut si) = ch.stdin.take() {
         let _ = si.write_all(curl_config(p).as_bytes());
     }
+    Some(ch)
+}
+
+/// Süreci başlatır ve BEKLEMEZ (Python arka plan iş parçacığı gibi); başlatıldıysa `true`.
+pub fn send(p: &Post) -> bool {
+    let Some(mut ch) = spawn(p) else {
+        return false;
+    };
     std::thread::spawn(move || {
         let _ = ch.wait();
     });
     true
+}
+
+/// Sonucu bekler (en çok `max-time`); yalnız gönderim başarılıysa `true`.
+pub fn send_wait(p: &Post) -> bool {
+    spawn(p).is_some_and(|mut ch| ch.wait().is_ok_and(|s| s.success()))
 }
 
 #[cfg(test)]
@@ -114,6 +130,15 @@ mod tests {
         assert!(c.contains("header = \"Title: a\\\"b\"\n"));
         assert!(c.contains("header = \"Click: https://x/y\"\n"));
         assert!(c.contains("data-raw = \"l1\\nl2\\\\\"\n"));
+    }
+
+    /// D16: `/` içeren topic URL yolunu değiştirir; periyodik gönderici gibi reddedilir.
+    #[test]
+    fn slash_topic_is_refused() {
+        let d = tempfile::tempdir().unwrap();
+        assert_eq!(plan(d.path(), "iso", "a/b", "t", ""), None);
+        std::fs::write(d.path().join("ntfy_topic.txt"), "a/b\n").unwrap();
+        assert_eq!(plan(d.path(), "default", "", "t", ""), None);
     }
 
     /// py: test_steward_cli.TestNtfy.test_notify_phone_never_sends_a_question_link_as_click

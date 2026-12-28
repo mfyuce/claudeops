@@ -1,82 +1,58 @@
-//! ntfy bildirimi (Python `web_steward.notify_phone`: `ntfy_topic.txt` + `https://ntfy.sh/<topic>` POST, en iyi çaba). Rust'ta HTTP istemcisi
-//! yok: `curl` çocuk süreci; topic ve gövde ARGV'ye GİRMEZ (curl yapılandırması stdin'den, `-K -`).
-use std::io::Write;
+//! Periyodik işlerin telefon bildirimi (Python `periodic` -> `web_steward.notify_phone`): ortak `ntfy_topic.txt`, kendi başlığı.
+//! İstek ve gönderim tek göndericidedir (`cops_review_core::ntfy`, D16): gövde maskelenir, topic/gövde ARGV'ye girmez.
+use cops_review_core::ntfy::{self, Post};
 use std::path::Path;
-use std::process::{Command, Stdio};
 
-pub(crate) fn esc(s: &str) -> String {
-    let mut o = String::with_capacity(s.len() + 2);
-    for c in s.chars() {
-        match c {
-            '\\' => o.push_str("\\\\"),
-            '"' => o.push_str("\\\""),
-            '\n' => o.push_str("\\n"),
-            '\r' => o.push_str("\\r"),
-            '\t' => o.push_str("\\t"),
-            c if (c as u32) < 0x20 => {}
-            c => o.push(c),
-        }
-    }
-    o
-}
+pub(crate) use cops_review_core::ntfy::esc;
 
-/// curl yapılandırması (stdin). Test edilebilir saf parça. Gövde üçüncü tarafa gider: anahtar/token/DSN parolası kalıpları maskelenir (S24).
-pub fn curl_config(topic: &str, text: &str, title: &str) -> String {
-    format!(
-        "url = \"https://ntfy.sh/{}\"\nrequest = \"POST\"\nheader = \"Title: {}\"\ndata-raw = \"{}\"\nmax-time = 10\nsilent\nfail\n",
-        esc(topic),
-        esc(title),
-        esc(&cops_review_core::redact::redact_secrets(text, &[]))
-    )
+fn post(state_dir: &Path, text: &str, title: &str) -> Option<Post> {
+    let mut p = ntfy::plan(state_dir, "default", "", text, "")?;
+    p.title = title.to_string();
+    Some(p)
 }
 
 /// Topic yoksa `false`. Gönderim hatası `false` (iş bozulmaz).
 pub fn notify_phone(state_dir: &Path, text: &str, title: &str) -> bool {
-    let topic = std::fs::read_to_string(state_dir.join("ntfy_topic.txt")).unwrap_or_default();
-    let topic = topic.trim();
-    if topic.is_empty()
-        || topic
-            .chars()
-            .any(|c| c.is_control() || c == '/' || c == ' ')
-    {
-        return false;
-    }
-    let Ok(mut ch) = Command::new("curl")
-        .args(["-K", "-"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-    else {
-        return false;
-    };
-    if let Some(mut si) = ch.stdin.take() {
-        let _ = si.write_all(curl_config(topic, text, title).as_bytes());
-    }
-    ch.wait().is_ok_and(|s| s.success())
+    post(state_dir, text, title).is_some_and(|p| ntfy::send_wait(&p))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn config_escapes_and_keeps_secrets_out_of_argv() {
-        let c = curl_config("tp", "a \"b\"\nc\\", "t");
-        assert!(c.contains("data-raw = \"a \\\"b\\\"\\nc\\\\\""));
-        assert!(c.contains("url = \"https://ntfy.sh/tp\""));
+
+    fn with_topic(topic: &str) -> tempfile::TempDir {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join("ntfy_topic.txt"), topic).unwrap();
+        d
     }
+
+    #[test]
+    fn post_uses_shared_topic_and_own_title() {
+        let d = with_topic("tp\n");
+        let p = post(d.path(), "a \"b\"", "claudeops periyodik").unwrap();
+        assert_eq!(p.url, "https://ntfy.sh/tp");
+        assert_eq!(p.title, "claudeops periyodik");
+        assert_eq!(p.click, None);
+        assert_eq!(p.body, "a \"b\"");
+    }
+
     /// S24: gövde üçüncü tarafa gider; iş hatasındaki kimlik bilgisi maskelenmeden yollanmaz.
     #[test]
     fn body_secrets_are_masked() {
-        let c = curl_config(
-            "tp",
-            "HATA fatal: https://u:hunter2secret@git.example.com/r sk-ant-api03-abcdefghijklmnopqrstuvwxyz",
-            "t",
+        let d = with_topic("tp");
+        let c = ntfy::curl_config(
+            &post(
+                d.path(),
+                "HATA fatal: https://u:hunter2secret@git.example.com/r sk-ant-api03-abcdefghijklmnopqrstuvwxyz",
+                "t",
+            )
+            .unwrap(),
         );
         assert!(!c.contains("hunter2secret"), "{c}");
         assert!(!c.contains("abcdefghijklmnopqrstuvwxyz"), "{c}");
         assert!(c.contains("[REDACTED]"), "{c}");
     }
+
     #[test]
     fn no_topic_is_false() {
         let d = tempfile::tempdir().unwrap();

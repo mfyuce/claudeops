@@ -723,7 +723,6 @@ const WRITERS: &[(&str, &str)] = &[
     ("todofs.rs", "PROJE belgesi `write_doc` (`persist.rs`, `realfx.rs`, `ideaexport.rs` bunu çağırır)"),
     ("directive_in.rs", "PROJE belgesi satır ekleme (`todo_record_directive`); `deliveries.json` StoreWriter üzerinden"),
     ("realfx.rs", "PROJE belgesi `atomic_write_text`"),
-    ("ntfy.rs", "curl'e yapılandırma (stdin borusu), dosya değil"),
     ("varaka_http.rs", "soket yazımı, dosya değil"),
     ("httpface.rs", "iç HTTP yüzü: yalnız TCP soketine yanıt başlığı/gövdesi (`write_all`), dosya değil"),
     ("statusfile.rs", "yalnız #[cfg(test)] geçici dosyalar; üretim kodu durum dosyasını yalnız okur"),

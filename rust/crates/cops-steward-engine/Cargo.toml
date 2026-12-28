@@ -8,7 +8,7 @@ license.workspace = true
 # (`cops-steward-core` serde_json `preserve_order` ister, docs/rs-b0.md R1). Yazdığı TEK yer kendi `steward_engine.db`si.
 [dependencies]
 cops-steward-core = { path = "../cops-steward-core" }
-# yalnız `redact` (ntfy gövdesi); zaten `cops-ep-steward` üzerinden geliyordu
+# `ntfy` (tek gönderici) ve `redact`; zaten `cops-ep-steward` üzerinden geliyordu
 cops-review-core = { path = "../cops-review-core" }
 # yalnız `localcopy` (`reviewer-where` cevabı: `parse_answer`, `find_local_copy`)
 cops-review-run = { path = "../cops-review-run" }

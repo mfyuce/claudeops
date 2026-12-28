@@ -8,6 +8,7 @@ pub mod error;
 pub mod export;
 pub mod flow;
 pub mod limits;
+pub mod ntfy;
 pub mod parse;
 pub mod paths;
 pub mod planner;

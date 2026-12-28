@@ -28,7 +28,7 @@ pub mod live;
 pub mod manualtour;
 pub mod localsess;
 pub mod mcpsteward;
-pub mod ntfy;
+pub use cops_review_core::ntfy;
 pub mod persist;
 pub mod qa_in;
 pub mod question_detail;
