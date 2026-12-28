@@ -18,7 +18,6 @@
 //! (Python'da fırlarsa False sayılır: çağıran bağ bunu yapar); `review_where` cevabı yalnız port çağrısıdır (Python `apply_review_where_answer`
 //! `answer_question` içinde, kilit dışında); okunamayan soru deposu "soru yok" sayılır (Python `load_questions` bozuk dosyada `[]`).
 use crate::apply::DirectiveReq;
-use crate::httpface::ct_eq;
 use crate::persist::{
     http_answer_persist_only, persist_if_due, persisted_json, GitPort, PersistCtx, PersistPorts,
 };
@@ -26,6 +25,7 @@ use crate::reader::Reader;
 use crate::remotesess::RemoteIo;
 use crate::storewrite::StoreWriter;
 use crate::tododoc::DocEnv;
+use cops_auth::ct_eq;
 use cops_state::Json;
 use cops_steward_core::consts_gen::{
     BRAIN_ASK_PREFIX, JOB_REQUEST_PREFIX, P_QPAGE_TXT, REVIEW_ASK_SOURCE,
@@ -356,7 +356,7 @@ pub fn http_ask(c: &QaCtx<'_>, p: &mut QaPorts<'_>, data: &Value) -> Result<Valu
 }
 
 fn key_matches(key: &str, q: &Question) -> bool {
-    !key.is_empty() && !q.key.is_empty() && ct_eq(key, &q.key)
+    !key.is_empty() && !q.key.is_empty() && ct_eq(key.as_bytes(), q.key.as_bytes())
 }
 
 fn find_in(dir: &Path, qid: &str, sid: &str) -> Option<Question> {

@@ -16,6 +16,7 @@ use crate::realports_get::PortsFactory;
 use crate::realports_ops::Page;
 use crate::realports_post::PostFace;
 use crate::shadowdb::ShadowDb;
+use cops_auth::ct_eq;
 use cops_ep_steward::getplus::PlusEndpoint;
 use cops_ep_steward::post::EngineOut;
 use cops_ep_steward::Endpoint;
@@ -48,15 +49,6 @@ pub struct Ctx {
     pub post: Option<Arc<dyn PostFace>>,
 }
 
-pub(crate) fn ct_eq(a: &str, b: &str) -> bool {
-    let (a, b) = (a.as_bytes(), b.as_bytes());
-    let mut d = (a.len() ^ b.len()) as u8;
-    for i in 0..a.len().max(b.len()) {
-        d |= a.get(i).copied().unwrap_or(0) ^ b.get(i).copied().unwrap_or(0);
-    }
-    d == 0
-}
-
 fn query(q: &str, key: &str) -> Option<String> {
     q.split('&').find_map(|kv| {
         let (k, v) = kv.split_once('=').unwrap_or((kv, ""));
@@ -74,7 +66,9 @@ pub fn route(ctx: &Ctx, method: &str, target: &str, secret_hdr: Option<&str>) ->
             (405, json!({"ok": false, "error": "method not allowed"}))
         };
     }
-    if ctx.secret.is_empty() || !secret_hdr.is_some_and(|h| ct_eq(h, &ctx.secret)) {
+    if ctx.secret.is_empty()
+        || !secret_hdr.is_some_and(|h| ct_eq(h.as_bytes(), ctx.secret.as_bytes()))
+    {
         return (401, json!({"ok": false, "error": "unauthorized"}));
     }
     if method != "GET" {
@@ -159,7 +153,7 @@ pub fn read_endpoint(
 ) -> Option<Raw> {
     if method != "GET"
         || ctx.secret.is_empty()
-        || !secret_hdr.is_some_and(|h| ct_eq(h, &ctx.secret))
+        || !secret_hdr.is_some_and(|h| ct_eq(h.as_bytes(), ctx.secret.as_bytes()))
     {
         return None;
     }
@@ -207,7 +201,7 @@ pub fn write_endpoint(
 ) -> Option<Raw> {
     if method != "POST"
         || ctx.secret.is_empty()
-        || !secret_hdr.is_some_and(|h| ct_eq(h, &ctx.secret))
+        || !secret_hdr.is_some_and(|h| ct_eq(h.as_bytes(), ctx.secret.as_bytes()))
     {
         return None;
     }
@@ -268,7 +262,7 @@ pub fn question_endpoint(
 ) -> Option<Raw> {
     if method != "POST"
         || ctx.secret.is_empty()
-        || !secret_hdr.is_some_and(|h| ct_eq(h, &ctx.secret))
+        || !secret_hdr.is_some_and(|h| ct_eq(h.as_bytes(), ctx.secret.as_bytes()))
     {
         return None;
     }
@@ -573,5 +567,19 @@ mod tests {
         let t = std::time::Instant::now();
         serve_from(errs, ctx, Duration::from_millis(30));
         assert!(t.elapsed() >= Duration::from_millis(90));
+    }
+}
+
+#[cfg(test)]
+mod ct_tests {
+    use super::*;
+
+    /// D17: uzunluk farkı 256'nın katı olan `gizli + NUL…` gizliye EŞİT sayılmaz (yazan uç 401 der).
+    #[test]
+    fn length_difference_of_256_is_not_equal() {
+        let longer = format!("gizli{}", "\0".repeat(256));
+        assert!(!ct_eq(longer.as_bytes(), b"gizli"));
+        assert!(!ct_eq(b"gizli", longer.as_bytes()));
+        assert!(ct_eq(b"gizli", b"gizli"));
     }
 }

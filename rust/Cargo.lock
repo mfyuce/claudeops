@@ -840,6 +840,7 @@ name = "cops-steward-engine"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "cops-auth",
  "cops-ep-registry",
  "cops-ep-session",
  "cops-ep-state",

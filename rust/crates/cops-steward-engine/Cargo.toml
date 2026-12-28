@@ -25,6 +25,8 @@ cops-ep-registry = { path = "../cops-ep-registry" }
 cops-hosts = { path = "../cops-hosts" }
 # `front::read_secret_file` (`--secret-file` kuralı copsd ile ortak); zaten `cops-hosts` üzerinden geliyordu
 cops-proxy = { path = "../cops-proxy" }
+# tek sabit zamanlı karşılaştırma (`ct_eq`); zaten `cops-proxy` üzerinden geliyordu
+cops-auth = { path = "../cops-auth" }
 tokio.workspace = true
 serde_json = { version = "1", features = ["preserve_order"] }
 indexmap = "2"
