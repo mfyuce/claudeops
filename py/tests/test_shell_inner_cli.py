@@ -208,6 +208,21 @@ class ShellInnerCliTest(unittest.TestCase):
         info = types.SimpleNamespace(session=discovery.find_sessions(measure_cpu=False)[0], sid=None)
         self.assertEqual(stuck.recover_stuck(info), "skipped: shell_t içinde elle açılmış")      # kapat+yeniden aç yok
 
+    def test_adopt_refuses_before_touching(self):
+        """"devral" claude'u kapatıp aynı adla yeni oturum açardı (kabuk adıyla aynıysa `new-session -A` kabuğa bağlanır)."""
+        pane = self.shell("shell_t")
+        pid = self.hand_claude("=shell_t:", pane, "shell_t")
+        self.mine.discard(pane)
+        web._scan_last = None
+        with mock.patch.object(web, "spawn_session") as spawn, mock.patch.object(web, "kill_session_and_parent") as kill:
+            res = web._adopt("shell_t")
+            renamed = web._adopt("shell_t", new_name="yeni_ad")
+        self.assertEqual(res.get("code"), "nested_unsupported", res)
+        self.assertEqual(renamed.get("code"), "nested_unsupported", renamed)
+        spawn.assert_not_called()
+        kill.assert_not_called()
+        self.assertTrue(_alive(pid) and _alive(pane))
+
     def test_status_row_says_inside(self):
         pane = self.shell("shell_t")
         self.hand_claude("=shell_t:", pane, "satir basligi")

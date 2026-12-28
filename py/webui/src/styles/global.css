@@ -265,6 +265,12 @@ td.namecell { overflow-wrap: anywhere; }
      share below. */
   td.cwd { max-width: none !important; }
   .runtab th:nth-child(2), .runtab td:nth-child(2) { width: 20% !important; }  /* isim */
+  /* "shell_x içinde" rozeti tek satırlık kırpmada kayboluyordu: kendi satırında, sarılarak görünür (ad kırpılı kalır). */
+  /* Yalnız içeride açılmış satır varken: %20 ad sütunu "shell_ulak"ı sözcük ortasından bölüyordu; yer cwd'den alınır. */
+  .runtab:has(.inside-badge) th:nth-child(2), .runtab:has(.inside-badge) td:nth-child(2) { width: 29% !important; }
+  .runtab:has(.inside-badge) th:nth-child(9), .runtab:has(.inside-badge) td:nth-child(9) { width: 19% !important; }
+  .runtab td.namecell .inside-badge { display: block; width: fit-content; max-width: 100%; box-sizing: border-box;
+                                      margin: .15rem 0 0; white-space: normal; overflow-wrap: anywhere; }
   .runtab th:nth-child(5), .runtab td:nth-child(5) { width: 18% !important; }  /* durum */
   .runtab th:nth-child(9), .runtab td:nth-child(9) { width: 28% !important; }  /* cwd */
   .regtab th:nth-child(2), .regtab td:nth-child(2) { width: 30% !important; }  /* isim */

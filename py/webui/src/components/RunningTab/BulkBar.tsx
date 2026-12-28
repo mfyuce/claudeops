@@ -123,7 +123,7 @@ export function BulkBar({ tab, rows, selection }: BulkBarProps) {
     };
   }
 
-  async function handleBulk(action: BulkAction, override?: SessionInfo[], confirmText?: string) {
+  async function handleBulk(action: BulkAction, override?: SessionInfo[], confirmText?: (names: string[]) => string) {
     if (busy) return;
     let picked = override ?? selectedRows;
     let note = "";
@@ -141,12 +141,22 @@ export function BulkBar({ tab, rows, selection }: BulkBarProps) {
         note = "\n\n" + t.bulkSkippedUnreg + unreg.join(", ");
       }
     }
+    // Shell içinde elle açılmış satır: devir yapılamaz, kapat+yeniden aç da yok. Yıkıcı olmayan yön: atlanır ve söylenir
+    // ("kapat" yalnız claude'u durdurur).
+    if (action === "stop" || action === "reset" || action === "restart") {
+      const inside = picked.filter((s) => s.running && s.inside);
+      if (inside.length) {
+        picked = picked.filter((s) => !inside.includes(s));
+        const list = inside.map((s) => s.name).join(", ");
+        note += "\n\n" + (action === "stop" ? t.bulkSkippedInsideStop(list, t.forceStopBtn) : t.bulkSkippedInside(list));
+      }
+    }
     const names = picked.map((s) => s.name);
     if (!names.length) {
       if (note) showToast(note.trim(), "info");
       return;
     }
-    if (!window.confirm(confirmText ?? t.bulkConfirm(labels[action], explanations[action], names) + note)) return;
+    if (!window.confirm((confirmText?.(names) ?? t.bulkConfirm(labels[action], explanations[action], names)) + note)) return;
 
     setBusy(true);
     const errs: string[] = [];
@@ -280,7 +290,7 @@ export function BulkBar({ tab, rows, selection }: BulkBarProps) {
       showToast(t.closeRemoteNone, "info");
       return;
     }
-    void handleBulk("stop", targets, t.closeRemoteConfirm(host, targets.map((s) => s.name), skipped));
+    void handleBulk("stop", targets, (names) => t.closeRemoteConfirm(host, names, skipped));
   }
 
   const remoteHosts = Array.from(new Set(rows.filter((s) => s.running && s.host !== LOCAL_HOST).map((s) => s.host))).sort();

@@ -390,6 +390,12 @@ pub fn plan_adopt(c: &Ctx, body: &Json) -> Plan {
         }
         f => targets(f),
     };
+    // shell içinde elle açılmış: kapat+yeniden aç yok; hiçbir şeye dokunmadan (kuru çalıştırmadan da önce)
+    for p in &procs {
+        if let Err(plan) = nested_refusal(c, p.pid, &p.name) {
+            return plan;
+        }
+    }
     let names = match known(c) {
         Ok(k) => k,
         Err(e) => return io_err(e),

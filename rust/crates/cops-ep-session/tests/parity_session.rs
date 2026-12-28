@@ -254,6 +254,23 @@ fn vectors() -> Vec<V> {
                 r#"{"old_name":"zzz","new_name":"yeni2","effort":"high"}"#,
             )
         },
+        // shell içinde elle açılan CLI (pid 555): ad-hedefli eylem ve adopt hiçbir şeye dokunmadan reddedilir
+        V {
+            running: &[("zzz", "zzz", 555, "/tmp", "claude")],
+            ..v("ad-shell-icinde", "adopt", r#"{"old_name":"zzz"}"#)
+        },
+        V {
+            running: &[("zzz", "zzz", 555, "/tmp", "claude")],
+            ..v(
+                "ad-shell-icinde-yeni-ad",
+                "adopt",
+                r#"{"old_name":"zzz","new_name":"yeni"}"#,
+            )
+        },
+        V {
+            running: &[("zzz", "zzz", 555, "/tmp", "claude")],
+            ..v("ho-shell-icinde", "handover", r#"{"name":"zzz"}"#)
+        },
         // C5c retire (süreç kolu)
         V {
             running: &[A],
@@ -357,7 +374,7 @@ fn rust_side(v: &V) -> Json {
         default_effort: &de,
         resolved_model: &|_, stored| stored.to_string(),
         today: "20261206",
-        host_session: &|_, _| None,
+        host_session: &|pid, _| (pid == 555).then(|| "shell_x".to_string()),
         tmux_backed: &|pid| pid != 999,
         has_conversation: &|cli| cli != "shell",
         open_dialog: &|p| {

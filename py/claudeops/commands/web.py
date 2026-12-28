@@ -4314,6 +4314,10 @@ def _adopt(old_name: str, new_name: str = "", model: str = "",
         return _err(lang, "not_running", name=old_name)
     if kind == "ambiguous":
         return _err(lang, "ambiguous_name", name=old_name, candidates=", ".join(s.name for s in procs))
+    for s in procs:      # shell içinde elle açılmış: kapat+yeniden aç yok (claude ölür, `new-session -A` kabuğa bağlanırdı); HİÇBİR ŞEYE dokunmadan
+        refused = _nested_refusal(s, lang)
+        if refused:
+            return refused
     if new_name != old_name and new_name in _all_known_names():
         return _err(lang, "name_in_use", new_name=new_name)
     cwd = procs[0].cwd

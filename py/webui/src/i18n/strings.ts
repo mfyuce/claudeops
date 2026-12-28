@@ -177,6 +177,8 @@ export interface Strings {
   legendCompact: string;
   bulkConfirm: (label: string, expl: string, names: string[]) => string;
   bulkSkippedUnreg: string;
+  bulkSkippedInside: (names: string) => string;
+  bulkSkippedInsideStop: (names: string, closeBtn: string) => string;
   bulkDone: (ok: number, fail: number) => string;
   optionsBtn: string;
   startBtn: string;
@@ -1122,6 +1124,8 @@ export const STRINGS: Record<Lang, Strings> = {
     legendCompact: "konuşmayı sıkıştırıp (context özetlenir) AYNI geçmişle yeniden açar — sadece claude CLI, birkaç dakika sürebilir",
     bulkConfirm: (label, expl, names) => `${label} — ${expl}\n\nseçili (${names.length}): ${names.join(', ')}\n\nDevam edilsin mi?`,
     bulkSkippedUnreg: "kayıtsız olduğu için atlanacak: ",
+    bulkSkippedInside: (names) => `shell içinde elle açıldığı için atlanacak (terminalden elle yapın): ${names}`,
+    bulkSkippedInsideStop: (names, closeBtn) => `shell içinde elle açıldığı için devir alınamaz, ATLANACAK: ${names}. "${closeBtn}" düğmesi yalnız claude'u durdurur (kabuk kalır).`,
     bulkDone: (ok, fail) => `bitti — ${ok} tamam` + (fail ? `, ${fail} hata` : ''),
     optionsBtn: "seçenekler ▾",
     startBtn: "başlat ▾",
@@ -1289,7 +1293,7 @@ export const STRINGS: Record<Lang, Strings> = {
     diagWindowless: (names) => `⚠ penceresiz çalışıyor (gnome-terminal fallback, tmux-only): ${names} — panelde görünmezler, sadece "terminal" butonuyla erişilir`,
     windowlessBadge: "penceresiz",
     insideBadge: (session) => `${session} içinde`,
-    insideHint: (session) => `${session} oturumunun içinde elle açılmış: terminal ve girdi o pencereye gider, Durdur yalnız bu süreci kapatır (kabuk kalır). Devir, compact ve rc bu satırda çalışmaz.`,
+    insideHint: (session) => `${session} oturumunun içinde elle açılmış: terminal ve girdi o pencereye gider, Durdur yalnız bu süreci kapatır (kabuk kalır). Devir, compact, rc, devral ve yeniden başlatma bu satırda çalışmaz.`,
     noTerminalBadge: "terminali yok",
     noTerminalHint: "Terminali yok (pty silinmiş, tmux yok): süreç sahipsiz kalmış. Panelden Durdur ile kapatabilirsin (takılırsa 10 sn sonra zorla).",
     idleSpinBadge: "boşa dönüyor?",
@@ -2178,6 +2182,8 @@ export const STRINGS: Record<Lang, Strings> = {
     legendCompact: "compacts the conversation (summarizes context) and reopens with the SAME history — claude CLI only, can take a few minutes",
     bulkConfirm: (label, expl, names) => `${label} — ${expl}\n\nselected (${names.length}): ${names.join(', ')}\n\nProceed?`,
     bulkSkippedUnreg: "skipped (unregistered): ",
+    bulkSkippedInside: (names) => `skipped, started by hand inside a shell (do it from the terminal): ${names}`,
+    bulkSkippedInsideStop: (names, closeBtn) => `cannot hand over, started by hand inside a shell, will be SKIPPED: ${names}. The "${closeBtn}" button stops only claude (the shell stays).`,
     bulkDone: (ok, fail) => `done — ${ok} ok` + (fail ? `, ${fail} failed` : ''),
     optionsBtn: "options ▾",
     startBtn: "start ▾",
@@ -2345,7 +2351,7 @@ export const STRINGS: Record<Lang, Strings> = {
     diagWindowless: (names) => `⚠ running windowless (gnome-terminal fallback, tmux-only): ${names} — won't show a window, only reachable via the "terminal" button`,
     windowlessBadge: "windowless",
     insideBadge: (session) => `inside ${session}`,
-    insideHint: (session) => `Started by hand inside ${session}: terminal and input go to that pane, Stop closes only this process (the shell stays). Handover, compact and rc do not work on this row.`,
+    insideHint: (session) => `Started by hand inside ${session}: terminal and input go to that pane, Stop closes only this process (the shell stays). Handover, compact, rc, adopt and restart do not work on this row.`,
     noTerminalBadge: "no terminal",
     noTerminalHint: "No terminal (pty deleted, no tmux): the process is orphaned. Stop closes it (force-kills after 10 s if it hangs).",
     idleSpinBadge: "spinning?",

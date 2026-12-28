@@ -90,7 +90,9 @@ export function OptionsRow({ session, colspan, onClose, onSwitchTab }: OptionsRo
   // offered as its own choice for when running both at once is the point.
   // "reset" (same name, old conversation unreachable) stays available,
   // just no longer the default.
-  const [mode, setMode] = useState<Mode>(() => (session.running ? "restart" : "resume"));
+  // Shell içinde elle açılmış: kapat+yeniden aç claude'u kabuktan koparır (ad kabukla aynıysa açılamaz), yalnız "yeni chat".
+  const nested = session.running && !!session.inside;
+  const [mode, setMode] = useState<Mode>(() => (session.running ? (nested ? "newchat" : "restart") : "resume"));
   const [cli, setCli] = useState(session.cli);
   // "" = use the backend's own default (`provider.model_choices()[0]`, or the
   // session's current model on resume). TODO L73 (2026-09-02): pre-fill from
@@ -149,7 +151,9 @@ export function OptionsRow({ session, colspan, onClose, onSwitchTab }: OptionsRo
   const currentModelLabel =
     cli === session.cli ? session.model || defaultModel(cliOptions) : defaultModel(cliOptions);
 
-  const modeChoices: [Mode, string][] = session.running
+  const modeChoices: [Mode, string][] = nested
+    ? [["newchat", t.modeChoiceNewchatOnly]]
+    : session.running
     ? [
         ["restart", t.modeChoiceRestart],
         ["newchat", t.modeChoiceNewchatOnly],
@@ -320,7 +324,8 @@ export function OptionsRow({ session, colspan, onClose, onSwitchTab }: OptionsRo
         {/* WEBUI-TODO 45: modal başlat diyalogu; arka plana tıklama / Esc kapatır. İçerik aynı (UcliStartOpts üzerine kurulu). */}
         <div className="modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
         <div className="opts modal-dialog" role="dialog" aria-modal="true">
-          {session.running && <TabHint>{t.runningNote(session.name)}</TabHint>}
+          {session.running && !session.inside && <TabHint>{t.runningNote(session.name)}</TabHint>}
+          {session.inside && <p className="opts-hint">{t.insideHint(session.inside)}</p>}
           <div className="modes">
             {modeChoices.map(([value, label]) => (
               <label className="mode-radio" key={value}>

@@ -154,7 +154,7 @@ export function SessionRow({
             </span>
           )}
           {session.registered === false && (
-            <span className="unreg-badge" title={t.unregHint}>
+            <span className="unreg-badge" title={session.inside ? t.insideHint(session.inside) : t.unregHint}>
               {t.unregBadge}
             </span>
           )}
@@ -164,7 +164,7 @@ export function SessionRow({
             </span>
           )}
           {session.inside && (
-            <span className="unreg-badge" title={t.insideHint(session.inside)}>
+            <span className="unreg-badge inside-badge" title={t.insideHint(session.inside)}>
               {t.insideBadge(session.inside)}
             </span>
           )}
@@ -243,9 +243,12 @@ export function SessionRow({
                 {watching && <ReviewChatModal run={reviewRun} onClose={() => setWatching(false)} />}
               </>
             ) : session.registered === false ? (
-              <button type="button" className="start" onClick={onToggleAdopt}>
-                {t.adoptBtn}
-              </button>
+              // shell içinde elle açılmış: devral kapat+yeniden aç demek, sunucu reddeder; sunulmaz.
+              !session.inside && (
+                <button type="button" className="start" onClick={onToggleAdopt}>
+                  {t.adoptBtn}
+                </button>
+              )
             ) : (
               <button type="button" className="start" onClick={onToggleOptions}>
                 {t.optionsBtn}
@@ -288,7 +291,7 @@ export function SessionRow({
           </div>
         </td>
       </tr>
-      {session.registered === false && isAdoptOpen && (
+      {session.registered === false && !session.inside && isAdoptOpen && (
         <AdoptRow session={session} colspan={RUNNING_ROW_COLSPAN} onClose={onToggleAdopt} />
       )}
       {session.registered !== false && isOptionsOpen && (
