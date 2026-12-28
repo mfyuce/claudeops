@@ -748,9 +748,9 @@ def agy_settings(cwd: str, allow: Sequence[str]) -> Dict[str, Any]:
 _LABEL_RE = re.compile(r"Propagating selected model override\b.*?\blabel=(\"[^\"]*\"|'[^']*'|\S+)")
 
 
-# agy bazı modellerin etiketinde sürüm numarasını yazmaz (günlük: istenen `gemini-4-neon-high`, etiket `Gemini Neon (High)`).
+# agy bazı modellerin etiketinde sürüm numarasını yazmaz (günlük: istenen `gemini-4-neon-high`, etiket `Gemini Neon (High)`; carbon-high için de aynı).
 # Yalnız burada yazılı (model, etiket) çifti, etiket BİREBİR aynıysa kabul edilir; genel gevşetme yok.
-AGY_LABEL_ALIASES = {"gemini-4-neon-high": "Gemini Neon (High)"}
+AGY_LABEL_ALIASES = {"gemini-4-neon-high": "Gemini Neon (High)", "gemini-4-carbon-high": "Gemini Carbon (High)"}
 
 
 def _norm_label(s: str) -> str:

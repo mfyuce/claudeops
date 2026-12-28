@@ -47,7 +47,10 @@ pub fn agy_settings(cwd: &str, allow: &[String]) -> Json {
 }
 
 /// agy bazı modellerin etiketinde sürüm numarasını yazmaz: yalnız bu (model, etiket) çifti, etiket birebirse kabul.
-pub const AGY_LABEL_ALIASES: [(&str, &str); 1] = [("gemini-4-neon-high", "Gemini Neon (High)")];
+pub const AGY_LABEL_ALIASES: [(&str, &str); 2] = [
+    ("gemini-4-neon-high", "Gemini Neon (High)"),
+    ("gemini-4-carbon-high", "Gemini Carbon (High)"),
+];
 
 fn norm_label(s: &str) -> String {
     s.to_lowercase()
@@ -74,4 +77,29 @@ pub fn agy_label_ok(log_text: &str, model: &str) -> (bool, String) {
         .iter()
         .any(|&(m, l)| m == model && l == seen);
     (alias || (!a.is_empty() && !b.is_empty() && a == b), seen)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::agy_label_ok;
+
+    #[test]
+    fn label_alias_is_exact_pair_only() {
+        let log =
+            |l: &str| format!("I Propagating selected model override to backend: label=\"{l}\"\n");
+        for (model, label) in [
+            ("gemini-4-neon-high", "Gemini Neon (High)"),
+            ("gemini-4-carbon-high", "Gemini Carbon (High)"),
+        ] {
+            assert_eq!(agy_label_ok(&log(label), model), (true, label.to_string()));
+        }
+        for (model, label) in [
+            ("gemini-4-neon-medium", "Gemini Neon (High)"),
+            ("gemini-4-carbon-medium", "Gemini Carbon (High)"),
+            ("gemini-4-neon-high", "Gemini Carbon (High)"),
+            ("gemini-4-argon-high", "Gemini Argon (High)"),
+        ] {
+            assert_eq!(agy_label_ok(&log(label), model), (false, label.to_string()));
+        }
+    }
 }
