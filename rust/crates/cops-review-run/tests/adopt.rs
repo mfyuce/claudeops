@@ -481,7 +481,15 @@ fn run_a(fx: &Value, v: &Value, d: &Path) {
         assert_eq!(got["leaks"], json!([]));
         return;
     }
-    check_post(name, &got, &v["py"]["post"], "a");
+    let mut want = v["py"]["post"].clone();
+    if inp["kind"] == "proc" && inp["mode"] == "agy" {
+        // Python kehanetinin `events`i ilk koşuyu da kapsar (kafessiz agy: `review_agy_unmasked`); [a] ilk koşu YAPMAZ.
+        let evs = want["events"].as_array_mut().unwrap();
+        let before = evs.len();
+        evs.retain(|e| e[0] != "review_agy_unmasked");
+        assert_eq!(before - evs.len(), 1, "{name}: ilk koşu olayı");
+    }
+    check_post(name, &got, &want, "a");
 }
 
 /// (b) Rust `run_job` + terk -> başlangıç anlık görüntüsü Python `pre` ile aynı; ikinci Runner sahiplenir.
@@ -582,8 +590,13 @@ fn run_b(fx: &Value, v: &Value, d: &Path) {
     let (n, _) = join_all(rec);
     owned.kill_group(&*w2.env);
     owned.reap();
-    let got = snapshot(&l, &w2, n, volatile, &[i64::from(pid)]);
+    let mut got = snapshot(&l, &w2, n, volatile, &[i64::from(pid)]);
     // ilk koşucunun olayları da (tek sahiplenme olayı ikinci Runner'da)
+    let evs = got["events"].as_array_mut().unwrap();
+    for (e, f) in w1.settings.events.lock().unwrap().iter() {
+        evs.push(norm(&json!([e, to_json(f)]), &root));
+    }
+    evs.sort_by_key(canon);
     check_post(name, &got, &v["py"]["post"], "b");
 }
 
