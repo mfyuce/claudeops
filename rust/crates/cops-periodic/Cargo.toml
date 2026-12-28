@@ -11,6 +11,8 @@ cops-procscan = { path = "../cops-procscan" }
 cops-metrics = { path = "../cops-metrics" }
 # U3: `strip_ansi`, `shell_quote`, `format_literal` (hafif; sağlayıcı/HTTP bağımlılığı yok)
 cops-tmux = { path = "../cops-tmux" }
+# yalnız `redact` (ntfy gövdesi maskelenir)
+cops-review-core = { path = "../cops-review-core" }
 libc = "0.2"
 regex = "1"
 # C7 dilim 9a: chat_backup sır maskesinin Python kalıpları ileri/negatif ileri bakış (`(?=`, `(?!`) kullanır; aynı sürüm cops-providers/steward-core'da var

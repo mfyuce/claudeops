@@ -20,13 +20,13 @@ pub(crate) fn esc(s: &str) -> String {
     o
 }
 
-/// curl yapılandırması (stdin). Test edilebilir saf parça.
+/// curl yapılandırması (stdin). Test edilebilir saf parça. Gövde üçüncü tarafa gider: anahtar/token/DSN parolası kalıpları maskelenir (S24).
 pub fn curl_config(topic: &str, text: &str, title: &str) -> String {
     format!(
         "url = \"https://ntfy.sh/{}\"\nrequest = \"POST\"\nheader = \"Title: {}\"\ndata-raw = \"{}\"\nmax-time = 10\nsilent\nfail\n",
         esc(topic),
         esc(title),
-        esc(text)
+        esc(&cops_review_core::redact::redact_secrets(text, &[]))
     )
 }
 
@@ -64,6 +64,18 @@ mod tests {
         let c = curl_config("tp", "a \"b\"\nc\\", "t");
         assert!(c.contains("data-raw = \"a \\\"b\\\"\\nc\\\\\""));
         assert!(c.contains("url = \"https://ntfy.sh/tp\""));
+    }
+    /// S24: gövde üçüncü tarafa gider; iş hatasındaki kimlik bilgisi maskelenmeden yollanmaz.
+    #[test]
+    fn body_secrets_are_masked() {
+        let c = curl_config(
+            "tp",
+            "HATA fatal: https://u:hunter2secret@git.example.com/r sk-ant-api03-abcdefghijklmnopqrstuvwxyz",
+            "t",
+        );
+        assert!(!c.contains("hunter2secret"), "{c}");
+        assert!(!c.contains("abcdefghijklmnopqrstuvwxyz"), "{c}");
+        assert!(c.contains("[REDACTED]"), "{c}");
     }
     #[test]
     fn no_topic_is_false() {
