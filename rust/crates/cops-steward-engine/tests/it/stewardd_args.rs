@@ -47,9 +47,20 @@ fn empty_or_missing_secret_refuses_to_start() {
     assert_eq!(code, Some(1), "{err}");
     assert!(err.contains("--secret-file"), "{err}");
     std::fs::write(&f, "\n").unwrap();
+    let mode = |m: u32| {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(m)).unwrap();
+    };
+    mode(0o600);
     let (code, err) = args(&p);
     assert_eq!(code, Some(1), "{err}");
     assert!(err.contains("boş gizli"), "{err}");
+    // S25: grup/diğer okuyabilen gizli dosyasıyla açılmaz
+    std::fs::write(&f, "abc\n").unwrap();
+    mode(0o644);
+    let (code, err) = args(&p);
+    assert_eq!(code, Some(1), "{err}");
+    assert!(err.contains("0600"), "{err}");
 }
 
 /// R1-14: `--once --apply` hiçbir zaman eylem uygulamazdı; sağlıklı görünmesin.

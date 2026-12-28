@@ -19,6 +19,7 @@ use crate::shadowdb::ShadowDb;
 use cops_ep_steward::getplus::PlusEndpoint;
 use cops_ep_steward::post::EngineOut;
 use cops_ep_steward::Endpoint;
+use cops_proxy::front::{read_secret_file, SecretFile};
 use cops_state::{Json, StateDir, StateDocs};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -456,15 +457,15 @@ pub fn handle(ctx: &Ctx, mut s: TcpStream) {
 }
 
 /// `--secret-file` içeriği. Okunamayan ya da boş gizli HATA: boş gizliyle açılan süreç bütün uçlara 401 der ve panel bunu "token yanlış"
-/// diye gösterirdi (R1-10).
+/// diye gösterirdi (R1-10). Dosya kuralı ön kapı gizlisiyle aynı (`read_secret_file`: düzenli dosya, grup/diğer izni yok; S25).
 pub fn read_secret(file: &std::path::Path) -> Result<String, String> {
-    let s = std::fs::read_to_string(file)
-        .map_err(|e| format!("--secret-file {}: {e}", file.display()))?;
-    let s = s.trim().to_string();
-    if s.is_empty() {
-        return Err(format!("--secret-file {}: boş gizli", file.display()));
-    }
-    Ok(s)
+    let why = match read_secret_file(file) {
+        SecretFile::Value(s) if !s.is_empty() => return Ok(s),
+        SecretFile::Value(_) => "boş gizli".to_string(),
+        SecretFile::Missing => "dosya yok".to_string(),
+        SecretFile::Unusable(why) => why,
+    };
+    Err(format!("--secret-file {}: {why}", file.display()))
 }
 
 /// Yalnız loopback adresine bağlanır (`0.0.0.0`/harici ARAYÜZ reddedilir).

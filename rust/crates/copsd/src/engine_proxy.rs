@@ -16,6 +16,7 @@ use bytes::Bytes;
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_ep_steward::store::settings;
 use cops_proxy::engine_route::{self, Route};
+use cops_proxy::front::{read_secret_file, SecretFile};
 use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse, WakeSink};
 use cops_proxy::routes::RouteTable;
 use cops_proxy::upstream_guard::Guard;
@@ -83,11 +84,13 @@ fn parse_activation(text: &str) -> Result<(SocketAddr, String), String> {
         return Err(format!("{addr}: yalnız loopback"));
     }
     let file = lines.next().ok_or("gizli dosya satırı yok")?;
-    let secret = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
-    let secret = secret.trim().to_string();
-    if secret.is_empty() {
-        return Err(format!("{file}: boş gizli"));
-    }
+    // S25: ön kapı gizlisiyle aynı kural (düzenli dosya, grup/diğer izni yok, boyut sınırı)
+    let secret = match read_secret_file(std::path::Path::new(file)) {
+        SecretFile::Value(s) if !s.is_empty() => s,
+        SecretFile::Value(_) => return Err(format!("{file}: boş gizli")),
+        SecretFile::Missing => return Err(format!("{file}: dosya yok")),
+        SecretFile::Unusable(why) => return Err(format!("{file}: {why}")),
+    };
     Ok((addr, secret))
 }
 
@@ -438,12 +441,31 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let f = d.path().join("s");
         std::fs::write(&f, "abc\n").unwrap();
+        mode(&f, 0o600);
         let ok = format!("127.0.0.1:9\n{}\n", f.display());
         assert_eq!(parse_activation(&ok).unwrap().1, "abc");
         assert!(parse_activation(&format!("10.0.0.1:9\n{}", f.display())).is_err());
         assert!(parse_activation("127.0.0.1:9").is_err());
         std::fs::write(&f, "\n").unwrap();
         assert!(parse_activation(&ok).is_err());
+    }
+
+    fn mode(f: &std::path::Path, m: u32) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(f, std::fs::Permissions::from_mode(m)).unwrap();
+    }
+
+    /// S25: grup/diğer okuyabilen gizli dosyası kullanılmaz.
+    #[test]
+    fn activation_refuses_loose_secret_file() {
+        let d = tempfile::tempdir().unwrap();
+        let f = d.path().join("s");
+        std::fs::write(&f, "abc\n").unwrap();
+        for m in [0o644, 0o640, 0o604] {
+            mode(&f, m);
+            let text = format!("127.0.0.1:9\n{}\n", f.display());
+            assert!(parse_activation(&text).is_err(), "{m:o}");
+        }
     }
 
     #[test]

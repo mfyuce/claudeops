@@ -116,6 +116,11 @@ async fn world(engine: Option<Option<&'static str>>) -> World {
         };
         let secret = env.root().join("secret");
         std::fs::write(&secret, format!("{SECRET}\n")).unwrap();
+        std::fs::set_permissions(
+            &secret,
+            std::os::unix::fs::PermissionsExt::from_mode(0o600),
+        )
+        .unwrap();
         std::fs::write(
             root.join(cops_proxy::engine_route::ACTIVATION_FILE),
             format!("{addr}\n{}\n", secret.display()),
