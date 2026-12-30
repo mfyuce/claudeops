@@ -35,6 +35,8 @@ pub struct RouteCtx {
     /// ([`StateDocs::into_read_only`]: içe aktarma/uydurma/günlük/yan dosya yok, yazım reddedilir). `docs`taki ile aynı
     /// dizin ve kip kuralı; ayrı nesne çünkü `ReadDocs` içindekini dışarı vermez (`state.rs` B1 yol listesinde değil).
     pub state: Arc<StateDocs>,
+    /// copsd'nin DIŞARIDAN dinlenen portu (`cops watch --port`, `POST /api/term/mirror-window`); `None` = bilinmiyor.
+    pub listen_port: Option<u16>,
     /// `HOME`/`PATH` okuyan `cops-state` okuyucuları için süreç ortamı (açılışta bir kez alınır).
     pub env: SysEnv,
     /// B2a: terminal okuma uçlarının tmux istemcisi. Canlıda Python `tmux_backend.TMUX_SOCKET` ile aynı soket (`-L cops`;
@@ -246,6 +248,7 @@ impl RouteCtx {
             }
         };
         RouteCtx {
+            listen_port: None,
             docs: Arc::new(ReadDocs::from_docs(mk())),
             state: Arc::new(
                 mk().into_read_only()
@@ -325,6 +328,7 @@ fn register_term(table: &mut RouteTable, ctx: &RouteCtx) -> Option<Arc<cops_ep_t
             );
         }
         crate::term_window::register_open(table, ctx, &term);
+        crate::term_window::register_mirror(table, ctx, &term);
     }
     Some(term)
 }

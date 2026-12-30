@@ -234,6 +234,16 @@ impl Shadow {
         Some(Value::Object(payload))
     }
 
+    /// `POST /api/term/mirror-window`: bir host'un SON bilinen oturum satırları (ağ yok). `None` = güvenilmez (poller canlı
+    /// değil / son tur [`FRESH`]ten eski / host henüz hiç yoklanmadı): çağıran Python'a bırakır.
+    pub fn cached_sessions(&self, host: &str) -> Option<Vec<Value>> {
+        let h = self.fed.poller_health(&self.running);
+        if !h.alive || h.age.is_none_or(|a| a > FRESH) {
+            return None;
+        }
+        Some(self.fed.book.cached(host)?.sessions)
+    }
+
     pub fn is_owner(&self) -> bool {
         self.owner
     }

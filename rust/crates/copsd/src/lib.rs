@@ -503,6 +503,7 @@ where
         rctx.tmux = cops_tmux::Tmux::with_socket(sock);
     }
     rctx.wake = wake;
+    rctx.listen_port = Some(listen.port()).filter(|p| *p != 0);
     rctx.multi_user = h.local_auth.is_some();
     rctx.session_mcp = h.session_mcp.clone();
     rctx.session_open_block = h.session_open_block.clone();

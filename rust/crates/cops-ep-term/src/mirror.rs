@@ -35,6 +35,10 @@ pub struct MirrorRow {
 /// Mirror ucunun dış dünyası. Gerçek uygulama: `hosts.get_host`, poller önbelleği (`get_cached`), `cops_procscan::mirrors`,
 /// `spawn_exec::open_mirror_window`, `detect_display`; testte sahte.
 pub trait MirrorOps: Send + Sync {
+    /// Bu host için yanıt Rust verisinden verilebilir mi; `false` = istek Python'a (hiçbir yan etki yapılmadan).
+    fn ready(&self, _host: &str) -> bool {
+        true
+    }
     /// `get_host(host) is not None`.
     fn host_registered(&self, host: &str) -> bool;
     /// `(web_hosts.get_cached(host) or {}).get("sessions") or []` içindeki sözlük satırları (ağ çağrısı yok).
@@ -185,11 +189,13 @@ impl RouteHook for MirrorHook {
             let host = field("host")?;
             let force = m.get("force").is_some_and(Json::truthy);
             let ops = self.0.mirror.get()?.clone();
-            let result =
-                tokio::task::spawn_blocking(move || do_mirror(&*ops, &name, &host, en, force))
-                    .await;
+            let result = tokio::task::spawn_blocking(move || {
+                ops.ready(&host)
+                    .then(|| do_mirror(&*ops, &name, &host, en, force))
+            })
+            .await;
             Some(match result {
-                Ok(v) => json(200, &v),
+                Ok(v) => json(200, &v?),
                 Err(e) => {
                     eprintln!("copsd: {PATH}: görev düştü: {e}");
                     RouteResponse::error(500, "internal error")

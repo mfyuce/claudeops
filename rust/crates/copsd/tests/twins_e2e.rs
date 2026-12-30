@@ -75,6 +75,8 @@ impl Sandbox {
             .env_clear()
             .env("PATH", self.root.join("bin"))
             .env("HOME", self.root.join("home"))
+            // var olmayan ekran: X soketi sorgulanmaz, hiçbir araç gerçek masaüstüne bağlanamaz
+            .env("DISPLAY", "invalid.test:0")
             .env("TMUX_TMPDIR", &self.root)
             .stderr(Stdio::piped());
             c
@@ -250,4 +252,103 @@ fn open_window_is_switched_and_launches_only_the_fake_terminal() {
         "{t}"
     );
     assert!(t.contains(&sb.socket), "özel soket: {t}");
+}
+
+/// Uzak host yerine: her isteğe tek oturumlu `/api/status` gövdesi döndüren yerel sahte sunucu (test süreciyle ölür).
+fn fake_remote() -> u16 {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for s in l.incoming() {
+            let Ok(mut s) = s else { continue };
+            std::thread::spawn(move || {
+                s.set_read_timeout(Some(Duration::from_secs(2))).ok();
+                let mut buf = [0u8; 4096];
+                let n = s.read(&mut buf).unwrap_or(0);
+                let body = if String::from_utf8_lossy(&buf[..n]).starts_with("GET /api/status") {
+                    r#"{"sessions":[{"name":"rs1","running":true,"tmux":true},{"name":"rs2","running":true,"tmux":false}],"closed":[],"retired":[]}"#
+                } else {
+                    "{}"
+                };
+                let _ = write!(
+                    s,
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            });
+        }
+    });
+    port
+}
+
+#[test]
+fn mirror_window_is_switched_and_uses_the_rust_poller_cache() {
+    const P: &str = "/api/term/mirror-window";
+    let sb = Sandbox::new("mirror");
+    let trace = sb.root.join("TRACE-gt");
+    sb.stub(
+        "gnome-terminal",
+        &format!("printf '%s\\n' \"$@\" >> '{}'", trace.display()),
+    );
+    let host = format!("h{}", std::process::id());
+    let rport = fake_remote();
+    let write = |f: &str, v: String| std::fs::write(sb.root.join(f), v).unwrap();
+    write(
+        "hosts.json",
+        format!(r#"[{{"name":"{host}","base_url":"http://127.0.0.1:{rport}","token":"t"}}]"#),
+    );
+    std::fs::set_permissions(
+        sb.root.join("hosts.json"),
+        std::fs::Permissions::from_mode(0o600),
+    )
+    .unwrap();
+    write(
+        "settings.json",
+        format!(r#"{{"host_loopback_ports":[{rport}]}}"#),
+    );
+    let body = |name: &str| format!(r#"{{"name":"{name}","host":"{host}"}}"#);
+    {
+        let (_p, port) = sb.launch();
+        assert_eq!(
+            http(port, "POST", P, true, &body("rs1")).0,
+            502,
+            "anahtar yok"
+        );
+    }
+    sb.switch(cops_ep_term::mirror::ACTIVATION_FILE);
+    {
+        let (_p, port) = sb.launch();
+        assert_eq!(
+            http(port, "POST", P, true, &body("rs1")).0,
+            502,
+            "poller önbelleği yokken Python"
+        );
+    }
+    sb.switch(cops_ep_hosts::shadow::SHADOW_FILE);
+    let (_p, port) = sb.launch();
+    until("uzak host yoklanmalı", || {
+        http(port, "POST", P, true, &body("yok")).0 == 200
+    });
+    let code = |b: &str| json(b)["code"].as_str().unwrap_or("").to_string();
+    let post = |b: &str| http(port, "POST", P, true, b).2;
+    until("oturum satırları gelmeli", || {
+        code(&post(&body("rs2"))) == "not_tmux_backed"
+    });
+    assert_eq!(code(&post(&body("yok"))), "not_running");
+    assert_eq!(code(&post(r#"{"name":"rs1"}"#)), "mirror_local");
+    assert_eq!(
+        code(&post(r#"{"name":"rs1","host":"kayitsiz"}"#)),
+        "unknown_host"
+    );
+    assert!(!trace.exists(), "hata yollarında pencere yok");
+    let b = post(&body("rs1"));
+    assert_eq!(json(&b)["ok"], true, "{b}");
+    until("sahte terminal çağrılmalı", || {
+        std::fs::read_to_string(&trace).is_ok_and(|t| t.contains("watch"))
+    });
+    let t = std::fs::read_to_string(&trace).unwrap();
+    assert!(
+        t.contains(&format!("watch {host}:rs1 --port {port}")),
+        "{t}"
+    );
 }
