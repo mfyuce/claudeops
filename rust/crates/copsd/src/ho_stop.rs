@@ -38,7 +38,8 @@ pub trait HoStopFront: Send + Sync + std::fmt::Debug {
     /// `POST /api/stop`, ayrıştırılmış JSON NESNE gövdesi (`ho` `true`, `host` yerel). `principal`: istek yapanın kimliği (tek
     /// kullanıcıda `None`). `None` = bu kanca cevaplamaz, HİÇBİR yan etki yapılmadı: istek Python'a gider.
     fn post_stop(&self, body: &Json, principal: Option<&str>) -> Option<(u16, Json)>;
-    /// `GET /api/stop/status` (`query` = `?` sonrası ham sorgu dizesi). Yerel-only, her zaman cevaplanır.
+    /// `GET /api/stop/status` (`query` = `?` sonrası ham sorgu dizesi). `state: "none"` = bu tabloda o anahtar için iş YOK
+    /// ([`HoStopGetHook`] isteği Python'a bırakır).
     fn get_status(&self, query: &str) -> (u16, Json);
 }
 
@@ -210,7 +211,9 @@ impl RouteHook for HoStopPostHook {
     }
 }
 
-/// `GET /api/stop/status`: yerel-only (host-routed DEĞİL; sorgudaki `host`/`name` iş anahtarıdır), her zaman cevaplanır.
+/// `GET /api/stop/status`: yerel-only (host-routed DEĞİL; sorgudaki `host`/`name` iş anahtarıdır). Rust tablosunda iş varsa Rust
+/// cevaplar; yoksa (`state: "none"`) istek Python'a gider: Python'un yürüttüğü iş (uzak host, ucli üst/alt adı, anahtar açılmadan
+/// başlamış iş) Python'un tablosundadır. İkisinde de yoksa Python da `none` der.
 pub struct HoStopGetHook {
     front: Arc<dyn HoStopFront>,
     multi_user: bool,
@@ -228,15 +231,25 @@ impl RouteHook for HoStopGetHook {
             .then_some(MAX_JSON_BODY_BYTES)
     }
 
-    fn handle(&self, req: RouteRequest) -> BoxFut<'_, RouteResponse> {
+    fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
+        // `may_pass` açık: vekil `handle_or_pass` çağırır; buraya gelinmez.
+        Box::pin(async { RouteResponse::error(500, "internal error") })
+    }
+
+    fn may_pass(&self) -> bool {
+        true
+    }
+
+    fn handle_or_pass(&self, view: RequestView) -> BoxFut<'_, Option<RouteResponse>> {
         let front = self.front.clone();
         Box::pin(async move {
-            let q = req.view.raw_query.clone();
+            let q = view.raw_query;
             match tokio::task::spawn_blocking(move || front.get_status(&q)).await {
-                Ok((status, body)) => json_reply(status, &body),
+                Ok((status, body)) => (body.get("state").and_then(Json::as_str) != Some("none"))
+                    .then(|| json_reply(status, &body)),
                 Err(e) => {
                     eprintln!("copsd: ho-stop GET: görev düştü: {e}");
-                    RouteResponse::error(500, "internal error")
+                    Some(RouteResponse::error(500, "internal error"))
                 }
             }
         })

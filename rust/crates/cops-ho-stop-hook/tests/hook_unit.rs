@@ -206,6 +206,34 @@ fn gate_not_asked_for_empty_name_and_force_conflict() {
     assert!(gate.calls.lock().unwrap().is_empty());
 }
 
+/// `copsd` durum ucu `state: "none"`da Python'a düşer: Rust'ın başlattığı iş `none` DEĞİL; Python'a ertelenen ucli alt ajanı ve
+/// Rust'a hiç gelmeyen uzak anahtar `none` (aynı ad yerelde işteyken bile).
+#[test]
+fn status_is_none_only_for_keys_rust_never_started() {
+    struct ChildOnly;
+    impl HoStopGate for ChildOnly {
+        fn defer_to_python(&self, _h: &str, name: &str, _e: bool) -> bool {
+            name == "proj_aj1"
+        }
+    }
+    let (h, _rec) = hook_with(Arc::new(ChildOnly), Arc::new(AtomicBool::new(false)));
+    h.post_stop(&body(r#"{"ho": true, "name": "proj"}"#), None)
+        .unwrap();
+    assert!(h
+        .post_stop(&body(r#"{"ho": true, "name": "proj_aj1"}"#), None)
+        .is_none());
+    let state = |q: &str| {
+        h.get_status(q)
+            .body
+            .get("state")
+            .and_then(Json::as_str)
+            .map(String::from)
+    };
+    assert_eq!(state("name=proj&host=local").as_deref(), Some("pending"));
+    assert_eq!(state("name=proj&host=node_b").as_deref(), Some("none"));
+    assert_eq!(state("name=proj_aj1&host=local").as_deref(), Some("none"));
+}
+
 #[test]
 fn principal_none_is_passed_through() {
     let (h, rec) = hook_with(Arc::new(NeverDefer), Arc::new(AtomicBool::new(false)));

@@ -68,12 +68,17 @@ impl HoStopFront for Fake {
     }
     fn get_status(&self, query: &str) -> (u16, Json) {
         self.calls.lock().unwrap().push(format!("GET {query}"));
-        (
-            200,
-            Json::parse(r#"{"ok": true, "state": "none"}"#).unwrap(),
-        )
+        // `name=rust*` = Rust tablosunda iş var; öbürleri iş yok (`HoStopJobs::status` biçimi).
+        let body = if query.starts_with("name=rust") {
+            RUST_JOB
+        } else {
+            r#"{"ok": true, "state": "none"}"#
+        };
+        (200, Json::parse(body).unwrap())
     }
 }
+
+const RUST_JOB: &str = r#"{"ok": true, "state": "pending", "started": 1700000000.0}"#;
 
 struct World {
     _env: cops_state::TestEnv,
@@ -353,56 +358,77 @@ async fn remote_host_fwd_bad_body_unauthorized_and_multi_user_go_elsewhere() {
 }
 
 #[tokio::test]
-async fn status_is_answered_locally_not_host_routed() {
+async fn status_with_a_rust_job_is_answered_locally_not_host_routed() {
     let w = world(opt(true, true)).await;
     let a = serve(&w).await;
-    let (head, body) = req(
-        a,
-        "GET",
-        &format!("{STATUS}?name=a&host=local"),
-        "",
-        true,
-        "",
-    )
-    .await;
-    assert!(head.starts_with("http/1.1 200"), "{head}");
-    assert_eq!(body, r#"{"ok": true, "state": "none"}"#);
-    // `host` sorguda iş anahtarıdır, yönlendirme DEĞİL: uzak ad bile yerelde cevaplanır
-    let (_h, body) = req(
-        a,
-        "GET",
-        &format!("{STATUS}?name=a&host=node_b"),
-        "",
-        true,
-        "",
-    )
-    .await;
-    assert_eq!(body, r#"{"ok": true, "state": "none"}"#);
-    // sorgusuz da cevaplanır
-    assert_eq!(
-        req(a, "GET", STATUS, "", true, "").await.1,
-        r#"{"ok": true, "state": "none"}"#
-    );
+    // `host` sorguda iş anahtarıdır, yönlendirme DEĞİL: uzak ad bile tabloda iş varsa yerelde cevaplanır
+    for host in ["local", "node_b"] {
+        let (head, body) = req(
+            a,
+            "GET",
+            &format!("{STATUS}?name=rust&host={host}"),
+            "",
+            true,
+            "",
+        )
+        .await;
+        assert!(head.starts_with("http/1.1 200"), "{head}");
+        assert!(head.contains("application/json"), "{head}");
+        assert_eq!(body, RUST_JOB);
+    }
     assert_eq!(
         calls(&w),
         vec![
-            "GET name=a&host=local".to_string(),
-            "GET name=a&host=node_b".to_string(),
-            "GET ".to_string()
+            "GET name=rust&host=local".to_string(),
+            "GET name=rust&host=node_b".to_string()
         ]
     );
     // vekilli istek ve kimliksiz istek
     assert_eq!(
-        req(a, "GET", STATUS, "", true, "X-Cops-Fwd-User: u\r\n")
-            .await
-            .1,
+        req(
+            a,
+            "GET",
+            &format!("{STATUS}?name=rust"),
+            "",
+            true,
+            "X-Cops-Fwd-User: u\r\n"
+        )
+        .await
+        .1,
         "PYTHON"
     );
+    assert!(req(a, "GET", &format!("{STATUS}?name=rust"), "", false, "")
+        .await
+        .0
+        .starts_with("http/1.1 401"));
+    assert_eq!(calls(&w).len(), 2);
+}
+
+#[tokio::test]
+async fn status_without_a_rust_job_goes_to_python() {
+    let w = world(opt(true, true)).await;
+    let a = serve(&w).await;
+    // yerel (anahtar açılmadan başlamış iş), uzak host, ucli alt ajan adı, sorgusuz
+    for q in [
+        "?name=a&host=local",
+        "?name=a&host=node_b",
+        "?name=proj_aj1&host=local",
+        "",
+    ] {
+        assert_eq!(
+            req(a, "GET", &format!("{STATUS}{q}"), "", true, "").await.1,
+            "PYTHON",
+            "{q}"
+        );
+    }
+    // Rust tablosuna SORULDU, sonra Python'a bırakıldı
+    assert_eq!(calls(&w).len(), 4, "{:?}", calls(&w));
+    // kimliksiz istek Python'a da tabloya da ulaşmaz
     assert!(req(a, "GET", STATUS, "", false, "")
         .await
         .0
         .starts_with("http/1.1 401"));
-    assert_eq!(calls(&w).len(), 3);
+    assert_eq!(calls(&w).len(), 4);
 }
 
 #[tokio::test]

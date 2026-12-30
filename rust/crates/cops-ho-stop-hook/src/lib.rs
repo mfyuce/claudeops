@@ -184,7 +184,8 @@ impl HoStopHook {
         })
     }
 
-    /// `GET /api/stop/status` (`query` = `?` sonrası ham sorgu dizesi). Yerel-only, her zaman cevaplanır.
+    /// `GET /api/stop/status` (`query` = `?` sonrası ham sorgu dizesi). Yerel-only. İş yoksa `state: "none"`: rota katmanı
+    /// (`copsd::ho_stop::HoStopGetHook`) bunu istemciye vermez, isteği Python'a bırakır.
     pub fn get_status(&self, query: &str) -> HookReply {
         let qs = cops_auth::parse_qs(query);
         let first = |k: &str| qs.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str());
