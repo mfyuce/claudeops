@@ -185,9 +185,16 @@ def _kill_front_and_parent(pid: int, grace: float = KILL_GRACE_SECONDS,
     if create_time is not None and pid_ct != create_time:      # taranan süreç gitmiş, PID başkasının olabilir
         return "already_dead"
 
-    # Başka oturumun (shell) pane'inde elle açılmış CLI: YALNIZ süreci kapat. `tmux kill-session NAME` / dış pencere
-    # taraması adı başlık olan satırda ilgisiz bir oturumu ya da kabuğun kendisini öldürürdü (28 Ara).
-    if name and tmux_host_pane(pid, name) is not None:
+    # Kabukta elle açılmış CLI: YALNIZ süreci kapat. `tmux kill-session NAME` / dış pencere taraması adı başlık olan satırda
+    # ilgisiz bir oturumu ya da kabuğun kendisini öldürürdü (28 Ara; elle açılmış oturumla aynı ad: 30 Ara). tmux'a
+    # sorulamadıysa oturumun kimin olduğu bilinmiyor: tmux içindeki süreçte yine yalnız süreç.
+    nested = False
+    if name:
+        try:
+            nested = tmux_host_pane(pid, name, strict=True) is not None
+        except Exception:
+            nested = is_tmux_backed(pid)
+    if nested:
         diag_log("kill_step", name=name, pid=pid, step="nested_process_only")
         return kill_session(pid, grace=grace, name=name, create_time=pid_ct)
 

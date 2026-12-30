@@ -27,7 +27,7 @@ pub trait Env {
     /// `Session.bg_pid` (katlanmış Claude arka plan süreci).
     fn bg_pid(&self, pid: u32) -> Option<u32>;
     fn tmux_backed(&self, pid: u32) -> bool;
-    /// `tmux_host_pane(pid, name)` var mı: süreç başka bir oturumun (shell) pane'inde.
+    /// Süreç bir kabukta elle açılmış (`tmux_host_pane`) ya da oturumun sahibi bilinmiyor: yalnız süreç kapanır.
     fn nested(&self, _pid: u32, _name: &str) -> bool {
         false
     }
@@ -92,7 +92,7 @@ fn front_and_parent(
     if scanned.is_some() && pid_ct != scanned {
         return KillResult::AlreadyDead; // taranan süreç gitmiş, pid başkasının olabilir: üstüne/tmux'una da dokunma
     }
-    // Başka oturumun (shell) pane'inde elle açılmış CLI: YALNIZ süreci kapat; `kill-session NAME` / dış pencere taraması
+    // Kabukta elle açılmış CLI (kabuğun oturumu aynı adı taşısa da): YALNIZ süreci kapat; `kill-session NAME` / dış pencere taraması
     // ilgisiz oturumu ya da kabuğun kendisini öldürürdü (28 Ara).
     if !name.is_empty() && env.nested(pid, name) {
         env.step(name, pid, "nested_process_only");

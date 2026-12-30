@@ -52,7 +52,7 @@ impl Env for RealEnv {
     }
 
     fn nested(&self, pid: u32, name: &str) -> bool {
-        self.tmux.host_pane(pid, name).is_some()
+        self.tmux.spare_session(pid, name)
     }
 
     fn outer_windows(&self, name: &str) -> Vec<(u32, f64)> {
@@ -233,6 +233,106 @@ mod tests {
         }
         let _ = window.wait();
         assert!(gone, "dış pencere (bash) kapatılmadı");
+    }
+
+    /// `pid` ya da altındaki `claude` (argv\[0] adı).
+    fn claude_under(pid: u32) -> Option<u32> {
+        let argv = std::fs::read(format!("/proc/{pid}/cmdline")).ok()?;
+        let first = String::from_utf8_lossy(argv.split(|b| *b == 0).next()?).into_owned();
+        if first.rsplit('/').next() == Some("claude") {
+            return Some(pid);
+        }
+        std::fs::read_to_string(format!("/proc/{pid}/task/{pid}/children"))
+            .ok()?
+            .split_whitespace()
+            .find_map(|c| claude_under(c.parse().ok()?))
+    }
+
+    /// 30 Ara: sahibin elle açtığı oturum claude'un başlığıyla aynı adı taşısa da yalnız claude ölür; panelin claude için
+    /// açtığı oturum tümüyle kapanır (Python eşi `test_stop_own_tmux.py`). GERÇEK tmux + sahte `claude` (`cat`).
+    #[test]
+    fn stop_spares_hand_made_sessions_and_closes_panel_ones() {
+        use crate::exec::KillResult;
+        use crate::kill::{kill_session_and_parent, LibcOs};
+        let sb = Sandbox::new("own");
+        sb.new_session("komsu");
+        let dir = sb.dir.path().to_str().unwrap().to_string();
+        let claude = format!("{dir}/claude");
+        std::os::unix::fs::symlink("/bin/cat", &claude).unwrap();
+        let inner = format!("cd {dir} && {{ true; }} && COPS_NAME=x {claude}");
+        let sub = format!("cd {dir} && ( true && {claude} )");
+        // (ad, pane komutu, elle yazılacak mı, oturum yaşamalı mı)
+        let cases = [
+            ("elle", "bash --norc --noprofile -i".to_string(), true, true),
+            (
+                "elle_alt",
+                "true; bash --norc; true".to_string(),
+                true,
+                true,
+            ),
+            (
+                "elle_kalan",
+                "true; exec bash --norc".to_string(),
+                true,
+                true,
+            ),
+            ("pencere", inner.clone(), false, false),
+            ("gizli", format!("{inner}; exec bash"), false, false),
+            ("sir", format!("{sub}; exec bash"), false, false),
+            (
+                "ic",
+                format!("bash --norc -ic '{claude}; true'"),
+                false,
+                false,
+            ),
+        ];
+        for (name, command, typed, lives) in cases {
+            let o = sb.cli(&["new-session", "-d", "-s", name, &command]);
+            assert!(o.status.success(), "{o:?}");
+            let out = sb.cli(&["list-panes", "-t", &format!("={name}"), "-F", "#{pane_pid}"]);
+            let root: u32 = String::from_utf8_lossy(&out.stdout).trim().parse().unwrap();
+            if typed {
+                sb.cli(&["send-keys", "-t", &format!("={name}:"), &claude, "Enter"]);
+            }
+            let t0 = Instant::now();
+            let pid = loop {
+                if let Some(p) = claude_under(root) {
+                    break p;
+                }
+                assert!(t0.elapsed() < Duration::from_secs(10), "{name}: claude yok");
+                std::thread::sleep(Duration::from_millis(50));
+            };
+            let r = kill_session_and_parent(&LibcOs, &sb.env(), pid, 5.0, name);
+            assert_eq!(r, KillResult::Clean, "{name}");
+            assert_eq!(sb.has(name), lives, "{name}");
+            // Kapanan oturumun kökünü tmux hemen toplamayabilir: zombi ölü sayılır.
+            let alive = || {
+                std::fs::read_to_string(format!("/proc/{root}/stat")).is_ok_and(|st| {
+                    st.rsplit(')')
+                        .next()
+                        .is_some_and(|r| !r.trim_start().starts_with(['Z', 'X']))
+                })
+            };
+            let t0 = Instant::now();
+            while !lives && alive() && t0.elapsed() < Duration::from_secs(5) {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            assert_eq!(alive(), lives, "{name}");
+            assert!(sb.has("komsu"), "{name}");
+        }
+    }
+
+    /// tmux'a sorulamadı (başlatılamıyor): tmux içindeki sürecin oturumu bilinmiyor, oturuma dokunulmaz.
+    #[test]
+    fn unknown_owner_spares_the_session() {
+        let sb = Sandbox::new("unk");
+        sb.new_session("foo");
+        let out = sb.cli(&["list-panes", "-t", "=foo", "-F", "#{pane_pid}"]);
+        let pane: u32 = String::from_utf8_lossy(&out.stdout).trim().parse().unwrap();
+        assert!(!sb.env().nested(pane, "foo"));
+        let broken = RealEnv::new(sb.tmux().timeout(Duration::ZERO), None);
+        assert!(broken.nested(pane, "foo"));
+        assert!(!broken.nested(std::process::id(), "foo"), "tmux dışı süreç");
     }
 
     #[test]

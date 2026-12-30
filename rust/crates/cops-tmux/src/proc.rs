@@ -6,6 +6,7 @@ use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::sync::Mutex;
 
+use crate::error::TmuxError;
 use crate::runner::{escape_arg, exact_target, Tmux};
 use crate::shell::shell_quote;
 use crate::text::py_split;
@@ -301,8 +302,13 @@ impl CtxPusher {
 
 /// Pane hedefi işareti: denetim karakteri taşıyan ad [`crate::addressable`] değildir, hiçbir oturum adıyla karışamaz.
 const PANE_MARK: char = '\u{1}';
-/// `providers.shell_provider.PROC_TAG`.
-const SHELL_ROOT_TAG: &str = "claudeops-shell";
+/// Pane sahipliği (30 Ara): panelin açtığı pane bir KOMUT koşturur; listeler Python `tmux_backend` ile birebir aynı.
+const SHELL_NAMES: [&str; 10] = [
+    "bash", "sh", "dash", "ash", "zsh", "ksh", "mksh", "fish", "tcsh", "csh",
+];
+/// CLI'nin kendi başlatıcısı (`node`/`bun`: npm sarmalayıcıları).
+const CLI_LAUNCHERS: [&str; 7] = ["claude", "codex", "copilot", "agy", "ucli", "node", "bun"];
+const SHELL_VALUE_OPTS: [&str; 3] = ["--rcfile", "--init-file", "--init-command"];
 
 /// `%12` pane kimliğinden hedef dizgisi; pane işlemleri (yakala, yaz, boyut) kabul eder, oturum kapatma reddeder.
 pub fn pane_target(pane_id: &str) -> String {
@@ -342,12 +348,41 @@ fn stat_fields(pid: u32) -> Option<Vec<String>> {
     Some(rest.split_whitespace().map(str::to_string).collect())
 }
 
-fn argv0_base(pid: u32) -> String {
-    // okunamayan argv boş ad: panelin kabuğu sayılmaz
-    match cmdline(pid) {
-        Some(argv) => argv.first().map_or("", |a| basename(a)).to_string(),
-        None => String::new(),
+/// Python `_runs_command`: süreç yalnız bir komut/betik mi koşturuyor (`bash -c ...`, `sh betik`, CLI başlatıcısı).
+/// Etkileşimli kabuk, tanınmayan program ve okunamayan argv `false`: orada birinin işi olabilir.
+fn runs_command(argv: &[String]) -> bool {
+    let Some((first, args)) = argv.split_first() else {
+        return false;
+    };
+    let name = basename(first).trim_start_matches('-');
+    if CLI_LAUNCHERS.contains(&name) {
+        return true;
     }
+    if !SHELL_NAMES.contains(&name) {
+        return false;
+    }
+    let mut skip = false;
+    for arg in args {
+        if skip {
+            skip = false;
+        } else if arg.starts_with("--") {
+            if arg.split('=').next() == Some("--command") {
+                return true;
+            }
+            skip = SHELL_VALUE_OPTS.contains(&arg.as_str());
+        } else if arg.starts_with(['-', '+']) {
+            if arg.starts_with('-') && arg.contains('c') {
+                return true;
+            }
+            if arg.starts_with('-') && arg.contains('s') {
+                return false; // komutlar stdin'den: kabuğun kendisi
+            }
+            skip = arg.ends_with(['o', 'O', 'C']); // `-o vi`, `-O extglob`, fish `-C komut`
+        } else {
+            return !arg.is_empty(); // betik dosyası
+        }
+    }
+    false
 }
 
 fn foreground(pid: u32, tty: &str) -> bool {
@@ -358,16 +393,21 @@ fn foreground(pid: u32, tty: &str) -> bool {
     st.get(2).is_some() && st.get(2) == st.get(5) && tty_nr == i64::try_from(meta.rdev()).ok()
 }
 
-/// `name` adlı satırın süreci başka bir oturumun pane'inde mi (kurallar Python `tmux_host_pane` ile aynı).
+/// `name` adlı satırın süreci başka bir oturumun pane'inde mi (kurallar Python `tmux_host_pane` ile aynı). Ad oturumla aynı
+/// olması sahiplik kanıtı değildir: süreçle pane kökü arasındaki her halka (kök dahil) yalnız komut koşturmalı.
 pub fn host_pane_in(panes: &[PaneRoot], pid: u32, name: &str) -> Option<HostPane> {
     if panes.is_empty() {
         return None;
     }
     let mut current = pid;
+    let mut only_commands = true;
     for _ in 0..64 {
+        if current != pid {
+            only_commands = only_commands && cmdline(current).is_some_and(|a| runs_command(&a));
+        }
         if let Some(p) = panes.iter().find(|p| p.pid == current) {
             let own = p.session == name || p.session == name.replace(['.', ':'], "_");
-            if own && (pid == p.pid || argv0_base(p.pid) != SHELL_ROOT_TAG) {
+            if own && only_commands {
                 return None;
             }
             return Some(HostPane {
@@ -387,16 +427,28 @@ pub fn host_pane_in(panes: &[PaneRoot], pid: u32, name: &str) -> Option<HostPane
 impl Tmux {
     /// Soketin tüm pane'leri; sorulamazsa boş.
     pub fn host_panes(&self) -> Vec<PaneRoot> {
+        // Yalnız gösterim/yönlendirme: "bilinmiyor" = pane yok. Durdurma hatayı ayrı görür (`spare_session`).
+        let Ok(panes) = self.try_host_panes() else {
+            return Vec::new();
+        };
+        panes
+    }
+
+    /// Sunucu yoksa boş; tmux'a sorulamadıysa (zaman aşımı, başlatılamadı) hata.
+    fn try_host_panes(&self) -> Result<Vec<PaneRoot>, TmuxError> {
         // `-u`: C yerelinde sekme `_` olurdu (TBD#366 P5).
-        let Ok(out) = self.text_utf8(&[
+        let out = match self.text_utf8(&[
             "list-panes",
             "-a",
             "-F",
             "#{pane_pid}\t#{pane_id}\t#{pane_tty}\t#{session_name}",
-        ]) else {
-            return Vec::new();
+        ]) {
+            Ok(out) => out,
+            Err(TmuxError::Failed { .. }) => return Ok(Vec::new()),
+            Err(e) => return Err(e),
         };
-        out.split('\n')
+        Ok(out
+            .split('\n')
             .filter_map(|line| {
                 let mut f = line.splitn(4, '\t');
                 Some(PaneRoot {
@@ -406,12 +458,20 @@ impl Tmux {
                     session: f.next()?.to_string(),
                 })
             })
-            .collect()
+            .collect())
     }
 
     /// Taze sorgu ile [`host_pane_in`].
     pub fn host_pane(&self, pid: u32, name: &str) -> Option<HostPane> {
         host_pane_in(&self.host_panes(), pid, name)
+    }
+
+    /// Durdurma yalnız süreci mi kapatmalı: süreç elle açılmış, ya da tmux'a sorulamadığı için sahibi bilinmiyor.
+    pub fn spare_session(&self, pid: u32, name: &str) -> bool {
+        match self.try_host_panes() {
+            Ok(panes) => host_pane_in(&panes, pid, name).is_some(),
+            Err(_) => self.is_tmux_backed(pid),
+        }
     }
 }
 
@@ -428,6 +488,21 @@ mod tests {
             ("a) b (c)", 7, 12345)
         );
         assert!(parse_stat("bozuk").is_none());
+    }
+
+    /// Vektörler Python ile ortak (`py/tests/test_stop_own_tmux.py`).
+    #[test]
+    fn runs_command_matches_shared_vectors() {
+        let cases: Vec<serde_json::Value> =
+            serde_json::from_str(include_str!("../tests/runs_command.json")).unwrap();
+        for c in &cases {
+            let argv: Vec<String> = serde_json::from_value(c["argv"].clone()).unwrap();
+            assert_eq!(
+                Some(runs_command(&argv)),
+                c["runs_command"].as_bool(),
+                "{argv:?}"
+            );
+        }
     }
 
     #[test]

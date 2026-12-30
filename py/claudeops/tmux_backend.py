@@ -108,12 +108,17 @@ class HostPane:
     foreground: bool      # süreç pane tty'sinin ön plan grubunda mı (değilse yazılan metin KABUĞA gider)
 
 
-_SHELL_ROOT_TAG = "claudeops-shell"      # providers.shell_provider.PROC_TAG
+# Pane sahipliği (30 Ara): panelin açtığı pane bir KOMUT koşturur (`bash -c "cd ... && claude ..."`, çoğunlukla exec ile CLI'nin
+# kendisi). Rust eşi `cops_tmux::proc` (listeler birebir aynı).
+_SHELL_NAMES = frozenset({"bash", "sh", "dash", "ash", "zsh", "ksh", "mksh", "fish", "tcsh", "csh"})
+_CLI_LAUNCHERS = frozenset({"claude", "codex", "copilot", "agy", "ucli", "node", "bun"})      # node/bun: npm sarmalayıcıları
+_SHELL_VALUE_OPTS = frozenset({"--rcfile", "--init-file", "--init-command"})
 _PANES_TTL = 1.0
 _panes_cache: tuple = (0.0, [])
 
 
-def _list_host_panes(max_age: float) -> list:
+def _list_host_panes(max_age: float, strict: bool = False) -> list:
+    """`strict`: tmux'a sorulamadıysa (zaman aşımı, başlatılamadı) boş liste yerine istisna; sunucu yoksa yine boş."""
     global _panes_cache
     now = time.monotonic()
     if max_age > 0 and now - _panes_cache[0] < max_age:
@@ -129,31 +134,69 @@ def _list_host_panes(max_age: float) -> list:
                 if len(f) == 4 and f[0].isdigit():
                     rows.append((int(f[0]), f[1], f[2], f[3]))
     except Exception:
-        pass
+        if strict:
+            raise
     _panes_cache = (now, rows)
     return rows
 
 
-def _argv0(pid: int) -> str:
+def _argv(pid: int) -> List[str]:
     try:
         with open(f"/proc/{pid}/cmdline", "rb") as f:
-            return os.path.basename(f.read().split(b"\0")[0].decode("utf-8", "replace"))
+            raw = f.read().decode("utf-8", "replace")
     except OSError:
-        return ""
+        return []
+    return raw.removesuffix("\0").split("\0") if raw else []
 
 
-def tmux_host_pane(pid: int, name: str, max_age: float = 0.0) -> Optional[HostPane]:
+def _runs_command(argv: List[str]) -> bool:
+    """`argv` yalnız bir komut/betik koşturan süreç mü (`bash -c ...`, `bash -ic ...`, `sh betik`, CLI'nin kendi başlatıcısı)?
+    Etkileşimli kabuk (`-bash`, `bash -i`, `claudeops-shell`), tanınmayan program (nvim, sudo, ssh-agent) ve okunamayan argv
+    False: orada birinin işi olabilir."""
+    if not argv:
+        return False
+    name = os.path.basename(argv[0]).lstrip("-")
+    if name in _CLI_LAUNCHERS:
+        return True
+    if name not in _SHELL_NAMES:
+        return False
+    skip = False
+    for arg in argv[1:]:
+        if skip:
+            skip = False
+        elif arg.startswith("--"):
+            if arg.split("=", 1)[0] == "--command":
+                return True
+            skip = arg in _SHELL_VALUE_OPTS
+        elif arg.startswith(("-", "+")):
+            if arg[0] == "-" and "c" in arg:
+                return True
+            if arg[0] == "-" and "s" in arg:      # komutlar stdin'den: kabuğun kendisi
+                return False
+            skip = arg.endswith(("o", "O", "C"))      # `-o vi`, `-O extglob`, fish `-C komut`
+        else:
+            return bool(arg)      # betik dosyası
+    return False
+
+
+def tmux_host_pane(pid: int, name: str, max_age: float = 0.0, strict: bool = False) -> Optional[HostPane]:
     """`name` adlı satırın süreci (`pid`) BAŞKA bir oturumun pane'inde mi koşuyor (shell içinde elle açılan claude; satır
     adı CLI'nin başlığıdır, o adda tmux oturumu yoktur). Ata zincirindeki ilk pane bulunur; None = sıradan oturum (pane
-    `name` oturumunun) ya da pane yok/sorulamadı. Ad oturumla AYNI olsa da pane kökü panelin düz shell'iyse ve süreç o
-    kabuğun kendisi değilse içeridedir (`claude -n shell_x`, COPS_NAME'i miras alan codex).
+    `name` oturumunun) ya da pane yok/sorulamadı.
 
-    `max_age` > 0: pane listesi en çok bu kadar eski olabilir (durum tablosu); yıkıcı/yazan yollar 0 (taze) verir."""
-    panes = {p[0]: p for p in _list_host_panes(max_age)}
+    Ad oturumla AYNI olması sahiplik kanıtı DEĞİLDİR (sahip elle `tmux new -s foo` açıp içinde başlığı `foo` olan claude
+    çalıştırabilir). Süreç pane kökünün kendisi değilse, üstündeki her halka (kök dahil) yalnız komut koşturan bir süreç
+    olmalı (`_runs_command`); arada etkileşimli kabuk ya da tanınmayan bir program varsa içeridedir.
+
+    `max_age` > 0: pane listesi en çok bu kadar eski olabilir (durum tablosu); yıkıcı/yazan yollar 0 (taze) verir.
+    `strict`: tmux'a sorulamadıysa None yerine istisna."""
+    panes = {p[0]: p for p in _list_host_panes(max_age, strict)}
     if not panes:
         return None
-    cur = pid
+    cur, only_commands = pid, True
     for _ in range(64):
+        if cur != pid:
+            only_commands = only_commands and _runs_command(_argv(cur))
         if cur in panes:
             break
         try:
@@ -164,9 +207,8 @@ def tmux_host_pane(pid: int, name: str, max_age: float = 0.0) -> Optional[HostPa
             return None
     else:
         return None
-    pane_pid, pane_id, tty, session = panes[cur]
-    if session in (name, name.replace(".", "_").replace(":", "_")) and (
-            pid == pane_pid or _argv0(pane_pid) != _SHELL_ROOT_TAG):
+    _, pane_id, tty, session = panes[cur]
+    if session in (name, name.replace(".", "_").replace(":", "_")) and only_commands:
         return None
     try:
         st = proc_stat_fields(pid)
