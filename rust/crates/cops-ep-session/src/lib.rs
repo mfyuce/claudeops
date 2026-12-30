@@ -115,6 +115,7 @@ pub mod real_env;
 pub mod real_host;
 pub mod resume;
 pub mod save;
+pub mod send_gate;
 pub mod trust;
 pub use diag::{plan_diag_ask, Asked, DiagEnv};
 pub use exec::{

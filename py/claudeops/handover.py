@@ -43,6 +43,7 @@ from .providers import CliProvider, get_provider
 from .providers.base import _Switch
 from .providers.claude_provider import jsonl_path_for, live_or_spawn_effort, live_or_spawn_model
 from .settings import load_settings
+from .send_gate import pane_refusal, send_lock
 from .tmux_backend import (input_box, is_tmux_backed, strip_ansi, tmux_available, tmux_host_pane, tmux_pane_snapshot, tmux_send_keys,
                            tmux_submit_pending)
 
@@ -430,6 +431,64 @@ def _send_first_prompt(name: str, cli: str, text: str, timeout: float) -> str:
     return why
 
 
+_PANE_SKIPS = {"question_open": ("skipped-dialog", "oturum bir diyalogda cevap bekliyor"),
+               "secret_prompt": ("skipped-secret", "pane gizli girdi bekliyor"),
+               "input_draft": ("skipped-draft", "giriş kutusunda gönderilmemiş metin var")}
+
+
+def _faz1_refusal(session) -> Optional[Faz1Result]:
+    """Yazmadan önceki kapılar: süreç kaydı/transkript (strict: okunamazsa KAPALI düş, F9-10), sonra ekran."""
+    blocked = open_dialog_reason(session.cli, session.cwd, session.sid, session.pid, strict=True)
+    if blocked:      # model/effort komutu da mesaj da diyaloğa yazılırdı
+        diag_log("handover_refused_dialog", name=session.name, reason=blocked)
+        code, detail = "question_open", blocked
+    else:
+        code = detail = pane_refusal(session.name, session.cli)
+        if not code:
+            return None
+        diag_log("send_refused_pane", name=session.name, op="handover", reason=code)
+    status, why = _PANE_SKIPS[code]
+    print(f" skip ({why})")
+    return Faz1Result(session.name, status, detail)
+
+
+def _faz1_send(session, message: str) -> Faz1Result:
+    """`handover_faz1`in tek oturum gönderimi (oturum kilidi çağıranda)."""
+    provider = get_provider(session.cli)
+    refused = _faz1_refusal(session)
+    if refused:
+        return refused
+    downgrade = apply_handover_downgrades(provider, session.name, session.cli, session.cwd, session.sid,
+                                          session.model, session.effort, pid=session.pid)
+    if downgrade.blocked:      # TBD#399: diyalog/taslak varken mesaj YAZILMAZ; açık geçiş diyaloğu reddedilir
+        provider.dismiss_stray_dialog(session.name)
+        print(f" WARN: model/effort geçişi güvenli bitmedi ({downgrade.blocked}), mesaj gönderilmedi")
+        return Faz1Result(session.name, "failed-switch", downgrade.blocked)
+    refused = _faz1_refusal(session)      # geçiş sürerken diyalog açılmış ya da taslak yazılmış olabilir
+    if refused:
+        if downgrade.model_to or downgrade.effort_to:
+            provider.dismiss_stray_dialog(session.name)
+        return refused
+
+    # ucli tek satır katlaması `provider.prepare_input`te (UcliProvider): burada ayrıca katlanmaz
+    payload = provider.prepare_input(message)
+    sent = tmux_send_keys(session.name, payload, settle_delay=provider.input_settle_delay())
+
+    if sent and tmux_submit_pending(session.name, payload):
+        print(" sent (live)")
+        # 2026-09-14 canlı bulgu: wrap-up mesajı ("READY FOR HANDOVER"
+        # görevi) gönderildikten SONRA beklenmeyen bir "Switch model?"
+        # dialog'u açılıp session'ı TIKANDIRABILIYOR (`downgrade`'in geç
+        # açılan bir yankısı, ya da claude'un kendi bağımsız önerisi —
+        # bkz. `dismiss_stray_dialog()`'un docstring'i). Kısa/sınırlı bir
+        # güvenlik-ağı taraması — varsayılan no-op, sadece claude override
+        # eder, batch'i yavaşlatmaması için kasıtlı KISA (6sn).
+        provider.dismiss_stray_dialog(session.name)
+        return Faz1Result(session.name, "sent")
+    print(" WARN: mesaj gönderilemedi")
+    return Faz1Result(session.name, "failed-send")
+
+
 def handover_faz1(
     message: str = HANDOVER_MSG_DEFAULT,
     dry_run: bool = False,
@@ -595,39 +654,12 @@ def handover_faz1(
         # effort kararı `apply_handover_downgrades`te (web'in `_handover`ıyla TEK
         # kopya): önbellek sıcaksa model bırakılır (sıcakken `/model` bağlamın
         # tamamını yeniden yazdırır), soğuksa Sonnet'e düşülür; effort hep high.
-        blocked = open_dialog_reason(session.cli, session.cwd, session.sid, session.pid, strict=True)
-        if blocked:      # (strict: transkript okunamazsa KAPALI düş, F9-10) model/effort komutu da mesaj da diyaloğa yazılırdı
-            diag_log("handover_refused_dialog", name=session.name, reason=blocked)
-            print(" skip (oturum bir diyalogda cevap bekliyor)")
-            summary.results.append(Faz1Result(session.name, "skipped-dialog", blocked))
-            continue
-
-        provider = get_provider(session.cli)
-        downgrade = apply_handover_downgrades(provider, session.name, session.cli, session.cwd, session.sid,
-                                              session.model, session.effort, pid=session.pid)
-        if downgrade.blocked:      # TBD#399: diyalog/taslak varken mesaj YAZILMAZ; açık geçiş diyaloğu reddedilir
-            provider.dismiss_stray_dialog(session.name)
-            print(f" WARN: model/effort geçişi güvenli bitmedi ({downgrade.blocked}), mesaj gönderilmedi")
-            summary.results.append(Faz1Result(session.name, "failed-switch", downgrade.blocked))
-            continue
-
-        # ucli tek satır katlaması `provider.prepare_input`te (UcliProvider): burada ayrıca katlanmaz
-        payload = provider.prepare_input(message)
-        sent = tmux_send_keys(session.name, payload, settle_delay=provider.input_settle_delay())
-
-        if sent and tmux_submit_pending(session.name, payload):
-            print(" sent (live)")
-            summary.results.append(Faz1Result(session.name, "sent"))
-            # 2026-09-14 canlı bulgu: wrap-up mesajı ("READY FOR HANDOVER"
-            # görevi) gönderildikten SONRA beklenmeyen bir "Switch model?"
-            # dialog'u açılıp session'ı TIKANDIRABILIYOR (`downgrade`'in geç
-            # açılan bir yankısı, ya da claude'un kendi bağımsız önerisi —
-            # bkz. `dismiss_stray_dialog()`'un docstring'i). Kısa/sınırlı bir
-            # güvenlik-ağı taraması — varsayılan no-op, sadece claude override
-            # eder, batch'i yavaşlatmaması için kasıtlı KISA (6sn).
-            provider.dismiss_stray_dialog(session.name)
-        else:
-            print(" WARN: mesaj gönderilemedi")
-            summary.results.append(Faz1Result(session.name, "failed-send"))
+        with send_lock(session.name) as got:      # eşzamanlı ikinci compact/handover yazmaz
+            if not got:
+                diag_log("send_refused_busy", name=session.name, op="handover")
+                print(" skip (bu oturuma başka bir compact/handover yazıyor)")
+                summary.results.append(Faz1Result(session.name, "skipped-busy"))
+                continue
+            summary.results.append(_faz1_send(session, message))
 
     return summary

@@ -84,6 +84,7 @@ struct Fake {
     log: RefCell<Vec<String>>,
     t: Cell<f64>,
     n: Cell<usize>,
+    panes: Cell<usize>,
 }
 
 impl Fake {
@@ -93,10 +94,18 @@ impl Fake {
             log: RefCell::new(vec![]),
             t: Cell::new(0.0),
             n: Cell::new(0),
+            panes: Cell::new(0),
         }
     }
     fn l(&self, s: impl Into<String>) {
         self.log.borrow_mut().push(s.into());
+    }
+}
+
+struct LockLog<'a>(&'a Fake, String);
+impl Drop for LockLog<'_> {
+    fn drop(&mut self) {
+        self.0.l(format!("unlock|{}", self.1));
     }
 }
 
@@ -240,6 +249,24 @@ impl HandoverIo for Fake {
         self.n.set(self.n.get() + 1);
         c[i].as_u64().unwrap() as usize
     }
+    fn send_lock(&self, name: &str) -> Option<Box<dyn Guard + '_>> {
+        self.l(format!("lock|{name}"));
+        if self.spec["busy"].as_bool() == Some(true) {
+            return None;
+        }
+        Some(Box::new(LockLog(self, name.to_string())))
+    }
+    fn pane_refusal(&self, name: &str, cli: &str) -> &'static str {
+        self.l(format!("pane|{name}|{cli}"));
+        let i = self.panes.get();
+        self.panes.set(i + 1);
+        match self.spec["pane"].get(i).and_then(Value::as_str) {
+            Some("secret_prompt") => "secret_prompt",
+            Some("question_open") => "question_open",
+            Some("input_draft") => "input_draft",
+            _ => "",
+        }
+    }
 }
 
 fn procs_of(spec: &Value) -> Vec<Proc> {
@@ -276,6 +303,7 @@ fn rust_side(spec: &Value, e: &Env) -> Json {
         .collect();
     let reason = spec["open_dialog"].as_str().unwrap().to_string();
     let lang = spec["lang"].as_str().unwrap();
+    let dialogs = Cell::new(0u32);
     let ctx = Ctx {
         docs: &docs,
         lang,
@@ -293,7 +321,11 @@ fn rust_side(spec: &Value, e: &Env) -> Json {
         has_conversation: &|cli| Cli::parse(cli).has_conversation(),
         open_dialog: &|p| {
             fake.l(format!("open_dialog|{}", p.pid));
-            reason.clone()
+            dialogs.set(dialogs.get() + 1);
+            match spec["open_dialog_later"].as_str() {
+                Some(later) if dialogs.get() > 1 => later.to_string(),
+                _ => reason.clone(),
+            }
         },
         compact_command: &|cli| Cli::parse(cli).compact_command().map(String::from),
         has_jsonl: &|_, _| true,
@@ -695,6 +727,42 @@ fn vectors() -> Vec<(String, Value)> {
         "h-bilinmeyen-cli-claude-saglayici-ham-ad-sarmalamaz",
         sp(json!({"running": [row("acik", "acik", 100, "/w", "foo")]})),
     );
+    // ---- gönderim kapısı: kilit, ekran, geçiş sırasında değişen ekran ----
+    add("h-kilit-dolu", sp(json!({"busy": true})));
+    add("h-kilit-dolu-en", sp(json!({"busy": true, "lang": "en"})));
+    for code in ["secret_prompt", "question_open", "input_draft"] {
+        add(&format!("h-ekran-{code}"), sp(json!({"pane": [code]})));
+        add(
+            &format!("h-ekran-gecisten-sonra-{code}"),
+            sp(json!({"pane": ["", code]})),
+        );
+    }
+    add(
+        "h-taslak-gecis-yokken-sonradan",
+        sp(
+            json!({"pane": ["", "input_draft"], "live_model": "claude-sonnet-5-5", "live_effort": "high"}),
+        ),
+    );
+    add(
+        "h-diyalog-gecisten-sonra",
+        sp(json!({"open_dialog_later": "session:x"})),
+    );
+    for (tag, patch) in [
+        ("c-kilit-dolu", json!({"busy": true})),
+        ("c-soru-acik", json!({"open_dialog": "session:x"})),
+        ("c-ekran-taslak", json!({"pane": ["input_draft"]})),
+        (
+            "c-ekran-diyalog-en",
+            json!({"pane": ["question_open"], "lang": "en"}),
+        ),
+        ("c-ekran-parola", json!({"pane": ["secret_prompt"]})),
+    ] {
+        let mut b = sp(json!({"call": "compact"}));
+        for (k, v) in patch.as_object().unwrap() {
+            b[k] = v.clone();
+        }
+        add(tag, b);
+    }
     // ---- doğrudan apply_handover_downgrades ----
     add("d-opus-soguk", dg(json!({})));
     add("d-simdi-verilen-sicak", dg(json!({"now": 1_700_000_100.0})));
@@ -855,9 +923,10 @@ fn oracle_sanity() {
     assert!(l.contains(&"model_sw|acik|sonnet".to_string()));
     assert!(l.contains(&"effort_sw|acik|high".to_string()));
     assert_eq!(l.first().map(String::as_str), Some("tmux_backed|100"));
+    // kilit son adımdan sonra bırakılır
     assert_eq!(
-        l.last().map(String::as_str),
-        Some("diag|handover_done|name=\"acik\"")
+        &l[l.len() - 2..],
+        ["diag|handover_done|name=\"acik\"", "unlock|acik"]
     );
     let warm = by("h-opus-sicak-model-korunur");
     assert!(!log(&warm).iter().any(|x| x.starts_with("model_sw|")));
@@ -935,6 +1004,47 @@ fn count_compact_summaries_matches_python() {
     assert_eq!(got, want, "{paths:?}");
     assert_eq!(want[2], 3);
     assert_eq!(want[3], 3);
+}
+
+/// `send_gate`: ekran kararı ve kilit yolu Python ile aynı; Rust'ın tuttuğu kilidi Python (web) alamaz, bırakınca alır.
+#[test]
+fn send_gate_matches_python() {
+    use cops_ep_session::send_gate::{lock_path, screen_refusal, try_lock};
+    let e = Env::new();
+    let names = ["acik", "a b/ç", "..", "x%y:1", &"u".repeat(300)];
+    let screens_py = "sys.path.insert(0, os.path.join(sys.argv[1], 'tests'))\n\
+        import tui_screens as t, test_send_gate as g\n\
+        from claudeops import send_gate as s\n\
+        screens = [t.IDLE, t.SUGGESTION, t.DRAFT, t.BUSY, t.DIALOG, t.EFFORT, t.PERMISSION, g.ASK, g.ASK_UNDER_RULE,\n\
+                   t.box('[Pasted text #1]'), t.box('a\\nb'), t.box('', history='1. a\\n2. b'), 'bash$ ls', '']\n\
+        print(json.dumps({'screens': [[x, s.screen_refusal(x)] for x in screens],\n\
+                          'paths': [s.lock_path(n) for n in json.loads(sys.stdin.read())]}))";
+    let out = run_py(&e, screens_py, &serde_json::to_string(&names).unwrap());
+    let want: Value = serde_json::from_str(out.trim()).unwrap();
+    let rows = want["screens"].as_array().unwrap();
+    for row in rows {
+        let screen = row[0].as_str().unwrap();
+        assert_eq!(
+            screen_refusal(screen),
+            row[1].as_str().unwrap(),
+            "{screen:?}"
+        );
+    }
+    for code in ["", "input_draft", "question_open"] {
+        assert!(rows.iter().any(|r| r[1] == code), "vektör eksik: {code}");
+    }
+    let state = e.state.clone();
+    let dir = std::path::Path::new(&state);
+    for (name, path) in names.iter().zip(want["paths"].as_array().unwrap()) {
+        assert_eq!(lock_path(dir, name).to_str(), path.as_str(), "{name}");
+    }
+    let take =
+        "from claudeops import send_gate as s\nwith s.send_lock('acik') as got:\n    print(got)";
+    let held = try_lock(dir, "acik").expect("boş kilit");
+    assert!(try_lock(dir, "acik").is_none(), "ikinci Rust çağrısı");
+    assert_eq!(run_py(&e, take, "").trim(), "False");
+    drop(held);
+    assert_eq!(run_py(&e, take, "").trim(), "True");
 }
 
 /// Bilinçli fark (modül başlığı): maske kaynaklı komut reddi `blocked` metnine `mask_unknown`/`masked` olarak girer
@@ -1022,6 +1132,12 @@ fn mask_refusal_blocks_with_mask_reason() {
             }
             fn count_compact_summaries(&self, p: &str) -> usize {
                 self.0.count_compact_summaries(p)
+            }
+            fn send_lock(&self, n: &str) -> Option<Box<dyn Guard + '_>> {
+                self.0.send_lock(n)
+            }
+            fn pane_refusal(&self, n: &str, c: &str) -> &'static str {
+                self.0.pane_refusal(n, c)
             }
         }
         let io = M(Fake::new(spec), err);

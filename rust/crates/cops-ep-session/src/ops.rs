@@ -37,6 +37,7 @@ pub(crate) fn handover_target(
     c: &Ctx,
     body: &Json,
     extra: &str,
+    lock: &mut dyn FnMut(&str) -> bool,
     refused: &mut dyn FnMut(&str, &str),
 ) -> Result<(Proc, String), Plan> {
     let name = field(body, "name");
@@ -74,6 +75,9 @@ pub(crate) fn handover_target(
     if !extra.is_empty() {
         message = format!("{message}\n\n{extra}");
     }
+    if !lock(&name) {
+        return Err(Plan::stop(err(c, "send_busy", &[("name", &name)])));
+    }
     let reason = (c.open_dialog)(first);
     if !reason.is_empty() {
         refused(&name, &reason);
@@ -85,7 +89,7 @@ pub(crate) fn handover_target(
 /// `POST /api/handover` (`_handover`; model/effort düşürme `apply_handover_downgrades`, gönderim doğrulaması ve
 /// `dismiss_stray_dialog` uygulayıcıda: `handover_apply::apply_handover`). `exact`: uzak değnekçi, yalnız tam ad.
 pub fn plan_handover(c: &Ctx, body: &Json, extra: &str) -> Plan {
-    match handover_target(c, body, extra, &mut |_, _| {}) {
+    match handover_target(c, body, extra, &mut |_| true, &mut |_, _| {}) {
         Err(plan) => plan,
         Ok((first, message)) => {
             let text = (c.prepare_input)(&first.cli, &message);
@@ -161,6 +165,9 @@ pub fn plan_compact(c: &Ctx, body: &Json) -> Plan {
     };
     if !(c.has_jsonl)(&t.cwd, &t.proc.sid) {
         return Plan::stop(err(c, "compact_no_jsonl", &[("name", &t.name)]));
+    }
+    if !(c.open_dialog)(&t.proc).is_empty() {
+        return Plan::stop(err(c, "question_open", &[("name", &t.name)]));
     }
     Plan::done(
         super::ok(),

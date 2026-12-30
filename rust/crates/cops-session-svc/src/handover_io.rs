@@ -5,6 +5,7 @@
 use cops_ep_session::handover_apply::{count_compact_summaries, Guard, HandoverIo, SessionFacts};
 use cops_ep_session::ho_stop::R;
 use cops_ep_session::real_host::submit_pending_with;
+use cops_ep_session::send_gate;
 use cops_ep_session::Proc;
 use cops_procscan::Session;
 use cops_providers::bg_work::{Clock, Zone};
@@ -214,5 +215,12 @@ impl HandoverIo for RealHandoverIo<'_> {
     }
     fn count_compact_summaries(&self, path: &str) -> usize {
         count_compact_summaries(Path::new(path))
+    }
+    fn send_lock(&self, name: &str) -> Option<Box<dyn Guard + '_>> {
+        send_gate::try_lock(Path::new(&self.live.paths.claudeops_dir), name)
+            .map(|l| Box::new(l) as Box<dyn Guard>)
+    }
+    fn pane_refusal(&self, name: &str, cli: &str) -> &'static str {
+        send_gate::pane_refusal(self.pane.tmux(), name, cli)
     }
 }

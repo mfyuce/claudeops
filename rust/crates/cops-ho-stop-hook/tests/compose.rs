@@ -169,6 +169,12 @@ impl HandoverIo for NoHandover {
     fn jsonl_path(&self, _c: &str, _s: Option<&str>) -> Option<String> {
         unreachable!()
     }
+    fn send_lock(&self, _: &str) -> Option<Box<dyn cops_ep_session::handover_apply::Guard + '_>> {
+        unreachable!()
+    }
+    fn pane_refusal(&self, _: &str, _: &str) -> &'static str {
+        unreachable!()
+    }
     fn count_compact_summaries(&self, _p: &str) -> usize {
         unreachable!()
     }

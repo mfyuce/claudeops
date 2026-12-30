@@ -284,7 +284,7 @@ fn draft_in_input_box_blocks_switch_and_sends_nothing() {
     let mut f = act_handover_fn(sb.env(cfg));
     let r = f("hoisoc", "");
     assert_eq!(r["ok"], json!(false), "yanıt: {r}");
-    assert_eq!(r["code"], json!("handover_switch_blocked"), "yanıt: {r}");
+    assert_eq!(r["code"], json!("input_draft"), "yanıt: {r}");
     // hiçbir komut/mesaj gönderilmedi, taslak yerinde, ayarlar dokunulmadı
     assert_eq!(sb.fake_file("lines"), "");
     assert!(sb.pane("hoisoc").contains("taslak metin"));

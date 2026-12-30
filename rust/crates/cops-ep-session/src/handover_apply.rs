@@ -103,6 +103,10 @@ pub trait HandoverIo {
     fn jsonl_path(&self, cwd: &str, sid: Option<&str>) -> Option<String>;
     /// `_count_compact_summaries(Path(yol))`.
     fn count_compact_summaries(&self, path: &str) -> usize;
+    /// `send_gate.send_lock(name)`: `None` = başka bir compact/handover yazıyor; tutamaç düşünce kilit bırakılır.
+    fn send_lock(&self, name: &str) -> Option<Box<dyn Guard + '_>>;
+    /// `send_gate.pane_refusal(name, cli)`: ret anahtarı ya da `""`.
+    fn pane_refusal(&self, name: &str, cli: &str) -> &'static str;
 }
 
 /// `HandoverDowngrade` (günlük + test için).
@@ -388,6 +392,28 @@ pub fn apply_handover_downgrades(
     )
 }
 
+/// Oturum kilidi; alınamazsa `send_refused_busy` günlüğe düşer.
+fn lock_session<'a>(io: &'a dyn HandoverIo, name: &str, op: &str) -> Option<Box<dyn Guard + 'a>> {
+    let held = io.send_lock(name);
+    if held.is_none() {
+        io.diag("send_refused_busy", vec![("name", s(name)), ("op", s(op))]);
+    }
+    held
+}
+
+/// Ekran kapısı: ret varsa günlüğe düşer ve hazır yanıt döner.
+fn pane_gate(c: &Ctx, io: &dyn HandoverIo, name: &str, cli: &str, op: &str) -> Option<Json> {
+    let code = io.pane_refusal(name, cli);
+    if code.is_empty() {
+        return None;
+    }
+    io.diag(
+        "send_refused_pane",
+        vec![("name", s(name)), ("op", s(op)), ("reason", s(code))],
+    );
+    Some(err(c, code, &[("name", name)]))
+}
+
 /// `POST /api/handover` (`_handover`): planlayıcı kapıları + model/effort düşürme + gönderim. Hata yanıtları `Ok` içindeki
 /// sözlüktür; `Err` Python istisnasının yukarı çıkmasıdır (`apply_live_model_switch` ya da `live_or_spawn_model` hatası).
 pub fn apply_handover(c: &Ctx, io: &dyn HandoverIo, body: &Json, extra: &str) -> R<Json> {
@@ -397,11 +423,19 @@ pub fn apply_handover(c: &Ctx, io: &dyn HandoverIo, body: &Json, extra: &str) ->
             vec![("name", s(name)), ("reason", s(reason))],
         );
     };
-    let (first, message) = match handover_target(c, body, extra, &mut refused) {
+    let mut held = None;
+    let mut lock = |name: &str| {
+        held = lock_session(io, name, "handover");
+        held.is_some()
+    };
+    let (first, message) = match handover_target(c, body, extra, &mut lock, &mut refused) {
         Ok(t) => t,
         Err(plan) => return Ok(plan.reply),
     };
     let name = first.name.clone();
+    if let Some(reply) = pane_gate(c, io, &name, &first.cli, "handover") {
+        return Ok(reply);
+    }
     let facts = io.session_facts(&first);
     io.diag(
         "handover_start",
@@ -429,6 +463,23 @@ pub fn apply_handover(c: &Ctx, io: &dyn HandoverIo, body: &Json, extra: &str) ->
             &[("name", &name), ("reason", &down.blocked)],
         ));
     }
+    // geçiş sürerken diyalog açılmış ya da sahip yazmaya başlamış olabilir
+    let reason = (c.open_dialog)(&first);
+    let late = if reason.is_empty() {
+        pane_gate(c, io, &name, &first.cli, "handover")
+    } else {
+        io.diag(
+            "handover_refused_dialog",
+            vec![("name", s(&name)), ("reason", s(&reason))],
+        );
+        Some(err(c, "question_open", &[("name", &name)]))
+    };
+    if let Some(reply) = late {
+        if down.model_to.is_some() || down.effort_to.is_some() {
+            let _ = io.dismiss_stray_dialog(&name)?;
+        }
+        return Ok(reply);
+    }
     let payload = (c.prepare_input)(&first.cli, &message);
     let settle = Cli::parse(&first.cli).input_settle_delay();
     let sent = io.send_keys(&name, &payload, settle);
@@ -453,11 +504,25 @@ pub fn apply_compact(c: &Ctx, io: &dyn HandoverIo, body: &Json) -> R<Json> {
     };
     let facts = io.session_facts(&t.proc);
     let name = t.name.as_str();
+    let Some(_held) = lock_session(io, name, "compact") else {
+        return Ok(err(c, "send_busy", &[("name", name)]));
+    };
     let Some(path) = io.jsonl_path(&t.cwd, facts.sid.as_deref()) else {
         io.diag("compact_no_jsonl", vec![("name", s(name))]);
         return Ok(err(c, "compact_no_jsonl", &[("name", name)]));
     };
     let baseline = io.count_compact_summaries(&path);
+    let reason = (c.open_dialog)(&t.proc);
+    if !reason.is_empty() {
+        io.diag(
+            "compact_refused_dialog",
+            vec![("name", s(name)), ("reason", s(&reason))],
+        );
+        return Ok(err(c, "question_open", &[("name", name)]));
+    }
+    if let Some(reply) = pane_gate(c, io, name, &t.cli, "compact") {
+        return Ok(reply);
+    }
     io.diag("compact_start", vec![("name", s(name))]);
     let settle = Cli::parse(&t.cli).input_settle_delay();
     if !io.send_keys(name, &t.command, settle) {

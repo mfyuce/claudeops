@@ -63,6 +63,8 @@ w.open_dialog_reason = lambda cli, cwd, sid, pid, **kw: "session:x" if pid == 77
 w.apply_handover_downgrades = lambda *a, **k: N(blocked="")
 w.tmux_send_keys = lambda name, payload, settle_delay=0: (log.append(f"send|{name}|{payload}"), True)[1]
 w.tmux_submit_pending = lambda n, p: True
+w.send_lock = lambda name: contextlib.nullcontext(True)      # kapı parity_handover'da
+w.pane_refusal = lambda name, cli: ""
 w.HANDOVER_MSG_DEFAULT = "HO-TR"
 w.HANDOVER_MSG_DEFAULT_EN = "HO-EN"
 w.COMPACT_POLL_INTERVAL_SECONDS = 0

@@ -160,6 +160,9 @@ case("handover_gate_denied_undoes", T + 57, "handover", "zzz", prime={"ho_pendin
 sw.upsert_project("p3", phase="planned", notes="eski")
 MID.update(project="p3", fields={"notes": "sahibin yeni notu", "phase": "paused"})
 case("stop_pause_note_written_during_tick", T + 60, "stop", "p320261214", {"pause": {"project": "p3", "reason": "iş yok"}}, running=R("p320261214"), prime={"no_work_paused": {}})
+# gönderim kapısı retleri (`send_gate`): yazılmadığı kesin olanlar izi geri alır, `send_busy` "ulaşmış olabilir" işaretler
+for i, code in enumerate(("secret_prompt", "input_draft", "send_busy")):
+    case(f"handover_{code}", T + 70 + i, "handover", "p120261214", act={"handover": {"ok": False, "code": code, "error": code}}, prime=HO3)
 shutil.rmtree(ROOT, ignore_errors=True)
 json.dump({"seed": SEED, "cases": cases}, open(OUT, "w"), ensure_ascii=False, indent=1)
 print("ok", len(cases), [(c["name"][:22], c["res"].get("code") or c["res"].get("error") or ("ok" if c["res"].get("ok") else c["res"])) for c in cases])

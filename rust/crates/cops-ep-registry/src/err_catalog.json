@@ -227,6 +227,18 @@
 "tr": "{name}: oturum bir diyalogda cevap bekliyor; mesaj diyaloğa yazılacağı için gönderilmedi. Önce soruyu cevaplayın ya da kapatın.",
 "en": "{name}: the session is waiting on a dialog; the message would be typed into it, so it was not sent. Answer or dismiss the dialog first."
 },
+"secret_prompt": {
+"tr": "{name}: pane gizli girdi (parola) bekliyor; hiçbir şey yazılmadı.",
+"en": "{name}: the pane is waiting for secret (password) input; nothing was typed."
+},
+"input_draft": {
+"tr": "{name}: giriş kutusunda gönderilmemiş yazılı metin var; komut ona ekleneceği için gönderilmedi. Önce gönderin ya da silin.",
+"en": "{name}: the input box holds a typed, unsent draft; the command would be appended to it, so it was not sent. Submit or clear it first."
+},
+"send_busy": {
+"tr": "{name}: bu oturuma şu an başka bir compact/handover yazıyor; ikinci kez gönderilmedi.",
+"en": "{name}: another compact/handover is already running for this session; nothing was sent."
+},
 "handover_send_failed": {
 "tr": "{name}: wrap-up mesajı gönderilemedi (tmux session gitmiş olabilir)",
 "en": "{name}: failed to send the wrap-up message (tmux session may be gone)"

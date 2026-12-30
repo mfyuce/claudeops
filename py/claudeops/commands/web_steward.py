@@ -1568,7 +1568,7 @@ def _remote_waiting(row: Dict[str, Any], facts: Any) -> str:
 # "oturum gitti" kolundan (`plan_tick`) yeniden açar. `handover_send_failed` da yok (metin kutuda kalmış olabilir).
 _HANDOVER_NOT_SENT = frozenset({"question_open", "handover_switch_blocked", "not_tmux_backed", "no_conversation", "ambiguous_name",
                                 "remote_not_found", "ambiguous_sessions", "manual_session_running",
-                                "other_session_running"})
+                                "other_session_running", "secret_prompt", "input_draft"})
 _NO_CONNECT_RE = re.compile(r"Connection refused|No route to host|Network is unreachable|Name or service not known|name resolution", re.I)
 
 
@@ -1579,7 +1579,8 @@ def _handover_delivery(res: Dict[str, Any]) -> str:
     err = str(res.get("error") or "")
     if res.get("code") in _HANDOVER_NOT_SENT or err == "host_down" or _NO_CONNECT_RE.search(err):
         return "not_sent"
-    return "unsure" if res.get("code") == "host_down" else ""
+    # `send_busy`: kilidi tutan başka çağrı devir de compact da olabilir: iz durur, süre dolunca devir bir kez yeniden istenir
+    return "unsure" if res.get("code") in ("host_down", "send_busy") else ""
 
 
 def _mark_handover_unsure(name: str, sid: str) -> None:

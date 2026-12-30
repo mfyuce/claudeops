@@ -128,9 +128,14 @@ def _tmux(pid):
 w.is_tmux_backed = _tmux
 
 
+_od_n = [0]
+
+
 def _od(cli, cwd, sid, pid, **kw):
     log.append(f"open_dialog|{pid}")
-    return spec["open_dialog"]
+    _od_n[0] += 1
+    later = spec.get("open_dialog_later")      # ikinci ve sonraki denetimlerin yanıtı (geçiş sırasında açılan diyalog)
+    return later if later is not None and _od_n[0] > 1 else spec["open_dialog"]
 
 
 w.open_dialog_reason = _od
@@ -150,6 +155,28 @@ def _submit(name, text, tries=3, wait=1.0):
 
 w.tmux_send_keys = _send
 w.tmux_submit_pending = _submit
+
+
+@contextlib.contextmanager
+def _send_lock(name):
+    log.append(f"lock|{name}")
+    try:
+        yield not spec.get("busy")
+    finally:
+        if not spec.get("busy"):
+            log.append(f"unlock|{name}")
+
+
+_pane = list(spec.get("pane", []))
+
+
+def _pane_refusal(name, cli):
+    log.append(f"pane|{name}|{cli}")
+    return _pane.pop(0) if _pane else ""
+
+
+w.send_lock = _send_lock
+w.pane_refusal = _pane_refusal
 
 
 def _jsonl(cwd, sid):

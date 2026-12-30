@@ -224,9 +224,30 @@ impl RealEffects {
                 | "ambiguous_name"
                 | "ambiguous_sessions"
                 | "manual_session_running"
+                | "secret_prompt"
+                | "input_draft"
         ) {
             self.undo_handover(name);
+        } else if code == "send_busy" {
+            self.mark_handover_unsure(name);
         }
+    }
+
+    /// py `_mark_handover_unsure`: kilidi tutan çağrı devir de compact da olabilir; iz durur, süre dolunca bir kez yeniden istenir.
+    fn mark_handover_unsure(&mut self, name: &str) {
+        let now = (self.clock)();
+        let _ = self.w.edit_state(|st| {
+            if st.get("ho_pending").and_then(|m| m.get(name)).is_none() {
+                return;
+            }
+            let mut unsure = st
+                .get("ho_unsure")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            unsure.insert(name.to_string(), json!(now));
+            st.insert("ho_unsure".to_string(), Value::Object(unsure));
+        });
     }
 
     /// Devir mesajı gitmedi: planlayıcının bekleme izi silinir (yoksa süre dolunca notsuz yeniden açılırdı).

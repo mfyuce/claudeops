@@ -302,6 +302,22 @@ enum PaneState {
     Unreadable,
 }
 
+/// ANSI'siz ekranın sonunda açık bir geçiş diyaloğu var mı (compact/handover kapısı).
+pub fn switch_dialog_open(text: &str) -> bool {
+    open_switch_dialog(text).is_some()
+}
+
+/// Son kutu çizgisinin altında menü yardım satırı var mı: o zaman "kutu"daki `❯` diyaloğun seçili seçeneğidir.
+pub fn menu_guide_below_box(text: &str) -> bool {
+    let lines: Vec<&str> = text.split('\n').collect();
+    let Some(last_rule) = lines.iter().rposition(|l| l.contains(BOX_RULE)) else {
+        return false;
+    };
+    screen_rows(&lines[last_rule + 1..].join("\n"))
+        .iter()
+        .any(|r| SWITCH_GUIDE_RE.is_match(r))
+}
+
 /// `capture-pane -e` ekranının durumu. Soluk/gri öneri yazılı metin sayılmaz (`cops_tmux::input_box`).
 fn pane_state(raw: Option<&str>) -> PaneState {
     let Some(raw) = raw.filter(|r| !r.is_empty()) else {

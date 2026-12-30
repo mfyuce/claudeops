@@ -62,6 +62,7 @@ from .. import token_prev
 from .. import extensions, read_ticket, term_dedup, tunnel_proto, usage_poll, ws_ticket
 from ..discovery import find_sessions, duplicates
 from ..guard import guard_lock
+from ..send_gate import pane_refusal, send_lock
 from ..handover import (HANDOVER_MSG_DEFAULT, HANDOVER_MSG_DEFAULT_EN, HandoverDowngrade, apply_handover_downgrades,
                         _defers_first_prompt, _send_first_prompt, open_dialog_reason)
 from ..hosts import LOCAL_HOST_NAME, get_host, save_host, remove_host, list_hosts_public
@@ -94,7 +95,7 @@ from ..ucli_client import quota_equivalent_tokens, usage_warn_level
 from ..snapshot import save_snapshot, load_latest_snapshot, get_snapshot, list_snapshots, normalize_mirrors
 from ..spawn import spawn_session, detect_display, open_window, open_mirror_window
 from ..providers.claude_provider import jsonl_path_for, last_assistant_model, last_assistant_effort
-from ..providers import PROVIDERS, DEFAULT_CLI, get_provider
+from ..providers import PROVIDERS, DEFAULT_CLI, CliProvider, get_provider
 from ..providers.base import conversation_ambiguous
 from .. import turns
 from ..discovery import terminal_lost as _terminal_lost, idle_spin as _idle_spin
@@ -285,6 +286,14 @@ ERR = {
                             "Önce soruyu cevaplayın ya da kapatın.",
                       "en": "{name}: the session is waiting on a dialog; the message would be typed into it, so it "
                             "was not sent. Answer or dismiss the dialog first."},
+    "secret_prompt": {"tr": "{name}: pane gizli girdi (parola) bekliyor; hiçbir şey yazılmadı.",
+                      "en": "{name}: the pane is waiting for secret (password) input; nothing was typed."},
+    "input_draft": {"tr": "{name}: giriş kutusunda gönderilmemiş yazılı metin var; komut ona ekleneceği için gönderilmedi. "
+                          "Önce gönderin ya da silin.",
+                    "en": "{name}: the input box holds a typed, unsent draft; the command would be appended to it, so it "
+                          "was not sent. Submit or clear it first."},
+    "send_busy": {"tr": "{name}: bu oturuma şu an başka bir compact/handover yazıyor; ikinci kez gönderilmedi.",
+                  "en": "{name}: another compact/handover is already running for this session; nothing was sent."},
     "handover_send_failed": {"tr": "{name}: wrap-up mesajı gönderilemedi (tmux session gitmiş olabilir)",
                               "en": "{name}: failed to send the wrap-up message (tmux session may be gone)"},
     "handover_switch_blocked": {"tr": "{name}: model/effort geçişi güvenli bitmedi ({reason}); ekranda diyalog ya da "
@@ -3618,22 +3627,46 @@ def _handover(name: str, lang: str = "tr", exact: bool = False, extra: str = "")
     message = HANDOVER_MSG_DEFAULT_EN if lang == "en" else HANDOVER_MSG_DEFAULT
     if extra:      # değnekçi: oturumun açık soruları (`steward.handover_questions_note`)
         message = message + "\n\n" + extra
-    blocked = open_dialog_reason(procs[0].cli, procs[0].cwd, procs[0].sid, procs[0].pid, strict=True)
-    if blocked:    # tuşlar diyaloğa yazılırdı (27 Kas)
-        diag_log("handover_refused_dialog", name=name, reason=blocked)
-        return _err(lang, "question_open", name=name)
-    diag_log("handover_start", name=name, sid=procs[0].sid)    # sid: sinyaller kaçarsa hangi transkripte bakıldığı
+    with send_lock(name) as got:      # eşzamanlı ikinci compact/handover yazmaz
+        if not got:
+            diag_log("send_refused_busy", name=name, op="handover")
+            return _err(lang, "send_busy", name=name)
+        return _handover_locked(name, lang, procs[0], provider, message)
+
+
+def _handover_locked(name: str, lang: str, proc: Any, provider: CliProvider, message: str) -> dict:
+    """`_handover`ın oturum kilidi altındaki kısmı: kapılar, model/effort düşürme, kapılar (yeniden), gönderim."""
+    def _refusal() -> Optional[dict]:
+        blocked = open_dialog_reason(proc.cli, proc.cwd, proc.sid, proc.pid, strict=True)
+        if blocked:    # tuşlar diyaloğa yazılırdı (27 Kas)
+            diag_log("handover_refused_dialog", name=name, reason=blocked)
+            return _err(lang, "question_open", name=name)
+        code = pane_refusal(name, proc.cli)      # ekranda diyalog / parola istemi / yazılı taslak
+        if code:
+            diag_log("send_refused_pane", name=name, op="handover", reason=code)
+            return _err(lang, code, name=name)
+        return None
+
+    refused = _refusal()
+    if refused:
+        return refused
+    diag_log("handover_start", name=name, sid=proc.sid)    # sid: sinyaller kaçarsa hangi transkripte bakıldığı
 
     # Model + effort düşürmesi `handover.apply_handover_downgrades`te, `handover_faz1`
     # (CLI yolu) ile TEK kopya. Orada: canlı (jsonl-doğrulanmış) model, sonra
     # ÖNBELLEK durumuna göre karar (TBD#87, 2026-10-16: sıcaksa model bırakılır,
     # soğuksa Sonnet'e düşülür, effort hep high), model'den SONRA effort (`/model`
     # effort'u yeni modele göre yeniden ayarlayabilir).
-    downgrade = apply_handover_downgrades(provider, name, procs[0].cli, procs[0].cwd, procs[0].sid,
-                                          procs[0].model, procs[0].effort, pid=procs[0].pid)
+    downgrade = apply_handover_downgrades(provider, name, proc.cli, proc.cwd, proc.sid,
+                                          proc.model, proc.effort, pid=proc.pid)
     if downgrade.blocked:      # TBD#399: diyalog/taslak varken mesaj YAZILMAZ; açık geçiş diyaloğu reddedilir
         provider.dismiss_stray_dialog(name)
         return _err(lang, "handover_switch_blocked", name=name, reason=downgrade.blocked)
+    refused = _refusal()      # geçiş sürerken diyalog açılmış ya da sahip yazmaya başlamış olabilir
+    if refused:
+        if downgrade.model_to or downgrade.effort_to:
+            provider.dismiss_stray_dialog(name)
+        return refused
 
     payload = provider.prepare_input(message)
     sent = tmux_send_keys(name, payload, settle_delay=provider.input_settle_delay())
@@ -3727,16 +3760,34 @@ def _compact(name: str, lang: str = "tr") -> dict:
         return _err(lang, "compact_unsupported_cli", name=name)
     cwd = info["cwd"] if info else procs[0].cwd
 
+    with send_lock(name) as got:      # tamamlanana dek tutulur: kuyruktaki `/compact`ın üstüne ikincisi yazılmaz
+        if not got:
+            diag_log("send_refused_busy", name=name, op="compact")
+            return _err(lang, "send_busy", name=name)
+        return _compact_locked(name, lang, procs[0], chosen_cli, command, cwd)
+
+
+def _compact_locked(name: str, lang: str, proc: Any, cli: str, command: str, cwd: str) -> dict:
+    provider = get_provider(cli)
     # `find_latest_jsonl(cwd)` (mtime tahmini) DEĞİL: aynı cwd'yi paylaşan
     # başka bir session varken yanlış dosyayı izlemeye başlayıp 180s timeout'a
     # düşen COMPACT HATASI buradaydı (2026-09-14 fix, bkz. TODO.md). Bilinen
     # sid varsa `jsonl_path_for` TAM o dosyayı hedefler, yoksa aynı mtime
     # fallback'e düşer (davranış fresh/--new session'lar için değişmedi).
-    jsonl = jsonl_path_for(cwd, procs[0].sid)
+    jsonl = jsonl_path_for(cwd, proc.sid)
     if jsonl is None:
         diag_log("compact_no_jsonl", name=name)
         return _err(lang, "compact_no_jsonl", name=name)
     baseline = _count_compact_summaries(jsonl)
+
+    blocked = open_dialog_reason(proc.cli, proc.cwd, proc.sid, proc.pid, strict=True)
+    if blocked:
+        diag_log("compact_refused_dialog", name=name, reason=blocked)
+        return _err(lang, "question_open", name=name)
+    code = pane_refusal(name, cli)      # ekranda diyalog / parola istemi / yazılı taslak
+    if code:
+        diag_log("send_refused_pane", name=name, op="compact", reason=code)
+        return _err(lang, code, name=name)
 
     diag_log("compact_start", name=name)
     if not tmux_send_keys(name, command, settle_delay=provider.input_settle_delay()):

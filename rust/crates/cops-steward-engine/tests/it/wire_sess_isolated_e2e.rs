@@ -418,7 +418,7 @@ fn engine_refused_handover_undoes_pending_state() {
     let inval = Arc::new(AtomicUsize::new(0));
     let r = run_action(&sb, cfg, "hoisov", "handover", inval.clone());
     assert_eq!(r["ok"], json!(false), "yanıt: {r}");
-    assert_eq!(r["code"], json!("handover_switch_blocked"), "yanıt: {r}");
+    assert_eq!(r["code"], json!("input_draft"), "yanıt: {r}");
     assert_eq!(sb.fake_file("lines"), "");
     assert!(sb.pane("hoisov").contains("taslak metin"));
     assert_eq!(sb.settings(), want);
