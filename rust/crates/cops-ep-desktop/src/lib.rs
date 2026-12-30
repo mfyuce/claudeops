@@ -1,6 +1,8 @@
 //! C6d: `remote_desktop.py` daemon bilgisi (pid dosyası + token dosyası) ve `web.py` `_serve_desktop_viewer` /
 //! `_proxy_desktop_ws` karşılıkları. Daemon yalnız 127.0.0.1'e bağlıdır; panel kimliği burada denetlenir, daemon'a
 //! yalnız KENDİ token'ı gider (istemcinin `token`/`ticket` sorgusu, `Authorization`, `Cookie`, `Origin` düşer).
+
+pub mod daemon;
 pub mod audio;
 
 use cops_auth::authz::{BoxFut, RequestView};
@@ -143,6 +145,11 @@ impl RouteHook for AssetHook {
             }
         })
     }
+}
+
+/// Çalışan [`daemon::DaemonManager`] üzerinden `(port, daemon token)` okuyucu.
+pub fn daemon_from_manager(manager: Arc<daemon::DaemonManager>) -> Daemon {
+    Arc::new(move || manager.current_daemon())
 }
 
 /// `GET /ws/desktop`: tarayıcı WS isteğini daemon'a AYNEN iletir (yalnız kimlik bilgisi/Origin/Host düşer, daemon token'ı eklenir),
