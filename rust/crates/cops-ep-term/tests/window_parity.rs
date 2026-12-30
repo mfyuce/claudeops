@@ -40,8 +40,8 @@ struct Opener {
     wakes: Mutex<u32>,
 }
 impl WindowOpener for Opener {
-    fn open(&self, name: &str) -> Result<bool, String> {
-        self.log.lock().unwrap().push(name.into());
+    fn open(&self, _name: &str, session: &str) -> Result<bool, String> {
+        self.log.lock().unwrap().push(session.into());
         Ok(self.ret)
     }
     fn wake(&self) {
@@ -136,8 +136,8 @@ async fn phase(env: &Env, s: &Server, ret: bool, what: &str) {
     });
     struct Shared(Arc<Opener>);
     impl WindowOpener for Shared {
-        fn open(&self, n: &str) -> Result<bool, String> {
-            self.0.open(n)
+        fn open(&self, n: &str, s: &str) -> Result<bool, String> {
+            self.0.open(n, s)
         }
         fn wake(&self) {
             self.0.wake()

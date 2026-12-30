@@ -324,6 +324,7 @@ fn register_term(table: &mut RouteTable, ctx: &RouteCtx) -> Option<Arc<cops_ep_t
                 Arc::new(cops_ep_term::context::ContextHook(term.clone())),
             );
         }
+        crate::term_window::register_open(table, ctx, &term);
     }
     Some(term)
 }

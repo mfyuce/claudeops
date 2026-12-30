@@ -38,6 +38,7 @@ pub mod review;
 pub mod routes;
 pub mod session_hook;
 pub mod state;
+pub mod term_window;
 pub mod ucli_hook;
 pub mod up_route;
 pub mod v1_hook;

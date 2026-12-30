@@ -22,8 +22,9 @@ const BODY_LIMIT: usize = 2 * 1024 * 1024;
 /// Pencereyi açan sınır. Gerçek uygulama `cops_providers::spawn_exec::open_window` + oturumun `cwd`si (`/proc`) +
 /// `detect_display()`; testte sahte.
 pub trait WindowOpener: Send + Sync {
-    /// Python `open_window(name, cwd, display=detect_display())`: `Ok(false)` oturum yok / pencere açılamadı.
-    fn open(&self, name: &str) -> Result<bool, String>;
+    /// Python `open_window(session, s.cwd, display=detect_display())`: `name` istekteki ad (`s.cwd` onun sürecinden),
+    /// `session` bağlanılacak tmux oturumu (içerideki CLI'de barındıran). `Ok(false)` oturum yok / pencere açılamadı.
+    fn open(&self, name: &str, session: &str) -> Result<bool, String>;
     /// `web_ws.notify_status_changed()` (yalnız başarıdan sonra).
     fn wake(&self) {}
 }
@@ -54,7 +55,7 @@ pub fn do_open_window(
             }
         }
     }
-    if w.open(session)? {
+    if w.open(name, session)? {
         w.wake();
         let mut m = Map::new();
         m.insert("ok".into(), Json::Bool(true));

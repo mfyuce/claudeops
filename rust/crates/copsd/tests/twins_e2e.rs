@@ -180,3 +180,74 @@ fn session_graphical_get_is_switched_and_reads_only() {
         "yalnız okuma: {calls}"
     );
 }
+
+/// Sahte CLI `shell` oturumunu `/api/start` ile açar (pencere sahtesi henüz YOK: `tmux`e düşer), sonra sahte
+/// `gnome-terminal` konur.
+fn start_shell(sb: &Sandbox, port: u16, name: &str) {
+    let proj = sb.root.join("proj");
+    std::fs::create_dir_all(&proj).unwrap();
+    let body = format!(
+        r#"{{"name":"{name}","cwd":"{}","cli":"shell","model":"m1"}}"#,
+        proj.display()
+    );
+    let (st, _, b) = http(port, "POST", "/api/register", true, &body);
+    assert!(st == 200 && json(&b)["ok"] == true, "{st} {b}");
+    let (st, _, b) = http(
+        port,
+        "POST",
+        "/api/start",
+        true,
+        &format!(r#"{{"name":"{name}"}}"#),
+    );
+    assert!(st == 200 && json(&b)["ok"] == true, "{st} {b}");
+}
+
+fn until(what: &str, f: impl Fn() -> bool) {
+    let t = std::time::Instant::now();
+    while !f() {
+        assert!(t.elapsed() < Duration::from_secs(20), "{what}");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn open_window_is_switched_and_launches_only_the_fake_terminal() {
+    const P: &str = "/api/term/open-window";
+    let sb = Sandbox::new("open");
+    sb.switch(copsd::registry_hook::ACTIVATION_FILE);
+    sb.switch(copsd::session_hook::OPEN_ACTIVATION_FILE);
+    let name = format!("tw{}o", std::process::id());
+    let body = format!(r#"{{"name":"{name}"}}"#);
+    let (p, port) = sb.launch();
+    start_shell(&sb, port, &name);
+    assert_eq!(
+        http(port, "POST", P, true, &body).0,
+        502,
+        "anahtar yok: Python"
+    );
+    drop(p);
+    let trace = sb.root.join("TRACE-gt");
+    sb.stub(
+        "gnome-terminal",
+        &format!("printf '%s\\n' \"$@\" >> '{}'", trace.display()),
+    );
+    sb.switch(cops_ep_term::window::ACTIVATION_FILE);
+    let (_p, port) = sb.launch();
+    assert!(!trace.exists(), "açılışta pencere yok");
+    assert_eq!(http(port, "POST", P, false, &body).0, 401);
+    let (st, _, b) = http(port, "POST", P, true, r#"{"name":"yok-boyle"}"#);
+    assert!(st == 200 && json(&b)["code"] == "not_running", "{st} {b}");
+    assert!(!trace.exists());
+    let (st, _, b) = http(port, "POST", P, true, &body);
+    assert!(st == 200 && json(&b)["ok"] == true, "{st} {b}");
+    until("sahte terminal çağrılmalı", || {
+        std::fs::read_to_string(&trace).is_ok_and(|t| t.contains("attach-session"))
+    });
+    let t = std::fs::read_to_string(&trace).unwrap();
+    assert!(t.contains(&format!("={name}:")), "{t}");
+    assert!(
+        t.contains(&sb.root.join("proj").display().to_string()),
+        "{t}"
+    );
+    assert!(t.contains(&sb.socket), "özel soket: {t}");
+}
