@@ -26,6 +26,7 @@ pub mod agents_reaper;
 pub mod brain_route;
 pub mod engine_proxy;
 pub mod forget_hook;
+pub mod graphical_get;
 pub mod ho_stop;
 pub mod index;
 pub mod layout_env;

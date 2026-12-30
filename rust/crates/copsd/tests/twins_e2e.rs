@@ -1,0 +1,182 @@
+//! Eksik ikiz uçlar (dilim twins-1) uçtan uca: GERÇEK `copsd` ikilisi; her uç kendi anahtar dosyasıyla. Yalıtım: geçici durum
+//! dizini/HOME, özel tmux soketi, `PATH`te yalnız sahte `loginctl|gnome-terminal|wmctrl|xdotool` (gerçek pencere AÇILMAZ,
+//! gerçek oturuma dokunulmaz). `restart-gt` bu dosyada HİÇ açılmaz ve çağrılmaz (gerçek `gnome-terminal-server`i öldürürdü).
+use std::io::{Read, Write};
+use std::net::TcpStream;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::Duration;
+
+mod common;
+use common::{spawn_listening, Proc, CLOSED_PORT};
+
+const TOKEN: &str = "twins-e2e-tok-NOT-REAL";
+
+/// Geçici kök + özel tmux soketi. Düşerken yalnız KENDİ soketimizin sunucusu kapanır ve dizin silinir.
+struct Sandbox {
+    root: PathBuf,
+    socket: String,
+}
+
+impl Sandbox {
+    fn new(tag: &str) -> Sandbox {
+        let id = std::process::id();
+        let root = std::env::temp_dir().join(format!("copsd-twins-{tag}-{id}"));
+        let _ = std::fs::remove_dir_all(&root);
+        for d in [
+            "home",
+            "bin",
+            "repo/py/webui/dist",
+            "repo/py/claudeops/data",
+        ] {
+            std::fs::create_dir_all(root.join(d)).unwrap();
+        }
+        std::fs::write(root.join("repo/py/webui/dist/index.html"), "<html></html>").unwrap();
+        std::fs::write(root.join("repo/py/claudeops/data/tmux.conf"), "").unwrap();
+        let tok = root.join("web.token");
+        std::fs::write(&tok, format!("{TOKEN}\n")).unwrap();
+        std::fs::set_permissions(&tok, std::fs::Permissions::from_mode(0o600)).unwrap();
+        for b in ["tmux", "bash"] {
+            std::os::unix::fs::symlink(which(b), root.join("bin").join(b)).unwrap();
+        }
+        Sandbox {
+            root,
+            socket: format!("cops-test-twins-{tag}-{id}"),
+        }
+    }
+
+    /// `bin/<ad>` sahte komutu (`/bin/sh` gövdesi).
+    fn stub(&self, name: &str, body: &str) {
+        let p = self.root.join("bin").join(name);
+        std::fs::write(&p, format!("#!/bin/sh\n{body}\n")).unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    fn switch(&self, file: &str) {
+        std::fs::write(self.root.join(file), "").unwrap();
+    }
+
+    fn launch(&self) -> (Proc, u16) {
+        spawn_listening(|port| {
+            let mut c = Command::new(env!("CARGO_BIN_EXE_copsd"));
+            c.args([
+                "--listen",
+                &format!("127.0.0.1:{port}"),
+                "--upstream",
+                &format!("127.0.0.1:{CLOSED_PORT}"),
+                "--tmux-socket",
+                &self.socket,
+            ])
+            .arg("--state-dir")
+            .arg(&self.root)
+            .arg("--dist")
+            .arg(self.root.join("repo/py/webui/dist"))
+            .env_clear()
+            .env("PATH", self.root.join("bin"))
+            .env("HOME", self.root.join("home"))
+            .env("TMUX_TMPDIR", &self.root)
+            .stderr(Stdio::piped());
+            c
+        })
+    }
+}
+
+impl Drop for Sandbox {
+    fn drop(&mut self) {
+        let _ = Command::new("tmux")
+            .args(["-L", &self.socket, "kill-server"])
+            .env_remove("TMUX")
+            .env("TMUX_TMPDIR", &self.root)
+            .output();
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+fn which(bin: &str) -> PathBuf {
+    std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+        .map(|d: PathBuf| d.join(bin))
+        .find(|p: &PathBuf| Path::is_file(p))
+        .unwrap_or_else(|| panic!("{bin} PATH'te yok"))
+}
+
+/// `(durum, başlıklar küçük harf, gövde)`.
+fn http(port: u16, method: &str, path: &str, auth: bool, body: &str) -> (u16, String, String) {
+    let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
+    let a = if auth {
+        format!("Authorization: Bearer {TOKEN}\r\n")
+    } else {
+        String::new()
+    };
+    write!(
+        s,
+        "{method} {path} HTTP/1.1\r\nHost: x\r\n{a}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )
+    .unwrap();
+    let mut out = String::new();
+    let _ = s.read_to_string(&mut out);
+    let status = out
+        .split(' ')
+        .nth(1)
+        .and_then(|c| c.parse().ok())
+        .unwrap_or(0);
+    let (head, rest) = out.split_once("\r\n\r\n").unwrap_or((&out, ""));
+    (status, head.to_lowercase(), rest.to_string())
+}
+
+fn json(b: &str) -> serde_json::Value {
+    serde_json::from_str(b).unwrap_or_else(|e| panic!("JSON değil ({e}): {b}"))
+}
+
+#[test]
+fn session_graphical_get_is_switched_and_reads_only() {
+    let sb = Sandbox::new("gfx");
+    let user = cops_ep_session::graphical::current_user();
+    let trace = sb.root.join("TRACE-loginctl");
+    sb.stub(
+        "loginctl",
+        &format!(
+            "echo \"$*\" >> '{}'\ncase \"$*\" in\n*list-sessions*) echo '7 1000 {user} seat0';;\n\
+             *show-session*) printf 'Active=yes\\nLockedHint=no\\nType=x11\\nState=active\\n';;\nesac",
+            trace.display()
+        ),
+    );
+    const P: &str = "/api/session/graphical";
+    {
+        let (_p, port) = sb.launch();
+        assert_eq!(http(port, "GET", P, true, "").0, 502, "anahtar yok: Python");
+    }
+    // POST anahtarı GET'i açmaz
+    sb.switch(copsd::session_hook::GRAPHICAL_ACTIVATION_FILE);
+    {
+        let (_p, port) = sb.launch();
+        assert_eq!(
+            http(port, "GET", P, true, "").0,
+            502,
+            "POST anahtarı GET'i açmaz"
+        );
+    }
+    assert!(!trace.exists());
+    sb.switch(copsd::graphical_get::ACTIVATION_FILE);
+    let (_p, port) = sb.launch();
+    assert_eq!(http(port, "GET", P, false, "").0, 401);
+    let (st, _, b) = http(port, "GET", P, true, "");
+    assert_eq!(st, 200, "{b}");
+    let v = json(&b);
+    assert_eq!(v["ok"], true, "{b}");
+    assert_eq!(v["own"]["id"], "7", "{b}");
+    assert_eq!(v["own"]["locked"], false, "{b}");
+    assert_eq!(
+        http(port, "GET", &format!("{P}?host=uzak"), true, "").0,
+        502
+    );
+    let calls = std::fs::read_to_string(&trace).unwrap();
+    assert!(
+        calls
+            .lines()
+            .all(|l| l.contains("list-sessions") || l.contains("show-session")),
+        "yalnız okuma: {calls}"
+    );
+}
