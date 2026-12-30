@@ -936,6 +936,7 @@ pub fn register_hosts(table: &mut RouteTable, ctx: &RouteCtx) {
                 | cops_ep_hosts::Endpoint::FilesDownload
                 | cops_ep_hosts::Endpoint::CliStatus
                 | cops_ep_hosts::Endpoint::SessionGraphical
+                | cops_ep_hosts::Endpoint::TermChat
         );
         if ep.has_local_hook() || local_optional {
             table.get_also(ep.path(), hook);
@@ -1404,6 +1405,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     );
     register_cli_status(table, ctx);
     crate::graphical_get::register(table, ctx);
+    crate::chat_get::register(table, ctx);
     register_hosts(table, ctx);
     register_poller_shadow(table, ctx);
     register_hosts_list(table, ctx);

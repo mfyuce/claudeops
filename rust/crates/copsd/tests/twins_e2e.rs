@@ -352,3 +352,130 @@ fn mirror_window_is_switched_and_uses_the_rust_poller_cache() {
         "{t}"
     );
 }
+
+/// Python `web._term_chat`, AYNI geçici durum dizini/HOME üzerinde (salt okuma).
+fn py_chat(sb: &Sandbox, calls: &[(&str, &str, &str, i64)]) -> Vec<serde_json::Value> {
+    const PY: &str = r#"
+import sys, json
+sys.path.insert(0, sys.argv[1])
+from claudeops.commands import web as w
+out = [w._term_chat(n, lang=l, mode=m, since=s) for n, l, m, s in json.loads(sys.argv[2])]
+sys.stdout.write(json.dumps(out))
+"#;
+    let pydir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../py")
+        .canonicalize()
+        .unwrap();
+    let userbase = std::env::var_os("PYTHONUSERBASE")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local")))
+        .unwrap_or_default();
+    let o = Command::new("python3")
+        .args(["-B", "-c", PY])
+        .arg(&pydir)
+        .arg(serde_json::to_string(calls).unwrap())
+        .env_clear()
+        .env("PATH", sb.root.join("bin"))
+        .env("LANG", "C.UTF-8")
+        .env("HOME", sb.root.join("home"))
+        .env("CLAUDEOPS_DIR", &sb.root)
+        .env("CLAUDEOPS_EXTENSIONS", "")
+        .env("TMUX_TMPDIR", &sb.root)
+        .env("PYTHONUSERBASE", userbase)
+        .current_dir(&sb.root)
+        .output()
+        .unwrap();
+    assert!(
+        o.status.success(),
+        "python: {}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    serde_json::from_slice(&o.stdout).unwrap()
+}
+
+#[test]
+fn term_chat_is_switched_and_matches_python_for_stopped_sessions() {
+    const P: &str = "/api/term/chat";
+    let sb = Sandbox::new("chat");
+    // `python3` yalnız Python tarafı için (copsd'nin PATH'i de `bin/`, ama chat hiçbir araç çalıştırmaz)
+    std::os::unix::fs::symlink(which("python3"), sb.root.join("bin/python3")).unwrap();
+    sb.switch(copsd::registry_hook::ACTIVATION_FILE);
+    let name = format!("tw{}chat", std::process::id());
+    let empty = format!("tw{}sh", std::process::id());
+    let cwd = sb.root.join("proj");
+    std::fs::create_dir_all(&cwd).unwrap();
+    let (p, port) = sb.launch();
+    for (n, cli) in [(&name, "claude"), (&empty, "shell")] {
+        let body = format!(
+            r#"{{"name":"{n}","cwd":"{}","cli":"{cli}","model":"m1"}}"#,
+            cwd.display()
+        );
+        let (st, _, b) = http(port, "POST", "/api/register", true, &body);
+        assert!(st == 200 && json(&b)["ok"] == true, "{st} {b}");
+    }
+    let enc: String = cwd
+        .display()
+        .to_string()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let dir = sb.root.join("home/.claude/projects").join(enc);
+    std::fs::create_dir_all(&dir).unwrap();
+    let line = |role: &str, text: &str| {
+        serde_json::json!({"type": role, "message": {"role": role, "content":
+            [{"type": "text", "text": text}]}, "uuid": text, "timestamp": "2026-01-01T00:00:00Z"})
+        .to_string()
+    };
+    std::fs::write(
+        dir.join("11111111-2222-3333-4444-555555555555.jsonl"),
+        [
+            line("user", "merhaba çğ"),
+            line("assistant", "selam"),
+            line("user", "ikinci \"soru\""),
+            line("assistant", "ikinci yanıt\n- satır"),
+        ]
+        .join("\n")
+            + "\n",
+    )
+    .unwrap();
+    assert_eq!(
+        http(port, "GET", &format!("{P}?name={name}"), true, "").0,
+        502,
+        "anahtar yok: Python"
+    );
+    drop(p);
+    sb.switch(copsd::chat_get::ACTIVATION_FILE);
+    let (_p, port) = sb.launch();
+    let calls: Vec<(&str, &str, &str, i64)> = vec![
+        (&name, "tr", "last", 0),
+        (&name, "tr", "full", 0),
+        (&name, "en", "full", 2),
+        (&name, "tr", "full", 4),
+        (&name, "tr", "full", 99),
+        (&name, "tr", "full", -1),
+        (&empty, "tr", "last", 0),
+        (&empty, "tr", "full", 0),
+        ("yok-boyle", "tr", "last", 0),
+        ("yok-boyle", "en", "full", 0),
+    ];
+    let want = py_chat(&sb, &calls);
+    assert_eq!(want[1]["total"], 4, "sınama verisi okunmalı: {}", want[1]);
+    for ((n, l, m, s), want) in calls.iter().zip(&want) {
+        let url = format!("{P}?name={n}&lang={l}&mode={m}&since={s}");
+        let (st, head, b) = http(port, "GET", &url, true, "");
+        assert!(
+            st == 200 && !head.contains("x-cops-served: python"),
+            "{url}: {st} {b}"
+        );
+        assert_eq!(&json(&b), want, "{url}");
+    }
+    assert_eq!(http(port, "GET", P, false, "").0, 401);
+    let (st, _, b) = http(port, "GET", &format!("{P}?name=%20"), true, "");
+    assert!(st == 400 && b.contains("name_required"), "{st} {b}");
+    let url = format!("{P}?name={name}&host=uzak");
+    assert_eq!(
+        http(port, "GET", &url, true, "").0,
+        502,
+        "uzak host Python'da"
+    );
+}

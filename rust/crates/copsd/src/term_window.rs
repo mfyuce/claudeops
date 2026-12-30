@@ -29,9 +29,9 @@ pub(crate) struct ScanProbe<'a> {
     pub instances: Instances<'a>,
 }
 
-impl ScanProbe<'_> {
+impl<'a> ScanProbe<'a> {
     /// `_find_running_for_action(name)`: eşleşen süreçler, tarama kayıtlarıyla (`Ambiguous` = 2+ aday).
-    pub fn find(&self, name: &str) -> Result<(bool, Vec<&cops_procscan::Session>), String> {
+    pub fn find(&self, name: &str) -> Result<(bool, Vec<&'a cops_procscan::Session>), String> {
         let (ambiguous, live) = match find_for_action(self, name)? {
             Found::Exact(v) => (false, v),
             Found::UniqueBase(l) => (false, vec![l]),
