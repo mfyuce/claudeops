@@ -477,7 +477,13 @@ fn run(
         .iter()
         .all(|s| !s.contains('\0'));
     if launchable {
-        reclaim_ghost_session(launcher, &req.name, &req.cli);
+        claim_name(launcher, &req.name, &req.cli).inspect_err(|_| {
+            for effect in &out.effects {
+                if let Effect::WriteSpawnEnv { dir, file, .. } = effect {
+                    let _ = fs::remove_file(Path::new(dir).join(file)); // sır dosyasını yükleyecek kabuk yok
+                }
+            }
+        })?;
     }
 
     let env = child_env(launcher.parent_env.iter().cloned(), &display);
@@ -597,6 +603,23 @@ fn run(
         kind: plan.kind,
         watchdog,
     })
+}
+
+/// Adı açılışa hazırlar: panelin artığı kapatılır; ad hâlâ doluysa (sahibin oturumu, çalışan CLI, belirsiz) dokunulmaz,
+/// ret döner. Yoksa `new-session -A` ona sessizce bağlanırdı, CLI hiç başlamazdı. Metin Python `_NAME_TAKEN`.
+pub fn claim_name(launcher: &Launcher, name: &str, cli: &str) -> Result<(), SpawnFailure> {
+    reclaim_ghost_session(launcher, name, cli);
+    if !launcher.tmux.available() || !launcher.tmux.has_session(name) {
+        return Ok(());
+    }
+    launcher.log(
+        "spawn_name_taken",
+        vec![("name", json!(name)), ("cli", json!(cli))],
+    );
+    Err(refused(format!(
+        "tmux_session_exists: '{name}' adlı tmux oturumu zaten açık; panelin bıraktığı boş oturum olduğu kesin değil, \
+         dokunulmadı. Oturumu kapatın (`tmux -L cops`) ya da başka bir ad seçin"
+    )))
 }
 
 /// `_reclaim_ghost_session` (PROC-03): CLI'si çıkmış, `exec bash`le canlı kalan TAM adlı tmux oturumu spawn'dan önce

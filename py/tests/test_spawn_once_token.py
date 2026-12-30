@@ -77,6 +77,7 @@ class SpawnOnceTest(unittest.TestCase):
         with mock.patch.object(spawn, "get_provider", lambda cli: provider), \
                 mock.patch.object(authz, "spawn_env", lambda *a: {}), \
                 mock.patch.object(spawn, "_reclaim_ghost_session", lambda n, c: None), \
+                mock.patch.object(spawn, "tmux_has_session", lambda n: False), \
                 mock.patch.object(spawn, "tmux_available", lambda: True), \
                 mock.patch.object(spawn.shutil, "which", lambda n: "/usr/bin/" + n), \
                 mock.patch.object(spawn.threading, "Thread", Thread), \

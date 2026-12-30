@@ -19,33 +19,39 @@ def _run(stdout, rc=0):
 class GhostDetectTest(unittest.TestCase):
     def _ghost(self, stdout, rc=0, childless=True):
         with mock.patch.object(tb.subprocess, "run", _run(stdout, rc)), \
+                mock.patch.object(tb, "_argv", lambda pid: ["bash"]), \
                 mock.patch.object(tb, "_pid_childless", lambda pid: childless):
             return tb.tmux_ghost_session("p", now=NOW)
 
     def test_old_bare_bash_is_ghost(self):
-        self.assertTrue(self._ghost(f"bash\t{NOW - 100:.0f}\t42\n"))
+        self.assertTrue(self._ghost(f"bash\t{NOW - 100:.0f}\t42\t1\n"))
 
     def test_non_finite_time_is_not_ghost(self):
         for stamp in ("nan", "inf", "-inf"):
-            self.assertFalse(self._ghost(f"bash\t{stamp}\t42\n"), stamp)
-        self.assertFalse(self._ghost(f"bash\t{NOW - 100:.0f}\t42\nbash\tnan\t43\n"))
+            self.assertFalse(self._ghost(f"bash\t{stamp}\t42\t1\n"), stamp)
+        self.assertFalse(self._ghost(f"bash\t{NOW - 100:.0f}\t42\t1\nbash\tnan\t43\t1\n"))
 
     def test_live_cli_is_not_ghost(self):
-        self.assertFalse(self._ghost(f"claude\t{NOW - 100:.0f}\t42\n"))
+        self.assertFalse(self._ghost(f"claude\t{NOW - 100:.0f}\t42\t1\n"))
 
     def test_young_session_is_not_ghost(self):
-        self.assertFalse(self._ghost(f"bash\t{NOW - 5:.0f}\t42\n"))
+        self.assertFalse(self._ghost(f"bash\t{NOW - 5:.0f}\t42\t1\n"))
 
     def test_bash_with_child_is_not_ghost(self):
-        self.assertFalse(self._ghost(f"bash\t{NOW - 100:.0f}\t42\n", childless=False))
+        self.assertFalse(self._ghost(f"bash\t{NOW - 100:.0f}\t42\t1\n", childless=False))
 
     def test_no_session_or_garbage(self):
         self.assertFalse(self._ghost("", rc=1))
         self.assertFalse(self._ghost("bash\n"))
-        self.assertFalse(self._ghost("bash\tx\t42\n"))
+        self.assertFalse(self._ghost("bash\tx\t42\t1\n"))
+
+    def test_pane_not_opened_by_the_panel_is_not_ghost(self):
+        row = f"bash\t{NOW - 100:.0f}\t42"
+        for out in (f"{row}\t0\n", f"{row}\t\n", f"{row}\n", f"{row}\t1\n{row}\t0\n"):
+            self.assertFalse(self._ghost(out), out)
 
     def test_mixed_panes(self):
-        self.assertFalse(self._ghost(f"bash\t{NOW - 100:.0f}\t42\nnode\t{NOW - 100:.0f}\t43\n"))
+        self.assertFalse(self._ghost(f"bash\t{NOW - 100:.0f}\t42\t1\nnode\t{NOW - 100:.0f}\t43\t1\n"))
 
 
 class ReclaimTest(unittest.TestCase):

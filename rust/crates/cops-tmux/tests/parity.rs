@@ -993,6 +993,8 @@ fn every_tmux_call_matches_python_argv_and_result_on_a_fake_tmux() {
         }
     }
     let idle = Helper::new("cat", &[]);
+    let left = Helper::new("bash", &[]); // kuyruğun kabuğu: argv yalnız `bash`
+    let left_pid = left.pid();
     let busy = Helper::new("bash", &["-c", "cat; true"]);
     let busy_child = busy.child_pid();
     let me = std::process::id();
@@ -1020,18 +1022,22 @@ fn every_tmux_call_matches_python_argv_and_result_on_a_fake_tmux() {
         .unwrap()
         .as_secs_f64();
     let ghost_outputs = [
-        format!("bash\t{}\t{idle_pid}\n", now as i64 - 100),
+        format!("bash\t{}\t{left_pid}\t1\n", now as i64 - 100),
         format!(
-            "bash\t{}\t{idle_pid}\nsh\t{}\t{idle_pid}\n",
+            "bash\t{}\t{left_pid}\t1\nsh\t{}\t{left_pid}\t1\n",
             now as i64 - 100,
             now as i64
         ),
-        format!("bash\t{}\t{busy_pid}\n", now as i64 - 100),
-        format!("claude\t{}\t{idle_pid}\n", now as i64 - 100),
-        format!("bash\t{}\t{idle_pid}\n", now as i64 - 5),
-        format!("bash\t {} \t{idle_pid}\n\n", now as i64 - 100),
-        format!("bash_{}_{idle_pid}\n", now as i64 - 100),
-        "bash\tx\t1\n".into(),
+        format!("bash\t{}\t{busy_pid}\t1\n", now as i64 - 100),
+        format!("claude\t{}\t{left_pid}\t1\n", now as i64 - 100),
+        format!("bash\t{}\t{left_pid}\t1\n", now as i64 - 5),
+        format!("bash\t {} \t{left_pid}\t1\n\n", now as i64 - 100),
+        format!("bash_{}_{left_pid}_1\n", now as i64 - 100),
+        format!("bash\t{}\t{left_pid}\t0\n", now as i64 - 100),
+        format!("bash\t{}\t{left_pid}\n", now as i64 - 100),
+        format!("bash\t{}\t{idle_pid}\t1\n", now as i64 - 100),
+        format!("bash\t{}\t4294967295\t1\n", now as i64 - 100),
+        "bash\tx\t1\t1\n".into(),
         "bash\t1\n".into(),
         String::new(),
     ];

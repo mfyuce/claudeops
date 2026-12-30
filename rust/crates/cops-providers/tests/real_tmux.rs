@@ -5,8 +5,8 @@
 use cops_providers::real::tmux::{CopsTmux, BAD_NAME};
 use cops_providers::real::Env;
 use cops_providers::spawn_exec::{
-    fallback_watchdog, open_window, reclaim_ghost_session, Clock, DiagSink, LaunchError, Launcher,
-    SpawnTmux, Terminal,
+    claim_name, fallback_watchdog, open_window, reclaim_ghost_session, Clock, DiagSink,
+    LaunchError, Launcher, SpawnTmux, Terminal,
 };
 use cops_providers::Diag;
 use cops_tmux::Tmux;
@@ -353,6 +353,86 @@ fn reclaim_kills_only_the_exact_old_childless_shell() {
     // Genç oturum (gerçek saat) hayalet değil.
     let young = s.cops(0.0);
     assert!(!young.ghost_session("g_1"));
+}
+
+/// 30 Ara: elle açılmış aynı adlı oturum, panelin oturumuna eklenmiş pencere/bölme ve kullanıcının değiştirdiği kabuk
+/// yaşar, açılış reddedilir; panelin artığı geri alınır (Python eşi `test_spawn_reclaim_own.py`).
+#[test]
+fn claim_takes_only_the_panels_own_leftover() {
+    let s = Server::new();
+    let t = s.cops(100.0);
+    let (tm, cwd) = (s.client(), s.cwd());
+    let raw = |args: &[&str]| {
+        let o = Command::new("tmux")
+            .args(["-u", "-L", tm.socket(), "-f", "/dev/null"])
+            .args(args)
+            .env("TMUX_TMPDIR", s.path())
+            .env("HOME", s.path())
+            .env("SHELL", "/bin/bash")
+            .env_remove("TMUX")
+            .output()
+            .unwrap();
+        assert!(o.status.success(), "{args:?}: {o:?}");
+        String::from_utf8(o.stdout).unwrap()
+    };
+    let panes = |name: &str| {
+        raw(&[
+            "list-panes",
+            "-s",
+            "-t",
+            &format!("={name}:"),
+            "-F",
+            "#{pane_pid}",
+        ])
+    };
+    let argv = |pid: &str| std::fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
+    // Kabuk komut koşturmayı bitirmiş, istemde bekliyor.
+    let idle = |name: &str| {
+        wait_until(
+            || {
+                panes(name).lines().all(|p| {
+                    !argv(p).split(|b| *b == 0).any(|a| a == b"-c") && cops_tmux::pid_childless(p)
+                })
+            },
+            name,
+        )
+    };
+    raw(&["new-session", "-d", "-s", "elle"]);
+    raw(&["new-session", "-d", "-s", "elle_betik", "true; exec bash"]);
+    raw(&["new-session", "-d", "-s", "elle_program", "exec cat"]);
+    for name in ["artik", "pencere", "bolme", "kabuk"] {
+        assert!(t.spawn_direct(name, &cwd, "true", &s.pane_env()));
+    }
+    raw(&["new-window", "-d", "-t", "=pencere:"]);
+    raw(&["split-window", "-d", "-t", "=bolme:"]);
+    idle("kabuk");
+    raw(&["send-keys", "-t", "=kabuk:", "exec bash --norc", "Enter"]);
+    wait_until(
+        || argv(panes("kabuk").trim()) == b"bash\0--norc\0",
+        "yeni kabuk",
+    );
+    let log = Arc::new(Log::default());
+    let l = launcher(t.clone(), &log);
+    for name in [
+        "elle",
+        "elle_betik",
+        "elle_program",
+        "pencere",
+        "bolme",
+        "kabuk",
+    ] {
+        idle(name);
+        let before = panes(name);
+        let refusal = claim_name(&l, name, "claude").unwrap_err().to_string();
+        assert!(refusal.contains(&format!("'{name}'")), "{refusal}");
+        assert_eq!(panes(name), before, "{name}");
+    }
+    assert!(events(&log).iter().all(|e| e.0 == "spawn_name_taken"));
+    wait_until(|| t.ghost_session("artik"), "artık");
+    claim_name(&l, "artik", "claude").unwrap();
+    assert!(!t.has_session("artik"));
+    assert_eq!(events(&log).last().unwrap().0, "spawn_ghost_reclaimed");
+    claim_name(&l, "yok", "claude").unwrap();
 }
 
 /// Bekçi: pencere hiç oturum getirmezse denemelerden sonra penceresiz tmux (gerçek `spawn_direct`) açar; oturum zaten

@@ -6,7 +6,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::proc::pid_childless;
+use crate::proc::{cmdline, pid_childless};
 use crate::runner::{addressable, escape_arg, exact_target, format_literal, Call, Tmux};
 use crate::text::{py_splitlines, py_strip};
 use crate::TmuxError;
@@ -15,6 +15,11 @@ use crate::TmuxError;
 pub const GHOST_SHELLS: [&str; 4] = ["bash", "sh", "zsh", "dash"];
 /// Python `GHOST_MIN_AGE_SECONDS`.
 pub const GHOST_MIN_AGE_SECONDS: f64 = 30.0;
+
+/// Python `_SPAWN_TAIL`: penceresiz açılışın kuyruğu. `: claudeops-spawn` etkisizdir, pane'in panelce açıldığını söyler
+/// (`#{pane_start_command}`; pane'le doğar, elle açılmış oturuma sonradan yapışamaz).
+const SPAWN_TAIL: &str = "; : claudeops-spawn; exec bash";
+const GHOST_FORMAT: &str = "#{pane_current_command}\t#{session_created}\t#{pane_pid}\t#{m:*claudeops-spawn*,#{pane_start_command}}";
 
 /// Python `shlex.quote`.
 pub fn shell_quote(s: &str) -> String {
@@ -140,7 +145,7 @@ impl Tmux {
             return Err(TmuxError::BadArgument("name"));
         }
         let conf = conf.to_str().ok_or(TmuxError::BadArgument("conf"))?;
-        let command = format!("{inner}; exec bash");
+        let command = format!("{inner}{SPAWN_TAIL}");
         // TBD#450: istemcinin PATH'i pane PATH'i olur; `envs` PATH'i (yoksa süreç PATH'i) süzülür (Python `_client_path`)
         let given = envs
             .iter()
@@ -189,19 +194,13 @@ impl Tmux {
             .map(drop)
     }
 
-    /// CLI'si çıkmış, `exec bash` ile canlı kalan oturum mu: TÜM pane'ler çıplak (alt süreçsiz) kabuk VE oturum
+    /// CLI'si çıkmış, `exec bash` ile canlı kalan oturum mu: TÜM pane'leri panel açmış ([`SPAWN_TAIL`]; elle açılmış oturum,
+    /// pencere ya da bölme taşımaz), her birinde yalnız kuyruğun kabuğu (`bash`, alt süreçsiz) kalmış VE oturum
     /// [`GHOST_MIN_AGE_SECONDS`]ten eski. Her belirsizlik `false` (dokunma). `now` verilmezse şimdi.
     pub fn ghost_session(&self, name: &str, now: Option<f64>) -> bool {
         // `-u`: C yerelinde sekme `_` olurdu (TBD#366 P5).
         let Ok(out) = exact_target(name).and_then(|target| {
-            self.text_utf8(&[
-                "list-panes",
-                "-s",
-                "-t",
-                &target,
-                "-F",
-                "#{pane_current_command}\t#{session_created}\t#{pane_pid}",
-            ])
+            self.text_utf8(&["list-panes", "-s", "-t", &target, "-F", GHOST_FORMAT])
         }) else {
             return false;
         };
@@ -210,12 +209,20 @@ impl Tmux {
                 .duration_since(UNIX_EPOCH)
                 .map_or(0.0, |d| d.as_secs_f64())
         });
-        ghost_rows(&out, now, pid_childless)
+        ghost_rows(&out, now, left_shell)
     }
 }
 
-/// `komut\toluşma\tpid` satırlarından hayalet kararı.
-fn ghost_rows(out: &str, now: f64, childless: impl Fn(&str) -> bool) -> bool {
+/// Kuyruğun çalıştırdığı `bash`in kendisi mi, alt süreçsiz mi; okunamazsa `false`.
+fn left_shell(pid: &str) -> bool {
+    let Ok(id) = pid.parse() else {
+        return false;
+    };
+    cmdline(id).is_some_and(|argv| argv == ["bash"]) && pid_childless(pid)
+}
+
+/// `komut\toluşma\tpid\tpanelin mi` satırlarından hayalet kararı.
+fn ghost_rows(out: &str, now: f64, left_shell: impl Fn(&str) -> bool) -> bool {
     if !now.is_finite() {
         return false;
     }
@@ -224,7 +231,7 @@ fn ghost_rows(out: &str, now: f64, childless: impl Fn(&str) -> bool) -> bool {
         .filter(|l| !py_strip(l).is_empty())
         .map(|l| l.split('\t').collect())
         .collect();
-    if rows.is_empty() || rows.iter().any(|r| r.len() != 3) {
+    if rows.is_empty() || rows.iter().any(|r| r.len() != 4 || r[3] != "1") {
         return false;
     }
     let mut oldest = f64::INFINITY;
@@ -245,7 +252,7 @@ fn ghost_rows(out: &str, now: f64, childless: impl Fn(&str) -> bool) -> bool {
     {
         return false;
     }
-    rows.iter().all(|r| childless(r[2]))
+    rows.iter().all(|r| left_shell(r[2]))
 }
 
 /// Süreç PATH'i. UTF-8 olmayan girdi kayıplı çevrilir: bozulan yol var olmayacağından süzgeçte atılır.
@@ -272,17 +279,22 @@ mod tests {
 
     #[test]
     fn old_bare_bash_is_ghost() {
-        assert!(ghost("bash\t999900\t42\n", true));
+        assert!(ghost("bash\t999900\t42\t1\n", true));
     }
 
     #[test]
     fn non_finite_time_is_not_ghost() {
         for created in ["nan", "inf", "-inf"] {
-            assert!(!ghost(&format!("bash\t{created}\t42\n"), true), "{created}");
+            assert!(
+                !ghost(&format!("bash\t{created}\t42\t1\n"), true),
+                "{created}"
+            );
         }
-        assert!(!ghost("bash\t999900\t42\nbash\tnan\t43\n", true));
-        assert!(!ghost_rows("bash\t999900\t42\n", f64::NAN, |_| true));
-        assert!(!ghost_rows("bash\t999900\t42\n", f64::INFINITY, |_| true));
+        assert!(!ghost("bash\t999900\t42\t1\nbash\tnan\t43\t1\n", true));
+        assert!(!ghost_rows("bash\t999900\t42\t1\n", f64::NAN, |_| true));
+        assert!(!ghost_rows("bash\t999900\t42\t1\n", f64::INFINITY, |_| {
+            true
+        }));
     }
 
     #[test]
@@ -305,29 +317,43 @@ mod tests {
 
     #[test]
     fn live_cli_is_not_ghost() {
-        assert!(!ghost("claude\t999900\t42\n", true));
+        assert!(!ghost("claude\t999900\t42\t1\n", true));
     }
 
     #[test]
     fn young_session_is_not_ghost() {
-        assert!(!ghost("bash\t999995\t42\n", true));
+        assert!(!ghost("bash\t999995\t42\t1\n", true));
     }
 
     #[test]
     fn bash_with_child_is_not_ghost() {
-        assert!(!ghost("bash\t999900\t42\n", false));
+        assert!(!ghost("bash\t999900\t42\t1\n", false));
     }
 
     #[test]
     fn empty_or_garbage_is_not_ghost() {
-        for out in ["", "bash\n", "bash\tx\t42\n", "bash\t999900\t42\textra\n"] {
+        for out in [
+            "",
+            "bash\n",
+            "bash\tx\t42\t1\n",
+            "bash\t999900\t42\n",
+            "bash\t999900\t42\t1\textra\n",
+        ] {
             assert!(!ghost(out, true), "{out:?}");
         }
     }
 
     #[test]
+    fn pane_not_opened_by_the_panel_is_not_ghost() {
+        for mark in ["0", "", "#{m:x}"] {
+            assert!(!ghost(&format!("bash\t999900\t42\t{mark}\n"), true));
+        }
+        assert!(!ghost("bash\t999900\t42\t1\nbash\t999900\t43\t0\n", true));
+    }
+
+    #[test]
     fn mixed_panes_are_not_ghost() {
-        assert!(!ghost("bash\t999900\t42\nnode\t999900\t43\n", true));
+        assert!(!ghost("bash\t999900\t42\t1\nnode\t999900\t43\t1\n", true));
     }
 
     #[test]

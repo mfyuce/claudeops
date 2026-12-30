@@ -59,7 +59,7 @@ fn split_cmdline(data: &str) -> Vec<String> {
 }
 
 /// `None` = süreç yok ya da okunamıyor; zombide boş liste.
-fn cmdline(pid: u32) -> Option<Vec<String>> {
+pub(crate) fn cmdline(pid: u32) -> Option<Vec<String>> {
     let raw = fs::read(format!("/proc/{pid}/cmdline")).ok()?;
     Some(split_cmdline(&String::from_utf8_lossy(&raw)))
 }

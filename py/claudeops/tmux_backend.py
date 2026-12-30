@@ -280,6 +280,12 @@ def tmux_attach_shell_fragment(name: str) -> str:
     return f"{shlex.join(_base_argv())} -f {shlex.quote(tmux_conf_path())} attach-session -t {shlex.quote(_exact(name))}"
 
 
+# Penceresiz açılışın kuyruğu: CLI çıkınca kabuk oturumu açık tutar. `: claudeops-spawn` etkisizdir, pane'in panelce açıldığını
+# söyler (`#{pane_start_command}`; pane'le doğar, elle açılmış oturuma sonradan yapışamaz). Rust eşi `cops_tmux::shell`.
+_SPAWN_MARK = "claudeops-spawn"
+_SPAWN_TAIL = f"; : {_SPAWN_MARK}; exec bash"
+
+
 def tmux_spawn_direct(name: str, cwd: str, inner: str, env: dict) -> bool:
     """gnome-terminal'siz DOĞRUDAN tmux session aç — spawn.py'nin gnome-terminal
     fallback'ı ([[spawn-zombie-child-degrades-web-server]], gnome-terminal-server
@@ -298,7 +304,7 @@ def tmux_spawn_direct(name: str, cwd: str, inner: str, env: dict) -> bool:
     cmd = _base_argv() + [
         "-f", tmux_conf_path(), "new-session", "-d", "-A",
         "-s", _tmux_arg(name), "-c", _tmux_arg(_tmux_format_literal(cwd)), "-x", "100", "-y", "30",
-        f"{inner}; exec bash",
+        f"{inner}{_SPAWN_TAIL}",
     ]
     path = _client_path(env.get("PATH") if "PATH" in env else os.environ.get("PATH"))
     if path:
@@ -983,20 +989,22 @@ GHOST_MIN_AGE_SECONDS = 30.0
 
 
 def tmux_ghost_session(name: str, now: Optional[float] = None) -> bool:
-    """PROC-03: `tmux_spawn_direct`in `; exec bash` eki CLI kendiliğinden çıkınca (kredi bitti, geçersiz effort, güven
+    """PROC-03: `tmux_spawn_direct`in `exec bash` kuyruğu CLI kendiliğinden çıkınca (kredi bitti, geçersiz effort, güven
     diyaloğu) oturumu çıplak bir kabukla CANLI tutar; sonraki `new-session -A` buna bağlanır, CLI hiç başlamaz (ad
-    rehin). True = oturum var, TÜM pane'lerin ön plan süreci yalnız kabuk VE oturum `GHOST_MIN_AGE_SECONDS`ten eski
-    (yeni açılmış oturumun CLI'yi başlatmadan önceki anı hayalet sayılmasın). Hata/bilinmiyor = False (dokunma)."""
+    rehin). True = oturum var, TÜM pane'leri panel açmış (`_SPAWN_MARK`; elle açılmış oturum, pencere ya da bölme taşımaz),
+    her birinde yalnız kuyruğun kabuğu (`bash`, alt süreçsiz) kalmış VE oturum `GHOST_MIN_AGE_SECONDS`ten eski.
+    Hata/bilinmiyor = False (dokunma)."""
     try:
         r = subprocess.run(_base_argv_utf8() + ["list-panes", "-s", "-t", _exact(name), "-F",
-                                           "#{pane_current_command}\t#{session_created}\t#{pane_pid}"],
+                                           "#{pane_current_command}\t#{session_created}\t#{pane_pid}\t"
+                                           f"#{{m:*{_SPAWN_MARK}*,#{{pane_start_command}}}}"],
                            capture_output=True, text=True, timeout=_TIMEOUT)
     except Exception:
         return False
     if r.returncode != 0:
         return False
     rows = [ln.split("\t") for ln in r.stdout.splitlines() if ln.strip()]
-    if not rows or any(len(x) != 3 for x in rows):
+    if not rows or any(len(x) != 4 or x[3] != "1" for x in rows):
         return False
     t = time.time() if now is None else now
     try:
@@ -1008,7 +1016,8 @@ def tmux_ghost_session(name: str, now: Optional[float] = None) -> bool:
     created = min(stamps)
     if not all(x[0] in _GHOST_SHELLS for x in rows) or (t - created) < GHOST_MIN_AGE_SECONDS:
         return False
-    return all(_pid_childless(x[2]) for x in rows)     # canlı CLI = kabuğun alt süreci; hayalette kabuk yalnız
+    # canlı CLI = kabuğun alt süreci; hayalette kabuk yalnız ve kuyruğun çalıştırdığı `bash`in kendisi
+    return all(x[2].isdecimal() and _argv(int(x[2])) == ["bash"] and _pid_childless(x[2]) for x in rows)
 
 
 def _pid_childless(pid: str) -> bool:

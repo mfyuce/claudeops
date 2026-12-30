@@ -39,7 +39,7 @@ class CLocaleRealTmuxTests(unittest.TestCase):
         with IsoTmux() as t, IsoTmux() as outer:
             c_env = {"LC_ALL": "C", "LANG": "C", "TMUX_TMPDIR": t.dir}
             t.spawn("m")
-            t.spawn("g", "exec bash --norc --noprofile")
+            t.spawn("g", "true" + tb._SPAWN_TAIL)
             # Gerçek bağlı istemci: dış sunucudaki pane bu sunucuya bağlanır.
             outer.spawn("o", f"exec env -u TMUX TMUX_TMPDIR={t.dir} tmux -u -L {t.socket} attach-session -t =m:")
             t.wait(lambda: t.raw("list-clients", "-F", "#{client_name}").strip() != "", "istemci")
@@ -51,7 +51,7 @@ class CLocaleRealTmuxTests(unittest.TestCase):
                                      capture_output=True, text=True).stdout
                 self.assertNotIn("\t", raw)
                 self.assertEqual(tb.tmux_client_session(client), "m")
-                self.assertTrue(tb.tmux_ghost_session("g", now=later))
+                t.wait(lambda: tb.tmux_ghost_session("g", now=later), "hayalet")      # kabuk açılışını bitirsin
 
 
 if __name__ == "__main__":

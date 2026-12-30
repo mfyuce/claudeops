@@ -230,6 +230,7 @@ struct World {
     alive: Box<dyn Fn(f64) -> bool + Send + Sync>,
     name: String,
     hook_refuses: bool,
+    name_taken: bool,
 }
 
 impl World {
@@ -240,6 +241,7 @@ impl World {
             alive: Box::new(alive),
             name: "s1".into(),
             hook_refuses: false,
+            name_taken: false,
         })
     }
     fn call(&self, s: String) {
@@ -277,7 +279,7 @@ impl SpawnTmux for World {
         true
     }
     fn has_session(&self, _: &str) -> bool {
-        false
+        self.name_taken
     }
     fn ghost_session(&self, _: &str) -> bool {
         false
@@ -510,6 +512,28 @@ fn a_dry_run_does_not_wait_and_its_share_is_given_back_once() {
     assert_eq!(w.monotonic(), 100.0);
     assert_eq!(w.released(), vec!["s1"]);
     assert!(!w.calls().iter().any(|c| c.starts_with("spawn_direct")));
+}
+
+/// Aynı adlı, panelin artığı olmayan tmux oturumu: kapatılmaz, ona bağlanılmaz, neden söylenir.
+#[test]
+fn a_taken_tmux_name_is_refused_and_left_alone() {
+    let t = Tmp::new();
+    let mut world = World::new(|_| true);
+    Arc::get_mut(&mut world).unwrap().name_taken = true;
+    let Err(err) = shell_start(&t, &world, false, StartTiming::default()) else {
+        panic!("ret beklenirdi");
+    };
+    let answer = err.web_answer().unwrap();
+    let text = answer["error"].as_str().unwrap();
+    assert!(text.starts_with("tmux_session_exists: 's1' adlı"), "{text}");
+    assert_eq!(world.events(), vec!["spawn_name_taken", "start_refused"]);
+    let calls = world.calls();
+    assert!(
+        !calls
+            .iter()
+            .any(|c| c.starts_with("kill") || c.starts_with("spawn_direct") || c == "launch"),
+        "{calls:?}"
+    );
 }
 
 #[test]

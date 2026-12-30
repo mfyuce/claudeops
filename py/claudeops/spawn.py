@@ -488,6 +488,10 @@ def spawn_session(
 
     if not any("\0" in s for s in (name, cwd, inner, display)):     # NUL'lu açılış başlayamaz: eski oturuma dokunulmaz
         _reclaim_ghost_session(name, cli)
+        if tmux_available() and tmux_has_session(name):     # `new-session -A` ona sessizce bağlanırdı, CLI hiç başlamazdı
+            diag_log("spawn_name_taken", name=name, cli=cli)
+            _drop_spawn_env(env_record, 0)
+            raise _authz.SpawnRefused("tmux_session_exists", _NAME_TAKEN.format(name=name))
 
     # CLAUDE*/GEMINI*/ANTIGRAVITY*-prefixed env (CLAUDECODE, CLAUDE_CODE_SESSION_ID,
     # CLAUDE_CODE_CHILD_SESSION, messaging socket/token, pinned EXECPATH,
@@ -635,6 +639,11 @@ def _launch_gnome_terminal(name: str, cwd: str, window_cmd: str, env: dict) -> b
     # bunun yerine sadece BU child'ı arka planda reap et.
     threading.Thread(target=proc.wait, daemon=True).start()
     return True
+
+
+# Rust eşi `cops_providers::spawn_exec::claim_name`.
+_NAME_TAKEN = ("'{name}' adlı tmux oturumu zaten açık; panelin bıraktığı boş oturum olduğu kesin değil, dokunulmadı. "
+               "Oturumu kapatın (`tmux -L cops`) ya da başka bir ad seçin")
 
 
 def _reclaim_ghost_session(name: str, cli: str) -> None:

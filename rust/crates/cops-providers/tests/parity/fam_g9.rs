@@ -810,6 +810,36 @@ fn window_cases(e: &Env) -> Vec<Case> {
 }
 
 /// Masaüstü yönlendirmesi (TBD#409): ayar değerleri, ekran sayısı, gönderim sonucu; üç pencere yolunda ve bekçide.
+/// Açılıştan önceki "ad dolu mu" sorusu boş ad görür; sıradaki `has` yanıtları bekçinindir.
+fn free_name(mut cases: Vec<Case>) -> Vec<Case> {
+    for c in cases.iter_mut().filter(|c| c.op == "g9_spawn") {
+        let facts = c.facts.as_object_mut().unwrap();
+        let has = facts.entry("has_session").or_insert_with(|| json!([]));
+        has.as_array_mut().unwrap().insert(0, json!(false));
+    }
+    cases
+}
+
+/// Ad dolu: oturuma dokunulmaz, hiçbir şey açılmaz, sır dosyası kalmaz.
+fn taken_cases(e: &Env) -> Vec<Case> {
+    let w = format!("{}/p1", e.work);
+    let sir = json!({"env": [["API_KEY", "s'ır"]]});
+    [
+        ("gizli", "claude", true, json!({})),
+        ("pencere", "codex", false, json!({})),
+        ("shell", "shell", true, json!({})),
+        ("sir", "claude", true, json!({"hook": sir})),
+        ("artik-kapanmadi", "claude", true, json!({"ghost": true})),
+    ]
+    .into_iter()
+    .map(|(id, cli, hidden, facts)| {
+        let args = json!({"cli": cli, "name": "s1", "cwd": w, "model": "m", "perm": "auto", "effort": "high",
+                          "display": ":5", "hidden": hidden});
+        Case::new(format!("ad-dolu-{id}"), "g9_spawn", args).facts(facts)
+    })
+    .collect()
+}
+
 fn desktop_cases(e: &Env) -> Vec<Case> {
     let w = format!("{}/p1", e.work);
     let spawn = |id: &str| {
@@ -1022,12 +1052,14 @@ fn sync_cases(e: &Env) -> Vec<Case> {
 
 pub fn run() {
     let mut r = Runner::new();
-    let cases = spawn_cases(&r.e);
+    let cases = free_name(spawn_cases(&r.e));
     r.run(cases, &[], rs_g9);
     let cases = window_cases(&r.e);
     r.run(cases, &[], rs_g9);
     r.run(reclaim_cases(), &[], rs_g9);
-    let cases = desktop_cases(&r.e);
+    let cases = taken_cases(&r.e);
+    r.run(cases, &[], rs_g9);
+    let cases = free_name(desktop_cases(&r.e));
     r.run(cases, &[], rs_g9);
     let cases = sync_cases(&r.e);
     r.run(cases, &[], rs_g9);

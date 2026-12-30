@@ -364,7 +364,8 @@ def op_spawn(a):
 
     spawn.tmux_available = lambda: mode == "gt_tmux" or mode == "hidden"
     spawn.tmux_spawn_direct = _direct
-    spawn.tmux_has_session = lambda name: True
+    has = [False]      # açılıştan önce ad boş, bekçi sorduğunda oturum var
+    spawn.tmux_has_session = lambda name: has.pop() if has else True
     spawn.tmux_new_session_shell_fragment = lambda n, c, i: f"TMUXFRAG<{n}|{c}|{i}>"
     # Açılış jetonu: Rust `spawn` ailesi yalnız komutu kurar (dizin `spawn_exec`te açılır); burada da yol hesaplanır, dizin yok.
     real_once = spawn._new_spawn_once
