@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 /// Python süresiz bekler; burada başka bir devrin iki geçişinden çok daha uzun bir tavan.
-const LOCK_TIMEOUT: Duration = Duration::from_secs(300);
+pub const LOCK_TIMEOUT: Duration = Duration::from_secs(300);
 
 /// Tutulduğu sürece `claude_defaults.lock` kilitli (Python ile AYNI dosya). `Send` değil: async çağıran
 /// `spawn_blocking` içinde alıp bırakır.

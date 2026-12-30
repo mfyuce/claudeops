@@ -92,6 +92,18 @@ impl Pane for TmuxPane {
         self.tmux
             .send_text(name, text, settle, MaskGuard::RefuseMasked)
             .map_err(send_error)
+            .inspect_err(|e| {
+                // Python `tmux_send_keys`: maske reddi günlüğe düşer (tuş gönderiminde Python maske denetlemez)
+                let state = match e {
+                    PaneSendError::Masked => "masked",
+                    PaneSendError::MaskUnknown => "unknown",
+                    PaneSendError::Failed => return,
+                };
+                self.diag(&Diag {
+                    event: "send_refused_mask",
+                    fields: vec![("name", name.into()), ("state", state.into())],
+                });
+            })
     }
 
     fn send_key(&self, name: &str, key: Key) -> Result<(), PaneSendError> {

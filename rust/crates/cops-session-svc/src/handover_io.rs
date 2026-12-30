@@ -46,8 +46,9 @@ impl LiveRefs<'_> {
 }
 
 /// py `tmux_submit_pending` varsayılanları.
-const SUBMIT_TRIES: u32 = 3;
-const SUBMIT_WAIT: f64 = 1.0;
+pub const SUBMIT_TRIES: u32 = 3;
+/// py `tmux_submit_pending` `wait` (sn).
+pub const SUBMIT_WAIT: f64 = 1.0;
 
 /// `claude_defaults.preserved()` tutamacını `RealHandoverIo` yuvasına koyar; düşünce yuva boşalır (geri yükleme `Preserved` düşünce).
 struct Hold<'s, 'a> {

@@ -671,7 +671,8 @@ impl SessionSvc {
                 let settings = self.settings();
                 let probe = self.rt.probe();
                 let paths = self.rt.paths();
-                let pane = cops_providers::real::pane::TmuxPane::new(self.tmux.clone());
+                let pane = cops_providers::real::pane::TmuxPane::new(self.tmux.clone())
+                    .with_diag(Arc::new(self.rt.diag.clone()));
                 let sessions =
                     cops_procscan::find_sessions(&scan_config(paths), cops_procscan::CpuMode::Skip)
                         .sessions;

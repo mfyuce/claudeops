@@ -21,17 +21,18 @@
 //! açılmamalı); new-chat ad kilidi süreç içi (Python `_NEW_CHAT_NAME_LOCK` gibi; iki süreç aynı gün aynı öneki üretirse yarış).
 use crate::routes::RouteCtx;
 use cops_auth::authz::{BoxFut, RequestView};
+use cops_ep_session::handover_apply::COMPACT_TIMEOUT_SECONDS;
 use cops_ep_session::{
     Asked, Ctx, DiagEnv, Host, Proc, ResumeEnv, Resumed, SaveEnv, Saved, SavedAt,
 };
 use cops_providers::real::docs::StateDocStore;
 use cops_providers::real::runtime::{RuntimeParts, SpawnRuntime};
 use cops_providers::real::scan::scan_config;
-use cops_providers::Live;
+use cops_providers::{claude_defaults, tui, Live};
 use cops_proxy::gate::{BodyError, RouteEvent, RouteHook, RouteRequest, RouteResponse, WakeSink};
 #[cfg(test)]
 use cops_session_svc::{agent_related, has_cli_opts, local_today, stripped};
-use cops_session_svc::{is_true, Kind, SessionSvc};
+use cops_session_svc::{handover_io, is_true, Kind, SessionSvc};
 pub use cops_session_svc::{
     ADOPT_PATH, CLOSE_PATH, COMPACT_PATH, HANDOVER_PATH, LIVE_EFFORT_PATH, LIVE_MODEL_PATH,
     NEW_CHAT_PATH, REACTIVATE_PATH, RETIRE_PATH, START_PATH, STOP_PATH,
@@ -71,6 +72,30 @@ pub const DIAG_ASK_ACTIVATION_FILE: &str = "front_diag_ask";
 pub const DIAG_ASK_PATH: &str = "/api/diag/ask";
 /// web.py `MAX_JSON_BODY_BYTES`.
 pub const MAX_JSON_BODY_BYTES: usize = 2 * 1024 * 1024;
+
+/// Bir rota isteğindeki `cops-tmux` çağrıları için pay (her biri en çok [`cops_tmux::DEFAULT_TIMEOUT`]). En kötü devir:
+/// iki canlı geçiş (~8'er), mesaj gönderimi (~4), `submit_pending` (~8), başıboş diyalog (~6) = ~34.
+const TMUX_CALL_BUDGET: u32 = 40;
+/// Süreç taraması, transkript ve durum belgesi okuma/yazma payı.
+const SCAN_MARGIN: Duration = Duration::from_secs(60);
+
+/// [`SessionHook`] ve [`DiagAskHook`] rota süre sınırı: vekilin varsayılanı ([`cops_proxy::gate::ROUTE_TIMEOUT`], 60 sn)
+/// işi süren isteği 503 ile kesiyordu (`spawn_blocking` durmaz, yeniden deneyen istemci mesajı ikinci kez yazdırır).
+/// Python'da sınır yok. En uzun kol devir: `claude_defaults.lock` 300 + `/model` 20 + `/effort` 8 + başıboş diyalog 6 +
+/// `submit_pending` 4 + tmux 40×5 = 200 + tarama 60 = 598 sn. Diğerleri bunun altında: compact 180 + 2; açılış
+/// (`guard.lock` 60 + güven diyaloğu 20 + süreç 25 + erken ölüm 10, diag ask'ta +30); kapatma (kilit 60 + süreç başına 12).
+/// Kanca tek nesne olduğundan sınır tüm yollarına uygulanır.
+const SESSION_TIMEOUT: Duration = Duration::from_secs(
+    claude_defaults::LOCK_TIMEOUT.as_secs()
+        + tui::MODEL_SWITCH_TIMEOUT_SECONDS as u64
+        + tui::EFFORT_SWITCH_TIMEOUT_SECONDS as u64
+        + tui::STRAY_DIALOG_TIMEOUT_SECONDS as u64
+        + (handover_io::SUBMIT_TRIES as u64 + 1) * handover_io::SUBMIT_WAIT as u64
+        + TMUX_CALL_BUDGET as u64 * cops_tmux::DEFAULT_TIMEOUT.as_secs()
+        + SCAN_MARGIN.as_secs(),
+);
+const _: () = assert!(SESSION_TIMEOUT.as_secs() == 598);
+const _: () = assert!(SESSION_TIMEOUT.as_secs() > COMPACT_TIMEOUT_SECONDS as u64 + 60);
 
 pub struct SessionHook {
     inner: Arc<Inner>,
@@ -462,6 +487,10 @@ impl RouteHook for SessionHook {
             }
             Some(json_reply(status, &body))
         })
+    }
+
+    fn timeout(&self) -> Duration {
+        SESSION_TIMEOUT
     }
 
     fn event_for(&self, view: &RequestView, _resp: &RouteResponse) -> Option<RouteEvent> {
@@ -981,12 +1010,93 @@ impl RouteHook for DiagAskHook {
         })
     }
 
+    fn timeout(&self) -> Duration {
+        SESSION_TIMEOUT
+    }
+
     // `/api/diag/ask` K5 olay yolu DEĞİL (`authz.EVENT_PATHS`): `event_for` varsayılanı (olay yok).
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Gerçek [`SessionHook`] (geçici durum dizini/HOME; hiçbir istek işlenmez).
+    fn hook_in(root: &Path) -> SessionHook {
+        let state = root.join("state");
+        std::fs::create_dir_all(&state).unwrap();
+        std::fs::write(state.join(HANDOVER_ACTIVATION_FILE), "").unwrap();
+        let mut ctx = crate::routes::RouteCtx::new(
+            state.clone(),
+            state.join("claudeops.db"),
+            state.join("instances.json"),
+        );
+        ctx.status = Some(crate::routes::StatusWiring {
+            upstream: "127.0.0.1:9".parse().unwrap(),
+            front: Arc::new(cops_proxy::front::FrontSecret::fixed(None)),
+            token_file: state.join("web.token"),
+            dist: root.join("repo/py/webui/dist"),
+            env: cops_providers::real::Env::default(),
+        });
+        ctx.env.home = Some(root.join("home").to_str().unwrap().to_string());
+        SessionHook::new(&ctx).expect("devir anahtarı açık")
+    }
+
+    /// Sanal saatte `work` süren, rota sınırı `limit` olan kanca.
+    struct Slow {
+        limit: Duration,
+        work: Duration,
+    }
+
+    impl RouteHook for Slow {
+        fn route(&self, _view: &RequestView) -> Option<usize> {
+            Some(0)
+        }
+        fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
+            Box::pin(async { RouteResponse::error(500, "internal") })
+        }
+        fn handle_or_pass_body(&self, _req: RouteRequest) -> BoxFut<'_, Option<RouteResponse>> {
+            Box::pin(async move {
+                tokio::time::sleep(self.work).await;
+                Some(json_reply(200, &Json::Null))
+            })
+        }
+        fn timeout(&self) -> Duration {
+            self.limit
+        }
+    }
+
+    async fn status_after(limit: Duration, work_secs: u64) -> u16 {
+        let req = RouteRequest {
+            view: RequestView {
+                method: "POST".into(),
+                path: HANDOVER_PATH.into(),
+                raw_query: String::new(),
+                headers: Vec::new(),
+                client_ip: "127.0.0.1".parse().unwrap(),
+                peer_loopback: true,
+            },
+            body: Ok(Default::default()),
+            https: false,
+        };
+        let hook = Arc::new(Slow {
+            limit,
+            work: Duration::from_secs(work_secs),
+        });
+        cops_proxy::gate::pass_body_call(hook, req)
+            .await
+            .unwrap()
+            .status
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn session_route_limit_outlives_the_proxy_default() {
+        let d = tempfile::tempdir().unwrap();
+        let limit = hook_in(d.path()).timeout();
+        // en kötü devir: 300 sn kilit + geçişler + gönderim
+        assert_eq!(status_after(limit, 500).await, 200);
+        assert_eq!(status_after(cops_proxy::gate::ROUTE_TIMEOUT, 61).await, 503);
+    }
 
     #[test]
     fn open_needs_file_and_no_mcp_block() {
