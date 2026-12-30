@@ -7,7 +7,7 @@
 //! `open-window` [`WindowOpener`] (web.py `_open_window`in dış dünyası): süreç taramasından
 //! oturumun `cwd`si (Python `s.cwd`), sonra `spawn_exec::open_window` (var olan tmux oturumuna `gnome-terminal`; CLI yeniden
 //! başlamaz). Anahtar `front_term_open_window`, varsayılan KAPALI; çok kullanıcıda ve oturum çekirdeği kurulamıyorsa yok.
-use crate::routes::RouteCtx;
+use crate::routes::{RemotePosts, RouteCtx};
 use cops_ep_hosts::{shadow::Shadow, HostsSource, StateHosts};
 use cops_ep_term::mirror::{self, MirrorHook, MirrorOps, MirrorRow};
 use cops_ep_term::resolve::{find_for_action, Found, Live, Probe};
@@ -214,7 +214,12 @@ pub(crate) fn register_mirror(table: &mut RouteTable, ctx: &RouteCtx, term: &Arc
 }
 
 /// [`crate::routes`] `register_term`den (tek kullanıcı dalı) çağrılır.
-pub(crate) fn register_open(table: &mut RouteTable, ctx: &RouteCtx, term: &Arc<Term>) {
+pub(crate) fn register_open(
+    table: &mut RouteTable,
+    ctx: &RouteCtx,
+    term: &Arc<Term>,
+    remote: &RemotePosts,
+) {
     if !ctx.state_dir.join(window::ACTIVATION_FILE).is_file() {
         return;
     }
@@ -229,6 +234,9 @@ pub(crate) fn register_open(table: &mut RouteTable, ctx: &RouteCtx, term: &Arc<T
         svc,
         wake: ctx.wake.clone(),
     }));
-    table.post(window::PATH, Arc::new(WindowHook(term.clone())));
+    table.post(
+        window::PATH,
+        remote.wrap(window::PATH, Arc::new(WindowHook(term.clone()))),
+    );
     eprintln!("copsd: POST {} Rust'ta", window::PATH);
 }

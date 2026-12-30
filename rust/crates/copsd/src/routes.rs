@@ -282,10 +282,88 @@ impl RouteCtx {
     }
 }
 
+/// B3a-3 (`cops_ep_hosts::post_forward`): uzak `host` taşıyan `POST /api/term/*` ve `/api/files/validate`. YALNIZ durum dizininde
+/// [`cops_ep_hosts::post_forward::ACTIVATION_FILE`] varsa (açılışta) ve tek kullanıcıda; yoksa [`RemotePosts::wrap`] kancayı
+/// aynen geri verir. `host` gövdede olduğu için ikinci aday olamaz: yerel kanca SARILIR. Geri dönüş dosyayı sil (restart yok) ya da
+/// `front_force_proxy` + SIGHUP.
+pub(crate) struct RemotePosts {
+    cfg: Option<Arc<cops_ep_hosts::RemoteCfg>>,
+    wake: Arc<cops_proxy::gate::Wake>,
+}
+
+impl RemotePosts {
+    fn new(ctx: &RouteCtx) -> RemotePosts {
+        let on = ctx
+            .state_dir
+            .join(cops_ep_hosts::post_forward::ACTIVATION_FILE)
+            .is_file();
+        if on && ctx.multi_user {
+            eprintln!("copsd: uzak host POST vekili Python'da: yerel uç yetki kancası takılı");
+        }
+        let cfg = (on && !ctx.multi_user).then(|| {
+            Arc::new(cops_ep_hosts::RemoteCfg {
+                client: Arc::new(cops_hosts::HostClient::default()),
+                hosts: Arc::new(cops_ep_hosts::StateHosts {
+                    docs: ctx.state.clone(),
+                    path: ctx.state_dir.join("hosts.json"),
+                }),
+                state_dir: ctx.state_dir.clone(),
+            })
+        });
+        RemotePosts {
+            cfg,
+            wake: ctx.wake.clone(),
+        }
+    }
+
+    pub(crate) fn wrap(
+        &self,
+        path: &'static str,
+        local: Arc<dyn cops_proxy::gate::RouteHook>,
+    ) -> Arc<dyn cops_proxy::gate::RouteHook> {
+        match &self.cfg {
+            Some(cfg) => Arc::new(cops_ep_hosts::post_forward::RemotePostHook::new(
+                path,
+                cfg.clone(),
+                Some(local),
+                self.wake.clone(),
+            )),
+            None => local,
+        }
+    }
+
+    /// Yerel dalı kayıtlı olmayan yollar (ör. `open-window` anahtarı kapalı): yalnız uzak dal, yerel istek Python'da.
+    fn register_rest(&self, table: &mut RouteTable) {
+        let Some(cfg) = &self.cfg else { return };
+        for path in cops_ep_hosts::post_forward::PATHS {
+            if table.routes().any(|r| r == ("POST", path)) {
+                continue;
+            }
+            table.post(
+                path,
+                Arc::new(cops_ep_hosts::post_forward::RemotePostHook::new(
+                    path,
+                    cfg.clone(),
+                    None,
+                    self.wake.clone(),
+                )),
+            );
+        }
+        eprintln!(
+            "copsd: uzak host POST vekili (B3a-3) açık: {} uç",
+            cops_ep_hosts::post_forward::PATHS.len()
+        );
+    }
+}
+
 /// B2a (`cops-ep-term`, `docs/rs-ep-term.md`): `GET /api/term/output` ve `GET /api/term/history`, yalnız yerel pane (uzak
 /// `host` ve imzalı iletim başlığı Python'a). `HOME` yoksa (süreç taraması kurulamaz, Python parola veritabanına düşer)
 /// KAYDEDİLMEZ. İki uç tek çözüm önbelleğini paylaşır (Python'da da öyle).
-fn register_term(table: &mut RouteTable, ctx: &RouteCtx) -> Option<Arc<cops_ep_term::Term>> {
+fn register_term(
+    table: &mut RouteTable,
+    ctx: &RouteCtx,
+    remote: &RemotePosts,
+) -> Option<Arc<cops_ep_term::Term>> {
     let Some(home) = ctx.env.home.as_deref().filter(|h| !h.is_empty()) else {
         eprintln!("copsd: /api/term/ Python'da: HOME yok");
         return None;
@@ -311,10 +389,8 @@ fn register_term(table: &mut RouteTable, ctx: &RouteCtx) -> Option<Arc<cops_ep_t
     // bağlı ve kişiye bağlı kimlik Rust'ta yok (plan Y5), Python cevaplar. Beşi tek aile: `front_force_proxy` + SIGHUP ile birlikte döner.
     if !ctx.multi_user {
         for path in cops_ep_term::write::PATHS {
-            table.post(
-                path,
-                Arc::new(cops_ep_term::write::WriteHook::new(term.clone(), path)),
-            );
+            let local = Arc::new(cops_ep_term::write::WriteHook::new(term.clone(), path));
+            table.post(path, remote.wrap(path, local));
         }
         // C2 ailesi: `POST /api/context` (pane'e `/context` yazar), AYRI anahtar, varsayılan KAPALI.
         if ctx
@@ -327,7 +403,7 @@ fn register_term(table: &mut RouteTable, ctx: &RouteCtx) -> Option<Arc<cops_ep_t
                 Arc::new(cops_ep_term::context::ContextHook(term.clone())),
             );
         }
-        crate::term_window::register_open(table, ctx, &term);
+        crate::term_window::register_open(table, ctx, &term, remote);
         crate::term_window::register_mirror(table, ctx, &term);
     }
     Some(term)
@@ -494,12 +570,15 @@ fn register_files_mutate(table: &mut RouteTable, ctx: &RouteCtx) {
 /// Dosya ailesinin kalan yerel uçları, HER BİRİ ayrı anahtarla (açılışta; varsayılan KAPALI): `POST /api/files/validate`
 /// ([`cops_ep_files::browse::VALIDATE_ACTIVATION_FILE`]), `POST /api/vscode/open` ([`cops_ep_files::vscode::ACTIVATION_FILE`]),
 /// `GET /api/files/download` yerel dalı ([`cops_ep_files::DOWNLOAD_ACTIVATION_FILE`]; uzak host ikinci aday, [`register_hosts`]).
-fn register_files_rest(table: &mut RouteTable, ctx: &RouteCtx) {
+fn register_files_rest(table: &mut RouteTable, ctx: &RouteCtx, remote: &RemotePosts) {
     use cops_ep_files::{browse, download, vscode};
     let on = |f: &str| ctx.state_dir.join(f).is_file();
     if on(browse::VALIDATE_ACTIVATION_FILE) {
         if let Some(cfg) = files_cfg(ctx, "/api/files/validate") {
-            table.post(browse::VALIDATE_PATH, Arc::new(browse::ValidateHook(cfg)));
+            table.post(
+                browse::VALIDATE_PATH,
+                remote.wrap(browse::VALIDATE_PATH, Arc::new(browse::ValidateHook(cfg))),
+            );
             eprintln!("copsd: POST /api/files/validate (yerel) Rust'ta");
         }
     }
@@ -1376,14 +1455,16 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
             ctx.instances.display()
         );
     }
-    let term = register_term(table, ctx);
+    let remote = RemotePosts::new(ctx);
+    let term = register_term(table, ctx, &remote);
     register_ws(table, ctx, term);
     register_status(table, ctx);
     register_files(table, ctx);
     register_files_browse(table, ctx);
     crate::agents_hook::register(table, ctx);
     register_files_mutate(table, ctx);
-    register_files_rest(table, ctx);
+    register_files_rest(table, ctx, &remote);
+    remote.register_rest(table);
     register_upload(table, ctx);
     register_desktop(table, ctx);
     register_audio(table, ctx);

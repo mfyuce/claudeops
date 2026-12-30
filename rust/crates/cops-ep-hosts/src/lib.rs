@@ -16,6 +16,7 @@ pub mod hosts_remove;
 pub mod hosts_save;
 pub mod hosts_test;
 pub mod plan;
+pub mod post_forward;
 pub mod probe_view;
 pub mod shadow;
 pub mod upload;
