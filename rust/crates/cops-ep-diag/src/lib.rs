@@ -16,8 +16,10 @@ use std::time::Duration;
 
 pub const SPAWN_TEST_PATH: &str = "/api/diag/spawn-test";
 pub const RESTART_GT_PATH: &str = "/api/diag/restart-gt";
-/// Durum dizininde bu dosya varsa (açılışta) iki uç Rust'ta kaydedilir; yoksa Python (varsayılan KAPALI).
+/// Durum dizininde bu dosya varsa (açılışta) `spawn-test` Rust'ta; yoksa Python (varsayılan KAPALI).
 pub const ACTIVATION_FILE: &str = "front_diag_local";
+/// `restart-gt` AYRI anahtar (tüm terminal pencerelerini kapatır): `spawn-test`i açmak onu açmaz. VARSAYILAN KAPALI.
+pub const RESTART_ACTIVATION_FILE: &str = "front_diag_restart_gt";
 const BODY_LIMIT: usize = 2 * 1024 * 1024;
 /// `subprocess.run(..., timeout=6)`.
 pub const GT_TIMEOUT: Duration = Duration::from_secs(6);

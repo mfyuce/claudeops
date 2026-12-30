@@ -1406,6 +1406,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_cli_status(table, ctx);
     crate::graphical_get::register(table, ctx);
     crate::chat_get::register(table, ctx);
+    crate::diag_gate::register(table, ctx);
     register_hosts(table, ctx);
     register_poller_shadow(table, ctx);
     register_hosts_list(table, ctx);

@@ -479,3 +479,39 @@ fn term_chat_is_switched_and_matches_python_for_stopped_sessions() {
         "uzak host Python'da"
     );
 }
+
+/// Yalnız `spawn-test`: sahte terminal + sahte `xdotool`. `restart-gt` burada açılmaz ve çağrılmaz.
+#[test]
+fn spawn_test_is_switched_and_runs_only_the_fake_tools() {
+    const P: &str = "/api/diag/spawn-test";
+    let sb = Sandbox::new("diag");
+    let trace = sb.root.join("TRACE-gt");
+    sb.stub(
+        "gnome-terminal",
+        &format!("echo \"$*\" >> '{}'", trace.display()),
+    );
+    sb.stub("xdotool", "echo 12345");
+    {
+        let (_p, port) = sb.launch();
+        assert_eq!(http(port, "POST", P, true, "{}").0, 502, "anahtar yok");
+    }
+    assert!(!trace.exists());
+    sb.switch(cops_ep_diag::ACTIVATION_FILE);
+    let (_p, port) = sb.launch();
+    assert_eq!(http(port, "POST", P, false, "{}").0, 401);
+    assert!(!trace.exists());
+    let (st, _, b) = http(port, "POST", P, true, r#"{"lang":"en"}"#);
+    assert_eq!(st, 200, "{b}");
+    let v = json(&b);
+    assert_eq!(v["ok"], true, "{b}");
+    assert_eq!(v["window_found"], true, "{b}");
+    let t = std::fs::read_to_string(&trace).unwrap();
+    assert!(t.contains("--title=cops-diag-"), "{t}");
+    assert_eq!(
+        http(port, "POST", "/api/diag/restart-gt", true, "{}").0,
+        502,
+        "spawn-test anahtarı restart-gt'yi açmaz"
+    );
+    let log = std::fs::read_to_string(sb.root.join("diag.log")).unwrap();
+    assert!(log.contains("spawn_test"), "{log}");
+}

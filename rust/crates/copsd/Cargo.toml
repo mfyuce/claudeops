@@ -24,6 +24,8 @@ cops-ep-term = { path = "../cops-ep-term" }
 cops-ep-status = { path = "../cops-ep-status" }
 cops-ep-files = { path = "../cops-ep-files" }
 cops-ep-desktop = { path = "../cops-ep-desktop" }
+# `POST /api/diag/spawn-test|restart-gt` kancaları (gerçek kapı: `diag_gate.rs`)
+cops-ep-diag = { path = "../cops-ep-diag" }
 cops-providers = { path = "../cops-providers" }
 # B4: değnekçi salt okuma uçları (`/api/steward/*` dosya/DB dilimi); yazan uç yok.
 cops-ep-steward = { path = "../cops-ep-steward" }
