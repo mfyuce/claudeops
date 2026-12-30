@@ -650,7 +650,7 @@ fn register_upload(table: &mut RouteTable, ctx: &RouteCtx) {
 
 /// C6d (`docs/rs-ep-desktop.md`): `GET /desktop/viewer.js|gestures.js` + `/ws/desktop` (uzakgoz ham bayt köprüsü). YALNIZ durum
 /// dizininde [`cops_ep_desktop::ACTIVATION_FILE`] varsa, tek kullanıcıda kaydedilir (varsayılan KAPALI). `/api/desktop/start|stop`
-/// Python'da kalır (süreç sahibi).
+/// AYRI anahtar: [`register_desktop_daemon`].
 fn register_desktop(table: &mut RouteTable, ctx: &RouteCtx) {
     if !ctx
         .state_dir
@@ -686,6 +686,50 @@ fn register_desktop(table: &mut RouteTable, ctx: &RouteCtx) {
             daemon,
         }),
     );
+}
+
+/// `POST /api/desktop/start|stop` (`cops_ep_desktop::daemon`, süreç sahibi copsd). YALNIZ durum dizininde
+/// [`cops_ep_desktop::daemon::ACTIVATION_FILE`] varsa (açılışta), tek kullanıcıda, `HOME` dolu ve `--dist` `py/webui/dist`
+/// iken (depo kökü: `bin/uzakgoz`) kaydedilir; varsayılan KAPALI. Geri dönüş: dosyayı sil + restart ya da `front_force_proxy`.
+fn register_desktop_daemon(table: &mut RouteTable, ctx: &RouteCtx) {
+    use cops_ep_desktop::daemon;
+    if !ctx.state_dir.join(daemon::ACTIVATION_FILE).is_file() {
+        return;
+    }
+    if ctx.multi_user {
+        return eprintln!("copsd: /api/desktop/* Python'da: yerel uç yetki kancası takılı");
+    }
+    let repo = ctx.status.as_ref().and_then(|w| {
+        w.dist
+            .ends_with("py/webui/dist")
+            .then(|| w.dist.ancestors().nth(3))
+            .flatten()
+    });
+    let (Some(repo), true) = (repo, ctx.env.home.as_deref().is_some_and(|h| !h.is_empty())) else {
+        return eprintln!("copsd: /api/desktop/* Python'da: --dist ya da HOME yok");
+    };
+    let (dir, env) = (StateDir::at(&ctx.state_dir), ctx.env.clone());
+    let sys = daemon::RealSys::new(Arc::new(move || {
+        cops_state::settings::load(&dir).uzakgoz_config(&env)
+    }));
+    let manager = Arc::new(daemon::DaemonManager::new(
+        daemon::DaemonPaths::from_dirs(&ctx.state_dir, repo),
+        Arc::new(sys),
+    ));
+    let sink = ctx.wake.clone();
+    let wake: daemon::Wake = Arc::new(move || cops_proxy::gate::WakeSink::wake(sink.as_ref()));
+    table.post(
+        daemon::START_PATH,
+        Arc::new(daemon::DesktopLifecycleHook::start(
+            manager.clone(),
+            wake.clone(),
+        )),
+    );
+    table.post(
+        daemon::STOP_PATH,
+        Arc::new(daemon::DesktopLifecycleHook::stop(manager, wake)),
+    );
+    eprintln!("copsd: POST /api/desktop/start|stop Rust'ta");
 }
 
 /// C6d ses (`docs/rs-ep-desktop.md` "Ses akışı"): `GET /api/audio/state` + `GET /api/audio/live.mp3`. YALNIZ durum dizininde
@@ -1467,6 +1511,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     remote.register_rest(table);
     register_upload(table, ctx);
     register_desktop(table, ctx);
+    register_desktop_daemon(table, ctx);
     register_audio(table, ctx);
     register_steward(table, ctx);
     register_steward_get(table, ctx);

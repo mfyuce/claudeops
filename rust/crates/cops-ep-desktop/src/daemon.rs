@@ -4,12 +4,21 @@
 //! Sistem çağrıları (süreç başlatma, sinyal, `/proc` okuma, TCP port yoklama, saat/bekleme, ortam değişkenleri,
 //! yapılandırma ve rastgele token üretimi) [`DaemonSys`] trait'i arkasındadır; testler sahte gerçekleme ve
 //! geçici dizin kullanarak hiçbir gerçek süreci etkilemeden tüm yolları sınar.
+//!
+//! Sinyal: bu dosyada sinyal çağrısı YOK; hepsi claudeops kill modülünden (`cops_ep_session::kill::LibcOs`: sinyalden
+//! hemen önce `ProcId` + `ProcFs::verify`, bkz. `rust/clippy.toml`). Kimlik (başlangıç zamanı) "bu bizim ikilimiz mi"
+//! denetiminden ÖNCE okunur; arada pid yeniden kullanılırsa sinyal gitmez.
+//!
+//! Python'dan tek bilinçli fark: daemon ikilisi hiç başlatılamazsa Python istisna fırlatır (yanıtsız kopar, token
+//! dosyası kalır); burada `ok:false` + hata metni döner ve token silinir.
 
 use cops_auth::authz::{BoxFut, RequestView};
+use cops_ep_session::kill::{LibcOs, Os};
 use cops_proxy::gate::{BodyError, RouteHook, RouteRequest, RouteResponse};
+pub use cops_state::settings_read::DaemonConfig;
 use cops_state::{Json, Map};
 use std::collections::BTreeMap;
-use std::ffi::CString;
+use std::ffi::{CString, OsStr, OsString};
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
@@ -18,7 +27,7 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -37,6 +46,9 @@ pub const POLL_INTERVAL: Duration = Duration::from_millis(100);
 pub const PORT_CONNECT_TIMEOUT: Duration = Duration::from_millis(300);
 pub const METADATA_TIMEOUT: Duration = Duration::from_secs(15);
 pub const SYSTEMCTL_TIMEOUT: Duration = Duration::from_secs(3);
+/// Vekilin kanca süre sınırı (varsayılan 60 sn derlemeyi keserdi): derleme 120 + metadata 15 + yabancı daemon 8 + port 5
+/// + sonlandırma 7 sn; `stop` da süren bir `start`ın kilidini bekleyebilir.
+pub const HOOK_TIMEOUT: Duration = Duration::from_secs(200);
 
 pub const PID_FILE_NAME: &str = "remote_desktop.pid";
 pub const TOKEN_FILE_NAME: &str = "remote_desktop.token";
@@ -45,19 +57,11 @@ pub const LOG_MAX_BYTES: u64 = 1024 * 1024;
 pub const X11_SOCKET_DIR: &str = "/tmp/.X11-unix";
 pub const DAEMON_NAMES: [&str; 2] = ["uzakgoz", "screenshare"];
 
-const BODY_LIMIT: usize = 2 * 1024 * 1024;
+const BODY_LIMIT: usize = 2 * 1024 * 1024; // web.py `MAX_JSON_BODY_BYTES`
 const LOG_TAIL_MAX_READ: u64 = 64 * 1024;
 
-/// `settings.uzakgoz_config()` eşdeğeri.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct UzakgozConfig {
-    pub dir: Option<PathBuf>,
-    pub bin: Option<PathBuf>,
-    pub port: Option<u16>,
-}
-
-/// Çalışma zamanında güncel [`UzakgozConfig`] sağlayan geri çağırım.
-pub type ConfigProvider = Arc<dyn Fn() -> UzakgozConfig + Send + Sync>;
+/// Çalışma zamanında güncel `settings.uzakgoz_config()` sağlayan geri çağırım.
+pub type ConfigProvider = Arc<dyn Fn() -> DaemonConfig + Send + Sync>;
 
 /// `/ws` uyandırma çağrısı (`web.py` `_json_notify` -> `web_ws.notify_status_changed()`).
 pub type Wake = Arc<dyn Fn() + Send + Sync>;
@@ -91,20 +95,6 @@ impl DaemonPaths {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Signal {
-    Check,
-    Term,
-    Kill,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SignalError {
-    NoSuchProcess,
-    PermissionDenied,
-    Other(i32),
-}
-
 #[derive(Debug, Clone)]
 pub struct CmdOutput {
     pub code: i32,
@@ -123,40 +113,64 @@ pub trait ChildProcess: Send {
     fn id(&self) -> u32;
     /// Çalışıyorsa `None`, çıktıysa çıkış kodu (Unix'te sinyalle sonlandıysa `-sig`).
     fn try_wait(&mut self) -> Option<i32>;
-    /// `SIGTERM` gönderir.
-    fn terminate(&mut self) -> io::Result<()>;
-    /// `SIGKILL` gönderir.
-    fn kill(&mut self) -> io::Result<()>;
+    /// `SIGTERM` gönderir (çıkmışsa hiçbir şey yapmaz).
+    fn terminate(&mut self);
+    /// `SIGKILL` gönderir (çıkmışsa hiçbir şey yapmaz).
+    fn kill(&mut self);
     /// `timeout` süresince sürecin kapanmasını bekler; kapandıysa `true`, zaman aşımında `false`.
     fn wait_timeout(&mut self, timeout: Duration) -> bool;
 }
 
 /// Tüm sistem çağrılarını (süreç, sinyal, `/proc`, TCP port, saat, ortam, yapılandırma) kapsayan trait.
 pub trait DaemonSys: Send + Sync {
-    fn uzakgoz_config(&self) -> UzakgozConfig;
-    fn env_vars(&self) -> BTreeMap<String, String>;
+    fn uzakgoz_config(&self) -> DaemonConfig;
+    fn env_vars(&self) -> BTreeMap<OsString, OsString>;
     fn now(&self) -> Duration;
     fn sleep(&self, dur: Duration);
     fn port_open(&self, port: u16, timeout: Duration) -> bool;
-    fn send_signal(&self, pid: u32, sig: Signal) -> Result<(), SignalError>;
-    fn current_uid(&self) -> u32;
-    fn proc_dir_exists(&self, proc_root: &Path) -> bool;
-    fn proc_list_pids(&self, proc_root: &Path) -> io::Result<Vec<u32>>;
-    fn proc_uid(&self, proc_root: &Path, pid: u32) -> io::Result<u32>;
-    fn proc_exe(&self, proc_root: &Path, pid: u32) -> io::Result<PathBuf>;
-    fn proc_cmdline(&self, proc_root: &Path, pid: u32) -> io::Result<Vec<u8>>;
-    fn realpath(&self, path: &Path) -> PathBuf;
-    fn path_exists(&self, path: &Path) -> bool;
-    fn is_file(&self, path: &Path) -> bool;
-    fn is_writable(&self, path: &Path) -> bool;
-    fn list_dir_names(&self, dir: &Path) -> io::Result<Vec<String>>;
-    fn remove_file(&self, path: &Path) -> io::Result<()>;
+    /// Sürecin kimliği (`kill::Os::create_time`); `None` = süreç yok.
+    fn create_time(&self, pid: u32) -> Option<f64>;
+    /// `SIGTERM`, yalnız `pid` hâlâ `create_time` anındaki süreçse; gitmediyse `false`.
+    fn term(&self, pid: u32, create_time: f64) -> bool;
+    /// `SIGKILL`, aynı koşulla.
+    fn kill9(&self, pid: u32, create_time: f64) -> bool;
+    fn current_uid(&self) -> u32 {
+        // SAFETY: `getuid()` yan etkisiz, her zaman başarılı POSIX çağrısıdır.
+        unsafe { libc::getuid() }
+    }
+    fn proc_dir_exists(&self, proc_root: &Path) -> bool {
+        proc_root.is_dir()
+    }
+    fn proc_list_pids(&self, proc_root: &Path) -> io::Result<Vec<u32>> {
+        Ok(std::fs::read_dir(proc_root)?
+            .filter_map(|e| e.ok()?.file_name().to_str()?.parse().ok())
+            .collect())
+    }
+    fn proc_uid(&self, proc_root: &Path, pid: u32) -> io::Result<u32> {
+        std::fs::metadata(proc_root.join(pid.to_string())).map(|m| m.uid())
+    }
+    fn proc_exe(&self, proc_root: &Path, pid: u32) -> io::Result<PathBuf> {
+        std::fs::read_link(proc_root.join(pid.to_string()).join("exe"))
+    }
+    fn proc_cmdline(&self, proc_root: &Path, pid: u32) -> io::Result<Vec<u8>> {
+        std::fs::read(proc_root.join(pid.to_string()).join("cmdline"))
+    }
+    fn is_writable(&self, path: &Path) -> bool {
+        let Ok(cstr) = CString::new(path.as_os_str().as_bytes()) else {
+            return false;
+        };
+        // SAFETY: `cstr` NUL ile sonlanan geçerli bir C dizesidir.
+        unsafe { libc::access(cstr.as_ptr(), libc::W_OK) == 0 }
+    }
+    fn remove_file(&self, path: &Path) -> io::Result<()> {
+        std::fs::remove_file(path)
+    }
     fn run_cmd(&self, argv: &[String], timeout: Duration) -> Result<CmdOutput, CmdError>;
     fn spawn_daemon(
         &self,
         binary: &Path,
         argv: &[String],
-        env: &BTreeMap<String, String>,
+        env: &BTreeMap<OsString, OsString>,
         log_file: Option<File>,
     ) -> io::Result<Box<dyn ChildProcess>>;
     fn generate_token_hex32(&self) -> String;
@@ -165,6 +179,8 @@ pub trait DaemonSys: Send + Sync {
 struct RealChild {
     child: Child,
     cached_exit: Option<i32>,
+    /// Açılışta okunan kimlik (çocuk henüz toplanmadığından pid başkasına geçemez).
+    create_time: Option<f64>,
 }
 
 fn exit_code(status: ExitStatus) -> i32 {
@@ -191,32 +207,23 @@ impl ChildProcess for RealChild {
         None
     }
 
-    fn terminate(&mut self) -> io::Result<()> {
+    fn terminate(&mut self) {
         if self.try_wait().is_some() {
-            return Ok(());
+            return;
         }
-        let pid = self.child.id();
-        if pid == 0 || pid > i32::MAX as u32 {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid pid"));
-        }
-        // SAFETY: Geçerli, pozitif bir child PID'ine standart POSIX SIGTERM gönderilir.
-        let rc = unsafe { libc::kill(pid as libc::pid_t, libc::SIGTERM) };
-        if rc == 0 {
-            return Ok(());
-        }
-        let err = io::Error::last_os_error();
-        if err.raw_os_error() == Some(libc::ESRCH) {
-            Ok(())
-        } else {
-            Err(err)
+        if let Some(ct) = self.create_time {
+            // Gitmediyse çağıran süre dolunca `kill` eder.
+            let _ = LibcOs.term(self.child.id(), ct);
         }
     }
 
-    fn kill(&mut self) -> io::Result<()> {
+    fn kill(&mut self) {
         if self.try_wait().is_some() {
-            return Ok(());
+            return;
         }
-        self.child.kill()
+        // Yalnız bu yöneticinin açtığı ve henüz toplanmamış çocuk: kimliği yeniden kullanılamaz.
+        #[allow(clippy::disallowed_methods)]
+        let _ = self.child.kill();
     }
 
     fn wait_timeout(&mut self, timeout: Duration) -> bool {
@@ -249,12 +256,12 @@ impl RealSys {
 }
 
 impl DaemonSys for RealSys {
-    fn uzakgoz_config(&self) -> UzakgozConfig {
+    fn uzakgoz_config(&self) -> DaemonConfig {
         (self.config)()
     }
 
-    fn env_vars(&self) -> BTreeMap<String, String> {
-        std::env::vars().collect()
+    fn env_vars(&self) -> BTreeMap<OsString, OsString> {
+        std::env::vars_os().collect()
     }
 
     fn now(&self) -> Duration {
@@ -269,101 +276,16 @@ impl DaemonSys for RealSys {
         TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, port)), timeout).is_ok()
     }
 
-    fn send_signal(&self, pid: u32, sig: Signal) -> Result<(), SignalError> {
-        if pid == 0 || pid > i32::MAX as u32 {
-            return Err(SignalError::NoSuchProcess);
-        }
-        let signum = match sig {
-            Signal::Check => 0,
-            Signal::Term => libc::SIGTERM,
-            Signal::Kill => libc::SIGKILL,
-        };
-        // SAFETY: `pid` aralığı >0 ve <= i32::MAX olarak doğrulandı; `signum` geçerli POSIX sinyalidir.
-        let rc = unsafe { libc::kill(pid as libc::pid_t, signum) };
-        if rc == 0 {
-            return Ok(());
-        }
-        match io::Error::last_os_error().raw_os_error() {
-            Some(libc::ESRCH) => Err(SignalError::NoSuchProcess),
-            Some(libc::EPERM) => Err(SignalError::PermissionDenied),
-            Some(e) => Err(SignalError::Other(e)),
-            None => Err(SignalError::Other(0)),
-        }
+    fn create_time(&self, pid: u32) -> Option<f64> {
+        LibcOs.create_time(pid).ok()
     }
 
-    fn current_uid(&self) -> u32 {
-        // SAFETY: `getuid()` yan etkisiz, her zaman başarılı POSIX çağrısıdır.
-        unsafe { libc::getuid() }
+    fn term(&self, pid: u32, create_time: f64) -> bool {
+        LibcOs.term(pid, create_time).is_ok()
     }
 
-    fn proc_dir_exists(&self, proc_root: &Path) -> bool {
-        proc_root.is_dir()
-    }
-
-    fn proc_list_pids(&self, proc_root: &Path) -> io::Result<Vec<u32>> {
-        let mut pids = Vec::new();
-        for entry in std::fs::read_dir(proc_root)? {
-            let Ok(entry) = entry else { continue };
-            let name = entry.file_name();
-            let Some(s) = name.to_str() else { continue };
-            if !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) {
-                if let Ok(pid) = s.parse::<u32>() {
-                    pids.push(pid);
-                }
-            }
-        }
-        Ok(pids)
-    }
-
-    fn proc_uid(&self, proc_root: &Path, pid: u32) -> io::Result<u32> {
-        std::fs::metadata(proc_root.join(pid.to_string())).map(|m| m.uid())
-    }
-
-    fn proc_exe(&self, proc_root: &Path, pid: u32) -> io::Result<PathBuf> {
-        std::fs::read_link(proc_root.join(pid.to_string()).join("exe"))
-    }
-
-    fn proc_cmdline(&self, proc_root: &Path, pid: u32) -> io::Result<Vec<u8>> {
-        std::fs::read(proc_root.join(pid.to_string()).join("cmdline"))
-    }
-
-    fn realpath(&self, path: &Path) -> PathBuf {
-        if let Ok(c) = std::fs::canonicalize(path) {
-            return c;
-        }
-        path.parent()
-            .zip(path.file_name())
-            .and_then(|(parent, name)| std::fs::canonicalize(parent).ok().map(|p| p.join(name)))
-            .unwrap_or_else(|| path.to_path_buf())
-    }
-
-    fn path_exists(&self, path: &Path) -> bool {
-        path.exists()
-    }
-
-    fn is_file(&self, path: &Path) -> bool {
-        path.is_file()
-    }
-
-    fn is_writable(&self, path: &Path) -> bool {
-        let Ok(cstr) = CString::new(path.as_os_str().as_bytes()) else {
-            return false;
-        };
-        // SAFETY: `cstr` NUL ile sonlanan geçerli bir C dizesidir.
-        unsafe { libc::access(cstr.as_ptr(), libc::W_OK) == 0 }
-    }
-
-    fn list_dir_names(&self, dir: &Path) -> io::Result<Vec<String>> {
-        let mut names = Vec::new();
-        for entry in std::fs::read_dir(dir)? {
-            let Ok(entry) = entry else { continue };
-            names.push(entry.file_name().to_string_lossy().into_owned());
-        }
-        Ok(names)
-    }
-
-    fn remove_file(&self, path: &Path) -> io::Result<()> {
-        std::fs::remove_file(path)
+    fn kill9(&self, pid: u32, create_time: f64) -> bool {
+        LibcOs.kill9(pid, create_time).is_ok()
     }
 
     fn run_cmd(&self, argv: &[String], timeout: Duration) -> Result<CmdOutput, CmdError> {
@@ -381,53 +303,35 @@ impl DaemonSys for RealSys {
             .spawn()
             .map_err(CmdError::Io)?;
 
-        let mut out_pipe = child.stdout.take();
-        let mut err_pipe = child.stderr.take();
-        let out_handle = thread::spawn(move || {
-            let mut buf = Vec::new();
-            if let Some(ref mut p) = out_pipe {
-                let _ = p.read_to_end(&mut buf);
-            }
-            buf
-        });
-        let err_handle = thread::spawn(move || {
-            let mut buf = Vec::new();
-            if let Some(ref mut p) = err_pipe {
-                let _ = p.read_to_end(&mut buf);
-            }
-            buf
-        });
+        // Borular süreye tabidir: öldürülen cargo'nun rustc'si (ya da arkada kalan sccache) borunun ucunu tutabilir;
+        // sınırsız `join` durum kilidiyle birlikte asılı kalırdı.
+        let out_rx = drain(child.stdout.take());
+        let err_rx = drain(child.stderr.take());
 
         let deadline = Instant::now() + timeout;
         let status = loop {
             match child.try_wait() {
                 Ok(Some(st)) => break st,
-                Ok(None) => {
-                    if Instant::now() >= deadline {
-                        let _ = child.kill();
-                        let _ = child.wait();
-                        let _ = out_handle.join();
-                        let _ = err_handle.join();
-                        return Err(CmdError::Timeout);
-                    }
-                    thread::sleep(Duration::from_millis(10));
-                }
-                Err(e) => {
+                Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(10)),
+                res => {
+                    // Yalnız bu işlevin başlattığı çocuk (zaman aşımı ya da bekleme hatası).
+                    #[allow(clippy::disallowed_methods)]
                     let _ = child.kill();
                     let _ = child.wait();
-                    let _ = out_handle.join();
-                    let _ = err_handle.join();
-                    return Err(CmdError::Io(e));
+                    return Err(res.err().map_or(CmdError::Timeout, CmdError::Io));
                 }
             }
         };
 
-        let stdout_bytes = out_handle.join().unwrap_or_default();
-        let stderr_bytes = err_handle.join().unwrap_or_default();
+        let read = |rx: mpsc::Receiver<Vec<u8>>| {
+            rx.recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                .map_err(|_| CmdError::Timeout)
+        };
+        let (stdout, stderr) = (read(out_rx)?, read(err_rx)?);
         Ok(CmdOutput {
             code: exit_code(status),
-            stdout: String::from_utf8_lossy(&stdout_bytes).into_owned(),
-            stderr: String::from_utf8_lossy(&stderr_bytes).into_owned(),
+            stdout: String::from_utf8_lossy(&stdout).into_owned(),
+            stderr: String::from_utf8_lossy(&stderr).into_owned(),
         })
     }
 
@@ -435,7 +339,7 @@ impl DaemonSys for RealSys {
         &self,
         binary: &Path,
         argv: &[String],
-        env: &BTreeMap<String, String>,
+        env: &BTreeMap<OsString, OsString>,
         log_file: Option<File>,
     ) -> io::Result<Box<dyn ChildProcess>> {
         let mut cmd = Command::new(binary);
@@ -456,8 +360,10 @@ impl DaemonSys for RealSys {
             }
         }
         let child = cmd.spawn()?;
+        let create_time = LibcOs.create_time(child.id()).ok();
         Ok(Box::new(RealChild {
             child,
+            create_time,
             cached_exit: None,
         }))
     }
@@ -475,6 +381,18 @@ impl DaemonSys for RealSys {
     }
 }
 
+fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> mpsc::Receiver<Vec<u8>> {
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(mut p) = pipe {
+            let _ = p.read_to_end(&mut buf);
+        }
+        let _ = tx.send(buf);
+    });
+    rx
+}
+
 struct State {
     token: Option<String>,
     proc: Option<Box<dyn ChildProcess>>,
@@ -486,7 +404,6 @@ struct State {
 pub struct DaemonManager {
     paths: DaemonPaths,
     sys: Arc<dyn DaemonSys>,
-    port_wait: Duration,
     state: Mutex<State>,
 }
 
@@ -495,7 +412,6 @@ impl DaemonManager {
         Self {
             paths,
             sys,
-            port_wait: PORT_WAIT,
             state: Mutex::new(State {
                 token: None,
                 proc: None,
@@ -505,23 +421,16 @@ impl DaemonManager {
         }
     }
 
-    pub fn with_port_wait(mut self, port_wait: Duration) -> Self {
-        self.port_wait = port_wait;
-        self
-    }
-
-    pub fn paths(&self) -> &DaemonPaths {
-        &self.paths
-    }
-
     /// Python `_lock.locked()` eşdeğeri: kilit şu an tutuluyorsa `true`.
     pub fn is_locked(&self) -> bool {
         self.state.try_lock().is_err()
     }
 
-    /// Python `_pid_alive(pid)` eşdeğeri (`EPERM` = başka kullanıcının süreci -> `false`).
+    /// Python `_pid_alive(pid)` eşdeğeri (`os.kill(pid, 0)`): süreç var VE bizim (`EPERM` = başkasının -> `false`).
     pub fn pid_alive(&self, pid: u32) -> bool {
-        self.sys.send_signal(pid, Signal::Check).is_ok()
+        self.sys
+            .proc_uid(&self.paths.proc_root, pid)
+            .is_ok_and(|uid| uid == self.sys.current_uid())
     }
 
     /// Python `_is_screenshare(pid)` eşdeğeri.
@@ -540,14 +449,12 @@ impl DaemonManager {
 
     /// Python `_kill_pid(pid)` eşdeğeri: PID-exact `SIGTERM`, 5 sn bekleme, hâlâ bizim ikilimizse `SIGKILL`.
     pub fn kill_pid(&self, pid: u32) {
-        if !self.is_screenshare(pid) {
+        // Kimlik denetimden ÖNCE: `is_screenshare`ten sonra pid başka sürece geçerse sinyal reddedilir.
+        let Some(created) = self.sys.create_time(pid) else {
             return;
-        }
-        match self.sys.send_signal(pid, Signal::Term) {
-            Ok(()) => {}
-            Err(SignalError::NoSuchProcess | SignalError::PermissionDenied | SignalError::Other(_)) => {
-                return;
-            }
+        };
+        if !self.is_screenshare(pid) || !self.sys.term(pid, created) {
+            return;
         }
         let deadline = self.sys.now() + KILL_WAIT;
         while self.sys.now() < deadline {
@@ -557,13 +464,13 @@ impl DaemonManager {
             self.sys.sleep(POLL_INTERVAL);
         }
         if self.is_screenshare(pid) {
-            let _ = self.sys.send_signal(pid, Signal::Kill);
+            let _ = self.sys.kill9(pid, created);
         }
     }
 
     /// Python `_find_foreign_daemon(port, binary)` eşdeğeri.
     pub fn find_foreign_daemon(&self, port: u16, binary: &Path) -> Option<u32> {
-        let want = self.sys.realpath(binary);
+        let want = realpath(binary);
         let uid = self.sys.current_uid();
         let pids = self.sys.proc_list_pids(&self.paths.proc_root).ok()?;
         let port_str = port.to_string();
@@ -590,9 +497,7 @@ impl DaemonManager {
             let Some(argv1) = parts.next() else {
                 continue;
             };
-            if self.sys.realpath(&exe_clean) == want
-                && String::from_utf8_lossy(argv1) == port_str
-            {
+            if realpath(&exe_clean) == want && String::from_utf8_lossy(argv1) == port_str {
                 return Some(pid);
             }
         }
@@ -600,20 +505,12 @@ impl DaemonManager {
     }
 
     /// Python `_resolve_binary(manifest)` eşdeğeri (yalnız `release/uzakgoz`, eski `screenshare` aranmaz).
-    pub fn resolve_binary(&self, manifest: Option<&Path>) -> Option<PathBuf> {
-        let owned;
-        let manifest_path = match manifest {
-            Some(m) => m,
-            None => {
-                owned = self.manifest_path()?;
-                &owned
-            }
-        };
+    pub fn resolve_binary(&self, manifest: &Path) -> Option<PathBuf> {
         let argv = vec![
             "cargo".to_string(),
             "metadata".to_string(),
             "--manifest-path".to_string(),
-            manifest_path.to_string_lossy().into_owned(),
+            manifest.to_string_lossy().into_owned(),
             "--format-version=1".to_string(),
             "--no-deps".to_string(),
         ];
@@ -624,7 +521,7 @@ impl DaemonManager {
         let parsed = Json::parse(&out.stdout).ok()?;
         let target_dir = parsed.as_object()?.get("target_directory")?.as_str()?;
         let new = PathBuf::from(target_dir).join("release").join("uzakgoz");
-        self.sys.path_exists(&new).then_some(new)
+        new.exists().then_some(new)
     }
 
     /// Python `_systemd_user_env()` eşdeğeri.
@@ -653,10 +550,10 @@ impl DaemonManager {
 
     /// Python `_first_x_display()` eşdeğeri.
     pub fn first_x_display(&self) -> Option<String> {
-        let names = self.sys.list_dir_names(&self.paths.x11_socket_dir).ok()?;
+        let names = std::fs::read_dir(&self.paths.x11_socket_dir).ok()?;
         let mut nums: Vec<u32> = names
-            .iter()
-            .filter_map(|n| {
+            .filter_map(|e| {
+                let n = e.ok()?.file_name().into_string().ok()?;
                 let rest = n.strip_prefix('X')?;
                 if !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()) {
                     rest.parse::<u32>().ok()
@@ -676,26 +573,29 @@ impl DaemonManager {
     }
 
     /// Python `_child_env(token)` eşdeğeri.
-    pub fn child_env(&self, token: &str) -> BTreeMap<String, String> {
+    pub fn child_env(&self, token: &str) -> BTreeMap<OsString, OsString> {
         let mut env = self.sys.env_vars();
+        let unset = |env: &BTreeMap<OsString, OsString>, k: &str| {
+            env.get(OsStr::new(k)).is_none_or(|v| v.is_empty())
+        };
         let missing: Vec<&str> = ["DISPLAY", "XAUTHORITY"]
             .into_iter()
-            .filter(|k| matches!(env.get(*k).map(String::as_str), None | Some("")))
+            .filter(|k| unset(&env, k))
             .collect();
         if !missing.is_empty() {
             let sysenv = self.systemd_user_env();
             for k in missing {
-                if let Some(v) = sysenv.get(k).filter(|v| !v.is_empty()) {
-                    env.insert(k.to_string(), v.clone());
+                if let Some(v) = sysenv.get(k) {
+                    env.insert(k.into(), v.into());
                 }
             }
         }
-        if matches!(env.get("DISPLAY").map(String::as_str), None | Some("")) {
+        if unset(&env, "DISPLAY") {
             if let Some(d) = self.first_x_display() {
-                env.insert("DISPLAY".to_string(), d);
+                env.insert("DISPLAY".into(), d.into());
             }
         }
-        env.insert("UZAKGOZ_TOKEN".to_string(), token.to_string());
+        env.insert("UZAKGOZ_TOKEN".into(), token.into());
         env
     }
 
@@ -712,7 +612,6 @@ impl DaemonManager {
             }
         }
         let file = match OpenOptions::new()
-            .write(true)
             .create(true)
             .append(true)
             .mode(0o600)
@@ -740,14 +639,9 @@ impl DaemonManager {
         self.adopt_if_orphaned(&mut st);
         let running =
             st.proc.as_mut().is_some_and(|p| p.try_wait().is_none()) || st.adopted_pid.is_some();
-        let port_json = if running {
-            st.port.map_or_else(json_null, |p| Json::Int(i64::from(p)))
-        } else {
-            json_null()
-        };
         obj(vec![
             ("running", Json::Bool(running)),
-            ("port", port_json),
+            ("port", port_json(st.port.filter(|_| running))),
         ])
     }
 
@@ -777,25 +671,12 @@ impl DaemonManager {
         }
     }
 
-    /// Tek kilit altında çalışan `(port, token)` çifti (`cops_ep_desktop::Daemon` köprüsü için).
-    pub fn current_daemon(&self) -> Option<(u16, String)> {
-        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        self.adopt_if_orphaned(&mut st);
-        let running =
-            st.proc.as_mut().is_some_and(|p| p.try_wait().is_none()) || st.adopted_pid.is_some();
-        if running {
-            Some((st.port?, st.token.clone()?))
-        } else {
-            None
-        }
-    }
-
     /// Python `start(port=None)` eşdeğeri.
     pub fn start(&self, port: Option<u16>) -> Json {
         let cfg = self.sys.uzakgoz_config();
         let port = port
             .filter(|&p| p != 0)
-            .or_else(|| cfg.port.filter(|&p| p != 0))
+            .or(cfg.port.filter(|&p| p != 0))
             .unwrap_or(DEFAULT_PORT);
 
         let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -804,35 +685,29 @@ impl DaemonManager {
             return obj(vec![
                 ("ok", Json::Bool(true)),
                 ("already_running", Json::Bool(true)),
-                (
-                    "port",
-                    st.port.map_or_else(json_null, |p| Json::Int(i64::from(p))),
-                ),
+                ("port", port_json(st.port)),
             ]);
         }
         if st.adopted_pid.is_some() {
             return obj(vec![
                 ("ok", Json::Bool(true)),
                 ("already_running", Json::Bool(true)),
-                (
-                    "port",
-                    st.port.map_or_else(json_null, |p| Json::Int(i64::from(p))),
-                ),
+                ("port", port_json(st.port)),
                 ("adopted", Json::Bool(true)),
             ]);
         }
 
-        let binary: Option<PathBuf> = if let Some(bin) = cfg.bin.clone().filter(|b| !b.as_os_str().is_empty())
-        {
-            Some(bin)
-        } else if self.sys.is_file(&self.paths.local_bin) {
+        let binary: Option<PathBuf> = if !cfg.bin.is_empty() {
+            Some(PathBuf::from(&cfg.bin))
+        } else if self.paths.local_bin.is_file() {
             Some(self.paths.local_bin.clone())
         } else {
-            let Some(manifest) = self.manifest_path_from(&cfg) else {
+            if cfg.dir.is_empty() {
                 return err_json(
                     "uzakgoz kaynağı ya da ikilisi bulunamadı (ayar uzakgoz.dir/bin ya da ~/work/projects/tmp/uzakgoz)",
                 );
-            };
+            }
+            let manifest = Path::new(&cfg.dir).join("Cargo.toml");
             let argv = vec![
                 "cargo".to_string(),
                 "build".to_string(),
@@ -843,7 +718,12 @@ impl DaemonManager {
             let build = match self.sys.run_cmd(&argv, BUILD_TIMEOUT) {
                 Ok(out) => out,
                 Err(CmdError::Timeout) => return err_json("cargo build zaman aşımına uğradı"),
-                Err(CmdError::Io(e)) => return err_json(&format!("cargo çalıştırılamadı: {e}")),
+                Err(CmdError::Io(e)) => {
+                    return err_json(&format!(
+                        "cargo çalıştırılamadı: {}",
+                        py_os_error(&e, "cargo")
+                    ))
+                }
             };
             if build.code != 0 {
                 return err_json(&format!(
@@ -851,12 +731,12 @@ impl DaemonManager {
                     tail_chars(&build.stderr, 2000)
                 ));
             }
-            self.resolve_binary(Some(&manifest))
+            self.resolve_binary(&manifest)
         };
 
         let binary = match binary {
             None => return err_json("binary bulunamadı (None)"),
-            Some(b) if !self.sys.path_exists(&b) => {
+            Some(b) if !b.exists() => {
                 return err_json(&format!("binary bulunamadı ({})", b.display()));
             }
             Some(b) => b,
@@ -877,18 +757,23 @@ impl DaemonManager {
             }
         }
         if held {
-            return err_json(&format!("port {port} başka bir süreç tarafından kullanılıyor"));
+            return err_json(&format!(
+                "port {port} başka bir süreç tarafından kullanılıyor"
+            ));
         }
 
         let token = self.sys.generate_token_hex32();
         let env = self.child_env(&token);
-        if matches!(env.get("DISPLAY").map(String::as_str), None | Some("")) {
+        if env.get(OsStr::new("DISPLAY")).is_none_or(|v| v.is_empty()) {
             return err_json(
                 "X ekranı (DISPLAY) bulunamadı: servis ortamında, systemd kullanıcı ortamında ve /tmp/.X11-unix'te yok; grafik oturum açık mı?",
             );
         }
         if let Err(e) = self.write_token_file(&token) {
-            return err_json(&format!("token dosyası yazılamadı: {}", py_os_error_name(&e)));
+            return err_json(&format!(
+                "token dosyası yazılamadı: {}",
+                py_os_error_name(&e)
+            ));
         }
 
         let (log_file, log_off) = self.open_log();
@@ -901,23 +786,25 @@ impl DaemonManager {
             Ok(p) => p,
             Err(e) => {
                 self.clear_token(&mut st);
-                return err_json(&format!("uzakgoz başlatılamadı: {e}"));
+                return err_json(&format!(
+                    "uzakgoz başlatılamadı: {}",
+                    py_os_error(&e, &argv[0])
+                ));
             }
         };
         st.proc = Some(proc);
         st.port = Some(port);
         st.token = Some(token);
 
-        let deadline = self.sys.now() + self.port_wait;
+        let deadline = self.sys.now() + PORT_WAIT;
         while self.sys.now() < deadline {
             if let Some(code) = st.proc.as_mut().and_then(|p| p.try_wait()) {
                 st.proc = None;
                 st.port = None;
                 self.clear_token(&mut st);
-                return err_json(&self.with_log(
-                    &format!("uzakgoz hemen çöktü (exit={code})"),
-                    log_off,
-                ));
+                return err_json(
+                    &self.with_log(&format!("uzakgoz hemen çöktü (exit={code})"), log_off),
+                );
             }
             if self.sys.port_open(port, PORT_CONNECT_TIMEOUT)
                 && st.proc.as_mut().is_some_and(|p| p.try_wait().is_none())
@@ -936,11 +823,7 @@ impl DaemonManager {
         st.port = None;
         self.clear_token(&mut st);
         if let Some(mut p) = proc {
-            let _ = p.terminate();
-            if !p.wait_timeout(KILL_WAIT) {
-                let _ = p.kill();
-                let _ = p.wait_timeout(KILL_REAP_WAIT);
-            }
+            shut_down(p.as_mut());
         }
         err_json(&self.with_log("uzakgoz port'u açmadı (timeout)", log_off))
     }
@@ -972,11 +855,7 @@ impl DaemonManager {
                     ("already_stopped", Json::Bool(true)),
                 ]);
             }
-            let _ = p.terminate();
-            if !p.wait_timeout(KILL_WAIT) {
-                let _ = p.kill();
-                let _ = p.wait_timeout(KILL_REAP_WAIT);
-            }
+            shut_down(p.as_mut());
             return obj(vec![("ok", Json::Bool(true))]);
         }
 
@@ -984,18 +863,6 @@ impl DaemonManager {
             self.kill_pid(pid);
         }
         obj(vec![("ok", Json::Bool(true))])
-    }
-
-    fn manifest_path(&self) -> Option<PathBuf> {
-        let cfg = self.sys.uzakgoz_config();
-        self.manifest_path_from(&cfg)
-    }
-
-    fn manifest_path_from(&self, cfg: &UzakgozConfig) -> Option<PathBuf> {
-        cfg.dir
-            .as_ref()
-            .filter(|d| !d.as_os_str().is_empty())
-            .map(|d| d.join("Cargo.toml"))
     }
 
     fn write_pid_file(&self, pid: u32, port: u16) {
@@ -1058,9 +925,11 @@ impl DaemonManager {
         if parts.len() != 2 {
             return;
         }
-        let (Ok(pid), Ok(port)) = (parts[0].parse::<u32>(), parts[1].parse::<u16>()) else {
+        let (Ok(pid), Ok(port)) = (parts[0].parse::<i64>(), parts[1].parse::<u16>()) else {
             return;
         };
+        // Python `int()` eksi/dev sayıyı da okur, süreç bulamaz ve dosyayı siler (0 pid'li süreç yoktur).
+        let pid = u32::try_from(pid).unwrap_or(0);
         if self.pid_alive(pid)
             && self.is_screenshare(pid)
             && self.sys.port_open(port, PORT_CONNECT_TIMEOUT)
@@ -1091,8 +960,9 @@ impl DaemonManager {
             return String::new();
         }
         let text = String::from_utf8_lossy(&buf);
+        // Python `splitlines` `\r`de de böler (ilerleme çıktısı).
         let rows: Vec<&str> = text
-            .lines()
+            .split(['\n', '\r'])
             .map(str::trim)
             .filter(|r| !r.is_empty())
             .collect();
@@ -1170,6 +1040,10 @@ impl RouteHook for DesktopLifecycleHook {
         true
     }
 
+    fn timeout(&self) -> Duration {
+        HOOK_TIMEOUT
+    }
+
     fn handle_or_pass_body(&self, req: RouteRequest) -> BoxFut<'_, Option<RouteResponse>> {
         let manager = Arc::clone(&self.manager);
         let wake = Arc::clone(&self.wake);
@@ -1180,7 +1054,15 @@ impl RouteHook for DesktopLifecycleHook {
             }
             let body = match req.body {
                 Ok(b) => b,
-                Err(BodyError::TooLarge) | Err(BodyError::Read) => return None,
+                // web.py `do_POST` sınır aşımı yanıtı (Python'a kesik gövde iletilemez).
+                Err(BodyError::TooLarge) => {
+                    let mut r = cops_ep_state::json_response(&err_json(
+                        "geçersiz/aşırı büyük istek gövdesi / invalid or oversized request body",
+                    ));
+                    r.status = 400;
+                    return Some(r);
+                }
+                Err(BodyError::Read) => return None,
             };
             let text = std::str::from_utf8(&body).ok()?;
             let data = Json::parse(if text.is_empty() { "{}" } else { text }).ok()?;
@@ -1223,8 +1105,42 @@ fn err_json(msg: &str) -> Json {
     ])
 }
 
-fn json_null() -> Json {
-    Json::parse("null").expect("null gecerli JSON")
+fn port_json(port: Option<u16>) -> Json {
+    port.map_or(Json::Null, |p| Json::Int(i64::from(p)))
+}
+
+/// `proc.terminate(); wait(5); kill(); wait(2)`.
+fn shut_down(p: &mut dyn ChildProcess) {
+    p.terminate();
+    if !p.wait_timeout(KILL_WAIT) {
+        p.kill();
+        let _ = p.wait_timeout(KILL_REAP_WAIT);
+    }
+}
+
+/// `os.path.realpath` (son parça silinmiş olabilir).
+fn realpath(path: &Path) -> PathBuf {
+    if let Ok(c) = std::fs::canonicalize(path) {
+        return c;
+    }
+    path.parent()
+        .zip(path.file_name())
+        .and_then(|(parent, name)| std::fs::canonicalize(parent).ok().map(|p| p.join(name)))
+        .unwrap_or_else(|| path.to_path_buf())
+}
+
+/// `str(OSError)`: `[Errno 2] No such file or directory: 'cargo'`.
+fn py_os_error(e: &io::Error, file: &str) -> String {
+    let text = e.to_string();
+    match e.raw_os_error() {
+        Some(n) => {
+            let msg = text
+                .strip_suffix(&format!(" (os error {n})"))
+                .unwrap_or(&text);
+            format!("[Errno {n}] {msg}: '{file}'")
+        }
+        None => text,
+    }
 }
 
 fn tail_chars(s: &str, max_chars: usize) -> &str {
